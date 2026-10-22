@@ -1,0 +1,71 @@
+# Rates Desk｜利率交易與風險工作台
+
+本機利率交易工作台，整合美國、英國與歐元區市場、目前部位、Trade Sheet、報告及每日複盤。市場資料透過本機 Bloomberg Desktop API 取得，並保存至各國 SQLite 資料庫。
+
+## 啟動
+
+| 平台 | 啟動 | 關閉 |
+| --- | --- | --- |
+| Windows（Bloomberg Terminal 已登入） | `.\launch_dashboard.ps1` | `.\stop_dashboard.ps1` |
+| macOS（無 Bloomberg 擷取） | `./launch_dashboard.sh` | `./stop_dashboard.sh` |
+
+Dashboard：`http://localhost:7110/`  
+本機 API：`http://127.0.0.1:8765/api/health`
+
+關閉瀏覽器分頁不會停止背景服務，請使用上表的關閉指令。
+
+## 國家市場地圖
+
+- 各國頁內新增「央行預測路徑」Tab，以發布版本、預測情境與政策觀察年度追蹤核心通膨、GDP成長、產出缺口／失業率及利率假設。路徑圖與表格並列本次、上次及修正（百分點）；只對同期間、同口徑、同情境相減。DE、FR、IT、ES標明共用ECB的EA aggregate預測。
+- 預測庫初始收錄2026年Fed 6月／9月、BoE 4月／7月、ECB 6月／9月。BoE保留情境並明示摘要表未列核心CPI；Fed點陣圖和ECB的EURIBOR市場假設分別標示，不混作政策承諾。更早版本尚未回補。
+- 新增官方發布時，在 `.runtime/workspace/config/central_bank_forecast_sources.json` 加入日期、名稱、官方網址及利率資訊截止日，執行 `./run.sh python -m scripts.builders.generate_central_bank_forecasts --fetch`。產生的 `.runtime/workspace/config/central_bank_forecasts.json` 保留歷次發布，原HTML依SHA-256保存；不加 `--fetch` 則只從快照重建。工作台經 `GET /api/trader-workspace` 讀取此版本庫，查不到或校驗不符的來源不展示。
+
+- 市場地圖頂層預設開啟「今日更新內容」，並以US、UK、Euro Area三個市場分頁切割；Euro Area頁內再分EA Aggregate、DE、FR、IT、ES，四個歐元區主權國顯示本國HICP及共用ECB政策框架。
+- US、UK、EA、DE、FR、IT、ES各自的國家分頁頂端顯示該市場Macro Heatmap，不另設跨國總表；每頁並列通膨、實質GDP、失業率與薪資成長，顏色表示對政策利率的邊際偏鷹／偏鴿壓力，同時保留官方統計口徑、期間、公告日與來源。
+- Macro Heatmap的通膨格補充PPI、PCE或RPI等當地適用指標，成長格補充PMI及官方／主要景氣調查；每個延伸指標都保留Trailing 12M歷史。詳細通膨區顯示六個component過去12個月heatmap，DE、FR、IT、ES使用各自國家統計機關及本國component分類，不沿用EA aggregate分類。
+- 每個國家頁面包含左右分欄的Macro & Political Calendar：左側月份日期格直接在日期下顯示事件title，右側依日期排列Upcoming Event rows，並以小型Weekly／Monthly計數保留重大事件概覽；另有薪資協商制度與時程，以及逐步列明提出者、審核者及時點的預算流程。
+- 股市產業組成可展開查看代表公司、總部行政區、指數權重與Revenue/GDP規模proxy；該proxy不是國內增加值或官方GDP貢獻。
+- US、UK、EA、DE、FR、IT、ES各國頁面均保存官方來源的主權債市場快照：發債機構與年度／季度供給計畫、主要承銷與持有人群、官方債務存量／GDP口徑，以及國會、元首、政府首長、選制與rates傳導管道。
+- 左側導覽在「國家市場地圖」上方設置獨立的「國際政治與互動」工作區，以摘要指標、風險register、rates傳導、下一催化劑及緊湊型會議Calendar分層呈現；Calendar左側日期格直接顯示事件、右側列出Upcoming rows。工作區追蹤EU-US貿易、Ukraine／歐洲國防融資、UK-EU互動、NATO支出、EU共同發債，以及俄羅斯伊爾庫茨克疑似鼠疫事件的跨境公衛通報與資訊透明度；另納入Jackson Hole、UN、IMF／World Bank、European Council及G20國際會議。供給數字保留原始gross／net／cash requirement口徑，避免錯誤跨國相加。
+- FED、BOE、ECB 的 Mandate、決策委員組成、最近投票與官方發言保存在各國資料庫。
+- 每則央行發言／政策訊號連結發言當時可取得的最近一版官方 forecast vintage，顯示通膨與薪資路徑、發布日及來源；Fed SEP未發布官方薪資預測時明確標示 unavailable，避免以後來資料回填舊發言。
+- US國家頁顯示CPI、PCE與components、非農／失業／勞參及名目／實質薪資，以及BLS PPI final demand拆解；資料保存於 `data/markets/market_us.sqlite3`。
+- UK國家頁顯示CPI、CPIH、core／services與components、就業／失業／PAYE／vacancies及名目／實質AWE，以及ONS input／output PPI拆解；資料保存於 `data/markets/market_uk.sqlite3`。
+- 官員「鷹派／中性／鴿派」是交易台依最近投票與公開溝通所作的主觀分類，不是央行官方標籤；畫面會同時顯示 evidence date 與官方來源。
+- ECB 區塊顯示 Eurostat all-items HICP 年增率與最新月增率，涵蓋EA整體與EA21全部成員國；圖表聚焦EA、DE、FR、IT、ES。
+- ECB HICP 額外顯示統計期間、公告日期與四大Component的年增、月增、權重及通膨貢獻度。
+- ECB市場地圖包含Euro Area失業率、失業人數、青年／性別失業率、季度就業成長，以及PPI headline與主要產業Component；每項均標示統計期間與公告日期。
+- HICP 同步計算EA21中 `>=2%` 的國家數，以及依ECB當月輪值、只計15個有投票權國家央行總裁的加權數量與占比；六名ECB執行委員因無國別HICP而排除。
+- NCB輪值名單同時列出當月15個有投票權國家與6個無投票權／輪休國家，逐國表格保留相同狀態標記。
+- 另提供研究用的21票版本：將六名ECB執行委員依加入ECB前的主要所屬國家映射HICP，再與15張輪值國家央行票合併；此映射不代表執委在ECB代表原屬國立場。
+- 第四個通膨廣度版本再加入6個當月無投票權NCB國家，以15張有票NCB、6張執委原屬國票及6個輪休NCB國家組成27個觀察單位；此結果不是ECB正式投票權重。
+- 經審閱的基礎資料位於 `.runtime/workspace/config/central_banks.json`。
+
+## 每日刷新
+
+在「國家市場地圖」按「每日刷新內容」，背景工作會刷新可用的 Bloomberg 市場資料、重新載入本機已核對的官方統計資料，並依序執行已設定的券商日報與週報爬蟲。工作執行期間顯示進度；需要登入的券商會列出狀態，其他券商繼續處理。
+
+「今日更新內容」只列刷新前後確實新增或內容變更的項目，並區分刷新日與原始統計／發布期間。未變資料不列入，也不在各國頁標亮；各國資料庫的總覽、官方統計與曲線卡片只標亮對應的實際變更。刷新紀錄儲存在本機 SQLite，重開頁面後仍可查看。Bloomberg 離線或券商需要登入時，不會把舊快取宣稱為新資料。
+
+## 部位 CSV
+
+在「目前部位」匯入 CSV，第一列為欄位名稱；`external_position_id` 是冪等鍵，重複匯入會更新既有部位。匯入前會先預覽並列出每列錯誤。
+
+五種 `asset_class`：`cash`、`bond`、`irs`、`future`、`fx_swap`。`direction=1` 表示 long/receive，`direction=-1` 表示 short/pay。
+
+## 資料庫
+
+- `data/rates_workspace.sqlite3`：部位、Trade Sheets、報告、複盤與刷新紀錄。
+- `data/markets/market_us.sqlite3`、`market_uk.sqlite3`、`market_ea.sqlite3`、`market_de.sqlite3`、`market_fr.sqlite3`、`market_it.sqlite3`、`market_es.sqlite3`：各國市場與總經資料。
+- `data/document_library.sqlite3`：原始報告、官方證據、地圖與設定。
+
+## 測試
+
+```sh
+./run.sh test:backend
+./run.sh test:frontend
+```
+
+Windows 使用 `.\run.ps1`。測試使用資料庫副本，不會呼叫 Bloomberg 或券商網站。
+
+設定與原始文件由 `data/document_library.sqlite3` 持久保存。維護工具請經 `./run.sh python -m ...`／`.\run.ps1 python -m ...` 執行。Mac 不支援 Bloomberg 擷取；其他操作與已儲存資料可用。
