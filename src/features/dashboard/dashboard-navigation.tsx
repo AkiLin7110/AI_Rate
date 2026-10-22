@@ -1,0 +1,218 @@
+import { Badge } from '@/shared/ui/badge-control';
+import { Activity, CircleGauge, PanelLeft, PanelLeftClose } from 'lucide-react';
+import { navItems } from '../../shared/dashboard-helpers';
+import type { ViewKey } from '../../shared/types/dashboard-types';
+
+export function Sidebar({
+  view,
+  setView,
+  connected,
+  collapsed,
+  onToggleCollapse,
+}: {
+  view: ViewKey;
+  setView: (v: ViewKey) => void;
+  connected: boolean;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+}) {
+  return (
+    <aside
+      className={`no-scrollbar hidden border-r border-white/8 bg-sidebar text-sidebar-foreground transition-all duration-300 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto lg:self-start ${collapsed ? 'w-[72px]' : 'w-[248px]'}`}
+    >
+      <div
+        className={`flex h-18 items-center border-b border-white/8 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,.22)]">
+            <Activity className="size-5" />
+          </div>
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-cyan-300">
+                Rates Desk
+              </p>
+              <p className="truncate text-xs font-semibold text-white">
+                市場與風險工作台
+              </p>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+          title={collapsed ? '展開側邊選單' : '收合側邊選單'}
+          aria-label={collapsed ? '展開側邊選單' : '收合側邊選單'}
+        >
+          {collapsed ? (
+            <PanelLeft className="size-4 text-cyan-300" />
+          ) : (
+            <PanelLeftClose className="size-4" />
+          )}
+        </button>
+      </div>
+      <nav className="flex-1 space-y-1 px-2.5 py-4" aria-label="主要功能">
+        {navItems.map(([key, Icon, label]) => {
+          const isActive = view === key;
+          return (
+            <button
+              key={key}
+              onClick={() => setView(key)}
+              title={collapsed ? label : undefined}
+              className={`flex w-full items-center rounded-lg transition ${
+                collapsed
+                  ? 'justify-center p-2.5'
+                  : 'gap-3 px-3 py-2.5 text-left text-sm'
+              } ${
+                isActive
+                  ? 'bg-white/10 font-medium text-white shadow-[inset_3px_0_0_#22d3ee]'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+              }`}
+            >
+              <Icon
+                className={`size-4 shrink-0 ${isActive ? 'text-cyan-300' : ''}`}
+              />
+              {!collapsed && <span className="truncate">{label}</span>}
+            </button>
+          );
+        })}
+      </nav>
+      <div
+        className={`m-2.5 rounded-xl border p-2.5 transition ${
+          connected
+            ? 'border-emerald-400/15 bg-emerald-400/8'
+            : 'border-amber-400/20 bg-amber-400/8'
+        }`}
+      >
+        <div
+          className={`flex items-center gap-2 text-xs font-medium ${
+            collapsed ? 'justify-center' : ''
+          } ${connected ? 'text-emerald-300' : 'text-amber-300'}`}
+          title={
+            connected
+              ? 'Bloomberg Desktop 已連線 (127.0.0.1:8194)'
+              : 'Bloomberg Desktop 未連線'
+          }
+        >
+          <span
+            className={`size-2 shrink-0 rounded-full ${
+              connected
+                ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                : 'bg-amber-400'
+            }`}
+          />
+          {!collapsed && (
+            <span className="truncate">
+              {connected ? 'Bloomberg Desktop' : 'Bloomberg 未連線'}
+            </span>
+          )}
+        </div>
+        {!collapsed && (
+          <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+            127.0.0.1:8194 · 無背景輪詢
+          </p>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+export function MobileNav({
+  view,
+  setView,
+}: {
+  view: ViewKey;
+  setView: (v: ViewKey) => void;
+}) {
+  return (
+    <nav
+      className="sticky top-18 z-30 border-b bg-background/95 px-3 py-2 backdrop-blur lg:hidden"
+      aria-label="主要功能行動版"
+    >
+      <div className="no-scrollbar flex gap-1 overflow-x-auto pb-0.5">
+        {navItems.map(([key, Icon, label]) => (
+          <button
+            key={key}
+            onClick={() => setView(key)}
+            className={`flex min-w-fit items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${view === key ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+          >
+            <Icon className="size-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+export function Header({
+  title,
+  loading,
+  quality,
+  failed,
+  asOf,
+}: {
+  title: string;
+  loading: boolean;
+  quality?: Record<string, number>;
+  failed: boolean;
+  asOf?: string;
+}) {
+  const pendingVerification = quality
+    ? (quality.unverified_observations ?? 0) +
+      (quality.unverified_communications ?? 0) +
+      (quality.unverified_official_profiles ?? 0)
+    : 0;
+  const verificationFailed = failed || (quality?.errors ?? 0) > 0;
+  const verificationComplete =
+    !loading &&
+    !verificationFailed &&
+    Boolean(quality) &&
+    pendingVerification === 0;
+  const verificationLabel = verificationFailed
+    ? '來源核對異常'
+    : verificationComplete
+      ? '來源核對完成'
+      : '來源核對中';
+  const verificationTitle = verificationFailed
+    ? '無法取得完整的來源核對狀態'
+    : verificationComplete
+      ? '所有來源核對項目皆已完成'
+      : quality
+        ? `尚有 ${pendingVerification} 項來源待核對`
+        : '正在載入來源核對狀態';
+  return (
+    <header className="sticky top-0 z-30 flex h-18 items-center justify-between border-b bg-background/92 px-4 backdrop-blur md:px-7">
+      <div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <CircleGauge className="size-3.5" />
+          <span>
+            頁面日期{' '}
+            {asOf ??
+              new Date().toLocaleDateString('sv-SE', {
+                timeZone: 'Asia/Taipei',
+              })}{' '}
+            · Asia/Taipei
+          </span>
+        </div>
+        <h1 className="mt-1 text-lg font-semibold tracking-tight">{title}</h1>
+      </div>
+      <div className="flex items-center gap-2">
+        <Badge
+          variant="outline"
+          title={verificationTitle}
+          className={
+            verificationFailed
+              ? 'border-red-300 bg-red-50 text-red-700'
+              : verificationComplete
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                : 'border-amber-300 bg-amber-50 text-amber-700'
+          }
+        >
+          {verificationLabel}
+        </Badge>
+      </div>
+    </header>
+  );
+}

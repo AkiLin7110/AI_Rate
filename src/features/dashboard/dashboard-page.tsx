@@ -1,0 +1,242 @@
+import { WorkspaceDataStatus } from '@/features/data/workspace-status';
+import { TraderWorkspaceView } from '@/features/workspace/workspace-page';
+import type { Workspace } from '@/features/workspace/workspace-types';
+import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert-control';
+import { CheckCircle2, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { API, request, runDailyRefresh } from '../../shared/api-client';
+import { navItems } from '../../shared/dashboard-helpers';
+import type {
+  DailyRefreshScope,
+  DataQualityReport,
+  Overview,
+  SovereignTradingTheme,
+  ViewKey,
+} from '../../shared/types/dashboard-types';
+import { VerifiedDataView } from '../data/data-quality-panel';
+import { ReportsView } from '../research/report-library';
+import { Header, MobileNav, Sidebar } from './dashboard-navigation';
+
+export function RatesDashboard() {
+  const [view, setView] = useState<ViewKey>('overview');
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [sectionErrors, setSectionErrors] = useState<string[]>([]);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [reports, setReports] = useState<Record<string, unknown>[]>([]);
+  const [dataQuality, setDataQuality] = useState<DataQualityReport | null>(
+    null,
+  );
+  const [qualityLoading, setQualityLoading] = useState(false);
+  const [qualityRevision, setQualityRevision] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pendingTradeThemes, setPendingTradeThemes] = useState<
+    SovereignTradingTheme[]
+  >([]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      let w: Workspace;
+      try {
+        w = await request<Workspace>('/trader-workspace', {
+          signal: AbortSignal.timeout(12000),
+        });
+      } catch {
+        // Local API restart or an overloaded browser tab can interrupt one GET.
+        // Retry once before clearing market data; the old values are never reused.
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+        w = await request<Workspace>('/trader-workspace', {
+          signal: AbortSignal.timeout(12000),
+        });
+      }
+      setWorkspace(w);
+      const sections = await Promise.allSettled([
+        request<Overview>('/overview'),
+        request<{ items: Record<string, unknown>[] }>('/reports?mode=library', {
+          signal: AbortSignal.timeout(15000),
+        }),
+      ]);
+      setOverview(
+        sections[0].status === 'fulfilled'
+          ? (sections[0].value as Overview)
+          : null,
+      );
+      setReports(
+        sections[1].status === 'fulfilled'
+          ? (sections[1].value as { items: Record<string, unknown>[] }).items
+          : [],
+      );
+      setQualityRevision((revision) => revision + 1);
+
+      const failures = sections
+        .map((r, i) => (r.status === 'rejected' ? ['連線摘要', '券報'][i] : ''))
+        .filter(Boolean);
+      setSectionErrors(failures);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '本機 API 尚未啟動');
+      setWorkspace(null);
+      setSectionErrors([]);
+      setOverview(null);
+
+      setReports([]);
+
+      setDataQuality(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, [load]);
+  useEffect(() => {
+    if (view !== 'data' || !workspace) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setQualityLoading(true);
+      setDataQuality(null);
+      void request<DataQualityReport>('/data-quality', {
+        signal: AbortSignal.timeout(30000),
+      })
+        .then((report) => {
+          if (active) {
+            setDataQuality(report);
+            setSectionErrors((current) =>
+              current.filter((item) => item !== '完整品質清單'),
+            );
+          }
+        })
+        .catch(() => {
+          if (active)
+            setSectionErrors((current) => [
+              ...new Set([...current, '完整品質清單']),
+            ]);
+        })
+        .finally(() => {
+          if (active) setQualityLoading(false);
+        });
+    });
+    return () => {
+      active = false;
+    };
+  }, [view, qualityRevision, workspace]);
+
+  const notify = (text: string) => {
+    setMessage(text);
+    window.setTimeout(() => setMessage(null), 3500);
+  };
+  const reloadAfter = async (text: string) => {
+    notify(text);
+    await load();
+  };
+  const refreshVerifiedWorkspace = async (
+    scope: DailyRefreshScope,
+    onProgress?: (message: string) => void,
+  ) => {
+    const job = await runDailyRefresh(
+      'incremental',
+      (progress) => {
+        onProgress?.(progress.message || '正在處理刷新工作');
+      },
+      scope,
+    );
+    await load();
+    if (job.status === 'failed' || job.status === 'blocked')
+      throw new Error(job.message || '刷新失敗');
+    if (job.status !== 'success')
+      throw new Error(
+        job.message || `刷新狀態：${job.status}；合格資料已重載。`,
+      );
+  };
+  const title = navItems.find(([key]) => key === view)?.[2] ?? '總覽';
+  return (
+    <main className="rates-workspace min-h-screen bg-background text-foreground">
+      <div
+        className={`grid min-h-screen transition-all duration-300 ${isSidebarCollapsed ? 'lg:grid-cols-[72px_minmax(0,1fr)]' : 'lg:grid-cols-[248px_minmax(0,1fr)]'}`}
+      >
+        <Sidebar
+          view={view}
+          setView={setView}
+          connected={Boolean(overview?.connection.connected)}
+          collapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        />
+        <section className="min-w-0">
+          <Header
+            title={title}
+            loading={loading}
+            quality={workspace?.quality}
+            failed={Boolean(error)}
+            asOf={workspace?.updates.day}
+          />
+          <MobileNav view={view} setView={setView} />
+          <div className="space-y-5 p-4 md:p-7">
+            {error && (
+              <Alert variant="destructive">
+                <XCircle />
+                <AlertTitle>資料介面暫時無法使用</AlertTitle>
+                <AlertDescription>
+                  {error}。為避免展示過期資料，畫面已清除；請確認本機 API
+                  已啟動。
+                </AlertDescription>
+              </Alert>
+            )}
+            {sectionErrors.length > 0 && (
+              <Alert variant="destructive">
+                <AlertTitle>部分資料介面無法使用</AlertTitle>
+                <AlertDescription>
+                  {sectionErrors.join('、')} 讀取失敗；其他已核實內容仍可使用。
+                </AlertDescription>
+              </Alert>
+            )}
+            {message && (
+              <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900">
+                <CheckCircle2 />
+                <AlertTitle>完成</AlertTitle>
+                <AlertDescription>{message}</AlertDescription>
+              </Alert>
+            )}
+            {view === 'reports' && (
+              <ReportsView
+                reports={reports}
+                reloadAfter={reloadAfter}
+                onImportThemes={(themes) => {
+                  setPendingTradeThemes(themes);
+                  setView('trades');
+                }}
+              />
+            )}
+            {view !== 'data' && view !== 'reports' && (
+              <TraderWorkspaceView
+                view={view}
+                data={workspace}
+                loading={loading}
+                api={API}
+                reports={reports}
+                onReload={load}
+                onRefresh={refreshVerifiedWorkspace}
+                importedReportThemes={pendingTradeThemes}
+                onReportThemesConsumed={() => setPendingTradeThemes([])}
+              />
+            )}
+            {view === 'data' && (
+              <>
+                <WorkspaceDataStatus api={API} />
+                {qualityLoading && (
+                  <output className="block rounded-xl border bg-white p-4 text-sm">
+                    正在載入完整查核清單…
+                  </output>
+                )}
+                <VerifiedDataView dataQuality={dataQuality} onReload={load} />
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
