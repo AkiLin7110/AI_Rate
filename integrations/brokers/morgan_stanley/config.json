@@ -1,0 +1,24 @@
+{
+  "portal_url": "https://ny.matrix.ms.com/eqr/research/portal/home/global",
+  "search_keyword": "global macro commentary",
+  "weekly_search_keyword": "weekly macro rates",
+  "headless": true,
+  "timeout_ms": 30000,
+  "download_timeout_ms": 60000,
+  "session_init_timeout_ms": 300000,
+  "selectors": {
+    "search_input": "input[placeholder*=\"Search for keywords\"]",
+    "search_button": "button:has-text(\"Search\")",
+    "result_links": "a",
+    "pdf_button_candidates": [
+      "button[aria-label*=\"pdf\" i]",
+      "a[aria-label*=\"pdf\" i]",
+      "button[title*=\"pdf\" i]",
+      "a[title*=\"pdf\" i]",
+      "button[aria-label*=\"download\" i]",
+      "a[aria-label*=\"download\" i]",
+      "button[title*=\"download\" i]",
+      "a[title*=\"download\" i]"
+    ]
+  }
+}
