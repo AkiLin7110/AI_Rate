@@ -1,0 +1,1226 @@
+import { useEffect, useState } from 'react';
+import {
+  Missing,
+  Panel,
+  Source,
+  SourceLinks,
+  button,
+  countryNames,
+  input,
+} from '../../shared/workspace-helpers';
+import type {
+  ReferenceGeometry,
+  ReferenceMap,
+  RegionalDemographicRow,
+  RegionalHeatmapMetric,
+  RegionalMarketSnapshot,
+  RegionalSnapshotDetail,
+  RegionalStructureSnapshot,
+  VerifiedRegionalIndustry,
+} from '../workspace/workspace-types';
+
+function RegionReferenceMap({
+  country,
+  map,
+}: {
+  country: string;
+  map: ReferenceMap;
+}) {
+  const [geometry, setGeometry] = useState<ReferenceGeometry | null>(null);
+  const [selected, setSelected] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const abort = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(map.asset, { signal: abort.signal });
+        if (!response.ok) throw new Error('區域地圖暫時無法載入。');
+        const raw = await response.arrayBuffer();
+        const fingerprint = Array.from(
+          new Uint8Array(await crypto.subtle.digest('SHA-256', raw)),
+        )
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+        if (fingerprint !== map.asset_sha256)
+          throw new Error('地圖版本不一致，請重新載入頁面。');
+        const data: ReferenceGeometry = JSON.parse(
+          new TextDecoder().decode(raw),
+        );
+        if (data.country !== country || data.regions.length !== map.unit_count)
+          throw new Error('地圖的國家或區域範圍不一致。');
+        if (!abort.signal.aborted) setGeometry(data);
+      } catch (reason) {
+        if (!abort.signal.aborted)
+          setError(reason instanceof Error ? reason.message : '地圖讀取失敗。');
+      }
+    }
+    void load();
+    return () => abort.abort();
+  }, [country, map.asset, map.asset_sha256, map.unit_count]);
+  const active = geometry?.regions.find((region) => region.id === selected);
+  return (
+    <Panel title={map.title}>
+      <div data-region-map={country} className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className="text-sm text-slate-700">
+            {map.classification} · {map.unit_count} 區
+          </p>
+          <span className="rounded-full border bg-cyan-50 px-3 py-1 text-xs text-cyan-800">
+            邊界年份 {map.vintage}
+          </span>
+        </div>
+        {error ? (
+          <Missing reason={error} />
+        ) : !geometry ? (
+          <output className="block py-10 text-center text-sm text-slate-500">
+            正在載入區域地圖…
+          </output>
+        ) : (
+          <>
+            <svg
+              viewBox="0 0 640 360"
+              aria-label={`${countryNames[country]}可點選的區域地圖`}
+              className="w-full rounded-xl border bg-slate-50"
+              data-map-geometry={country}
+            >
+              <title>{map.title}</title>
+              <desc>{map.scope}。可透過下方選單或點選區域查看名稱。</desc>
+              {geometry.regions.map((region) => (
+                <path
+                  key={region.id}
+                  d={region.path}
+                  role="graphics-symbol"
+                  tabIndex={0}
+                  aria-label={region.name}
+                  aria-current={selected === region.id ? true : undefined}
+                  data-region-id={region.id}
+                  fill={selected === region.id ? '#0891b2' : '#cbd5e1'}
+                  fillRule="evenodd"
+                  stroke={selected === region.id ? '#0e7490' : '#ffffff'}
+                  strokeWidth={selected === region.id ? 1.5 : 0.8}
+                  vectorEffect="non-scaling-stroke"
+                  className="cursor-pointer outline-none transition-colors hover:fill-cyan-300 focus:fill-cyan-300"
+                  onClick={() => setSelected(region.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setSelected(region.id);
+                    }
+                  }}
+                >
+                  <title>{region.name}</title>
+                </path>
+              ))}
+              {geometry.panels.map((panel) => (
+                <text
+                  key={panel.name}
+                  x={panel.x}
+                  y={panel.y}
+                  fill="#64748b"
+                  fontSize="10"
+                >
+                  {panel.name}
+                </text>
+              ))}
+            </svg>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="text-sm font-medium text-slate-700">
+                選擇區域
+                <select
+                  aria-label="地圖區域"
+                  className={`${input} mt-2`}
+                  value={selected}
+                  onChange={(event) => setSelected(event.target.value)}
+                >
+                  <option value="">請選擇區域</option>
+                  {geometry.regions.map((region) => (
+                    <option key={region.id} value={region.id}>
+                      {region.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div
+                aria-live="polite"
+                className="rounded-lg border bg-cyan-50 p-3"
+              >
+                <p className="text-sm font-semibold">
+                  {active?.name ?? '點選地圖或選擇區域'}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-slate-600">
+                  {active
+                    ? `區域代碼 ${active.id}`
+                    : '支援滑鼠、觸控與鍵盤 Enter／空白鍵。'}{' '}
+                  · 尚未附上逐區核實的 GDP、薪資或政治資料。
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+        <p className="text-xs leading-5 text-slate-600">{map.scope}</p>
+        <p className="text-xs leading-5 text-slate-500">{map.note}</p>
+        <p className="text-xs text-slate-600">
+          <a
+            href={
+              country === 'US'
+                ? 'https://www.census.gov/'
+                : 'https://www.geoboundaries.org/'
+            }
+            target="_blank"
+            rel="noreferrer"
+            className="text-cyan-700 underline"
+          >
+            {map.attribution}
+          </a>{' '}
+          · <Source url={map.license_url} label="圖資授權" />
+        </p>
+        <details className="text-xs">
+          <summary className="cursor-pointer font-semibold text-slate-600">
+            邊界來源與年份
+          </summary>
+          <SourceLinks sources={map.sources} />
+        </details>
+      </div>
+    </Panel>
+  );
+}
+
+function SnapshotValue({
+  value,
+}: {
+  value?:
+    | string
+    | { total: number; unit: string; period?: string; source?: string };
+}) {
+  if (!value) return <span>—</span>;
+  if (typeof value === 'string') return <span>{value}</span>;
+  return (
+    <>
+      <span>
+        {value.total} {value.unit}
+      </span>
+      {value.period && (
+        <span className="mt-1 block text-xs font-normal text-slate-500">
+          {value.period}
+          {value.source ? ` · ${value.source}` : ''}
+        </span>
+      )}
+    </>
+  );
+}
+
+const regionalNameAliases: Record<string, Record<string, string>> = {
+  UK: {
+    'greater london': 'london',
+    'yorkshire humber': 'yorkshire and the humber',
+    'yorkshire and humber': 'yorkshire and the humber',
+  },
+  DE: {
+    bavaria: 'bayern',
+    hesse: 'hessen',
+    'lower saxony': 'niedersachsen',
+    'north rhine westphalia': 'nordrhein westfalen',
+  },
+  FR: {
+    paca: 'provence alpes cote d azur',
+    'ile de france': 'ile de france',
+    'centre val de loire': 'centre val de loire',
+  },
+  IT: {
+    'valle d aosta vallee d aoste': 'valle d aosta',
+    'friuli venezia giulia': 'friuli venezia giulia',
+  },
+  ES: {
+    andalusia: 'andalucia',
+    'basque country': 'pais vasco',
+    'pais vasco euskadi': 'pais vasco',
+    catalonia: 'cataluna',
+    'cataluna catalunya': 'cataluna',
+    'ciudad autonoma de ceuta': 'ciudad de ceuta',
+    'ciudad autonoma de melilla': 'ciudad de melilla',
+    'community of madrid': 'comunidad de madrid',
+    'valencian community': 'comunitat valenciana',
+  },
+};
+
+function normalizeRegionalName(value: string) {
+  return value
+    .split(/\s+\(/)[0]
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[’']/g, ' ')
+    .replace(/[^a-zA-Z0-9]+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function regionalKey(country: string, value: string) {
+  const normalized = normalizeRegionalName(value);
+  return regionalNameAliases[country]?.[normalized] ?? normalized;
+}
+
+function mixHex(from: string, to: string, amount: number) {
+  const start = from
+    .match(/[a-f\d]{2}/gi)
+    ?.map((hex) => Number.parseInt(hex, 16)) ?? [226, 232, 240];
+  const end = to
+    .match(/[a-f\d]{2}/gi)
+    ?.map((hex) => Number.parseInt(hex, 16)) ?? [14, 116, 144];
+  const normalizedAmount = Math.max(0, Math.min(amount, 1));
+  const channel = (index: number) =>
+    Math.round(start[index] + (end[index] - start[index]) * normalizedAmount)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(0)}${channel(1)}${channel(2)}`;
+}
+
+const heatmapMetricConfig: Record<
+  Exclude<RegionalHeatmapMetric, 'industry'>,
+  { label: string; low: string; high: string; suffix: string }
+> = {
+  population: {
+    label: '人口占比',
+    low: '#cffafe',
+    high: '#0e7490',
+    suffix: '%',
+  },
+  gdp: { label: 'GDP 占比', low: '#e0e7ff', high: '#4338ca', suffix: '%' },
+  productivity: {
+    label: '相對生產力',
+    low: '#d1fae5',
+    high: '#047857',
+    suffix: 'x',
+  },
+  wage: { label: '薪資水準', low: '#fef3c7', high: '#b45309', suffix: '' },
+};
+
+const industryColors: Record<string, string> = {
+  '金融、地產與專業服務': '#4f46e5',
+  製造與工業: '#ea580c',
+  '貿易、運輸與數位': '#0891b2',
+  公共與個人服務: '#64748b',
+  農業: '#65a30d',
+  營造: '#b45309',
+  其他: '#7c3aed',
+};
+
+function industryGroup(value?: string) {
+  const normalized = value?.toLowerCase() ?? '';
+  if (
+    normalized.includes('finance') ||
+    normalized.includes('real estate') ||
+    normalized.includes('professional')
+  )
+    return '金融、地產與專業服務';
+  if (normalized.includes('industry') || normalized.includes('manufactur'))
+    return '製造與工業';
+  if (
+    normalized.includes('trade') ||
+    normalized.includes('transport') ||
+    normalized.includes('digital')
+  )
+    return '貿易、運輸與數位';
+  if (normalized.includes('public') || normalized.includes('personal service'))
+    return '公共與個人服務';
+  if (normalized.includes('agricultur')) return '農業';
+  if (normalized.includes('construction')) return '營造';
+  return value ? '其他' : '';
+}
+
+function RegionalSnapshotHeatmap({
+  country,
+  map,
+  snapshot,
+}: {
+  country: string;
+  map: ReferenceMap;
+  snapshot: RegionalMarketSnapshot;
+}) {
+  const [geometry, setGeometry] = useState<ReferenceGeometry | null>(null);
+  const [metric, setMetric] = useState<RegionalHeatmapMetric>('population');
+  const [selected, setSelected] = useState('');
+  const [selectedDetail, setSelectedDetail] = useState('');
+  const [error, setError] = useState('');
+  const demographics = snapshot.demographics;
+  const demographicRows = demographics?.regions ?? [];
+  const details = (snapshot.administration?.regions ?? []).filter(
+    (region): region is RegionalSnapshotDetail => typeof region !== 'string',
+  );
+
+  useEffect(() => {
+    const abort = new AbortController();
+    async function load() {
+      try {
+        setError('');
+        const response = await fetch(map.asset, { signal: abort.signal });
+        if (!response.ok) throw new Error('區域地圖暫時無法載入。');
+        const raw = await response.arrayBuffer();
+        const fingerprint = Array.from(
+          new Uint8Array(await crypto.subtle.digest('SHA-256', raw)),
+        )
+          .map((byte) => byte.toString(16).padStart(2, '0'))
+          .join('');
+        if (fingerprint !== map.asset_sha256)
+          throw new Error('地圖版本不一致，請重新載入頁面。');
+        const data: ReferenceGeometry = JSON.parse(
+          new TextDecoder().decode(raw),
+        );
+        if (data.country !== country || data.regions.length !== map.unit_count)
+          throw new Error('地圖的國家或區域範圍不一致。');
+        if (!abort.signal.aborted) setGeometry(data);
+      } catch (reason) {
+        if (!abort.signal.aborted)
+          setError(reason instanceof Error ? reason.message : '地圖讀取失敗。');
+      }
+    }
+    void load();
+    return () => abort.abort();
+  }, [country, map.asset, map.asset_sha256, map.unit_count]);
+
+  const demographicByRegion = new Map<string, RegionalDemographicRow>();
+  demographicRows.forEach((row) =>
+    demographicByRegion.set(regionalKey(country, row.name), row),
+  );
+  const detailByRegion = new Map<string, RegionalSnapshotDetail>();
+  details.forEach((row) =>
+    detailByRegion.set(regionalKey(country, row.name), row),
+  );
+  const datumFor = (name: string) => {
+    const key = regionalKey(country, name);
+    const demographic = demographicByRegion.get(key);
+    const detail = detailByRegion.get(key);
+    const productivity =
+      demographic && demographic.pop_share_pct > 0
+        ? demographic.gdp_share_pct / demographic.pop_share_pct
+        : null;
+    const industry = detail?.dominant_industry ?? demographic?.main_industries;
+    return {
+      demographic,
+      detail,
+      productivity,
+      industry,
+      industryGroup: industryGroup(industry),
+    };
+  };
+  const numericValue = (name: string) => {
+    const datum = datumFor(name);
+    if (metric === 'population')
+      return datum.demographic?.pop_share_pct ?? null;
+    if (metric === 'gdp') return datum.demographic?.gdp_share_pct ?? null;
+    if (metric === 'productivity') return datum.productivity;
+    if (metric === 'wage') return datum.detail?.wage_level ?? null;
+    return null;
+  };
+  const numericValues =
+    metric === 'wage'
+      ? details.map((row) => row.wage_level)
+      : (geometry?.regions
+          .map((region) => numericValue(region.name))
+          .filter((value): value is number => value !== null) ?? []);
+  const minimum = numericValues.length ? Math.min(...numericValues) : 0;
+  const maximum = numericValues.length ? Math.max(...numericValues) : 0;
+  const fillFor = (name: string) => {
+    const datum = datumFor(name);
+    if (metric === 'industry')
+      return datum.industryGroup
+        ? industryColors[datum.industryGroup]
+        : '#e2e8f0';
+    const value = numericValue(name);
+    if (value === null) return '#e2e8f0';
+    const config = heatmapMetricConfig[metric];
+    const scale =
+      maximum === minimum
+        ? 0.7
+        : 0.18 + ((value - minimum) / (maximum - minimum)) * 0.82;
+    return mixHex(config.low, config.high, scale);
+  };
+  const activeGeometry = geometry?.regions.find(
+    (region) => region.id === selected,
+  );
+  const activeDetail = selectedDetail
+    ? detailByRegion.get(selectedDetail)
+    : undefined;
+  const activeDatum = activeGeometry
+    ? datumFor(activeGeometry.name)
+    : activeDetail
+      ? datumFor(activeDetail.name)
+      : null;
+  const activeName = activeGeometry?.name ?? activeDetail?.name;
+  const coveredRegions =
+    geometry?.regions.filter((region) =>
+      metric === 'industry'
+        ? Boolean(datumFor(region.name).industryGroup)
+        : numericValue(region.name) !== null,
+    ).length ?? 0;
+  const metrics: Array<[RegionalHeatmapMetric, string]> = [
+    ['population', '人口占比'],
+    ['gdp', 'GDP 占比'],
+    ['productivity', '相對生產力'],
+    ['wage', '薪資水準'],
+    ['industry', '主導產業'],
+  ];
+  const wageUnit = details.find((row) => row.wage_unit)?.wage_unit ?? '';
+  const formatNumericValue = (value: number) =>
+    metric === 'wage'
+      ? `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}${wageUnit ? ` ${wageUnit}` : ''}`
+      : `${value.toFixed(metric === 'productivity' ? 2 : 1)}${heatmapMetricConfig[metric as Exclude<RegionalHeatmapMetric, 'industry'>].suffix}`;
+  const sortedWageDetails = [...details].sort(
+    (left, right) => right.wage_level - left.wage_level,
+  );
+  const visibleIndustries = Array.from(
+    new Set(
+      geometry?.regions
+        .map((region) => datumFor(region.name).industryGroup)
+        .filter(Boolean) as string[],
+    ),
+  );
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">區域熱度地圖</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            顏色深淺代表同一國家內的相對高低；灰色為沒有同版次數值。
+          </p>
+        </div>
+        <span className="rounded-full border bg-white px-3 py-1 text-xs text-slate-600">
+          {metric === 'wage'
+            ? `${details.length}/${details.length} 個薪資行政區`
+            : `${coveredRegions}/${geometry?.regions.length ?? map.unit_count} 區有資料`}
+        </span>
+      </div>
+      <div
+        className="mt-3 flex max-w-full gap-2 overflow-x-auto"
+        role="tablist"
+        aria-label="區域熱度地圖指標"
+      >
+        {metrics.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={metric === key}
+            className={`${button} shrink-0 ${metric === key ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800' : 'bg-white'}`}
+            onClick={() => setMetric(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {error ? (
+        <div className="mt-4">
+          <Missing reason={error} />
+        </div>
+      ) : !geometry ? (
+        <output className="block py-12 text-center text-sm text-slate-500">
+          正在載入熱度地圖…
+        </output>
+      ) : (
+        <>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+            <div>
+              <svg
+                viewBox="0 0 640 360"
+                aria-label={`${countryNames[country]}${metrics.find(([key]) => key === metric)?.[1] ?? ''}熱度地圖`}
+                className="max-h-[520px] w-full rounded-xl border bg-white shadow-inner"
+                data-regional-heatmap={country}
+              >
+                <title>
+                  {snapshot.name} ·{' '}
+                  {metrics.find(([key]) => key === metric)?.[1]} heatmap
+                </title>
+                <desc>
+                  點選區域可查看人口、GDP
+                  與主要產業資料。灰色區域為沒有同版次數值。
+                </desc>
+                {geometry.regions.map((region) => {
+                  const datum = datumFor(region.name);
+                  const value = numericValue(region.name);
+                  const display =
+                    metric === 'industry'
+                      ? datum.industryGroup || '無同版次資料'
+                      : value === null
+                        ? '無同版次資料'
+                        : formatNumericValue(value);
+                  return (
+                    <path
+                      key={region.id}
+                      d={region.path}
+                      role="graphics-symbol"
+                      tabIndex={0}
+                      aria-label={`${region.name}，${metrics.find(([key]) => key === metric)?.[1]}：${display}`}
+                      aria-current={selected === region.id ? true : undefined}
+                      data-region-id={region.id}
+                      fill={fillFor(region.name)}
+                      fillRule="evenodd"
+                      stroke={selected === region.id ? '#0f172a' : '#ffffff'}
+                      strokeWidth={selected === region.id ? 2.25 : 0.9}
+                      vectorEffect="non-scaling-stroke"
+                      className="cursor-pointer outline-none transition-opacity hover:opacity-80 focus:opacity-80"
+                      onClick={() => {
+                        setSelected(region.id);
+                        setSelectedDetail('');
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelected(region.id);
+                          setSelectedDetail('');
+                        }
+                      }}
+                    >
+                      <title>
+                        {region.name} · {display}
+                      </title>
+                    </path>
+                  );
+                })}
+                {geometry.panels.map((panel) => (
+                  <text
+                    key={panel.name}
+                    x={panel.x}
+                    y={panel.y}
+                    fill="#64748b"
+                    fontSize="10"
+                  >
+                    {panel.name}
+                  </text>
+                ))}
+              </svg>
+              {metric === 'industry' ? (
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-slate-600">
+                  {visibleIndustries.map((label) => (
+                    <span
+                      key={label}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <span
+                        className="size-2.5 rounded-sm"
+                        style={{ backgroundColor: industryColors[label] }}
+                      />
+                      {label}
+                    </span>
+                  ))}
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-sm bg-slate-200" />
+                    無同版次資料
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-3 flex items-center gap-3 text-[11px] text-slate-500">
+                  <span>{formatNumericValue(minimum)}</span>
+                  <div
+                    className="h-2 flex-1 rounded-full"
+                    style={{
+                      background: `linear-gradient(90deg, ${heatmapMetricConfig[metric].low}, ${heatmapMetricConfig[metric].high})`,
+                    }}
+                  />
+                  <span>{formatNumericValue(maximum)}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="size-2.5 rounded-sm bg-slate-200" />
+                    無資料
+                  </span>
+                </div>
+              )}
+            </div>
+            <aside
+              aria-live="polite"
+              className="rounded-xl border bg-white p-4"
+            >
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
+                區域快照
+              </p>
+              <h3 className="mt-2 text-lg font-semibold text-slate-950">
+                {activeName ?? '點選地圖或行政區'}
+              </h3>
+              {!activeName ? (
+                <p className="mt-2 text-xs leading-5 text-slate-500">
+                  可用滑鼠、觸控或鍵盤 Enter／空白鍵查看詳情。
+                </p>
+              ) : !activeDatum?.demographic && !activeDatum?.detail ? (
+                <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+                  此地圖區域尚無同版次的人口、GDP 或產業快照。
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-lg bg-cyan-50 p-2.5">
+                      <p className="text-cyan-800">人口占比</p>
+                      <p className="mt-1 font-mono text-base font-bold">
+                        {activeDatum.demographic
+                          ? `${activeDatum.demographic.pop_share_pct.toFixed(1)}%`
+                          : '—'}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-indigo-50 p-2.5">
+                      <p className="text-indigo-800">GDP 占比</p>
+                      <p className="mt-1 font-mono text-base font-bold">
+                        {activeDatum.demographic
+                          ? `${activeDatum.demographic.gdp_share_pct.toFixed(1)}%`
+                          : '—'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-slate-500">人口數</p>
+                    <p className="mt-1 font-mono font-semibold text-slate-900">
+                      {activeDatum.demographic?.population || '—'}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-slate-500">相對生產力</p>
+                    <p className="mt-1 font-mono font-semibold text-slate-900">
+                      {activeDatum.productivity === null
+                        ? '—'
+                        : `${activeDatum.productivity.toFixed(2)}x`}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-amber-100 bg-amber-50/60 p-3">
+                    <p className="text-amber-800">薪資快照</p>
+                    <p className="mt-1 font-mono font-semibold text-slate-900">
+                      {activeDatum.detail
+                        ? activeDatum.detail.wage_level.toLocaleString(
+                            'en-US',
+                            { maximumFractionDigits: 1 },
+                          )
+                        : '—'}
+                    </p>
+                    {activeDatum.detail && (
+                      <p className="mt-1 text-[10px] leading-4 text-slate-500">
+                        {activeDatum.detail.wage_unit} ·{' '}
+                        {activeDatum.detail.economic_period}
+                      </p>
+                    )}
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-slate-500">主導產業</p>
+                    <p className="mt-1 font-semibold leading-5 text-slate-900">
+                      {activeDatum.detail?.dominant_industry ??
+                        activeDatum.demographic?.main_industries ??
+                        '—'}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </aside>
+          </div>
+          {metric === 'wage' && (
+            <div className="mt-5 rounded-xl border bg-white p-3 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    完整行政區薪資熱度矩陣
+                  </h3>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    由高至低排列；當薪資統計分類比地圖邊界更細時，以此矩陣呈現全部資料。
+                  </p>
+                </div>
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                  {details.length}/{details.length} 已顯示
+                </span>
+              </div>
+              {coveredRegions < details.length && (
+                <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs leading-5 text-amber-950">
+                  現有地圖可精確套合 {coveredRegions} 個區域；其餘{' '}
+                  {details.length - coveredRegions}{' '}
+                  個較細分類或海外區已完整列在下方，不強行配對到錯誤邊界。
+                </p>
+              )}
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {sortedWageDetails.map((row) => {
+                  const rowKey = regionalKey(country, row.name);
+                  const midpoint = minimum + (maximum - minimum) * 0.58;
+                  const foreground =
+                    row.wage_level >= midpoint ? '#ffffff' : '#0f172a';
+                  return (
+                    <button
+                      key={row.code}
+                      type="button"
+                      aria-pressed={selectedDetail === rowKey}
+                      className={`rounded-lg border p-3 text-left shadow-sm transition-transform hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-slate-900 ${selectedDetail === rowKey ? 'ring-2 ring-slate-950' : ''}`}
+                      style={{
+                        backgroundColor: fillFor(row.name),
+                        color: foreground,
+                      }}
+                      onClick={() => {
+                        setSelected('');
+                        setSelectedDetail(rowKey);
+                      }}
+                    >
+                      <span className="block text-xs font-semibold leading-5">
+                        {row.name}
+                      </span>
+                      <span className="mt-1 block font-mono text-base font-bold">
+                        {row.wage_level.toLocaleString('en-US', {
+                          maximumFractionDigits: 1,
+                        })}
+                      </span>
+                      <span className="mt-1 block text-[10px] opacity-80">
+                        {row.wage_unit} · {row.economic_period}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      <p className="mt-3 text-[11px] leading-5 text-slate-500">
+        {map.classification} · 邊界年份 {map.vintage} · {map.scope}
+      </p>
+    </div>
+  );
+}
+
+function RestoredRegionalTables({
+  snapshot,
+  country,
+  map,
+}: {
+  snapshot?: RegionalMarketSnapshot;
+  country: string;
+  map: ReferenceMap;
+}) {
+  if (!snapshot) return <Missing reason="找不到原始區域資料快照。" />;
+  const demographics = snapshot.demographics;
+  const regions = demographics?.regions ?? [];
+  const details = (snapshot.administration?.regions ?? []).filter(
+    (region): region is RegionalSnapshotDetail => typeof region !== 'string',
+  );
+  return (
+    <div className="space-y-4">
+      {demographics && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-cyan-100 bg-cyan-50 p-4">
+              <p className="text-xs font-medium text-cyan-800">全國人口</p>
+              <p className="mt-1 text-xl font-semibold text-slate-950">
+                <SnapshotValue value={demographics.national_population} />
+              </p>
+            </div>
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4">
+              <p className="text-xs font-medium text-indigo-800">名目 GDP</p>
+              <p className="mt-1 text-xl font-semibold text-slate-950">
+                <SnapshotValue
+                  value={demographics.national_gdp ?? demographics.nominal_gdp}
+                />
+              </p>
+            </div>
+          </div>
+          {!!regions.length && (
+            <RegionalSnapshotHeatmap
+              country={country}
+              map={map}
+              snapshot={snapshot}
+            />
+          )}
+          {!!regions.length && (
+            <details className="rounded-xl border bg-white">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">
+                查看 {regions.length} 個重點區域的完整數據表
+              </summary>
+              <div className="overflow-x-auto border-t">
+                <table className="w-full min-w-[880px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3">區域／行政區</th>
+                      <th className="px-4 py-3">人口數</th>
+                      <th className="px-4 py-3">人口占比</th>
+                      <th className="px-4 py-3">GDP 占比</th>
+                      <th className="px-4 py-3">相對生產力</th>
+                      <th className="px-4 py-3">核心支柱產業</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {regions.map((region) => {
+                      const ratio =
+                        region.pop_share_pct > 0
+                          ? region.gdp_share_pct / region.pop_share_pct
+                          : 0;
+                      return (
+                        <tr key={region.name} className="align-top">
+                          <td className="px-4 py-3 font-semibold text-slate-900">
+                            {region.name}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-xs">
+                            {region.population || '—'}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="font-mono font-semibold">
+                              {region.pop_share_pct.toFixed(1)}%
+                            </span>
+                            <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className="h-full rounded-full bg-cyan-500"
+                                style={{
+                                  width: `${Math.min(region.pop_share_pct * 2, 100)}%`,
+                                }}
+                              />
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="font-mono font-semibold text-indigo-800">
+                              {region.gdp_share_pct.toFixed(1)}%
+                            </span>
+                            <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className="h-full rounded-full bg-indigo-500"
+                                style={{
+                                  width: `${Math.min(region.gdp_share_pct * 2, 100)}%`,
+                                }}
+                              />
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`rounded-full px-2 py-1 font-mono text-xs ${ratio >= 1.2 ? 'bg-emerald-50 text-emerald-800' : ratio <= 0.85 ? 'bg-amber-50 text-amber-900' : 'bg-slate-100 text-slate-700'}`}
+                            >
+                              {ratio.toFixed(2)}x
+                            </span>
+                          </td>
+                          <td className="max-w-[300px] px-4 py-3 text-xs leading-5 text-slate-600">
+                            {region.main_industries || '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+        </>
+      )}
+      {!!details.length && (
+        <details className="rounded-xl border bg-white" open={!regions.length}>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">
+            查看 {details.length} 個行政區的產業與薪資快照
+          </summary>
+          <div className="overflow-x-auto border-t">
+            <table className="w-full min-w-[800px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-600">
+                <tr>
+                  <th className="px-4 py-3">行政區</th>
+                  <th className="px-4 py-3">主要產業</th>
+                  <th className="px-4 py-3">產業結構</th>
+                  <th className="px-4 py-3 text-right">薪資 level</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {details.map((region) => (
+                  <tr key={region.code} className="align-top">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold">{region.name}</p>
+                      <p className="font-mono text-[10px] text-slate-400">
+                        {region.code}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-medium">
+                      {region.dominant_industry}
+                    </td>
+                    <td className="max-w-[440px] px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {region.industry_mix
+                          .filter((item) => item.value >= 5)
+                          .map((item) => (
+                            <span
+                              key={item.label}
+                              className="rounded border bg-slate-50 px-2 py-1 text-[10px] text-slate-600"
+                            >
+                              {item.label} {item.value.toFixed(1)}%
+                            </span>
+                          ))}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <p className="font-mono font-semibold">
+                        {region.wage_level.toLocaleString('en-US', {
+                          maximumFractionDigits: 1,
+                        })}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {region.wage_unit} · {region.economic_period}
+                      </p>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+export function RegionalIndustryWorkspace({
+  data,
+  snapshotData,
+  country,
+}: {
+  data: VerifiedRegionalIndustry;
+  snapshotData: RegionalStructureSnapshot;
+  country: string;
+}) {
+  const [section, setSection] = useState<
+    'map' | 'inventory' | 'equity' | 'labor' | 'regional'
+  >('map');
+  const market = data.markets[country];
+  const snapshot = snapshotData.markets[country];
+  if (!market) return <Missing reason="此國家尚無完成核實的區域與產業資料。" />;
+  const statusLabels = {
+    restored: ['已恢復', 'border-emerald-200 bg-emerald-50 text-emerald-800'],
+    source_only: ['來源已核實', 'border-cyan-200 bg-cyan-50 text-cyan-800'],
+    excluded: ['未恢復', 'border-amber-200 bg-amber-50 text-amber-900'],
+  } as const;
+  const sections: Array<[typeof section, string]> = [
+    ['map', '區域地圖'],
+    ['inventory', '原先有哪些內容'],
+    ['equity', '股市產業結構'],
+    ['labor', '產業薪資'],
+    ['regional', '區域經濟帳'],
+  ];
+  return (
+    <div className="space-y-5">
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm md:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-emerald-800">
+              原區域與產業工作區 · 逐項回查
+            </p>
+            <h2 className="mt-1 text-xl font-semibold text-slate-950">
+              {market.name} · 區域與產業
+            </h2>
+            <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">
+              {data.methodology}
+            </p>
+          </div>
+          <span className="rounded-full border border-emerald-300 bg-white px-3 py-1 text-xs font-medium text-emerald-800">
+            逐項審查完成 · {data.verified_at}
+          </span>
+        </div>
+        <nav
+          className="mt-4 flex max-w-full gap-2 overflow-x-auto"
+          aria-label="區域與產業內容"
+        >
+          {sections.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={section === key}
+              className={`${button} shrink-0 ${section === key ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800' : 'bg-white'}`}
+              onClick={() => setSection(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {section === 'map' && (
+        <RegionReferenceMap key={country} country={country} map={market.map} />
+      )}
+      {section === 'inventory' && (
+        <>
+          <Panel title="原先放在「區域與產業」的內容">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {data.legacy_inventory.map((item) => {
+                const [label, style] = statusLabels[item.status];
+                return (
+                  <article key={item.title} className="rounded-lg border p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        {item.title}
+                      </h3>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-1 text-[11px] ${style}`}
+                      >
+                        {label}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-5 text-slate-600">
+                      {item.detail}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          </Panel>
+          <details className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm shadow-sm">
+            <summary className="cursor-pointer font-semibold text-amber-950">
+              未恢復為已核實事實的舊欄位（{data.excluded_claims.length}）
+            </summary>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              {data.excluded_claims.map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-lg border border-amber-200 bg-white p-3"
+                >
+                  <p className="font-semibold">{item.title}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600">
+                    {item.reason}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+
+      {section === 'equity' && (
+        <Panel title={`${market.equity.benchmark} · 產業權重`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm text-slate-600">{market.equity.scope}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                資料期：{market.equity.period}
+              </p>
+            </div>
+            <span
+              className={`rounded-full border px-3 py-1 text-xs ${market.equity.status === 'unverified' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-violet-200 bg-violet-50 text-violet-800'}`}
+            >
+              {market.equity.status === 'unverified'
+                ? '權重待核實'
+                : '發行商資料已核實'}
+            </span>
+          </div>
+          {market.equity.status === 'unverified' ? (
+            <div className="mt-4">
+              <Missing
+                reason={market.equity.reason ?? '尚無已核實的完整產業權重。'}
+              />
+            </div>
+          ) : (
+            <>
+              <div className="mt-5 space-y-3">
+                {market.equity.sectors.map((row) => (
+                  <div
+                    key={row.label}
+                    className="grid grid-cols-[minmax(0,1fr)_minmax(30px,1fr)_58px] items-center gap-3"
+                  >
+                    <span className="break-words text-sm text-slate-700">
+                      {row.label}
+                    </span>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-violet-500"
+                        style={{ width: `${Math.min(row.value, 100)}%` }}
+                      />
+                    </div>
+                    <span className="text-right font-mono text-xs font-semibold">
+                      {row.value.toFixed(2)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs leading-5 text-slate-500">
+                Other 為 100% 減去所列產業的計算餘額，含未列產業與四捨五入差額。
+              </p>
+            </>
+          )}
+          <div className="mt-4 text-xs">
+            <Source
+              url={market.equity.source_url}
+              label={market.equity.source_name}
+            />
+          </div>
+        </Panel>
+      )}
+
+      {section === 'labor' && (
+        <Panel title={market.labor.title}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xl font-semibold text-slate-950">
+                {market.labor.headline}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                統計期間：{market.labor.period}
+              </p>
+            </div>
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs text-emerald-800">
+              官方統計已核實
+            </span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {market.labor.observations.map((observation) => (
+              <div
+                key={observation}
+                className="rounded-lg border bg-slate-50 p-3 text-sm font-medium text-slate-800"
+              >
+                {observation}
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 rounded-lg border border-cyan-100 bg-cyan-50 p-3 text-xs leading-5 text-slate-700">
+            量尺不混用：美國是美元時薪、英國是 PAYE
+            月薪、歐元區是每小時勞動成本年增率；不能直接比較數值高低。
+          </p>
+          <div className="mt-3 text-xs">
+            <Source
+              url={market.labor.source_url}
+              label={market.labor.source_name}
+            />
+          </div>
+        </Panel>
+      )}
+
+      {section === 'regional' && (
+        <div className="space-y-4">
+          <div className="grid gap-4 xl:grid-cols-2">
+            <article className="rounded-xl border bg-white p-4 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs text-slate-500">
+                    {market.regional.period}
+                  </p>
+                  <h3 className="mt-1 font-semibold text-slate-950">
+                    {market.regional.title}
+                  </h3>
+                </div>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800">
+                  逐區顯示已恢復
+                </span>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-slate-700">
+                {market.regional.coverage}
+              </p>
+              <p className="mt-3 text-xs text-slate-500">
+                下方數值為原工作區保留的快照（as-of{' '}
+                {snapshotData.as_of || '未註明'}
+                ）；最新資料口徑以本卡片與官方連結為準。
+              </p>
+              <SourceLinks sources={market.regional.sources} />
+            </article>
+            <article className="rounded-xl border bg-white p-4 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-semibold text-slate-950">行政／統計邊界</h3>
+                <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-xs text-cyan-800">
+                  來源已核實
+                </span>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-slate-700">
+                {market.regional.boundary}
+              </p>
+              <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                地圖形狀與區域統計必須使用同一版地理分類；快照小計與最新公告可能有版次差異。
+              </p>
+            </article>
+          </div>
+          <Panel
+            title={`${snapshot?.name ?? market.name} · 區域人口、GDP 與產業快照`}
+          >
+            <RestoredRegionalTables
+              snapshot={snapshot}
+              country={country}
+              map={market.map}
+            />
+          </Panel>
+        </div>
+      )}
+    </div>
+  );
+}
