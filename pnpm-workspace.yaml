@@ -1,0 +1,12 @@
+packages:
+  - .
+
+# Dependency installation runs no unreviewed build scripts.
+onlyBuiltDependencies: []
+
+# Commands run from .runtime/workspace, so every pnpm path stays inside .runtime.
+modulesDir: ../node_modules
+storeDir: ../cache/pnpm-store
+cacheDir: ../cache/pnpm
+stateDir: ../cache/pnpm-state
+confirmModulesPurge: false
