@@ -1,0 +1,23 @@
+{
+  "broker_name": "ANZ",
+  "login_url": "https://research.anz.com/login_page",
+  "search_url": "https://research.anz.com/all_research?search=morning+focus",
+  "timezone": "Asia/Taipei",
+  "target_titles": [
+    "Australian Morning Focus",
+    "NZ Morning Focus",
+    "ANZ Weekly",
+    "ANZ Research Weekly",
+    "About the Week Ahead",
+    "New Zealand Weekly Focus"
+  ],
+  "search_terms": [
+    "morning focus",
+    "weekly",
+    "week ahead"
+  ],
+  "expected_min_reports": 1,
+  "expected_normal_reports": 2,
+  "timeout_ms": 30000,
+  "headless": true
+}
