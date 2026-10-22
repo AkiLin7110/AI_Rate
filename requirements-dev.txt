@@ -1,0 +1,4 @@
+-r requirements.txt
+reportlab>=4,<5
+black==26.10.1
+ruff==0.17.1

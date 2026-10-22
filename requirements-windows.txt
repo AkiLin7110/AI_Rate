@@ -1,0 +1,5 @@
+-r requirements.txt
+# Install only from the company-approved offline wheelhouse.
+tzdata>=2025.2
+blpapi>=3.26,<4
+xbbg==0.7.7

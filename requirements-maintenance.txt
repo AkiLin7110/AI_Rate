@@ -1,0 +1,4 @@
+# Optional: rebuilding historical source spreadsheets and market context.
+-r requirements.txt
+pandas>=2.2,<3
+openpyxl>=3.1,<4
