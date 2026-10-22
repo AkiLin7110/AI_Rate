@@ -1,0 +1,38 @@
+"""Reject a confirmed misassigned PDF, including renamed download copies."""
+
+import hashlib
+from pathlib import Path
+
+RETAIL_FORECAST_SHA256 = (
+    "4f98e49a824eb755d7fa425d7cedaa2acfdd90bc1249c9cc15d85c2fd0865410"
+)
+RETAIL_FORECAST_FILENAME = (
+    "Barclays_Data_Science_and_Applied_AI_UK_July_Retail_Sales_Forecast.pdf"
+)
+
+
+def report_pdf_matches(path: Path, expected_filename: str) -> bool:
+    if not path.is_file():
+        return False
+    content = path.read_bytes()
+    if not content.startswith(b"%PDF-"):
+        return False
+    if hashlib.sha256(content).hexdigest() in {
+        "1eae847664a808397f08614fdf77dd4fd3fac34a36d678c6a916bcf8b0e5a83a",
+        "d93c5dfcb8573adc0611d08c80b7f07b56b925dd20ff0a6f5cf3cb9a3543601a",
+        "a2243710990020f2a8b8c74f51948d33f9b9b38ba694cc626311de512c161602",
+    }:
+        return False
+    # Legacy generated digests are not broker originals. These markers are
+    # emitted uncompressed by the old local report generator.
+    if b"EXECUTIVE SUMMARY & CORE THESIS" in content and b"Official Portal:" in content:
+        return False
+    # This document was copied under five other brokers' filenames. File size
+    # and a PDF header alone cannot establish that it belongs to that report.
+    if hashlib.sha256(content).hexdigest() == RETAIL_FORECAST_SHA256:
+        return (
+            expected_filename == RETAIL_FORECAST_FILENAME
+            or expected_filename.startswith("download-barclays-")
+            or expected_filename == RETAIL_FORECAST_SHA256 + ".pdf"
+        )
+    return True
