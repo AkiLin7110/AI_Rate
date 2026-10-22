@@ -1,0 +1,44 @@
+{
+  "portal_url": "https://www.nomuranow.com/research/m/Home?regions=Americas&reportTitles.en=US%20Daily%20Commentary",
+  "weekly_search_keyword": "Weekly",
+  "headless": true,
+  "timeout_ms": 90000,
+  "download_timeout_ms": 60000,
+  "session_init_timeout_ms": 300000,
+  "expected_keywords": [
+    "US Daily Commentary",
+    "LATEST RESEARCH",
+    "Americas"
+  ],
+  "selectors": {
+    "search_input": "input[placeholder*='Search' i]",
+    "search_results_ready_candidates": [
+      "text=LATEST RESEARCH",
+      "text=US Daily Commentary",
+      "a:has-text('US Daily Commentary - Review & Preview')"
+    ],
+    "result_title_links": [
+      "a:has-text('US Daily Commentary - Review & Preview')",
+      "a:has-text('US Daily Commentary')"
+    ],
+    "detail_title_candidates": [
+      "h1:has-text('US Daily Commentary')",
+      "h2:has-text('US Daily Commentary')",
+      "text=US Daily Commentary"
+    ],
+    "pdf_button_candidates": [
+      "#pdf-download-btn",
+      "#pdf-download-container a",
+      "a[title*='Open PDF' i]",
+      "a[data-tooltip*='Open PDF' i]",
+      "a[href*='.file' i]",
+      "a:has-text('PDF')",
+      "button:has-text('PDF')",
+      "a[aria-label*='pdf' i]",
+      "button[aria-label*='pdf' i]",
+      "a[title*='pdf' i]",
+      "button[title*='pdf' i]",
+      "a[href*='.pdf' i]"
+    ]
+  }
+}
