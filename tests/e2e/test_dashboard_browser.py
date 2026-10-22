@@ -1,0 +1,208 @@
+"""Verify current UI workflows without changing working data or broker sessions."""
+
+from tests.support.database_sandbox import ensure_test_database
+
+ensure_test_database()
+
+import json
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+from backend.api.http_server import ApiHandler
+from backend.runtime import browser_launch_options
+from backend.settings import ROOT
+
+
+def main():
+    output = ROOT / "docs" / "qa" / "project-cleanup"
+    output.mkdir(parents=True, exist_ok=True)
+    checks = []
+    errors = []
+    state = {"offline": False, "reports_failed": False}
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    api = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                **browser_launch_options(), headless=True
+            )
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 1000})
+                page.on("pageerror", lambda error: errors.append(str(error)))
+
+                def route_api(route):
+                    parsed = urlparse(route.request.url)
+                    if state["offline"]:
+                        route.abort()
+                    elif state["reports_failed"] and parsed.path == "/api/reports":
+                        route.fulfill(
+                            status=503, json={"error": "Isolated broker error"}
+                        )
+                    else:
+                        response = route.fetch(
+                            url=api
+                            + parsed.path
+                            + ("?" + parsed.query if parsed.query else ""),
+                            timeout=60000,
+                        )
+                        route.fulfill(response=response)
+
+                page.route("**/api/**", route_api)
+                page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
+                page.get_by_text("最新已核實經濟數據", exact=True).wait_for(
+                    timeout=60000
+                )
+                for name in [
+                    "總覽",
+                    "國際政治與互動",
+                    "國家市場地圖",
+                    "商品反應",
+                    "目前部位",
+                    "Trade Sheet",
+                    "報告與 Commentary",
+                    "每日複盤",
+                    "資料管理",
+                ]:
+                    page.get_by_role("button", name=name, exact=True).first.click()
+                    page.wait_for_timeout(100)
+                    assert (
+                        "資料介面暫時無法使用" not in page.locator("body").inner_text()
+                    )
+                    checks.append("navigation: " + name)
+
+                page.get_by_role(
+                    "button", name="國家市場地圖", exact=True
+                ).first.click()
+                countries = [
+                    "美國 US",
+                    "英國 UK",
+                    "歐元區 EA",
+                    "德國 DE",
+                    "法國 FR",
+                    "義大利 IT",
+                    "西班牙 ES",
+                ]
+                tabs = [
+                    "Macro",
+                    "央行",
+                    "央行預測路徑",
+                    "Rates與財政",
+                    "區域與產業",
+                    "政治風險地圖",
+                    "能源風險",
+                    "Calendar",
+                ]
+                for country in countries:
+                    page.get_by_role("button", name=country, exact=True).click()
+                    for tab in tabs:
+                        page.get_by_role("navigation", name="國家工作區").get_by_role(
+                            "button", name=tab, exact=True
+                        ).click()
+                        page.wait_for_timeout(100)
+                        assert (
+                            page.get_by_role("navigation", name="國家工作區")
+                            .get_by_role("button", name=tab, exact=True)
+                            .get_attribute("aria-pressed")
+                            == "true"
+                        )
+                        checks.append(country + ": " + tab)
+
+                page.get_by_role("button", name="英國 UK", exact=True).click()
+                page.get_by_role("navigation", name="國家工作區").get_by_role(
+                    "button", name="Macro", exact=True
+                ).click()
+                page.get_by_role(
+                    "button", name="如何將這些指標結合起來看", exact=True
+                ).click()
+                checks.append("macro integration guide")
+                page.get_by_role("button", name="指標資料", exact=True).click()
+                card = page.locator('[data-observation-id^="UK:CPIH_UK:"]').first
+                assert "3.3" in card.inner_text() and "2026-08" in card.inner_text()
+                checks.append(
+                    "verified observation retains value, period and provenance"
+                )
+
+                page.get_by_role("button", name="每日複盤", exact=True).first.click()
+                page.get_by_label("複盤日期", exact=True).fill("2030-02-01")
+                page.get_by_label("判斷與市場反應", exact=True).fill(
+                    "Cleanup browser diary"
+                )
+                page.get_by_role("button", name="保存人工紀錄", exact=True).click()
+                page.get_by_text(
+                    "人工紀錄已保存；未產生行情估值。", exact=True
+                ).wait_for(timeout=60000)
+                diary = page.locator("article").filter(has_text="Cleanup browser diary")
+                diary.get_by_role("button", name="編輯紀錄", exact=True).click()
+                page.get_by_role("button", name="盤前打卡", exact=True).click()
+                page.get_by_text("盤前打卡完成", exact=True).wait_for()
+                page.get_by_role("button", name="盤後打卡", exact=True).click()
+                page.get_by_text("盤後打卡完成", exact=True).wait_for()
+                checks.append("manual diary save, edit and both check-ins")
+
+                page.get_by_role(
+                    "button", name="報告與 Commentary", exact=True
+                ).first.click()
+                for label in ["市場共識與策略", "報告交易主題", "研報資料庫"]:
+                    page.get_by_role("button", name=label).first.click()
+                    page.wait_for_timeout(150)
+                    checks.append("research: " + label)
+
+                page.get_by_role("button", name="資料管理", exact=True).first.click()
+                page.get_by_text("資料品質稽核", exact=True).wait_for(timeout=60000)
+                with page.expect_download() as download:
+                    page.get_by_role(
+                        "button", name="下載完整觀測核實清單 CSV", exact=True
+                    ).click()
+                assert Path(download.value.path()).stat().st_size > 1000
+                checks.append("data-quality CSV download")
+
+                page.get_by_role("button", name="總覽", exact=True).first.click()
+                page.screenshot(path=str(output / "desktop.png"), full_page=True)
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.reload()
+                page.get_by_text("最新已核實經濟數據", exact=True).wait_for(
+                    timeout=60000
+                )
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth + 1"
+                )
+                page.screenshot(path=str(output / "mobile.png"), full_page=True)
+                checks.append("desktop and mobile layout")
+
+                state["reports_failed"] = True
+                page.reload()
+                page.get_by_text("最新已核實經濟數據", exact=True).wait_for(
+                    timeout=60000
+                )
+                assert page.locator("[data-observation-id]").count() > 0
+                checks.append("report failure keeps verified market data available")
+                state["reports_failed"] = False
+                state["offline"] = True
+                page.reload()
+                page.get_by_text("資料介面暫時無法使用", exact=True).wait_for(
+                    timeout=60000
+                )
+                assert page.locator("[data-observation-id]").count() == 0
+                checks.append("API outage clears stale market values")
+                assert not errors, errors
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+    result = {"checks": checks, "page_errors": errors, "isolated_databases": True}
+    (output / "browser-results.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    )
+    print(f"Passed {len(checks)} browser checks; no page errors.")
+
+
+if __name__ == "__main__":
+    main()
