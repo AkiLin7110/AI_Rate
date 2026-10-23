@@ -5,6 +5,9 @@ ensure_test_database()
 import unittest
 
 import json
+import sqlite3
+import tempfile
+from pathlib import Path
 
 from backend.research.theme_analysis import (
     EXTRACTOR_VERSION,
@@ -13,6 +16,7 @@ from backend.research.theme_analysis import (
     _report_sentences,
     extract_report_summaries,
     extract_themes_from_report,
+    sync_all_existing_reports,
 )
 
 # 依實際 J.P. Morgan 日報的 PDF 文字層格式：硬換行、bullet、聯絡資訊與頁碼標記。
@@ -172,6 +176,65 @@ class TradingThemeTest(unittest.TestCase):
         rep = dict(id="r2", title="Quick Note - Nuvoco Vistas", body=body)
         self.assertTrue(extract_report_summaries(rep)["outcome"])
         self.assertEqual(extract_themes_from_report(rep), [])
+
+
+class ExtractionSyncTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db = Path(self.temp.name) / "永豐研報.sqlite3"
+        with sqlite3.connect(self.db) as conn:
+            conn.execute(
+                "CREATE TABLE reports (id TEXT PRIMARY KEY, title TEXT, body TEXT, "
+                "source_name TEXT, report_type TEXT, tags TEXT, report_tier TEXT, "
+                "asset_class TEXT, key_points TEXT DEFAULT '', inference TEXT DEFAULT '', "
+                "outcome TEXT DEFAULT '', zh_key_points TEXT DEFAULT '', "
+                "zh_inference TEXT DEFAULT '', zh_outcome TEXT DEFAULT '', "
+                "zero_inference_json TEXT DEFAULT '{}', "
+                "trading_themes_json TEXT DEFAULT '[]', updated_at TEXT)"
+            )
+            conn.execute(
+                "CREATE TABLE trading_themes (id TEXT PRIMARY KEY, report_id TEXT, "
+                "country TEXT, title TEXT, driver TEXT, driver_zh TEXT, "
+                "recommended_expression TEXT, research_recommendation TEXT, "
+                "horizon TEXT, risk_catalyst TEXT, source TEXT, asset_class TEXT, "
+                "original_section TEXT, original_page TEXT, original_paragraph TEXT, "
+                "created_at TEXT, updated_at TEXT)"
+            )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def insert(self, rep_id, body=RATES_DAILY, **fields):
+        row = dict(id=rep_id, title="US Treasury Market Daily", body=body, **fields)
+        with sqlite3.connect(self.db) as conn:
+            conn.execute(
+                f"INSERT INTO reports ({','.join(row)}) VALUES "
+                f"({','.join('?' for _ in row)})",
+                list(row.values()),
+            )
+
+    def query(self, sql, *args):
+        with sqlite3.connect(self.db) as conn:
+            return conn.execute(sql, args).fetchall()
+
+    def test_reextraction_replaces_hardcoded_themes_and_fabricated_summary(self):
+        fabricated = "• 交易策略：研報為總體宏觀經濟與政策追蹤；建議維持天期中性配置。"
+        self.insert(
+            "r1",
+            zero_inference_json='{"core_conclusion": "old"}',
+            zh_outcome=fabricated,
+        )
+        with sqlite3.connect(self.db) as conn:
+            conn.execute(
+                "INSERT INTO trading_themes (id, report_id, title) VALUES "
+                "('r1-us-10y-auction-concession', 'r1', '美債 10Y 標售折價承接')"
+            )
+        sync_all_existing_reports(db_path=self.db, report_ids=["r1"])
+        self.assertEqual(self.query("SELECT id FROM trading_themes"), [("r1-theme-1",)])
+        self.assertEqual(
+            self.query("SELECT zh_outcome FROM reports")[0][0],
+            f"• 交易策略：{RECOMMENDATION}",
+        )
 
 
 if __name__ == "__main__":
