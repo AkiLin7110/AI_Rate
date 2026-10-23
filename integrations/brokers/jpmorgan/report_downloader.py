@@ -116,8 +116,10 @@ def previous_us_market_day(from_dt: datetime) -> datetime:
         d -= timedelta(days=1)
 
 
-def build_driver():
+def build_driver(headless=False):
     options = Options()
+    if headless:
+        options.add_argument("--headless=new")
     options.add_argument(f"--user-data-dir={PROFILE_DIR}")
     options.add_argument("--start-maximized")
     if LOCAL_ROOT:
