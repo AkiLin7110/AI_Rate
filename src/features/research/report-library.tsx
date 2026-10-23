@@ -13,6 +13,7 @@ import { Checkbox } from '@/shared/ui/checkbox-control';
 import { Input } from '@/shared/ui/input-control';
 import { Textarea } from '@/shared/ui/textarea-control';
 import {
+  Activity,
   AlertCircle,
   BookOpenText,
   Check,
@@ -99,7 +100,7 @@ export function ReportsView({
   const [selectedSources, setSelectedSources] = useState<string[]>(['ALL']);
   const [heatmapTimeframe, setHeatmapTimeframe] = useState<'1w' | 'all'>('1w');
   const [activeSubTab, setActiveSubTab] = useState<
-    'consensus' | 'themes' | 'database' | 'create'
+    'consensus' | 'themes' | 'database' | 'create' | 'crawler'
   >('consensus');
   const [reportSearchQuery, setReportSearchQuery] = useState('');
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
@@ -863,6 +864,32 @@ export function ReportsView({
             )}
             {dailyCrawlerRunning ? '每日更新執行中…' : '每日更新研報'}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className={`h-10 gap-2 rounded-lg px-4 text-sm font-bold ${
+              activeSubTab === 'crawler'
+                ? 'bg-slate-900 text-white shadow-xs hover:bg-slate-900 hover:text-white'
+                : 'border border-slate-200 text-slate-700 hover:bg-slate-100'
+            }`}
+            onClick={() => setActiveSubTab('crawler')}
+            title="查看各券商最近一次更新的涵蓋與錯誤明細"
+          >
+            {dailyCrawlerRunning || syncingBrokers ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Activity className="size-4" />
+            )}
+            爬蟲狀態
+            {crawlerOutcome &&
+              crawlerOutcome.state !== 'running' &&
+              !['success', 'no_results'].includes(crawlerOutcome.status) && (
+                <span
+                  className="size-2 rounded-full bg-amber-500"
+                  aria-hidden="true"
+                />
+              )}
+          </Button>
           {selectedThemes.length > 0 && (
             <Button
               size="sm"
@@ -910,38 +937,47 @@ export function ReportsView({
         </div>
       </div>
 
-      <CrawlerResults
-        result={crawlerOutcome}
-        busy={dailyCrawlerRunning || syncingBrokers}
-        onAction={(broker, mode) => {
-          void handleCrawlerAction(broker, mode);
-        }}
-      />
-      {dailyCrawlerNotice && !crawlerOutcome && (
-        <output className="block flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
-          <span className="flex items-start gap-2">
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
-            <span>
-              <strong>研報更新結果：</strong>
-              {dailyCrawlerNotice}
-            </span>
-          </span>
-          <button
-            type="button"
-            className="font-bold text-emerald-800"
-            onClick={() => setDailyCrawlerNotice(null)}
-            aria-label="關閉更新訊息"
-          >
-            ×
-          </button>
-        </output>
-      )}
-
       {uploadError && (
         <Alert variant="destructive">
           <AlertCircle className="size-4" />
           <AlertDescription>{uploadError}</AlertDescription>
         </Alert>
+      )}
+
+      {activeSubTab === 'crawler' && (
+        <div className="space-y-3">
+          <CrawlerResults
+            result={crawlerOutcome}
+            busy={dailyCrawlerRunning || syncingBrokers}
+            onAction={(broker, mode) => {
+              void handleCrawlerAction(broker, mode);
+            }}
+          />
+          {dailyCrawlerNotice && !crawlerOutcome && (
+            <output className="block flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+              <span className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+                <span>
+                  <strong>研報更新結果：</strong>
+                  {dailyCrawlerNotice}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="font-bold text-emerald-800"
+                onClick={() => setDailyCrawlerNotice(null)}
+                aria-label="關閉更新訊息"
+              >
+                ×
+              </button>
+            </output>
+          )}
+          {!crawlerOutcome && !dailyCrawlerNotice && (
+            <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+              尚無爬蟲更新紀錄。點選「每日更新研報」開始更新。
+            </p>
+          )}
+        </div>
       )}
 
       {activeSubTab === 'consensus' && (
