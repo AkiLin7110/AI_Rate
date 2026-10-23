@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, quote, urljoin, urlsplit
 from backend.crawlers.sync_state import (
     CrawlFailure,
     exception_code,
+    exception_detail,
     issue,
     read_state,
     window_for,
@@ -1154,7 +1155,7 @@ def run_home(broker, root, args):
             run.problem(
                 code,
                 http_status=getattr(exc, "http_status", None),
-                detail=type(exc).__name__,
+                detail=exception_detail(exc),
             )
     run.checkpoint()
     return run.result()
@@ -1229,7 +1230,7 @@ def login_home(broker, root):
             broker,
             "login",
             exception_code(exc),
-            detail=type(exc).__name__,
+            detail=exception_detail(exc),
             http_status=getattr(exc, "http_status", None),
         )
     return dict(
