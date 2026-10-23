@@ -682,6 +682,13 @@ def _clean_sentence(text: str) -> str:
     cleaned = re.sub(
         r"\+?\d{1,3}[- ]?\(?\d{2,4}\)?[- ]?\d{3,4}[- ]?\d{3,4}", "", cleaned
     )
+    # Nomura 分析師署名（Kyohei Morita - NSC / ...）
+    cleaned = re.sub(
+        r"(?:\b[A-Z][\w'’-]+(?: [A-Z][\w'’-]+)+ - (?:NSC|NIplc|NSL|NIHK|NFASL|NSFSPL)"
+        r"\b\s*/?\s*)+",
+        "",
+        cleaned,
+    )
     cleaned = re.sub(
         r"This document is being provided for the exclusive use of.*",
         "",
