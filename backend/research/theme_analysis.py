@@ -1071,6 +1071,26 @@ def backfill_pending_reports(db_path=None) -> Dict[str, Any]:
     )
 
 
+def main() -> None:
+    import argparse
+    from collections import Counter
+
+    parser = argparse.ArgumentParser(description="檢查並補萃取研報零推論摘要與交易主題")
+    parser.add_argument(
+        "--check", action="store_true", help="只列出尚未萃取的研報，不寫入資料庫"
+    )
+    args = parser.parse_args()
+    pending = pending_reports()
+    print(f"尚未萃取或版本過舊的研報：{len(pending)} 篇")
+    for source, count in Counter(r["source_name"] for r in pending).most_common():
+        print(f"  {source or '(未知來源)'}: {count}")
+    if args.check or not pending:
+        return
+    result = backfill_pending_reports()
+    print(
+        f"已補萃取 {result['reports_enriched']} 篇，寫入交易主題 {result['themes_added']} 筆"
+    )
+
+
 if __name__ == "__main__":
-    res = sync_all_existing_reports()
-    print("Theme Extraction Result:", json.dumps(res, indent=2, ensure_ascii=False))
+    main()
