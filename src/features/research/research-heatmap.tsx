@@ -2822,10 +2822,9 @@ export function ReportThemesHeatmapCard({
                       name: 'Morgan Stanley Research',
                       zh: '摩根士丹利',
                       icon: '📈',
-                      engine: 'Playwright Keywords Scraper',
-                      script:
-                        'integrations/brokers/morgan_stanley/report_downloader.py',
-                      desc: '分別搜尋 Global Macro Commentary 日報與近 14 日宏觀／利率週報。',
+                      engine: '首頁完整研究列表',
+                      script: 'backend/crawlers/portal_worker.py --broker ms',
+                      desc: '更新首頁可見研究與後續頁面，保留所有類別的原始 PDF，略過影音附頁。',
                     },
                     {
                       id: 'nomura',
