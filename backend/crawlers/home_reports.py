@@ -612,3 +612,48 @@ def fetch_playwright_pdf(run, context, page, row, listing_page=None):
     if broker == "anz":
         return fetch_anz_pdf(run, context, listing_page or page, row)
     raise CrawlFailure("pdf_missing")
+
+
+def fetch_anz_pdf(run, context, page, row):
+    """Keep the existing ANZ preview/download flow without a series whitelist."""
+    from backend.crawlers.portal_worker import BASE, load_module
+
+    module = load_module("home_anz", BASE / "anz/report_downloader.py")
+    # Legacy diagnostics include arbitrary HTML and signed URLs; keep only the
+    # structured safe failure returned by this adapter.
+    module.dump_page_diagnostics = lambda *a, **k: "未保存登入頁內容"
+    config = module.load_config()
+    config.update(
+        target_titles=[row["title"]],
+        output_dir=str(run.root / "downloads"),
+        debug_dir=str(run.root / "logs/debug"),
+        logs_dir=str(run.root / "logs"),
+        run_log_dir=str(run.root / "logs/run"),
+        summary_dir=str(run.root / "logs/summary"),
+        manifest_path_abs=str(run.root / "state/history.json"),
+    )
+    module.ensure_dirs(config)
+    published = row_date(row)
+    if not published:
+        raise CrawlFailure("pdf_missing")
+    anchor = page.locator(f'a[data-rates-report="{row["element"]}"]')
+    match = dict(row, link=anchor, matched_date=published)
+    module.get_fresh_match_for_title = lambda *a, **k: match
+    import io
+    from contextlib import redirect_stdout
+
+    with redirect_stdout(io.StringIO()):
+        outcome = module.process_one_match(
+            context,
+            page,
+            config,
+            match,
+            published,
+            {"downloaded": {}},
+            False,
+            module.expected_date_variants(datetime.fromisoformat(published).date()),
+        )
+    path = outcome.get("path") or outcome.get("saved_path")
+    if not path or not Path(path).is_file():
+        raise CrawlFailure("pdf_missing")
+    return Path(path).read_bytes()
