@@ -175,6 +175,68 @@ def main():
                     page.wait_for_timeout(150)
                     checks.append("research: " + label)
 
+                state["crawler_result"] = dict(
+                    status="partial",
+                    state="completed",
+                    broker_id="all",
+                    results=[
+                        dict(
+                            status="needs_login",
+                            broker_id="barclays",
+                            coverage_complete=False,
+                            message="需要重新登入",
+                            issues=[
+                                dict(
+                                    stage="listing",
+                                    code="auth_required",
+                                    message="券商登入已失效",
+                                    action="完成登入後重試",
+                                )
+                            ],
+                        ),
+                        dict(
+                            status="success",
+                            broker_id="ms",
+                            coverage_complete=True,
+                            added=2,
+                            message="更新完成，已保留兩份報告",
+                        ),
+                    ],
+                )
+                page.reload()
+                page.get_by_role(
+                    "button", name="報告與 Commentary", exact=True
+                ).first.click()
+                results = page.get_by_role("region", name="券商更新結果").first
+                results.get_by_text("需要重新登入", exact=True).wait_for(timeout=60000)
+                assert "更新完成，已保留兩份報告" in results.inner_text()
+                results.locator("summary").first.click()
+                assert "auth_required" in results.inner_text()
+                checks.append(
+                    "broker failure reason and successful peer remain visible after reload"
+                )
+                results.get_by_role("button", name="重試更新", exact=True).first.click()
+                page.wait_for_function(
+                    "() => !Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='重試更新' && b.disabled)"
+                )
+                assert state["crawler_actions"][-1]["broker_id"] == "barclays"
+                assert state["crawler_actions"][-1]["mode"] == "live"
+                checks.append("broker recovery action targets the failed broker")
+                for result in state["crawler_result"]["results"]:
+                    result.update(
+                        status="error", coverage_complete=False, message="尚未完成檢查"
+                    )
+                page.reload()
+                page.get_by_role(
+                    "button", name="報告與 Commentary", exact=True
+                ).first.click()
+                results.get_by_text("尚未完成檢查", exact=True).first.wait_for(
+                    timeout=60000
+                )
+                assert results.get_by_text("涵蓋尚未完整", exact=True).count() == 2
+                checks.append("all broker failures remain incomplete after reload")
+                state["crawler_result"] = None
+
                 page.get_by_role("button", name="資料管理", exact=True).first.click()
                 page.get_by_text("資料品質稽核", exact=True).wait_for(timeout=60000)
                 with page.expect_download() as download:
