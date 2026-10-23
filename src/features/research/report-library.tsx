@@ -465,6 +465,7 @@ export function ReportsView({
         throw new Error(data.error || `${brokerKey} 研報同步失敗`);
       }
       const data = await awaitCrawlerResult(res);
+      setCrawlerOutcome(data);
       await reloadAfter(crawlerMessage(data));
       await Promise.all([loadThemes(), loadHeatmap()]);
       if (data.latest_report_id) {
@@ -504,6 +505,7 @@ export function ReportsView({
         );
       }
       const result = await awaitCrawlerResult(res);
+      setCrawlerOutcome(result);
       const message = crawlerMessage(result);
       setDailyCrawlerNotice(message);
       await reloadAfter(message);
