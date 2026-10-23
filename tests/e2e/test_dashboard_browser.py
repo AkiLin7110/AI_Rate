@@ -207,6 +207,8 @@ def main():
                 page.get_by_role(
                     "button", name="報告與 Commentary", exact=True
                 ).first.click()
+                assert page.get_by_role("region", name="券商更新結果").count() == 0
+                page.get_by_role("button", name="爬蟲狀態", exact=True).click()
                 results = page.get_by_role("region", name="券商更新結果").first
                 results.get_by_text("需要重新登入", exact=True).wait_for(timeout=60000)
                 assert "更新完成，已保留兩份報告" in results.inner_text()
@@ -230,6 +232,7 @@ def main():
                 page.get_by_role(
                     "button", name="報告與 Commentary", exact=True
                 ).first.click()
+                page.get_by_role("button", name="爬蟲狀態", exact=True).click()
                 results.get_by_text("尚未完成檢查", exact=True).first.wait_for(
                     timeout=60000
                 )
