@@ -456,6 +456,40 @@ class HomeRunTests(unittest.TestCase):
         self.assertEqual(self.run.items[0]["title"], "Good")
         self.assertEqual(self.run.result()["status"], "partial")
 
+    def test_barclays_pdf_is_looked_up_by_pub_id_beyond_newest_page(self):
+        # An older report is absent from the unfiltered newest page; only a
+        # pubId lookup reaches it.
+        publications = [
+            dict(
+                basicInfo=dict(pubId="other", pubDate="2026-10-23"),
+                documents=[dict(docId="9", mediaType="application/pdf")],
+            ),
+            dict(
+                basicInfo=dict(pubId="6abf", pubDate="2026-10-02"),
+                documents=[
+                    dict(docId="1", mediaType="text/html"),
+                    dict(docId="2", mediaType="application/pdf"),
+                ],
+            ),
+        ]
+        response = Mock(status=200)
+        response.json.return_value = {"data": {"publications": publications}}
+        context, page = Mock(), Mock()
+        context.request.get.return_value = response
+        row = dict(
+            title="Global Rates Weekly",
+            href="https://live.barcap.com/BU/research/content/publication-viewer?pubId=6abf",
+        )
+        with patch.object(home, "request_pdf", return_value=b"%PDF-1.7") as fetch:
+            content = home.fetch_playwright_pdf(self.run, context, page, row)
+        self.assertEqual(content, b"%PDF-1.7")
+        self.assertIn("&pubId=6abf", context.request.get.call_args.args[0])
+        self.assertNotIn("pageSize", context.request.get.call_args.args[0])
+        fetch.assert_called_once_with(
+            context, "https://live.barcap.com/PRC/servlets/dv.search?docID=2"
+        )
+        page.goto.assert_not_called()
+
 
 class HomeDOMTests(unittest.TestCase):
     @classmethod
