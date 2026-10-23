@@ -281,14 +281,14 @@ def main():
             "readable title/summary, original statistics table and display-only title cleanup"
         )
 
-        splitter = page.get_by_role("separator")
+        splitter = page.get_by_role("separator", name="調整研報清單寬度")
         splitter.focus()
         splitter.press("ArrowRight")
         expect(splitter).to_have_attribute("aria-valuenow", "39")
         page.reload()
         database()
-        expect(page.get_by_role("separator")).to_have_attribute("aria-valuenow", "39")
-        splitter = page.get_by_role("separator")
+        expect(splitter).to_have_attribute("aria-valuenow", "39")
+        splitter = page.get_by_role("separator", name="調整研報清單寬度")
         box = splitter.bounding_box()
         page.mouse.move(box["x"] + 6, box["y"] + 100)
         page.mouse.down()

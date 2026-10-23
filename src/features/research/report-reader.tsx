@@ -16,6 +16,7 @@ import {
 import { Button } from '@/shared/ui/button-control';
 import { API } from '@/shared/api-client';
 import { reportFrequency, textValue } from '@/shared/dashboard-helpers';
+import { MAX_READER_EXTRA_HEIGHT, useReaderLayout } from './reader-layout';
 
 export const READER_WIDTH_KEY = 'rates.report-reader.list-ratio';
 export const cleanReportTitle = (title: unknown) =>
@@ -122,7 +123,9 @@ export function ReportReader({
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const { anchor, width, height, extraHeight, changeExtraHeight } =
+    useReaderLayout();
+  const heightDrag = useRef<{ pageY: number; extra: number } | null>(null);
   const [ratio, setRatio] = useState(() => {
     try {
       const saved = Number(localStorage.getItem(READER_WIDTH_KEY));
@@ -144,26 +147,6 @@ export function ReportReader({
       /* Layout still works without storage. */
     }
   };
-  useLayoutEffect(() => {
-    const element = frame.current;
-    if (!element) return;
-    const measure = () => {
-      setWidth(element.getBoundingClientRect().width);
-      element.style.setProperty(
-        '--reader-top',
-        `${Math.max(0, element.getBoundingClientRect().top)}px`,
-      );
-    };
-    window.scrollTo(0, 0);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
   useLayoutEffect(() => {
     if (detail.current) detail.current.scrollTop = 0;
   }, [reportId]);
@@ -191,105 +174,165 @@ export function ReportReader({
   }, [reportId, highlight, showDetail]);
   return (
     <div
-      ref={frame}
-      className="report-reader"
-      data-wide={wide}
-      data-detail={showDetail}
-      data-focused={focused}
-      style={
-        split
-          ? ({
-              gridTemplateColumns: `${(effectiveRatio / 100) * (width - 12)}px 12px minmax(0, 1fr)`,
-            } as CSSProperties)
-          : undefined
-      }
+      ref={anchor}
+      className="report-reader-shell"
+      style={{ height: height + (wide ? extraHeight : 0) }}
     >
-      <section className="reader-list-panel" aria-label="研報清單">
-        {error && !wide && !showDetail && (
-          <p role="alert" className="reader-error">
-            {error}
-          </p>
-        )}
-        {list}
-      </section>
-      {split && (
-        // A focusable ARIA window splitter is interactive; a native hr is not.
-        <div
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A focusable window splitter needs an interactive ARIA separator.
-          role="separator"
-          aria-label="調整研報清單寬度"
-          aria-orientation="vertical"
-          aria-valuemin={bounds.min}
-          aria-valuemax={bounds.max}
-          aria-valuenow={effectiveRatio}
-          aria-valuetext={`${Math.round(effectiveRatio)}%`}
-          tabIndex={0}
-          className="reader-divider"
-          title="拖曳或使用方向鍵調整寬度；雙擊恢復預設"
-          onDoubleClick={() => changeRatio(38)}
-          onKeyDown={(event) => {
-            if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key))
-              return;
-            event.preventDefault();
-            changeRatio(
-              event.key === 'Home'
-                ? 38
-                : effectiveRatio + (event.key === 'ArrowLeft' ? -1 : 1),
-            );
-          }}
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            event.preventDefault();
-          }}
-          onPointerMove={(event) => {
-            if (
-              !event.currentTarget.hasPointerCapture(event.pointerId) ||
-              !frame.current
-            )
-              return;
-            changeRatio(
-              ((event.clientX - frame.current.getBoundingClientRect().left) /
-                (width - 12)) *
-                100,
-            );
-          }}
-          onPointerUp={(event) => {
-            if (event.currentTarget.hasPointerCapture(event.pointerId))
-              event.currentTarget.releasePointerCapture(event.pointerId);
-          }}
-        />
-      )}
-      <section
-        ref={detail}
-        className="reader-detail-panel"
-        aria-label="研報閱讀區"
+      <div
+        ref={frame}
+        className="report-reader"
+        data-wide={wide}
+        data-detail={showDetail}
+        data-focused={focused}
+        style={
+          split
+            ? ({
+                gridTemplateColumns: `${(effectiveRatio / 100) * (width - 12)}px 12px minmax(0, 1fr)`,
+              } as CSSProperties)
+            : undefined
+        }
       >
-        {!wide && (
-          <Button
-            variant="ghost"
-            className="reader-back"
-            onClick={() => {
-              onBack();
-              requestAnimationFrame(() =>
-                frame.current
-                  ?.querySelector<HTMLElement>(
-                    '.reader-row-title button[aria-current="true"]',
-                  )
-                  ?.focus({ preventScroll: true }),
+        <section className="reader-list-panel" aria-label="研報清單">
+          {error && !wide && !showDetail && (
+            <p role="alert" className="reader-error">
+              {error}
+            </p>
+          )}
+          {list}
+        </section>
+        {split && (
+          // A focusable ARIA window splitter is interactive; a native hr is not.
+          <div
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A focusable window splitter needs an interactive ARIA separator.
+            role="separator"
+            aria-label="調整研報清單寬度"
+            aria-orientation="vertical"
+            aria-valuemin={bounds.min}
+            aria-valuemax={bounds.max}
+            aria-valuenow={effectiveRatio}
+            aria-valuetext={`${Math.round(effectiveRatio)}%`}
+            tabIndex={0}
+            className="reader-divider"
+            title="拖曳或使用方向鍵調整寬度；雙擊恢復預設"
+            onDoubleClick={() => changeRatio(38)}
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key))
+                return;
+              event.preventDefault();
+              changeRatio(
+                event.key === 'Home'
+                  ? 38
+                  : effectiveRatio + (event.key === 'ArrowLeft' ? -1 : 1),
               );
             }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              event.preventDefault();
+            }}
+            onPointerMove={(event) => {
+              if (
+                !event.currentTarget.hasPointerCapture(event.pointerId) ||
+                !frame.current
+              )
+                return;
+              changeRatio(
+                ((event.clientX - frame.current.getBoundingClientRect().left) /
+                  (width - 12)) *
+                  100,
+              );
+            }}
+            onPointerUp={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                event.currentTarget.releasePointerCapture(event.pointerId);
+            }}
+          />
+        )}
+        <section
+          ref={detail}
+          className="reader-detail-panel"
+          aria-label="研報閱讀區"
+        >
+          {!wide && (
+            <Button
+              variant="ghost"
+              className="reader-back"
+              onClick={() => {
+                onBack();
+                requestAnimationFrame(() =>
+                  frame.current
+                    ?.querySelector<HTMLElement>(
+                      '.reader-row-title button[aria-current="true"]',
+                    )
+                    ?.focus({ preventScroll: true }),
+                );
+              }}
+            >
+              <ArrowLeft size={16} />
+              返回清單
+            </Button>
+          )}
+          {error && (
+            <p role="alert" className="reader-error">
+              {error}
+            </p>
+          )}
+          {children}
+        </section>
+        {split && (
+          <div
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- This focusable separator adjusts both panels' height.
+            role="separator"
+            aria-label="調整研報區高度"
+            aria-orientation="horizontal"
+            aria-valuemin={height}
+            aria-valuemax={height + MAX_READER_EXTRA_HEIGHT}
+            aria-valuenow={height + extraHeight}
+            aria-valuetext={
+              extraHeight
+                ? `${Math.round(height + extraHeight)} 像素`
+                : '自動填滿視窗'
+            }
+            tabIndex={0}
+            className="reader-height-handle"
+            title="向下拖曳或使用上下鍵增加高度；雙擊或 Home 恢復自動高度"
+            onDoubleClick={() => changeExtraHeight(0)}
+            onKeyDown={(event) => {
+              if (!['ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+              event.preventDefault();
+              changeExtraHeight(
+                event.key === 'Home'
+                  ? 0
+                  : extraHeight + (event.key === 'ArrowDown' ? 40 : -40),
+              );
+            }}
+            onPointerDown={(event) => {
+              heightDrag.current = { pageY: event.pageY, extra: extraHeight };
+              event.currentTarget.setPointerCapture(event.pointerId);
+              event.preventDefault();
+            }}
+            onPointerMove={(event) => {
+              if (
+                event.currentTarget.hasPointerCapture(event.pointerId) &&
+                heightDrag.current
+              )
+                changeExtraHeight(
+                  heightDrag.current.extra +
+                    event.pageY -
+                    heightDrag.current.pageY,
+                );
+            }}
+            onPointerUp={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                event.currentTarget.releasePointerCapture(event.pointerId);
+            }}
+            onLostPointerCapture={() => {
+              heightDrag.current = null;
+            }}
           >
-            <ArrowLeft size={16} />
-            返回清單
-          </Button>
+            <span aria-hidden="true" />
+          </div>
         )}
-        {error && (
-          <p role="alert" className="reader-error">
-            {error}
-          </p>
-        )}
-        {children}
-      </section>
+      </div>
     </div>
   );
 }

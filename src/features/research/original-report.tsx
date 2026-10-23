@@ -150,9 +150,24 @@ export function OriginalReport({
     const panel = element?.closest<HTMLElement>('.reader-detail-panel');
     if (!element || !content || !panel) return;
     let lastWidth = panel.clientWidth;
+    let lastHeight = panel.clientHeight;
     let resizeFrame = 0;
+    let measureFrame = 0;
+    const outerHeight = (node: Element | null) => {
+      if (!node || !node.getClientRects().length) return 0;
+      const style = getComputedStyle(node);
+      return (
+        node.getBoundingClientRect().height +
+        parseFloat(style.marginTop) +
+        parseFloat(style.marginBottom)
+      );
+    };
+    const readerGap = () =>
+      parseFloat(
+        getComputedStyle(element).getPropertyValue('--original-reader-gap'),
+      );
     const align = () => {
-      if (!scrollToViewer) return;
+      if (!scrollToViewer && !focused) return;
       panel.scrollTop +=
         element.getBoundingClientRect().top -
         panel.getBoundingClientRect().top -
@@ -160,7 +175,7 @@ export function OriginalReport({
           0) -
         (panel.querySelector('.reader-back')?.getBoundingClientRect().height ??
           0) -
-        12;
+        readerGap();
     };
     const measure = () => {
       const tabs = panel.querySelector('.reader-tabs');
@@ -170,29 +185,40 @@ export function OriginalReport({
       const reserved =
         (tabs?.getBoundingClientRect().height ?? 0) +
         (back?.getBoundingClientRect().height ?? 0) +
-        (tools?.getBoundingClientRect().height ?? 0) +
-        (notice?.getBoundingClientRect().height ?? 0) +
-        66;
-      const height = scrollToViewer
-        ? panel.clientHeight - reserved
-        : panel.clientHeight -
-          Math.max(
-            0,
-            content.getBoundingClientRect().top -
-              panel.getBoundingClientRect().top,
-          ) -
-          18;
-      element.style.setProperty(
-        '--original-view-height',
-        `${Math.max(panel.clientWidth < 600 ? 240 : 360, height)}px`,
-      );
-      if (lastWidth !== panel.clientWidth) {
+        outerHeight(tools) +
+        outerHeight(notice) +
+        parseFloat(getComputedStyle(panel).paddingBottom) +
+        readerGap();
+      const height =
+        scrollToViewer || focused
+          ? panel.clientHeight - reserved
+          : panel.clientHeight -
+            Math.max(
+              0,
+              content.getBoundingClientRect().top -
+                panel.getBoundingClientRect().top +
+                panel.scrollTop,
+            ) -
+            parseFloat(getComputedStyle(panel).paddingBottom);
+      const nextHeight = `${Math.max(panel.clientWidth < 600 ? 240 : 360, height)}px`;
+      if (
+        element.style.getPropertyValue('--original-view-height') !== nextHeight
+      )
+        element.style.setProperty('--original-view-height', nextHeight);
+      if (
+        lastWidth !== panel.clientWidth ||
+        lastHeight !== panel.clientHeight
+      ) {
         lastWidth = panel.clientWidth;
+        lastHeight = panel.clientHeight;
         cancelAnimationFrame(resizeFrame);
         resizeFrame = requestAnimationFrame(align);
       }
     };
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(measureFrame);
+      measureFrame = requestAnimationFrame(measure);
+    });
     observer.observe(panel);
     observer.observe(element);
     measure();
@@ -204,8 +230,9 @@ export function OriginalReport({
       observer.disconnect();
       cancelAnimationFrame(id);
       cancelAnimationFrame(resizeFrame);
+      cancelAnimationFrame(measureFrame);
     };
-  }, [scrollToViewer]);
+  }, [scrollToViewer, focused]);
 
   const notice =
     resource.status === 'missing'
