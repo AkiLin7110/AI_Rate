@@ -326,6 +326,43 @@ class CrawlerIntegrationTests(unittest.TestCase):
             result = service.execute_single_crawler("ms")
         self.assertEqual((result["added"], result["counts"]["duplicates"]), (1, 0))
 
+    def test_restart_recovers_checkpoint_without_advancing_cursor(self):
+        job_id = "a" * 32
+        self.root.joinpath("runs").mkdir()
+        filename = "b" * 32 + ".worker.json"
+        checkpoint = (service.RUN_DIR / filename).with_suffix(".checkpoint.json")
+        checkpoint.write_text(
+            json.dumps(
+                {
+                    "items": [self.artifact()],
+                    "window": {
+                        "scope_key": "home-v2",
+                        "end": "2026-10-23T07:00:00+00:00",
+                    },
+                }
+            )
+        )
+        (service.RUN_DIR / (job_id + ".json")).write_text(
+            json.dumps(
+                {
+                    "job_id": job_id,
+                    "broker_id": "ms",
+                    "state": "running",
+                    "workers": {"ms": filename},
+                }
+            )
+        )
+        result = service.get_crawler_job(job_id)
+        self.assertEqual(result["status"], "interrupted")
+        self.assertEqual(result["added"], 1)
+        self.assertFalse(result["coverage_complete"])
+        with sqlite3.connect(self.db) as conn:
+            self.assertIsNone(
+                conn.execute(
+                    "SELECT covered_until FROM crawler_sync_state WHERE broker_id='ms'"
+                ).fetchone()[0]
+            )
+
     def test_live_window_covers_current_weekly_issue(self):
         current = __import__("datetime").date(2026, 9, 23)
         self.assertTrue(worker.date_in_scope("2026-09-16", today=current))

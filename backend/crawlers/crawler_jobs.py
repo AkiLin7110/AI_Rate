@@ -1071,11 +1071,67 @@ def get_crawler_job(job_id):
     if path.exists():
         job = json.loads(path.read_text())
         if job["state"] == "running":
+            recovered = list(job.get("results", []))
+            completed_brokers = {r.get("broker_id") for r in recovered}
+            for broker, filename in job.get("workers", {}).items():
+                if broker not in CRAWLER_REGISTRY or broker in completed_brokers:
+                    continue
+                # Persist only a basename and accept only our generated worker names.
+                if (
+                    len(filename) != 44
+                    or not filename.endswith(".worker.json")
+                    or any(c not in "0123456789abcdef" for c in filename[:32])
+                ):
+                    continue
+                saved = _read_worker_result(RUN_DIR / filename, broker)
+                accepted, rejected, added, updated = import_artifacts(
+                    broker, saved.get("items", []), preserve_existing=True
+                )
+                failure = issue(broker, "worker", "interrupted")
+                record = dict(
+                    saved,
+                    broker_id=broker,
+                    status="interrupted",
+                    items=accepted,
+                    added=added,
+                    updated=updated,
+                    coverage_complete=False,
+                    message=failure["message"],
+                    issues=saved.get("issues", [])
+                    + [failure]
+                    + [
+                        issue(broker, "validation", "pdf_invalid", detail=r)
+                        for r in rejected
+                    ],
+                )
+                save_result(broker, record, job_id=job_id, database=SHARED_DB)
+                recovered.append(record)
+            if job.get("broker_id") == "all":
+                for broker in CRAWLER_REGISTRY:
+                    if not any(r.get("broker_id") == broker for r in recovered):
+                        recovered.append(
+                            dict(
+                                broker_id=broker,
+                                status="interrupted",
+                                message="服務重啟，本輪尚未完成檢查",
+                                coverage_complete=False,
+                                issues=[issue(broker, "worker", "interrupted")],
+                            )
+                        )
+                job["results"] = recovered
+            elif recovered:
+                job.update(recovered[-1])
             job.update(
                 state="completed",
                 status="interrupted",
                 message="服務重啟，前次任務已中斷。",
+                coverage_complete=False,
+                issues=[issue(job.get("broker_id", "all"), "worker", "interrupted")],
             )
+            _atomic_json(path, job)
+            from backend.storage.document_library import persist_runtime_documents
+
+            persist_runtime_documents()
         return job
     return None
 
