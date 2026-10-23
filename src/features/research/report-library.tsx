@@ -2229,12 +2229,14 @@ export function ReportsView({
                                           </span>
                                         )}
                                       </div>
-                                      <Badge
-                                        variant="outline"
-                                        className="text-[9px] bg-amber-50 text-amber-800 border-amber-200"
-                                      >
-                                        {t.horizon || '核心配置'}
-                                      </Badge>
+                                      {t.horizon && (
+                                        <Badge
+                                          variant="outline"
+                                          className="text-[9px] bg-amber-50 text-amber-800 border-amber-200"
+                                        >
+                                          {t.horizon}
+                                        </Badge>
+                                      )}
                                     </div>
                                     <h4 className="text-xs font-bold text-slate-900 leading-snug">
                                       {t.title}
