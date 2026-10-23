@@ -749,6 +749,106 @@ def _is_disclaimer_or_noise(text: str) -> bool:
     return False
 
 
+_PAGE_MARKER = re.compile(r"^\[Page (\d+)\]$")
+_BULLET_PREFIX = re.compile(r"^(?:[•◆■▪●◦▶►]|[-*–](?=\s))\s*")
+_ABBREVIATION_END = re.compile(
+    r"\b(?:U\.S|U\.K|e\.g|i\.e|vs|etc|approx|est|Inc|Co|Ltd|No|Mr|Ms|Dr|Fig|"
+    r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.$"
+)
+# PDF 文字層的寬度約 80-95 字元；較短且未接續的行視為標題或段落結尾。
+_WRAPPED_LINE_MIN = 45
+
+
+def _report_units(body: str) -> List[Dict[str, Any]]:
+    """依 [Page N] 標記與 PDF 硬換行重組段落，bullet、空行與短行皆為分段點。"""
+    units: List[Dict[str, Any]] = []
+    lines: List[str] = []
+    page = None
+    unit_page = None
+
+    def flush() -> None:
+        if lines:
+            units.append({"text": " ".join(lines), "page": unit_page})
+            lines.clear()
+
+    for raw in re.sub(r"\r\n|\r", "\n", body or "").split("\n"):
+        line = raw.strip()
+        marker = _PAGE_MARKER.match(line)
+        if marker:
+            flush()
+            page = int(marker.group(1))
+            continue
+        if not line:
+            flush()
+            continue
+        bullet = _BULLET_PREFIX.match(line)
+        if bullet:
+            flush()
+            line = line[bullet.end() :].strip()
+            if not line:
+                continue
+        if not lines:
+            unit_page = page
+        if lines and lines[-1].endswith("-") and not lines[-1].endswith(" -"):
+            # 斷字換行（multi-\ndecade、AI-\nrelated）直接接回。
+            lines[-1] += line
+        else:
+            lines.append(line)
+        if len(line) < _WRAPPED_LINE_MIN and not line.endswith((",", "-")):
+            flush()
+    flush()
+    return units
+
+
+def _split_sentences(text: str) -> List[str]:
+    pieces = re.split(r"(?<=[.!?])\s+(?=[\"“'(\[]?[A-Z0-9])|(?<=[。！？])", text)
+    sentences: List[str] = []
+    for piece in pieces:
+        piece = piece.strip()
+        if not piece:
+            continue
+        if sentences and _ABBREVIATION_END.search(sentences[-1]):
+            sentences[-1] += " " + piece
+        else:
+            sentences.append(piece)
+    return sentences
+
+
+def _report_sentences(body: str) -> List[Dict[str, Any]]:
+    """回傳原文句子與所在頁碼、段落序號；句子內容只做空白與聯絡資訊清理。"""
+    sentences: List[Dict[str, Any]] = []
+    for unit_index, unit in enumerate(_report_units(body)):
+        for text in _split_sentences(unit["text"]):
+            cleaned = _clean_sentence(text)
+            if cleaned:
+                sentences.append(
+                    {
+                        "text": cleaned,
+                        "page": unit["page"],
+                        "unit": unit_index,
+                        "pos": len(sentences),
+                    }
+                )
+    return sentences
+
+
+def _is_prose(text: str) -> bool:
+    """排除表格數值列、目錄、聯絡資訊與標題，只保留完整敘述句。"""
+    if _is_disclaimer_or_noise(text):
+        return False
+    if re.search(r"https?://|www\.|@|(?:\.\s?){5,}", text):
+        return False
+    words = re.findall(r"[A-Za-z][A-Za-z'’-]*", text)
+    cjk = re.findall(r"[぀-ヿ一-鿿]", text)
+    if len(words) < 7 and len(cjk) < 20:
+        return False
+    letters = sum(ch.isalpha() for ch in text)
+    if letters < 0.55 * len(text.replace(" ", "")):
+        return False
+    upper = sum(ch.isupper() for ch in text)
+    return not (len(words) >= 7 and upper > 0.5 * letters)
+
+
 def extract_tables_from_report(rep: Dict[str, Any]) -> List[Dict[str, Any]]:
     """
     從研報中擷取結構化統計表格 (例如美國公債各天期殖利率/利差/TIPS 平衡率表、10Y 國債標售統計表)。
