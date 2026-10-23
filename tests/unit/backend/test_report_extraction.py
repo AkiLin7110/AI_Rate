@@ -16,6 +16,8 @@ from backend.research.theme_analysis import (
     _report_sentences,
     extract_report_summaries,
     extract_themes_from_report,
+    pending_reports,
+    backfill_pending_reports,
     sync_all_existing_reports,
 )
 
@@ -244,6 +246,18 @@ class ExtractionSyncTest(unittest.TestCase):
         )[0]
         self.assertEqual(zh_outcome, "人工策略摘要")
         self.assertEqual(json.loads(zero)["extractor_version"], EXTRACTOR_VERSION)
+
+    def test_backfill_only_processes_missing_or_outdated_reports(self):
+        current = json.dumps({"extractor_version": EXTRACTOR_VERSION})
+        self.insert("current", zero_inference_json=current)
+        self.insert("missing")
+        self.insert("outdated", zero_inference_json='{"core_conclusion": "old"}')
+        self.assertEqual(
+            sorted(r["id"] for r in pending_reports(self.db)), ["missing", "outdated"]
+        )
+        self.assertEqual(backfill_pending_reports(self.db)["reports_enriched"], 2)
+        self.assertEqual(pending_reports(self.db), [])
+        self.assertEqual(backfill_pending_reports(self.db)["reports_enriched"], 0)
 
 
 if __name__ == "__main__":
