@@ -4,11 +4,33 @@ from tests.support.database_sandbox import ensure_test_database
 
 ensure_test_database()
 
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from backend import processes
 from backend.market import bloomberg_client
+
+ROOT = Path(__file__).resolve().parents[3]
+# A script file, not -c: only then does a failed Playwright start reproduce the
+# shutdown abort caused by a watcher blocked inside sys.stdin.
+WATCHED_CHILD = """import sys, time
+sys.path.insert(0, sys.argv[1])
+from backend.processes import exit_when_parent_closes_stdin
+exit_when_parent_closes_stdin()
+if sys.argv[2] == "wait":
+    time.sleep(30)
+if sys.argv[2] == "playwright":
+    from playwright._impl import _transport
+    from playwright.sync_api import sync_playwright
+    missing = sys.argv[1] + "/missing-playwright-node"
+    _transport.compute_driver_executable = lambda: (missing, missing)
+    with sync_playwright():
+        pass
+"""
 
 
 class PlatformProcessTests(unittest.TestCase):
@@ -36,6 +58,35 @@ class PlatformProcessTests(unittest.TestCase):
             processes.terminate_process_tree(process)
         run.assert_not_called()
         process.kill.assert_not_called()
+
+    def watched_child(self, mode):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        script = Path(folder.name) / "watched_child.py"
+        script.write_text(WATCHED_CHILD, encoding="utf-8")
+        # Own process group: the child's cleanup must never reach the test runner.
+        return subprocess.Popen(
+            [sys.executable, str(script), str(ROOT), mode],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            **processes.process_group_options(),
+        )
+
+    def test_worker_exits_when_parent_closes_stdin(self):
+        child = self.watched_child("wait")
+        child.stdin.close()
+        self.assertNotEqual(child.wait(timeout=15), 0)
+        child.stderr.close()
+
+    def test_watched_worker_exits_normally_while_parent_lives(self):
+        for mode, code in [("exit", 0), ("playwright", 1)]:
+            with self.subTest(mode):
+                child = self.watched_child(mode)
+                self.assertEqual(child.wait(timeout=30), code)
+                self.assertNotIn(b"Fatal Python error", child.stderr.read())
+                child.stdin.close()
+                child.stderr.close()
 
     def test_mac_does_not_probe_bloomberg_or_import_sdk(self):
         with (
