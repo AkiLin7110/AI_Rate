@@ -441,10 +441,12 @@ class CrawlerIntegrationTests(unittest.TestCase):
                 ("weekly", "flagship"),
             )
 
-    def test_import_never_generates_strategy_inference(self):
+    def test_import_extracts_summaries_for_written_reports(self):
         accepted, _, _, _ = service.import_artifacts("ms", [self.artifact()])
         self.assertTrue(accepted)
-        self.enrich.assert_not_called()
+        self.enrich.assert_called_once_with(
+            db_path=self.db, report_ids=[accepted[0]["id"]]
+        )
 
     def test_article_identity_ignores_tracking(self):
         from backend.crawlers.recurring_reports import article_identity
