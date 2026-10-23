@@ -82,8 +82,9 @@ for _broker, _meta in CRAWLER_REGISTRY.items():
         manifest=f"data/crawlers/{_broker}/inventory.json",
         default_command=f"{PYTHON_EXECUTABLE} -B -X utf8 -m backend.crawlers.portal_worker --broker {_broker}",
         schedule="手動執行（未設定自動排程）",
-        cadences=["daily", "weekly"],
-        lookback_days=14,
+        cadences=["daily", "weekly", "research"],
+        lookback_days=30,
+        report_scope="home_all_research",
     )
 
 # 內存保留最近 25 次爬蟲執行紀錄
