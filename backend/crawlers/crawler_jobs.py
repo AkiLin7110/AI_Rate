@@ -13,6 +13,7 @@ backend/crawlers/crawler_jobs.py
 
 import hashlib
 import json
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -379,7 +380,11 @@ def _upsert_verified_reports(
     return added, updated
 
 
-RUN_DIR = DATA_DIR / "crawlers" / "runs"
+RUN_DIR = (
+    SHARED_DB.parent / "crawler-runs"
+    if os.environ.get("RATES_TESTING") == "1"
+    else DATA_DIR / "crawlers" / "runs"
+)
 _LOCK = threading.Lock()
 _BUSY = set()
 _JOBS = {}
