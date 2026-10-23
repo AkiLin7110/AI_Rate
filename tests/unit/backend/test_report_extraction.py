@@ -236,6 +236,15 @@ class ExtractionSyncTest(unittest.TestCase):
             f"• 交易策略：{RECOMMENDATION}",
         )
 
+    def test_manual_summary_of_unextracted_report_is_kept(self):
+        self.insert("r1", zh_outcome="人工策略摘要")
+        sync_all_existing_reports(db_path=self.db, report_ids=["r1"])
+        zh_outcome, zero = self.query(
+            "SELECT zh_outcome, zero_inference_json FROM reports"
+        )[0]
+        self.assertEqual(zh_outcome, "人工策略摘要")
+        self.assertEqual(json.loads(zero)["extractor_version"], EXTRACTOR_VERSION)
+
 
 if __name__ == "__main__":
     unittest.main()
