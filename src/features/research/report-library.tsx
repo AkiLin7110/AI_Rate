@@ -44,7 +44,15 @@ import {
   useRef,
   useState,
 } from 'react';
-import { API, awaitCrawlerResult, request } from '../../shared/api-client';
+import {
+  API,
+  awaitCrawlerResult,
+  pollCrawlerJob,
+  request,
+  type CrawlerResult,
+  type CrawlerStatus,
+} from '../../shared/api-client';
+import { CrawlerResults } from './crawler-results';
 import {
   Empty,
   Field,
@@ -157,6 +165,34 @@ export function ReportsView({
   };
   const [syncingBrokers, setSyncingBrokers] = useState(false);
   const [dailyCrawlerRunning, setDailyCrawlerRunning] = useState(false);
+  const [crawlerOutcome, setCrawlerOutcome] = useState<CrawlerResult | null>(
+    null,
+  );
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(`${API}/crawler/status`)
+      .then(async (response) => {
+        if (!response.ok) return;
+        const status = (await response.json()) as CrawlerStatus;
+        if (!status.last_job || cancelled) return;
+        setCrawlerOutcome(status.last_job);
+        if (status.last_job.state === 'running') {
+          setDailyCrawlerRunning(true);
+          await pollCrawlerJob(status.last_job, (progress) => {
+            if (!cancelled) setCrawlerOutcome(progress);
+          });
+        }
+      })
+      .catch(() => {
+        /* The normal API error banner handles an unavailable service. */
+      })
+      .finally(() => {
+        if (!cancelled) setDailyCrawlerRunning(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [dailyCrawlerNotice, setDailyCrawlerNotice] = useState<string | null>(
     null,
   );
