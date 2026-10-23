@@ -455,6 +455,17 @@ class CrawlerIntegrationTests(unittest.TestCase):
         service.import_artifacts("ms", [item], preserve_existing=True)
         self.enrich.assert_not_called()
 
+    def test_extraction_failure_keeps_imported_report(self):
+        self.enrich.side_effect = sqlite3.OperationalError("database is locked")
+        accepted, rejected, added, _ = service.import_artifacts(
+            "ms", [self.artifact()]
+        )
+        self.assertEqual((len(accepted), rejected, added), (1, [], 1))
+        with sqlite3.connect(self.db) as conn:
+            self.assertEqual(
+                conn.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 1
+            )
+
     def test_article_identity_ignores_tracking(self):
         from backend.crawlers.recurring_reports import article_identity
 
