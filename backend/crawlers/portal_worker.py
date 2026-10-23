@@ -944,10 +944,10 @@ def main():
             issues=[issue(args.broker, "browser", "dependency_missing")],
         )
     except Exception as exc:
-        from backend.crawlers.sync_state import exception_code, issue
+        from backend.crawlers.sync_state import exception_code, exception_detail, issue
 
         failure = issue(
-            args.broker, "login", exception_code(exc), detail=type(exc).__name__
+            args.broker, "login", exception_code(exc), detail=exception_detail(exc)
         )
         result.update(
             status="error",
