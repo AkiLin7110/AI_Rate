@@ -32,9 +32,22 @@ class ReportPdfAvailabilityTest(unittest.TestCase):
         self.folder.mkdir()
         self.path = self.folder / "report.pdf"
         self.path.write_bytes(pdf_bytes())
+        # Never write the real runtime cache from tests.
+        cache = patch.object(
+            pdf_validation, "_CACHE_PATH", self.folder / "report_pdf_checks.json"
+        )
+        cache.start()
+        self.addCleanup(cache.stop)
+        self.addCleanup(self.cancel_pending_save)
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def cancel_pending_save(self):
+        timer = pdf_validation._save_timer
+        if timer:
+            timer.cancel()
+        pdf_validation._save_timer = None
 
     def checks(self):
         return patch.object(
