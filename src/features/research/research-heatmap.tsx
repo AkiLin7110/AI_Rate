@@ -2813,10 +2813,9 @@ export function ReportThemesHeatmapCard({
                       name: 'J.P. Morgan Research',
                       zh: '摩根大通',
                       icon: '💼',
-                      engine: 'Selenium + Chrome User Profile',
-                      script:
-                        'integrations/brokers/jpmorgan/report_downloader.py',
-                      desc: '抓取 Daily Economic Brief、Treasury Market Daily，並由已登入頁面發現最新週報系列。',
+                      engine: '券商獨立登入',
+                      script: 'backend/crawlers/portal_worker.py --broker jpm',
+                      desc: '由首頁及研究完整列表發現所有報告，下載帳戶可取得的原始 PDF。',
                     },
                     {
                       id: 'ms',
