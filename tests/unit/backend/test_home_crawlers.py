@@ -188,6 +188,15 @@ class SyncStateTests(unittest.TestCase):
         ]:
             self.assertEqual(sync.exception_code(exc), expected)
 
+    def test_exception_detail_keeps_first_message_line(self):
+        self.assertEqual(
+            sync.exception_detail(
+                RuntimeError("Profile in use\nCall log:\n  - <launching>")
+            ),
+            "RuntimeError: Profile in use",
+        )
+        self.assertEqual(sync.exception_detail(RuntimeError()), "RuntimeError")
+
 
 class HomeRunTests(unittest.TestCase):
     def setUp(self):
