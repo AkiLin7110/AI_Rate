@@ -864,6 +864,9 @@ def _is_prose(text: str) -> bool:
         return False
     if re.match(r"(?:Fig\.?|Figure|Exhibit|Chart|Table)\s*\d+", text):
         return False
+    # 文字層字距錯亂後黏成一串的字（yearyieldshadtheirlargest…）
+    if re.search(r"[A-Za-z]{30,}", text):
+        return False
     if len(re.findall(r"\b\d{1,2}-[A-Z][a-z]{2}-\d{2}\b", text)) >= 2 or re.search(
         r"\s-\s-\s", text
     ):
