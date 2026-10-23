@@ -808,7 +808,9 @@ def _report_units(body: str) -> List[Dict[str, Any]]:
 
 
 def _split_sentences(text: str) -> List[str]:
-    pieces = re.split(r"(?<=[.!?])\s+(?=[\"“'(\[]?[A-Z0-9])|(?<=[。！？])", text)
+    pieces = re.split(
+        r"(?<=[.!?])\s+(?=[\"“'(\[]?[A-Z0-9])|(?<=[。！？])|\s+[•◆■▪]\s+", text
+    )
     sentences: List[str] = []
     for piece in pieces:
         piece = piece.strip()
