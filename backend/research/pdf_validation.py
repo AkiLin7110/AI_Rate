@@ -1,8 +1,12 @@
 """Reject a confirmed misassigned PDF, including renamed download copies."""
 
 import hashlib
+import json
+import os
 import threading
 from pathlib import Path
+
+from backend.settings import RUNTIME_DIR
 
 RETAIL_FORECAST_SHA256 = (
     "4f98e49a824eb755d7fa425d7cedaa2acfdd90bc1249c9cc15d85c2fd0865410"
@@ -41,6 +45,63 @@ def report_pdf_matches(path: Path, expected_filename: str) -> bool:
 
 _AVAILABILITY: dict[tuple[str, str], tuple[int, int, bool]] = {}
 _AVAILABILITY_LOCK = threading.Lock()
+_DIGESTS: dict[str, tuple[int, int, str]] = {}
+
+# Results survive API restarts: re-parsing every stored PDF on the first
+# dashboard load after a restart exceeded the request timeouts.
+_CACHE_PATH = RUNTIME_DIR / "cache" / "report_pdf_checks.json"
+_cache_loaded = False
+_save_timer: threading.Timer | None = None
+
+
+def _load_cache() -> None:
+    """Merge saved results once; callers hold _AVAILABILITY_LOCK."""
+    global _cache_loaded
+    if _cache_loaded:
+        return
+    _cache_loaded = True
+    try:
+        saved = json.loads(_CACHE_PATH.read_text(encoding="utf-8"))
+        for key, value in saved.get("available", []):
+            _AVAILABILITY.setdefault(tuple(key), tuple(value))
+        for key, value in saved.get("digests", {}).items():
+            _DIGESTS.setdefault(key, tuple(value))
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+
+
+def _save_cache() -> None:
+    global _save_timer
+    with _AVAILABILITY_LOCK:
+        _save_timer = None
+        payload = {
+            "available": [
+                [list(key), list(value)]
+                for key, value in _AVAILABILITY.items()
+                if os.path.exists(key[0])
+            ],
+            "digests": {
+                key: list(value)
+                for key, value in _DIGESTS.items()
+                if os.path.exists(key)
+            },
+        }
+    temporary = _CACHE_PATH.with_suffix(".tmp")
+    try:
+        _CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(temporary, _CACHE_PATH)
+    except OSError:
+        pass
+
+
+def _schedule_save() -> None:
+    """Write new results within two seconds; callers hold _AVAILABILITY_LOCK."""
+    global _save_timer
+    if _save_timer is None:
+        _save_timer = threading.Timer(2.0, _save_cache)
+        _save_timer.daemon = True
+        _save_timer.start()
 
 
 def report_pdf_available(path: Path, expected_filename: str) -> bool:
@@ -70,9 +131,6 @@ def report_pdf_available(path: Path, expected_filename: str) -> bool:
                 pass
         _AVAILABILITY[key] = (*signature, available)
         return available
-
-
-_DIGESTS: dict[str, tuple[int, int, str]] = {}
 
 
 def report_pdf_digest(path: Path) -> str:
