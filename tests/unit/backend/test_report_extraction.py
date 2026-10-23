@@ -2,11 +2,10 @@ from tests.support.database_sandbox import ensure_test_database
 
 ensure_test_database()
 
-import unittest
-
 import json
 import sqlite3
 import tempfile
+import unittest
 from pathlib import Path
 
 from backend.research.theme_analysis import (
@@ -14,10 +13,10 @@ from backend.research.theme_analysis import (
     _is_prose,
     _recommendation_score,
     _report_sentences,
+    backfill_pending_reports,
     extract_report_summaries,
     extract_themes_from_report,
     pending_reports,
-    backfill_pending_reports,
     sync_all_existing_reports,
 )
 
