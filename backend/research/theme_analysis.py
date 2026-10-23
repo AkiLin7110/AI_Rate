@@ -1310,8 +1310,12 @@ def is_rates_strategy_flagship(rep: Dict[str, Any]) -> bool:
     return False
 
 
+# 萃取規則版本；規則變更時遞增，舊版本的研報會自動重新萃取。
+EXTRACTOR_VERSION = 2
+
+
 def extract_report_summaries(
-    rep: Dict[str, Any], force: bool = False
+    rep: Dict[str, Any], analysis: Dict[str, Any] | None = None
 ) -> Dict[str, Any]:
     """
     依據零推論架構 (Zero-Generator Architecture) 提煉研報四大維度：
@@ -1320,314 +1324,38 @@ def extract_report_summaries(
     3. 交易或策略建議 (Strategy Recommendations)
     4. 原文關鍵依據 (Verbatim Quote Evidence)
     同時提取並保留圖表數據 (Structured Tables & Chart Data)。
+    所有內容皆為原文句子；原文沒有寫的維度留空，不補任何預設建議。
     """
-    body = rep.get("body", "") or ""
-    title = rep.get("title", "") or "Untitled"
-    source_name = rep.get("source_name", "Broker Research")
+    analysis = analysis or _analyze_report(rep)
     is_flagship = is_rates_strategy_flagship(rep)
-
-    tables = extract_tables_from_report(rep)
-
-    # 若已有高質量的既有 zero_inference_json，且非預設廢文或合規噪音，予以保護沿用
-    if rep.get("zero_inference_json") and not force:
-        try:
-            existing_z = json.loads(rep["zero_inference_json"])
-            if isinstance(existing_z, dict) and existing_z.get("core_conclusion"):
-                c_conc = existing_z.get("core_conclusion", "")
-                c_strat = existing_z.get("strategy_recommendations", "")
-                args_text = " ".join(existing_z.get("key_arguments_and_data", []))
-                has_table_noise = (
-                    len(
-                        re.findall(
-                            r"\b(?:[0-9]+(?:wk|w|m|y)|[0-9]+s/[0-9]+s)\s+[-\d\.]+",
-                            args_text,
-                            re.I,
-                        )
-                    )
-                    >= 3
-                )
-                if (
-                    not has_table_noise
-                    and not any(p in c_conc.lower() for p in DISCLAIMER_PHRASES)
-                    and not any(p in c_strat.lower() for p in DISCLAIMER_PHRASES)
-                    and not any(p in args_text.lower() for p in DISCLAIMER_PHRASES)
-                    and len(existing_z.get("key_arguments_and_data", [])) > 0
-                ):
-                    existing_z["is_flagship"] = is_flagship
-                    existing_z["flagship_badge"] = (
-                        "⭐ 旗艦利率策略" if is_flagship else ""
-                    )
-                    existing_z["report_tier"] = "flagship" if is_flagship else "regular"
-                    if tables and not existing_z.get("tables"):
-                        existing_z["tables"] = tables
-                    return {
-                        "key_points": "\n".join(
-                            f"• {a}"
-                            for a in existing_z.get("key_arguments_and_data", [])
-                        ),
-                        "inference": existing_z.get("core_conclusion", ""),
-                        "outcome": existing_z.get("strategy_recommendations", ""),
-                        "zh_key_points": "\n".join(
-                            f"• {a}"
-                            for a in existing_z.get("key_arguments_and_data", [])
-                        ),
-                        "zh_inference": f"• 核心推論：{existing_z.get('core_conclusion', '')}",
-                        "zh_outcome": f"• 交易策略：{existing_z.get('strategy_recommendations', '')}",
-                        "zero_inference": existing_z,
-                    }
-        except Exception:
-            pass
-
-    raw_sentences = _sentences(body)
-    # 過濾法規免責宣告與分析師通訊名錄
-    clean_sentences = [
-        _clean_sentence(s) for s in raw_sentences if not _is_disclaimer_or_noise(s)
-    ]
-
-    if not clean_sentences:
-        clean_sentences = [_clean_sentence(title)]
-
-    # 1. 關鍵論據與數值摘要抽取 (要求包含明確量化數值或核心宏觀指標)
-    macro_num_regex = r"\d+(?:\.\d+)?(?:\s*%(?:/\w+)?|\s*bp|\s*bps|\s*bn|\s*tn|\s*billion|\s*trillion|\s*億|\s*兆|\s*m-o-m|\s*y-o-y|\s*q-o-q|\s*k\b)"
-    data_sentences = [
-        s
-        for s in clean_sentences
-        if re.search(macro_num_regex, s, re.I)
-        and not any(p in s.lower() for p in DISCLAIMER_PHRASES)
-    ]
-    if data_sentences:
-        # 按數值密度與資訊關鍵詞排序
-        key_kw = [
-            "forecast",
-            "expect",
-            "inflation",
-            "growth",
-            "yield",
-            "target",
-            "profit",
-            "auction",
-            "deficit",
-            "rates",
-            "spread",
-            "pce",
-            "cpi",
-            "ppi",
-            "spending",
-            "consumer",
-            "gdp",
-        ]
-        data_sentences.sort(
-            key=lambda s: sum(2 for k in key_kw if k in s.lower())
-            + (3 if "%" in s or "bp" in s else 0),
-            reverse=True,
-        )
-        selected_args = data_sentences[:4]
-    else:
-        # 若無純量化數值行，僅在句子確實包含宏觀/利率核心概念時才選取，絕不拿公司地址或格式文字充數
-        macro_candidates = [
-            s
-            for s in clean_sentences
-            if any(
-                k in s.lower()
-                for k in [
-                    "inflation",
-                    "growth",
-                    "yield",
-                    "rates",
-                    "fed",
-                    "ecb",
-                    "boe",
-                    "target",
-                    "deficit",
-                    "auction",
-                    "gdp",
-                    "cpi",
-                    "consumer",
-                    "spending",
-                ]
-            )
-            and not any(p in s.lower() for p in DISCLAIMER_PHRASES)
-        ]
-        selected_args = macro_candidates[:3] if macro_candidates else []
-
-    tagged_args = [f"{_categorize_argument(s)} {s}" for s in selected_args if s.strip()]
-
-    # 若包含美債利率統計表，自動為交易員生成專屬利差與曲線摘要導讀
-    if tables:
-        rates_tbl = next(
-            (t for t in tables if t.get("type") == "rates_statistics"), None
-        )
-        if rates_tbl:
-            rows = rates_tbl.get("rows", [])
-            y10 = next(
-                (
-                    r
-                    for r in rows
-                    if r.get("tenor") == "10y" and r.get("category") == "Yields (%)"
-                ),
-                None,
-            )
-            y2 = next(
-                (
-                    r
-                    for r in rows
-                    if r.get("tenor") == "2y" and r.get("category") == "Yields (%)"
-                ),
-                None,
-            )
-            s210 = next((r for r in rows if r.get("tenor") == "2s/10s"), None)
-            if y10 and y2:
-                curve_bullet = f"【利差與曲線】 美國公債全天期利率統計：10Y 收盤 {y10['close']}% (1D {y10['d1']}bp)、2Y {y2['close']}% (1D {y2['d1']}bp)"
-                if s210:
-                    curve_bullet += f"，2s10s 利差 {s210['close']}bp"
-                curve_bullet += "；完整全天期統計表與殖利率曲線圖詳見下方互動圖表。"
-                tagged_args.insert(0, curve_bullet)
-                selected_args.insert(0, curve_bullet.replace("【利差與曲線】 ", ""))
-
-    # 2. 核心結論提煉
-    core_candidates = [
-        s
-        for s in clean_sentences
-        if any(
-            k in s.lower()
-            for k in [
-                "expect",
-                "forecast",
-                "view",
-                "remain",
-                "anchor",
-                "divergence",
-                "driven by",
-                "continue to",
-                "hike",
-                "cut",
-                "surge",
-                "fall",
-                "rise",
-                "grow",
-                "expansion",
-                "boom",
-            ]
-        )
-        and not any(p in s.lower() for p in DISCLAIMER_PHRASES)
-        and not s.lower().startswith("to provide")
-        and not s.lower().startswith("please contact")
-    ]
-    core_conc = (
-        core_candidates[0]
-        if core_candidates
-        else (clean_sentences[0] if clean_sentences else title)
-    )
-    if len(core_conc) > 280:
-        core_conc = core_conc[:277] + "…"
-
-    # 3. 交易或策略建議抽取 (嚴格鎖定真實 Rates 下單動詞)
-    trade_keywords = [
-        "recommend taking profit",
-        "recommend maintaining",
-        "recommend tactically",
-        "we recommend",
-        "we favor",
-        "maintain a structural steepener",
-        "maintain steepener",
-        "maintain flattener",
-        "belly-cheapening",
-        "butterfly",
-        "calendar roll",
-        "long dec",
-        "short dec",
-        "long 2y",
-        "long 5y",
-        "long 10y",
-        "long 30y",
-        "short 2y",
-        "short 5y",
-        "short 10y",
-        "short 30y",
-        "pay fixed",
-        "receive fixed",
-        "pay 2y",
-        "pay 5y",
-        "pay 10y",
-        "pay 30y",
-        "receive 2y",
-        "receive 5y",
-        "receive 10y",
-        "receive 30y",
-        "pay sofr",
-        "receive sofr",
-        "pay €str",
-        "receive €str",
-        "pay sonia",
-        "receive sonia",
-        "payer swaption",
-        "receiver swaption",
-        "short position",
-        "long position",
-        "take profit",
-        "curve steepener",
-        "curve flattener",
-        "tightening potential",
-        "widening",
-        "swap spread",
-        "breakeven widener",
-        "breakeven tightener",
-        "bear flatten",
-        "bull steepen",
-        "bear steepen",
-        "bull flatten",
-        "maintain our",
-        "hold rates steady",
-        "no rate hike",
-        "25bp hike",
-        "50bp hike",
-        "25bp cut",
-        "50bp cut",
-        "tactical long",
-        "tactical short",
-        "overweight duration",
-        "underweight duration",
-    ]
-    strat_candidates = [
-        s
-        for s in clean_sentences
-        if any(k in s.lower() for k in trade_keywords)
-        and not any(p in s.lower() for p in DISCLAIMER_PHRASES)
-    ]
-    if strat_candidates:
-        strat_rec = strat_candidates[0]
-    else:
-        # 若為純宏觀經研專題，明確告知交易員無具體指令，絕不瞎編或拿免責聲明充數
-        strat_rec = "研報為總體宏觀經濟與政策追蹤，未提供特定標的買賣指令；建議維持天期中性配置，關注通膨與利率數據。"
-
-    # 4. 原文關鍵依據抽取
-    quote_target = strat_candidates[0] if strat_candidates else core_conc
-    if not quote_target.lower().startswith("quote:"):
-        quote_evid = f'Quote: "{quote_target[:240]}" (Page 1)'
-    else:
-        quote_evid = quote_target
+    core = analysis["core"]
+    core_conc = _clip(core["text"], 400) if core else ""
+    key_args = [_clip(s["text"], 400) for s in analysis["key_data"]]
+    strat_rec = "\n".join(_clip(s["text"], 400) for s in analysis["strategy"])
+    evidence = analysis["strategy"][0] if analysis["strategy"] else core
 
     zero_inf = {
-        "broker_id": source_name.lower()[:12],
-        "broker_name": source_name,
-        "report_title": title,
+        "broker_id": (rep.get("source_name") or "").lower()[:12],
+        "broker_name": rep.get("source_name") or "",
+        "report_title": rep.get("title") or "",
         "core_conclusion": core_conc,
-        "key_arguments_and_data": tagged_args,
+        "key_arguments_and_data": key_args,
         "strategy_recommendations": strat_rec,
-        "quote_evidence": quote_evid,
+        "quote_evidence": _quote(evidence),
         "is_flagship": is_flagship,
         "flagship_badge": "⭐ 旗艦利率策略" if is_flagship else "",
         "report_tier": "flagship" if is_flagship else "regular",
-        "tables": tables,
+        "tables": extract_tables_from_report(rep),
+        "extractor_version": EXTRACTOR_VERSION,
     }
-
+    bullets = "\n".join(f"• {a}" for a in key_args)
     return {
-        "key_points": "\n".join(f"• {s}" for s in selected_args),
+        "key_points": bullets,
         "inference": core_conc,
         "outcome": strat_rec,
-        "zh_key_points": "\n".join(f"• {s}" for s in tagged_args),
-        "zh_inference": f"• 核心推論：{core_conc}",
-        "zh_outcome": f"• 交易策略：{strat_rec}",
+        "zh_key_points": bullets,
+        "zh_inference": f"• 核心推論：{core_conc}" if core_conc else "",
+        "zh_outcome": f"• 交易策略：{strat_rec}" if strat_rec else "",
         "zero_inference": zero_inf,
     }
 
@@ -1667,7 +1395,7 @@ def sync_all_existing_reports(
             themes = extract_themes_from_report(rep)
 
             # 2. 提煉摘要與零推論
-            summary_fields = extract_report_summaries(rep, force=force)
+            summary_fields = extract_report_summaries(rep)
 
             # 寫入 / 更新 trading_themes 表
             for t in themes:
