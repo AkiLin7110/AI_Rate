@@ -1296,7 +1296,7 @@ export function ReportsView({
                             ? '🌐 總經'
                             : assetClass === 'multi_asset'
                               ? '📊 跨資產'
-                              : '債券';
+                              : '未分類研究';
                   let childCount = 0;
                   try {
                     if (r.child_reports_json) {
@@ -1547,7 +1547,7 @@ export function ReportsView({
                                       ? '🌐 總經'
                                       : ac === 'multi_asset'
                                         ? '📊 跨資產'
-                                        : '債券';
+                                        : '未分類研究';
                             })()}
                           </Badge>
                           {isBarclays && (
