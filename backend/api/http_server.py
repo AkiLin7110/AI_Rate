@@ -603,7 +603,9 @@ def extract_report_zero_inference(rep: dict, b_key: str = "") -> Optional[dict]:
     if rep.get("zero_inference_json"):
         try:
             z = json.loads(rep["zero_inference_json"])
-            if isinstance(z, dict) and z.get("core_conclusion"):
+            if isinstance(z, dict) and (
+                z.get("core_conclusion") or z.get("extractor_version")
+            ):
                 args_str = " ".join(z.get("key_arguments_and_data", [])).lower()
                 if not any(sig in args_str for sig in noise_signatures):
                     if b_key and not z.get("broker_id"):
