@@ -775,18 +775,30 @@ def execute_single_crawler(
                     except subprocess.TimeoutExpired:
                         terminate_process_tree(proc, force=True)
                         proc.wait()
-                    checkpoint = result_path.with_suffix(".checkpoint.json")
-                    saved = (
-                        json.loads(checkpoint.read_text()).get("items", [])
-                        if checkpoint.exists()
-                        else []
-                    )
+                    saved_result = _read_worker_result(result_path, broker)
+                    saved = saved_result.get("items", [])
                     result = dict(
+                        saved_result,
                         status="partial" if saved else "timeout",
                         message="下載逾時；已保存完成下載的報告",
                         items=saved,
+                        coverage_complete=False,
+                        issues=saved_result.get("issues", [])
+                        + [
+                            issue(
+                                broker, saved_result.get("stage", "download"), "timeout"
+                            )
+                        ],
                     )
-                worker_log.close()
+                finally:
+                    if proc.poll() is None:
+                        terminate_process_tree(proc)
+                        try:
+                            proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            terminate_process_tree(proc, force=True)
+                            proc.wait()
+                    worker_log.close()
         items = result.get("items", [])
         if mode == "scan":
             from backend.crawlers.portal_worker import is_relevant_report, prepare_item
