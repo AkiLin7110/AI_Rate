@@ -1132,3 +1132,22 @@ def run_jpm_home(run):
 
     finally:
         driver.quit()
+
+
+def run_home(broker, root, args):
+    run = HomeRun(broker, root, args)
+    try:
+        if broker == "jpm":
+            run_jpm_home(run)
+        else:
+            run_playwright(run)
+    except Exception as exc:
+        code = exception_code(exc)
+        if not any(i["code"] == code and not i.get("skipped") for i in run.issues):
+            run.problem(
+                code,
+                http_status=getattr(exc, "http_status", None),
+                detail=type(exc).__name__,
+            )
+    run.checkpoint()
+    return run.result()
