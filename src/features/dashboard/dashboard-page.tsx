@@ -82,12 +82,9 @@ export function RatesDashboard() {
     } catch (err) {
       setError(err instanceof Error ? err.message : '本機 API 尚未啟動');
       setWorkspace(null);
-      setSectionErrors([]);
       setOverview(null);
-
-      setReports([]);
-
       setDataQuality(null);
+      setSectionErrors((await reportsLoaded) ? [] : ['券報']);
     } finally {
       setLoading(false);
     }
