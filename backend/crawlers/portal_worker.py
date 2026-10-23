@@ -22,9 +22,7 @@ PORTALS = {
     "hsbc": "https://www.research.hsbc.com/ibcom/",
 }
 
-# The worker only imports recurring macro/rates publications.  Broker portals
-# also contain equities, event invitations and compliance documents, so a
-# first-page "download everything" policy produces a noisy database.
+# Series labels classify research; homepage membership determines live scope.
 REPORT_SERIES = {
     "barclays": {
         "daily": (
@@ -152,30 +150,8 @@ def is_relevant_report(broker, title, keyword=""):
         return False
     if keyword and not keyword_matches(title, keyword):
         return False
-    cadence = report_cadence(broker, title)
-    if not cadence:
-        return False
-    # Explicit broker series are sufficient. Generic daily/weekly titles must
-    # also carry a macro/rates marker so equity dailies do not enter the DB.
-    specific = REPORT_SERIES.get(broker, {}).get(cadence, ())
-    named_series = any(
-        term
-        not in (
-            "daily",
-            "weekly",
-            "morning",
-            "week ahead",
-            "week in review",
-            "day ahead",
-        )
-        and term in lowered
-        for term in specific
-    )
-    return (
-        named_series
-        or (broker == "ms" and bool(re.match(r"^[a-z]+\s+\d{1,2}:", lowered)))
-        or any(term in lowered for term in MACRO_RATES_TERMS)
-    )
+    # Series/cadence classify research; they must never define its eligibility.
+    return True
 
 
 def date_in_scope(raw_date, target_date="", today=None, lookback_days=14):
@@ -200,7 +176,7 @@ def prepare_item(broker, item):
     if "precious metals" in item.get("title", "").lower():
         item["asset_class"] = "multi_asset"
     item["report_tier"] = "weekly" if cadence == "weekly" else "regular"
-    item["tags"] = ", ".join(filter(None, (broker, cadence, "Macro", "Rates")))
+    item["tags"] = ", ".join(filter(None, (broker, cadence)))
     return item
 
 

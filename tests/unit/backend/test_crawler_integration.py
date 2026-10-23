@@ -248,13 +248,13 @@ class CrawlerIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(service.get_crawler_job(job_id)["status"], "interrupted")
 
-    def test_report_cadence_keeps_macro_daily_and_weekly_only(self):
+    def test_report_cadence_classifies_without_restricting_home_research(self):
         self.assertEqual(worker.report_cadence("jpm", "Global Data Watch"), "weekly")
         self.assertEqual(
             worker.report_cadence("ms", "Global Macro Commentary"), "daily"
         )
         self.assertTrue(worker.is_relevant_report("barclays", "EUR/UK Rates Strategy"))
-        self.assertFalse(
+        self.assertTrue(
             worker.is_relevant_report("barclays", "European Aviation Daily")
         )
         self.assertFalse(worker.is_relevant_report("hsbc", "Investor Charter"))
