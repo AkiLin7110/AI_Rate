@@ -46,12 +46,64 @@ test('each broker failure keeps its stage, reason and recovery controls', () => 
     'Morgan Stanley',
     '涵蓋尚未完整',
     '涵蓋檢查完成',
-    '查看明細',
     '登入券商',
     '重試更新',
     'auth_required',
   ])
     assert.ok(html.includes(text), text);
+});
+
+test('incomplete coverage collapses to one summary line', () => {
+  const html = renderToStaticMarkup(
+    createElement(CrawlerResults, {
+      result: {
+        status: 'partial',
+        state: 'completed',
+        broker_id: 'all',
+        results: [
+          {
+            status: 'partial',
+            broker_id: 'barclays',
+            coverage_complete: false,
+            message: '下載逾時；已保存完成下載的報告',
+            window: {
+              start: '2026-09-23T00:00:00',
+              end: '2026-10-23T00:00:00',
+            },
+            counts: { discovered: 835, failed: 2 },
+            issues: [
+              {
+                broker_id: 'barclays',
+                stage: 'download',
+                code: 'timeout',
+                message: '下載逾時',
+              },
+            ],
+          },
+          {
+            status: 'success',
+            broker_id: 'ms',
+            coverage_complete: true,
+            message: '更新完成',
+          },
+        ],
+      },
+      onAction: () => {},
+    }),
+  );
+  assert.equal(html.match(/<details/g)?.length, 1);
+  const summary = html.match(/<summary[^>]*>(.*?)<\/summary>/)?.[1] || '';
+  for (const text of [
+    'Barclays',
+    '涵蓋尚未完整',
+    '下載逾時；已保存完成下載的報告',
+    '失敗 2',
+  ])
+    assert.ok(summary.includes(text), text);
+  assert.doesNotMatch(summary, /本次回查/);
+  assert.match(html, /本次回查/);
+  assert.doesNotMatch(html, /查看明細/);
+  assert.match(html, /<article[^>]*>.*Morgan Stanley/);
 });
 
 test('zero new reports differs from an incomplete inspection', () => {
