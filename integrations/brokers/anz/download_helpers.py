@@ -160,7 +160,7 @@ def find_matching_results(
     matches: List[Dict[str, Any]] = []
 
     for title in config["target_titles"]:
-        anchors = page.locator(f"a:has-text('{title}')")
+        anchors = page.locator("a").filter(has_text=title)
         count = anchors.count()
         for i in range(count):
             link = anchors.nth(i)
