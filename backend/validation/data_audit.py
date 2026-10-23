@@ -10,7 +10,10 @@ from time import monotonic
 from typing import Any, Dict, Iterable, List
 from urllib.parse import urlparse
 
-from backend.research.pdf_validation import report_pdf_matches
+from backend.research.pdf_validation import (
+    report_pdf_available,
+    report_pdf_matches,
+)
 from backend.storage.sqlite_store import (
     COUNTRY_DIR,
     ROOT,
@@ -791,7 +794,6 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
 
     # A database record alone is not proof that the broker's original document
     # was captured.  Reject missing, corrupt, and reused local PDFs.
-    from pypdf import PdfReader
     seen_pdf_hashes: Dict[str, str] = {}
     with connect(SHARED_DB) as conn:
         report_rows = conn.execute(
@@ -803,14 +805,14 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
         reason = ""
         if not report["source_url"]:
             reason = "缺少報告來源連結"
-        elif not path or not report_pdf_matches(path, str(filename)):
-            reason = "缺少原版 PDF，或 PDF 與報告不符"
-        else:
-            try:
-                if not len(PdfReader(str(path), strict=False).pages):
-                    reason = "PDF 沒有可讀頁面"
-            except Exception:
-                reason = "PDF 無法解析"
+        # Every crawled report invalidates the audit cache. Per-file results
+        # keep a crawl from re-parsing all PDFs on each workspace load.
+        elif not path or not report_pdf_available(path, str(filename)):
+            reason = (
+                "PDF 沒有可讀頁面或無法解析"
+                if path and report_pdf_matches(path, str(filename))
+                else "缺少原版 PDF，或 PDF 與報告不符"
+            )
         if reason:
             findings.append({
                 "severity": "error", "code": "unverified_report_pdf", "country": "ALL",
