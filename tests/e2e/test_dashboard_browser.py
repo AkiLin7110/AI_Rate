@@ -22,7 +22,12 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     checks = []
     errors = []
-    state = {"offline": False, "reports_failed": False}
+    state = {
+        "offline": False,
+        "reports_failed": False,
+        "crawler_result": None,
+        "crawler_actions": [],
+    }
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -44,6 +49,15 @@ def main():
                         route.fulfill(
                             status=503, json={"error": "Isolated broker error"}
                         )
+                    elif state["crawler_result"] and parsed.path == "/api/crawler/run":
+                        action = route.request.post_data_json
+                        state["crawler_actions"].append(action)
+                        route.fulfill(
+                            json={
+                                **state["crawler_result"],
+                                "broker_id": action["broker_id"],
+                            }
+                        )
                     else:
                         response = route.fetch(
                             url=api
@@ -51,7 +65,15 @@ def main():
                             + ("?" + parsed.query if parsed.query else ""),
                             timeout=60000,
                         )
-                        route.fulfill(response=response)
+                        if (
+                            state["crawler_result"]
+                            and parsed.path == "/api/crawler/status"
+                        ):
+                            payload = response.json()
+                            payload["last_job"] = state["crawler_result"]
+                            route.fulfill(json=payload)
+                        else:
+                            route.fulfill(response=response)
 
                 page.route("**/api/**", route_api)
                 page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
