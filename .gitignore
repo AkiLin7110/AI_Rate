@@ -37,6 +37,24 @@ storageState*.json
 *.pptx
 *.docx
 
+# Large data exports, media and installers
+*.parquet
+*.feather
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.npy
+*.npz
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.dmg
+*.pkg
+*.exe
+*.msi
+
 # Dependencies and build output
 node_modules/
 .pnpm-store/
