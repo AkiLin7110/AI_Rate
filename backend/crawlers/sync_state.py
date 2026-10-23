@@ -128,3 +128,85 @@ def save_result(broker, result, job_id="", database=None):
                 json.dumps(result, ensure_ascii=False),
             ),
         )
+
+
+MESSAGES = {
+    "auth_required": (
+        "券商登入已失效或尚未完成",
+        "請按「登入券商」，在爬蟲視窗完成登入後重試。",
+    ),
+    "access_denied": ("帳戶沒有這份報告的下載權限", "可在官方頁面確認帳戶權限。"),
+    "rate_limited": ("券商網站限制請求頻率", "稍後按「重試」。"),
+    "network_error": ("無法連接券商網站", "確認網路或公司連線後重試。"),
+    "certificate_error": ("券商網站的憑證驗證失敗", "請檢查連線與憑證設定。"),
+    "page_changed": ("研究列表結構與預期不符", "請查看官方頁面並回報此錯誤。"),
+    "response_changed": ("券商接口回傳格式與預期不符", "請查看明細並回報此錯誤。"),
+    "pdf_missing": (
+        "研究文章未找到可下載的原始 PDF",
+        "請開啟來源頁確認是否提供 PDF，再重試。",
+    ),
+    "no_pdf": ("官方文章明確標示沒有 PDF 版本，已略過", "可在來源頁閱讀網頁版本。"),
+    "pdf_invalid": ("下載檔未通過原始研究 PDF 驗證", "請查看該報告的錯誤明細。"),
+    "browser_error": ("爬蟲瀏覽器無法啟動或連線已中斷", "關閉重複的爬蟲視窗後重試。"),
+    "timeout": ("券商更新逾時，已保留完成下載的報告", "按「重試」接續補抓。"),
+    "interrupted": ("服務重啟，前次更新已中斷", "按「重試」接續補抓。"),
+    "coverage_incomplete": (
+        "網站列表尚無法確認已回查到要求日期",
+        "已保留取得的報告；請查看涵蓋範圍後重試。",
+    ),
+    "dependency_missing": ("缺少爬蟲執行環境或套件", "請檢查專案執行環境後重試。"),
+    "internal_error": ("爬蟲處理失敗", "請查看錯誤階段並重試。"),
+}
+
+
+def issue(
+    broker, stage, code, *, title="", url="", http_status=None, detail="", skipped=False
+):
+    message, action = MESSAGES.get(code, MESSAGES["internal_error"])
+    return {
+        "broker_id": broker,
+        "stage": stage,
+        "code": code,
+        "message": message,
+        "action": action,
+        "title": safe_text(title),
+        "url": safe_url(url),
+        "http_status": http_status,
+        "detail": safe_text(detail),
+        "skipped": skipped,
+        "retryable": code not in {"access_denied", "pdf_invalid", "no_pdf"},
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+class CrawlFailure(Exception):
+    def __init__(self, code, http_status=None):
+        super().__init__(code)
+        self.code = code
+        self.http_status = http_status
+
+
+def exception_code(exc):
+    if isinstance(exc, CrawlFailure):
+        return exc.code
+    name, text = type(exc).__name__.lower(), str(exc).lower()
+    if "certificate" in text or "cert_" in text or "ssl" in text:
+        return "certificate_error"
+    if "timeout" in name:
+        return "timeout"
+    if any(
+        s in name + text
+        for s in [
+            "targetclosed",
+            "invalidsession",
+            "sessionnotcreated",
+            "executable doesn't exist",
+            "browser has been closed",
+        ]
+    ):
+        return "browser_error"
+    if isinstance(exc, ModuleNotFoundError):
+        return "dependency_missing"
+    if any(s in text for s in ["net::", "connection", "dns", "resolve host"]):
+        return "network_error"
+    return "internal_error"
