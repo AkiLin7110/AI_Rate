@@ -12,6 +12,7 @@ from backend.research.theme_analysis import (
     _recommendation_score,
     _report_sentences,
     extract_report_summaries,
+    extract_themes_from_report,
 )
 
 # 依實際 J.P. Morgan 日報的 PDF 文字層格式：硬換行、bullet、聯絡資訊與頁碼標記。
@@ -143,6 +144,34 @@ class ReportSummaryTest(unittest.TestCase):
         self.assertEqual(zero["core_conclusion"], "")
         self.assertEqual(zero["key_arguments_and_data"], [])
         self.assertEqual(zero["quote_evidence"], "")
+
+
+class TradingThemeTest(unittest.TestCase):
+    def themes(self, body, title="US Treasury Market Daily"):
+        rep = dict(id="r1", title=title, body=body, source_name="J.P. Morgan Research")
+        return extract_themes_from_report(rep)
+
+    def test_theme_comes_from_recommendation_sentence(self):
+        (theme,) = self.themes(RATES_DAILY)
+        self.assertEqual(theme["id"], "r1-theme-1")
+        self.assertEqual(theme["recommended_expression"], RECOMMENDATION)
+        self.assertTrue(theme["driver"].startswith("Treasury yields declined"))
+        self.assertEqual(theme["original_page"], "Page 1")
+        self.assertTrue(theme["risk_catalyst"].startswith("Key risks to our view"))
+        for field in ["driver_zh", "research_recommendation", "horizon"]:
+            self.assertEqual(theme[field], "")
+
+    def test_title_alone_never_creates_themes(self):
+        self.assertEqual(self.themes(MACRO_MORNING), [])
+
+    def test_equity_rating_is_not_a_rates_theme(self):
+        body = (
+            "[Page 1]\nWe maintain our Buy rating and TP of INR400, based on a "
+            "target EV/EBITDA of 8x for the stock.\n"
+        )
+        rep = dict(id="r2", title="Quick Note - Nuvoco Vistas", body=body)
+        self.assertTrue(extract_report_summaries(rep)["outcome"])
+        self.assertEqual(extract_themes_from_report(rep), [])
 
 
 if __name__ == "__main__":
