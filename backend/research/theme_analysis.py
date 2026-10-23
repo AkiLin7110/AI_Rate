@@ -20,38 +20,6 @@ def _iso_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _clean_complete_sentence(text: str, max_chars: int = 240) -> str:
-    """Return complete sentence or clause without cutting words/sentences in half."""
-    cleaned = " ".join((text or "").strip().split())
-    if not cleaned:
-        return ""
-    if len(cleaned) <= max_chars:
-        return cleaned
-
-    sub = cleaned[:max_chars]
-    for delim in ["。", "；", "！", "？", ". ", "! ", "? "]:
-        idx = sub.rfind(delim)
-        if idx >= 30:
-            return cleaned[: idx + len(delim.strip())]
-
-    for delim in ["，", "、", "; ", ", "]:
-        idx = sub.rfind(delim)
-        if idx >= 30:
-            return cleaned[:idx] + "..."
-
-    idx = sub.rfind(" ")
-    if idx >= 30:
-        return cleaned[:idx] + "..."
-
-    return sub
-
-
-def _sentences(text: str) -> List[str]:
-    cleaned = re.sub(r"\r\n|\r", "\n", text)
-    parts = re.split(r"(?<=[.!?•\n])\s+", cleaned)
-    return [p.strip() for p in parts if len(p.strip()) > 15]
-
-
 def _detect_country(title: str, text: str) -> str:
     combined = (title + " " + text[:600]).lower()
     if any(k in combined for k in ["australia", "rba", "acgb", "aussie", "aud"]):
