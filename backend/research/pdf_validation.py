@@ -1,6 +1,7 @@
 """Reject a confirmed misassigned PDF, including renamed download copies."""
 
 import hashlib
+import threading
 from pathlib import Path
 
 RETAIL_FORECAST_SHA256 = (
@@ -36,3 +37,36 @@ def report_pdf_matches(path: Path, expected_filename: str) -> bool:
             or expected_filename == RETAIL_FORECAST_SHA256 + ".pdf"
         )
     return True
+
+
+_AVAILABILITY: dict[tuple[str, str], tuple[int, int, bool]] = {}
+_AVAILABILITY_LOCK = threading.Lock()
+
+
+def report_pdf_available(path: Path, expected_filename: str) -> bool:
+    """Original PDF with readable pages; cached until the file size or mtime changes.
+
+    Report listings check every stored PDF. Re-reading and parsing hundreds of
+    files on each request made the library exceed the dashboard timeout.
+    """
+    try:
+        stat = path.stat()
+    except OSError:
+        return False
+    key = (str(path), expected_filename)
+    signature = (stat.st_size, stat.st_mtime_ns)
+    # Concurrent page loads wait for one check instead of parsing the same file twice.
+    with _AVAILABILITY_LOCK:
+        cached = _AVAILABILITY.get(key)
+        if cached and cached[:2] == signature:
+            return cached[2]
+        available = False
+        if report_pdf_matches(path, expected_filename):
+            from pypdf import PdfReader
+
+            try:
+                available = len(PdfReader(str(path), strict=False).pages) > 0
+            except Exception:
+                pass
+        _AVAILABILITY[key] = (*signature, available)
+        return available
