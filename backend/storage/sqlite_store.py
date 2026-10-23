@@ -51,6 +51,9 @@ def init_databases() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     COUNTRY_DIR.mkdir(parents=True, exist_ok=True)
     with connect(SHARED_DB) as conn:
+        from backend.crawlers.sync_state import ensure_schema
+
+        ensure_schema(conn)
         statements = [
             """CREATE TABLE IF NOT EXISTS positions (
                 id TEXT PRIMARY KEY,
