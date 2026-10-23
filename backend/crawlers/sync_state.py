@@ -202,6 +202,9 @@ def exception_code(exc):
             "sessionnotcreated",
             "executable doesn't exist",
             "browser has been closed",
+            # Another Chromium, e.g. a crawler left over from an API restart,
+            # still holds this broker's profile lock.
+            "processsingleton",
         ]
     ):
         return "browser_error"
