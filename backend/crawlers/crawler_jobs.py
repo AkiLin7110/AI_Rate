@@ -636,7 +636,7 @@ def import_artifacts(
     )
     if written:
         # 新寫入的研報自動萃取零推論摘要與交易主題；人工摘要不覆寫。
-        # 萃取失敗不影響入庫，可再執行 theme_analysis 補跑。
+        # 萃取失敗不影響入庫，可再執行 research:extract 補萃取。
         from backend.research import theme_analysis
 
         try:
