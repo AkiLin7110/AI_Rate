@@ -64,11 +64,13 @@ export function RatesDashboard() {
           ? (sections[0].value as Overview)
           : null,
       );
-      setReports(
-        sections[1].status === 'fulfilled'
-          ? (sections[1].value as { items: Record<string, unknown>[] }).items
-          : [],
-      );
+      // A slow or interrupted library request keeps the last loaded list; the
+      // section error banner reports the failure instead of showing zero reports.
+      if (sections[1].status === 'fulfilled') {
+        setReports(
+          (sections[1].value as { items: Record<string, unknown>[] }).items,
+        );
+      }
       setQualityRevision((revision) => revision + 1);
 
       const failures = sections
