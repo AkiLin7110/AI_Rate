@@ -87,7 +87,7 @@ export function ReportList({
             placeholder="搜尋標題、內文、標籤…"
             value={filters.query}
             onChange={(event) => filters.onQuery(event.target.value)}
-            className="h-10 pl-9 text-sm"
+            className="h-9 pl-9 text-sm"
           />
         </div>
         <div className="reader-list-types" aria-label="報告類型">
@@ -226,31 +226,12 @@ export function ReportList({
               className="reader-report-row"
               data-selected={id === selectedId}
             >
-              <div className="reader-row-meta">
-                <div>
-                  <Checkbox
-                    className="reader-row-control"
-                    checked={selection.ids.has(id)}
-                    onCheckedChange={() => selection.onToggle(id)}
-                    aria-label={`勾選研報 ${title}`}
-                  />
-                  <span>{reportFrequency(report)}</span>
-                  {Boolean(report.parent_report_id) && <span>關聯專題</span>}
-                </div>
-                <div className="reader-row-control">
-                  <ReaderMenu
-                    label={`研報操作：${title}`}
-                    compact
-                    actions={[
-                      {
-                        label: '刪除此篇研報',
-                        destructive: true,
-                        onClick: () => onDelete(report),
-                      },
-                    ]}
-                  />
-                </div>
-              </div>
+              <Checkbox
+                className="reader-row-control reader-row-checkbox"
+                checked={selection.ids.has(id)}
+                onCheckedChange={() => selection.onToggle(id)}
+                aria-label={`勾選研報 ${title}`}
+              />
               <h3 className="reader-row-title">
                 <button
                   type="button"
@@ -261,6 +242,19 @@ export function ReportList({
                   {title}
                 </button>
               </h3>
+              <div className="reader-row-control reader-row-menu">
+                <ReaderMenu
+                  label={`研報操作：${title}`}
+                  compact
+                  actions={[
+                    {
+                      label: '刪除此篇研報',
+                      destructive: true,
+                      onClick: () => onDelete(report),
+                    },
+                  ]}
+                />
+              </div>
               <div className="reader-row-foot">
                 <span>{reportSource(report).label}</span>
                 <span>
@@ -269,6 +263,8 @@ export function ReportList({
                     textValue(report.report_date),
                   )}
                 </span>
+                <span>{reportFrequency(report)}</span>
+                {Boolean(report.parent_report_id) && <span>關聯專題</span>}
                 {(typeof report.pdf_available === 'boolean'
                   ? report.pdf_available
                   : Number(report.pdf_size) > 0) && <span>PDF</span>}

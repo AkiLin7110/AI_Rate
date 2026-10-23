@@ -268,7 +268,7 @@ def main():
             page.locator(".reader-row-title").first.evaluate(
                 "el => getComputedStyle(el).fontSize"
             )
-            == "16px"
+            == "14px"
         )
         assert (
             page.locator(".reader-summary").evaluate(
