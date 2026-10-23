@@ -24,6 +24,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
+from backend.crawlers.sync_state import (
+    exception_code,
+    issue,
+    read_state,
+    safe_text,
+    save_result,
+)
 from backend.research.pdf_validation import report_pdf_matches
 from backend.runtime import PYTHON_EXECUTABLE
 from backend.settings import DATA_DIR, ROOT, SHARED_DB
@@ -389,6 +396,34 @@ _LOCK = threading.Lock()
 _BUSY = set()
 _JOBS = {}
 WORKER_PYTHON = PYTHON_EXECUTABLE
+
+
+def _read_worker_result(path, broker):
+    for candidate in [path, path.with_suffix(".checkpoint.json")]:
+        try:
+            result = json.loads(candidate.read_text())
+            if not isinstance(result, dict) or not isinstance(
+                result.get("items", []), list
+            ):
+                continue
+            if candidate != path:
+                result.update(
+                    status="partial" if result.get("items") else "error",
+                    coverage_complete=False,
+                    message="下載器中斷，已取回完成下載的報告",
+                    issues=result.get("issues", [])
+                    + [issue(broker, "worker", "interrupted")],
+                )
+            return result
+        except (OSError, ValueError):
+            continue
+    return dict(
+        status="error",
+        message="下載器未回傳有效結果",
+        items=[],
+        coverage_complete=False,
+        issues=[issue(broker, "worker", "internal_error")],
+    )
 
 
 def _extract_pdf_text(path: Path, max_pages: int = 3) -> Dict[str, Any]:

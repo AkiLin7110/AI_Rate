@@ -274,6 +274,17 @@ class CrawlerIntegrationTests(unittest.TestCase):
                 ("Desk summary", "人工摘要"),
             )
 
+    def test_worker_crash_recovers_validated_checkpoint(self):
+        result_path = self.root / "dead.worker.json"
+        checkpoint = result_path.with_suffix(".checkpoint.json")
+        checkpoint.write_text(
+            json.dumps({"items": [self.artifact()], "coverage_complete": True})
+        )
+        result = service._read_worker_result(result_path, "ms")
+        self.assertEqual(result["status"], "partial")
+        self.assertFalse(result["coverage_complete"])
+        self.assertEqual(len(result["items"]), 1)
+
     def test_live_window_covers_current_weekly_issue(self):
         current = __import__("datetime").date(2026, 9, 23)
         self.assertTrue(worker.date_in_scope("2026-09-16", today=current))
