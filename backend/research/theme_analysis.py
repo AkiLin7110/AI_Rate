@@ -757,6 +757,11 @@ _ABBREVIATION_END = re.compile(
 )
 # PDF 文字層的寬度約 80-95 字元；較短且未接續的行視為標題或段落結尾。
 _WRAPPED_LINE_MIN = 45
+_CONTINUED_LINE = re.compile(
+    r"\b(?:vs\.?|of|the|and|on|in|to|for|a|an|with|at|by|from|or|than|as|our|"
+    r"we|is|are)$",
+    re.I,
+)
 
 
 def _report_units(body: str) -> List[Dict[str, Any]]:
@@ -794,7 +799,9 @@ def _report_units(body: str) -> List[Dict[str, Any]]:
             lines[-1] += line
         else:
             lines.append(line)
-        if len(line) < _WRAPPED_LINE_MIN and not line.endswith((",", "-")):
+        if len(line) < _WRAPPED_LINE_MIN and not (
+            line.endswith((",", "-")) or _CONTINUED_LINE.search(line)
+        ):
             flush()
     flush()
     return units
