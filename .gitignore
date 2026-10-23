@@ -26,8 +26,13 @@ storageState*.json
 *.sqlite3-wal
 *.sqlite3-shm
 *.sqlite3-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
 
 # Broker research, positions and office documents (licensed or confidential)
 *.pdf
