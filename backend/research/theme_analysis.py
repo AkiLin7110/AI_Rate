@@ -640,7 +640,9 @@ def _dedupe_key(text: str) -> str:
 
 def _analyze_report(rep: Dict[str, Any]) -> Dict[str, Any]:
     """挑出原文中的核心結論、交易建議、關鍵數據與風險句，全部為原句，找不到即留空。"""
-    prose = [s for s in _report_sentences(rep.get("body") or "") if _is_prose(s["text"])]
+    prose = [
+        s for s in _report_sentences(rep.get("body") or "") if _is_prose(s["text"])
+    ]
 
     scored = [(s, _recommendation_score(s["text"])) for s in prose]
     strategy: List[Dict[str, Any]] = []
