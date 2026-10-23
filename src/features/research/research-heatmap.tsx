@@ -2841,9 +2841,9 @@ export function ReportThemesHeatmapCard({
                       name: 'ANZ Research',
                       zh: '澳盛銀行',
                       icon: '🌏',
-                      engine: 'Playwright Storage State Token',
-                      script: 'integrations/brokers/anz/report_downloader.py',
-                      desc: '下載 Australian／NZ Morning Focus，並搜尋 ANZ Weekly 與 Week Ahead。',
+                      engine: '券商獨立登入',
+                      script: 'backend/crawlers/portal_worker.py --broker anz',
+                      desc: '更新 All Research 列表及後續頁面，取得帳戶可下載的所有原始研究 PDF。',
                     },
                     {
                       id: 'hsbc',
