@@ -4,7 +4,11 @@ ensure_test_database()
 
 import unittest
 
-from backend.research.theme_analysis import _is_prose, _report_sentences
+from backend.research.theme_analysis import (
+    _is_prose,
+    _recommendation_score,
+    _report_sentences,
+)
 
 # 依實際 J.P. Morgan 日報的 PDF 文字層格式：硬換行、bullet、聯絡資訊與頁碼標記。
 RATES_DAILY = """[Page 1]
@@ -64,6 +68,32 @@ class SentenceSegmentationTest(unittest.TestCase):
     def test_table_rows_are_not_prose(self):
         body = "[Page 1]\nSpot 6m 1y 2y 3y\n3m 1.30 (-1) 1.72 (-4) 1.98 (-6) 2.20 (-9)\n"
         self.assertEqual(prose(body), [])
+
+
+class RecommendationRuleTest(unittest.TestCase):
+    def test_author_recommendations_are_detected(self):
+        for text in [
+            "We recommend taking profit in 2Yx3Y zero-coupon inflation swap narrowers.",
+            RECOMMENDATION,
+            "Favour short-dated (<2y) HY bonds with strong fundamentals to capture yield.",
+            "Take profit on Long Dec-26 MPC vs Dec-26 ECB for a profit of 13bp.",
+            "We remain short Treasuries cross market versus bunds.",
+        ]:
+            with self.subTest(text=text):
+                self.assertGreaterEqual(_recommendation_score(text), 3)
+
+    def test_market_description_and_views_are_not_recommendations(self):
+        for text in [
+            "France's widening had little catalyst, but our colleagues think otherwise.",
+            "Credit spreads kept widening across the curve as the bear flattening extended.",
+            "We maintain our base case of a December hike and a 2% terminal rate.",
+            "The minutes showed the MPC would continue to prefer to keep options open.",
+            "Additionally, the administration demanded higher defense spending from Europe.",
+            "Such trading interests may be contrary to the recommendations in this report.",
+            "These figures are volatile, and we prefer to look at them on a 3m rolling basis.",
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(_recommendation_score(text), 0)
 
 
 if __name__ == "__main__":
