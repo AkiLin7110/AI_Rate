@@ -764,3 +764,166 @@ def process_rows(run, snapshot, fetch):
             if code in {"auth_required", "rate_limited", "browser_error"}:
                 raise CrawlFailure(code) from None
     return dates
+
+
+def wait_home_snapshot(page, broker, minimum=3, previous_rows=None):
+    previous, stable, snapshot = None, 0, None
+    for observation in range(30):
+        snapshot = bounded_json(page, SNAPSHOT_SCRIPT, broker)
+        if snapshot["login"]:
+            return snapshot
+        signature = tuple((r.get("href"), r["title"]) for r in snapshot["rows"])
+        stable = stable + 1 if signature == previous else 0
+        previous = signature
+        if (
+            observation >= minimum
+            and stable >= 3
+            and (snapshot["rows"] or snapshot["empty"])
+            and (previous_rows is None or tuple(sorted(signature)) != previous_rows)
+        ):
+            return snapshot
+        page.wait_for_timeout(1000)
+    return snapshot
+
+
+def run_playwright(run):
+    from playwright.sync_api import sync_playwright
+
+    from backend.crawlers.portal_worker import persistent
+
+    with sync_playwright() as pw, persistent(pw, run.root, False) as context:
+        page, detail = context.new_page(), context.new_page()
+        run.stage = "listing"
+        run.checkpoint()
+        response = page.goto(
+            HOME_URLS[run.broker], wait_until="domcontentloaded", timeout=45000
+        )
+        if response:
+            check_response(response)
+        snapshot = wait_home_snapshot(page, run.broker, minimum=10)
+        # Select only an actually offered newest-date option, never infer the
+        # ordering from a heading such as "LATEST RESEARCH".
+        for select in page.locator("select").all():
+            options = select.locator("option").evaluate_all(
+                "es=>es.map(e=>({label:e.label,value:e.value}))"
+            )
+            newest = next(
+                (
+                    o
+                    for o in options
+                    if re.search(
+                        r"newest|most recent|date.*descending|最新", o["label"], re.I
+                    )
+                ),
+                None,
+            )
+            if newest:
+                select.select_option(newest["value"])
+                page.wait_for_timeout(1200)
+        # Wait for hydration rather than mistaking a JavaScript shell for an empty feed.
+        snapshot = wait_home_snapshot(page, run.broker)
+        if snapshot["login"]:
+            raise CrawlFailure("auth_required")
+        selected = "|".join(sorted(snapshot.get("selected", [])))
+        run.scope += ":" + selected
+        run.window = window_for(
+            run.broker, run.scope, run.started, run.args.target_date, run.args.keyword
+        )
+        run.restore_progress()
+        known_pages, followed = set(), set()
+        total_seen = set()
+        oldest = None
+        for _ in range(500):
+            if snapshot["login"]:
+                raise CrawlFailure("auth_required")
+            if not snapshot["rows"] and not snapshot["empty"]:
+                raise CrawlFailure("page_changed")
+            signature = tuple(
+                sorted((r.get("href", ""), r["title"]) for r in snapshot["rows"])
+            )
+            page_key = (
+                page.url,
+                snapshot.get("total"),
+                snapshot.get("next"),
+                signature,
+            )
+            if page_key in known_pages:
+                run.problem("coverage_incomplete", detail="分頁沒有帶來新的研究項目")
+                break
+            known_pages.add(page_key)
+            total_seen.update(signature)
+            dates = process_rows(
+                run,
+                snapshot,
+                lambda row: fetch_playwright_pdf(
+                    run, context, detail, row, listing_page=page
+                ),
+            )
+            if dates:
+                oldest = min([oldest] + dates) if oldest else min(dates)
+            run.stage = "pagination"
+            boundary = run.args.target_date or run.window["start_date"]
+            # Only an observed end/total proves exhaustion; an old featured card
+            # does not prove a date boundary for the independently paged feed.
+            exhausted = (
+                snapshot["end"]
+                or snapshot["empty"]
+                or (
+                    snapshot.get("total") is not None
+                    and len(total_seen) >= snapshot["total"]
+                )
+            )
+            dated_boundary = (
+                snapshot.get("ordered")
+                and len(dates) == len(snapshot["rows"])
+                and bool(dates)
+                and max(dates) < boundary
+            )
+            if dated_boundary:
+                run.complete = True
+                break
+            if snapshot["next"]:
+                page.locator('[data-rates-next="true"]').first.click(timeout=15000)
+                snapshot = wait_home_snapshot(page, run.broker, previous_rows=signature)
+                continue
+            choices = [
+                v
+                for v in snapshot["view_all"]
+                if v["href"] not in followed
+                and urlsplit(v["href"]).netloc == urlsplit(HOME_URLS[run.broker]).netloc
+            ]
+            # View-all must be visibly associated with the same latest feed.
+            choices = [
+                v
+                for v in choices
+                if re.search(
+                    r"latest|subscription|research|reports", v["context"], re.I
+                )
+            ]
+            if choices:
+                choice = choices[0]
+                followed.add(choice["href"])
+                if (
+                    selected
+                    and "subscription" in selected.lower()
+                    and "subscription"
+                    not in (choice["context"] + choice["href"]).lower()
+                ):
+                    run.problem(
+                        "coverage_incomplete", detail="完整列表未能確認沿用首頁訂閱範圍"
+                    )
+                    break
+                page.goto(choice["href"], wait_until="domcontentloaded", timeout=45000)
+                snapshot = wait_home_snapshot(page, run.broker)
+                continue
+            # An explicitly ended list is complete even when its oldest issue is recent.
+            if exhausted:
+                run.complete = True
+            else:
+                run.problem(
+                    "coverage_incomplete",
+                    detail=f"未找到可驗證的列表結尾；要求回查至 {boundary}；最早可見 {oldest or '未知'}",
+                )
+            break
+        else:
+            run.problem("coverage_incomplete", detail="分頁未能確認結束")
