@@ -696,6 +696,10 @@ def _clean_sentence(text: str) -> str:
         flags=re.I,
     )
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    # 圖表參照括號常夾帶文字層錯亂的圖說
+    cleaned = re.sub(
+        r"\s*\((?:see\s+)?(?:Figure|Fig\.|Exhibit|Chart)\s*\d+[^)]*\)", "", cleaned
+    )
     cleaned = re.sub(r"^[•\-*◆■]\s*", "", cleaned)
     # 修正字元間隔過大問題 (例如 I n t e r m e d i a t e y i e l d s)
     if re.search(r"(?:[A-Za-z]\s){4,}[A-Za-z]", cleaned):
