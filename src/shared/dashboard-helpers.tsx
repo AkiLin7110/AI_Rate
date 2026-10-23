@@ -16,7 +16,7 @@ export function crawlerMessage(data: CrawlerResult) {
     running: '執行中',
     busy: '更新進行中',
     success: '完成',
-    no_results: '無符合報告',
+    no_results: '檢查完成，沒有新報告',
     partial: '部分完成',
     needs_login: '需要登入',
     needs_configuration: '需要設定',
