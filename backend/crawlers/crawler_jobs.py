@@ -829,10 +829,15 @@ def execute_single_crawler(broker_id, mode="live", keyword="", target_date=""):
             + [safe_text(r) for r in rejected],
         )
     except Exception as exc:
+        failure = issue(
+            broker, "worker", exception_code(exc), detail=type(exc).__name__
+        )
         record.update(
             status="error",
-            message=f"串接程序失敗 ({type(exc).__name__})",
-            logs=[f"串接程序失敗 ({type(exc).__name__})"],
+            message=failure["message"],
+            issues=[failure],
+            coverage_complete=False,
+            logs=[failure["message"]],
         )
     finally:
         record.update(
