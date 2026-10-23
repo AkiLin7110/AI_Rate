@@ -201,3 +201,222 @@ def request_pdf(context, url):
             if attempt or exception_code(exc) != "timeout":
                 raise
     return None
+
+
+class HomeRun:
+    def __init__(self, broker, root, args):
+        self.broker, self.root, self.args = broker, Path(root), args
+        self.started = datetime.now(timezone.utc).isoformat()
+        self.scope = "home-v2:" + HOME_URLS[broker]
+        self.window = window_for(
+            broker, self.scope, self.started, args.target_date, args.keyword
+        )
+        self.window["scope_resolved"] = False
+        self.items, self.issues, self.seen = [], [], set()
+        self.counts = dict(
+            discovered=0, downloaded=0, duplicates=0, skipped=0, failed=0
+        )
+        self.complete = False
+        self.stage = "browser"
+        self.current_report = None
+        self.source_records = {}
+        self.documents = {}
+
+    def document(self, row, disposition, reason="", item=None):
+        from backend.crawlers.sync_state import safe_text, safe_url
+
+        identity = source_identity(self.broker, row.get("href", "")) or row[
+            "title"
+        ] + row.get("context", "")
+        key = identity + ":" + row.get("version", "")
+        self.documents[key] = dict(
+            article_id=identity,
+            version=row.get("version", ""),
+            title=safe_text(row["title"]),
+            url=safe_url(row.get("href", "")),
+            listed_at=row.get("listed_at", ""),
+            disposition=disposition,
+            reason=reason,
+            published_date=(item or {}).get("published_date", ""),
+            sha256=Path((item or {}).get("path", "")).stem if item else "",
+        )
+
+    def restore_progress(self):
+        """Resume an unfinished scan; completed scans recheck the overlap afresh."""
+        if self.args.target_date or self.args.keyword:
+            return
+        previous = read_state(self.broker)
+        if previous.get("scope_key") != self.scope:
+            return
+        saved = json.loads(previous.get("result_json") or "{}")
+        saved = saved.get("resume_state", saved)
+        if saved.get("coverage_complete"):
+            return
+        frozen = saved.get("window", {})
+        if not saved.get("source_records") or frozen.get("scope_key") != self.scope:
+            return
+        try:
+            age = datetime.fromisoformat(self.started) - datetime.fromisoformat(
+                frozen["end"]
+            )
+        except (KeyError, ValueError, TypeError):
+            return
+        if age < timedelta(0) or age > timedelta(hours=24):
+            return
+        # A retry continues one frozen scan, so an expensive feed can finish
+        # within several 15-minute slices. The next ordinary scan rechecks every
+        # unversioned PDF in the overlap, and frozen scans expire after 24 hours.
+        self.window = dict(frozen, continuation=True, requested_end=self.started)
+        for record in saved.get("source_records", []):
+            item = record.get("item", {})
+            path = Path(item.get("path", "")).resolve()
+            if (
+                not path.is_relative_to((self.root / "downloads").resolve())
+                or not path.is_file()
+            ):
+                continue
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if path.name != digest + ".pdf":
+                continue
+            self.source_records[record["identity"]] = record
+
+    def remember(self, row, item):
+        identity = source_identity(self.broker, row.get("href", ""))
+        if identity:
+            self.source_records[identity] = dict(
+                identity=identity,
+                version=row.get("version", ""),
+                signature=row_signature(row),
+                item=item,
+            )
+
+    def problem(self, code, row=None, skipped=False, http_status=None, detail=""):
+        row = row or {}
+        self.issues.append(
+            issue(
+                self.broker,
+                self.stage,
+                code,
+                title=row.get("title", ""),
+                url=row.get("href", HOME_URLS[self.broker]),
+                http_status=http_status,
+                detail=detail,
+                skipped=skipped,
+            )
+        )
+        self.counts["skipped" if skipped else "failed"] += 1
+
+    def checkpoint(self):
+        path = Path(self.args.result).with_suffix(".checkpoint.json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps(self.result(), ensure_ascii=False), encoding="utf-8")
+        temp.replace(path)
+
+    def accept(self, row, content):
+        from backend.crawlers.portal_worker import keyword_matches, prepare_item
+        from backend.crawlers.recurring_reports import is_media_companion, verified_date
+        from backend.crawlers.sync_state import safe_url
+
+        if is_media_companion(content):
+            self.document(row, "skipped", "media_companion")
+            self.counts["skipped"] += 1
+            self.issues.append(
+                {
+                    **issue(
+                        self.broker,
+                        "download",
+                        "pdf_invalid",
+                        title=row["title"],
+                        url=row.get("href", ""),
+                        skipped=True,
+                    ),
+                    "code": "media_companion",
+                    "message": "音訊／影片附頁，已略過",
+                    "action": "",
+                    "retryable": False,
+                }
+            )
+            return
+        published = verified_date(
+            content, "", row_date(row) if not row.get("listed_at") else ""
+        )
+        if self.args.target_date and published != self.args.target_date:
+            self.document(row, "skipped", "publication_date_filter")
+            self.counts["skipped"] += 1
+            return
+        if published > self.window["end_date"]:
+            raise CrawlFailure("pdf_invalid")
+        if (
+            not self.args.target_date
+            and not row_date(row)
+            and published < self.window["start_date"]
+        ):
+            self.document(row, "skipped", "outside_window")
+            self.counts["skipped"] += 1
+            return
+        if not keyword_matches(row["title"], self.args.keyword):
+            self.document(row, "skipped", "keyword_filter")
+            self.counts["skipped"] += 1
+            return
+        digest = hashlib.sha256(content).hexdigest()
+        dest = self.root / "downloads" / (digest + ".pdf")
+        if not dest.exists() or hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
+            temporary = dest.with_suffix(".part")
+            temporary.write_bytes(content)
+            temporary.replace(dest)
+        item = prepare_item(
+            self.broker,
+            dict(
+                path=str(dest),
+                title=row["title"],
+                published_date=published,
+                source_url=safe_url(row.get("href", "")),
+                article_id=source_identity(self.broker, row.get("href", "")),
+                version=row.get("version", ""),
+                listed_at=row.get("listed_at", ""),
+                asset_class=asset_class(row.get("asset_label", "")),
+            ),
+        )
+        # Verify before checkpointing; the coordinator imports these even on timeout.
+        from backend.crawlers.crawler_jobs import validate_artifact
+
+        validate_artifact(self.broker, item)
+        if any(i["path"] == item["path"] for i in self.items):
+            self.counts["duplicates"] += 1
+            self.document(row, "duplicate", "same_pdf_hash", item)
+        else:
+            self.items.append(item)
+            self.counts["downloaded"] += 1
+            self.document(row, "downloaded", item=item)
+        self.remember(row, item)
+        self.checkpoint()
+
+    def result(self):
+        failures = [i for i in self.issues if not i.get("skipped")]
+        complete = self.complete and not failures
+        status = "success" if complete else "partial" if self.items else "error"
+        if failures and failures[0]["code"] == "auth_required" and not self.items:
+            status = "needs_login"
+        if complete and not self.items:
+            status = "no_results"
+        message = (
+            "檢查完成，沒有新報告"
+            if complete and not self.items
+            else "更新完成" if complete else "檢查尚未完成；已保留下載成果"
+        )
+        return dict(
+            status=status,
+            message=message,
+            items=self.items,
+            issues=self.issues,
+            counts=self.counts,
+            coverage_complete=complete,
+            window=self.window,
+            source_view=HOME_URLS[self.broker],
+            live_validation="verified" if complete else "pending",
+            stage=self.stage,
+            current_report=self.current_report,
+            source_records=list(self.source_records.values()),
+            documents=list(self.documents.values()),
+        )
