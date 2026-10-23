@@ -8,9 +8,17 @@ export async function awaitCrawlerResult(
   response: Response,
   onProgress?: (data: CrawlerResult) => void,
 ) {
-  let data = (await response.json()) as CrawlerResult;
+  const data = (await response.json()) as CrawlerResult;
   if (!response.ok)
     throw new Error(data.message || data.error || `HTTP ${response.status}`);
+  return pollCrawlerJob(data, onProgress);
+}
+
+export async function pollCrawlerJob(
+  initial: CrawlerResult,
+  onProgress?: (data: CrawlerResult) => void,
+) {
+  let data = initial;
   while (data.job_id && data.state === 'running') {
     onProgress?.(data);
     await new Promise((resolve) => setTimeout(resolve, 1500));
