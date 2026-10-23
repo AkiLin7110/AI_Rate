@@ -167,7 +167,7 @@ def get_crawler_status() -> Dict[str, Any]:
 
 def _upsert_verified_reports(
     reports: List[Dict[str, Any]], preserve_existing=False
-) -> tuple[int, int]:
+) -> tuple[int, int, List[str]]:
     """
     將研報存入 SQLite 資料庫，嚴格不使用任何 generator 生成假檔。
     若本地存在對應原版實體 PDF 則計算其真實大小；若未下載則保留為 0。
@@ -177,6 +177,7 @@ def _upsert_verified_reports(
     conn.execute("PRAGMA synchronous = NORMAL")
     added = 0
     updated = 0
+    written: List[str] = []
 
     try:
         c = conn.cursor()
@@ -341,6 +342,7 @@ def _upsert_verified_reports(
                     ),
                 )
                 added += 1
+            written.append(rep_id)
 
             if item.get("report_cadence"):
                 c.execute(
@@ -402,7 +404,7 @@ def _upsert_verified_reports(
         conn.commit()
     finally:
         conn.close()
-    return added, updated
+    return added, updated, written
 
 
 RUN_DIR = (
@@ -629,7 +631,7 @@ def import_artifacts(
             )
     # Content-derived IDs make repeated runs idempotent.
     accepted = list({r["id"]: r for r in accepted}.values())
-    added, updated = _upsert_verified_reports(
+    added, updated, written = _upsert_verified_reports(
         accepted, preserve_existing=preserve_existing
     )
     # Broker research is stored as an original document.  Do not create
