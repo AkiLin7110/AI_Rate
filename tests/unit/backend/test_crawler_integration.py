@@ -259,6 +259,21 @@ class CrawlerIntegrationTests(unittest.TestCase):
         )
         self.assertFalse(worker.is_relevant_report("hsbc", "Investor Charter"))
 
+    def test_home_reimport_preserves_existing_summary_and_counts_duplicates(self):
+        item = self.artifact()
+        service.import_artifacts("ms", [item])
+        with sqlite3.connect(self.db) as conn:
+            conn.execute(
+                "UPDATE reports SET key_points='Desk summary',zh_key_points='人工摘要'"
+            )
+        result = service.import_artifacts("ms", [item], preserve_existing=True)
+        self.assertEqual((result[2], result[3]), (0, 0))
+        with sqlite3.connect(self.db) as conn:
+            self.assertEqual(
+                conn.execute("SELECT key_points,zh_key_points FROM reports").fetchone(),
+                ("Desk summary", "人工摘要"),
+            )
+
     def test_live_window_covers_current_weekly_issue(self):
         current = __import__("datetime").date(2026, 9, 23)
         self.assertTrue(worker.date_in_scope("2026-09-16", today=current))

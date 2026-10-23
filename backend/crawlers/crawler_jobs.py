@@ -139,7 +139,9 @@ def get_crawler_status() -> Dict[str, Any]:
     }
 
 
-def _upsert_verified_reports(reports: List[Dict[str, Any]]) -> tuple[int, int]:
+def _upsert_verified_reports(
+    reports: List[Dict[str, Any]], preserve_existing=False
+) -> tuple[int, int]:
     """
     將研報存入 SQLite 資料庫，嚴格不使用任何 generator 生成假檔。
     若本地存在對應原版實體 PDF 則計算其真實大小；若未下載則保留為 0。
@@ -198,6 +200,13 @@ def _upsert_verified_reports(reports: List[Dict[str, Any]]) -> tuple[int, int]:
             # 檢查既有記錄
             c.execute("SELECT id FROM reports WHERE id=?", (rep_id,))
             exists = c.fetchone() is not None
+            if exists and preserve_existing:
+                # Identical content is not a new report or a rewritten summary.
+                c.execute(
+                    "UPDATE reports SET pdf_filename=?,pdf_size=? WHERE id=?",
+                    (pdf_fname, pdf_sz, rep_id),
+                )
+                continue
 
             zero_inf = item.get("zero_inference")
             zero_inf_json = (
@@ -506,7 +515,9 @@ def validate_artifact(broker, item):
     return path, content_hash, text
 
 
-def import_artifacts(broker, items, keyword="", target_date=""):
+def import_artifacts(
+    broker, items, keyword="", target_date="", preserve_existing=False
+):
     from backend.crawlers.portal_worker import keyword_matches
 
     accepted, rejected = [], []
@@ -559,7 +570,9 @@ def import_artifacts(broker, items, keyword="", target_date=""):
             )
     # Content-derived IDs make repeated runs idempotent.
     accepted = list({r["id"]: r for r in accepted}.values())
-    added, updated = _upsert_verified_reports(accepted)
+    added, updated = _upsert_verified_reports(
+        accepted, preserve_existing=preserve_existing
+    )
     # Broker research is stored as an original document.  Do not create
     # inferred strategy themes, forecasts or recommendations on ingestion.
     return accepted, rejected, added, updated
