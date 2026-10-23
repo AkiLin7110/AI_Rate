@@ -940,6 +940,138 @@ def _recommendation_score(text: str) -> int:
     return score if score >= 3 else 0
 
 
+# 作者對市場或經濟的明確觀點。
+_AUTHOR_VIEW = re.compile(
+    r"\b(?:we|i)\s+(?:now\s+|still\s+|continue\s+to\s+|also\s+|therefore\s+|\w+ly\s+)?"
+    r"(?:expect|think|believe|forecast|anticipate|estimate|project|argue|judge|"
+    r"look\s+for|(?:remain|are)\s+(?:constructive|cautious|bullish|bearish|neutral))\b"
+    r"|\bour\s+(?:base\s+case|central\s+scenario|view|forecast|baseline|core\s+view|"
+    r"house\s+view|call)\b"
+    r"|\bin\s+our\s+(?:view|opinion)\b"
+    r"|\bwe\s+(?:revise[sd]?|lower(?:ed)?|raise[sd]?|upgrade[sd]?|downgrade[sd]?)\b"
+    r"|と予想|と考え|見込ん|と見て|と判断",
+    re.I,
+)
+_KEY_DATA = re.compile(
+    r"\d+(?:\.\d+)?\s*(?:%|bps?\b|bn\b|tn\b|billion|trillion|ppt|pts?\b|k\b|億|兆)"
+    r"|\d+(?:\.\d+)?%?\s*(?:m-o-m|y-o-y|q-o-q|m/m|y/y|q/q|yoy|mom|qoq)\b",
+    re.I,
+)
+_KEY_DATA_TOPICS = [
+    "forecast",
+    "expect",
+    "inflation",
+    "growth",
+    "yield",
+    "target",
+    "auction",
+    "deficit",
+    "rates",
+    "spread",
+    "curve",
+    "pce",
+    "cpi",
+    "ppi",
+    "gdp",
+    "payroll",
+    "unemployment",
+    "spending",
+    "policy",
+    "hike",
+    "cut",
+]
+_RISK_STATEMENT = re.compile(
+    r"\b(?:key|main|biggest|upside|downside|primary)\s+risks?\b"
+    r"|\brisks?\s+(?:to\s+(?:our|this|the)\s+(?:view|call|trade|forecast)|include)\b"
+    r"|\bthe\s+risk\s+is\b",
+    re.I,
+)
+_MAX_STRATEGY_SENTENCES = 3
+_MAX_KEY_DATA_SENTENCES = 4
+# 核心結論只看報告前段，避免挑到附錄或內文深處的次要觀點。
+_CORE_SEARCH_WINDOW = 15
+
+
+def _dedupe_key(text: str) -> str:
+    return re.sub(r"\W+", " ", text.lower())[:60]
+
+
+def _analyze_report(rep: Dict[str, Any]) -> Dict[str, Any]:
+    """挑出原文中的核心結論、交易建議、關鍵數據與風險句，全部為原句，找不到即留空。"""
+    prose = [s for s in _report_sentences(rep.get("body") or "") if _is_prose(s["text"])]
+
+    scored = [(s, _recommendation_score(s["text"])) for s in prose]
+    strategy: List[Dict[str, Any]] = []
+    seen = set()
+    for s, _ in sorted(
+        (item for item in scored if item[1]), key=lambda x: (-x[1], x[0]["pos"])
+    ):
+        key = _dedupe_key(s["text"])
+        if key not in seen:
+            seen.add(key)
+            strategy.append(s)
+        if len(strategy) == _MAX_STRATEGY_SENTENCES:
+            break
+    strategy.sort(key=lambda s: s["pos"])
+
+    used = {_dedupe_key(s["text"]) for s in strategy}
+    remaining = [s for s in prose if _dedupe_key(s["text"]) not in used]
+    lead = remaining[:_CORE_SEARCH_WINDOW]
+    core = next((s for s in lead if _AUTHOR_VIEW.search(s["text"])), None) or (
+        lead[0] if lead else None
+    )
+    if core:
+        used.add(_dedupe_key(core["text"]))
+
+    data = [
+        s
+        for s in prose
+        if _KEY_DATA.search(s["text"]) and _dedupe_key(s["text"]) not in used
+    ]
+    data.sort(
+        key=lambda s: (
+            -(
+                sum(2 for k in _KEY_DATA_TOPICS if k in s["text"].lower())
+                + (2 if (s["page"] or 1) <= 2 else 0)
+            ),
+            s["pos"],
+        )
+    )
+    key_data: List[Dict[str, Any]] = []
+    for s in data:
+        key = _dedupe_key(s["text"])
+        if key not in used:
+            used.add(key)
+            key_data.append(s)
+        if len(key_data) == _MAX_KEY_DATA_SENTENCES:
+            break
+    key_data.sort(key=lambda s: s["pos"])
+
+    risk = next((s for s in prose if _RISK_STATEMENT.search(s["text"])), None)
+    return {
+        "prose": prose,
+        "core": core,
+        "strategy": strategy,
+        "key_data": key_data,
+        "risk": risk,
+    }
+
+
+def _clip(text: str, limit: int) -> str:
+    """過長原句在字詞邊界截斷並標示省略，不改寫內容。"""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0] if " " in text[:limit] else text[:limit]
+    return cut.rstrip(",;: ") + "…"
+
+
+def _quote(sentence: Dict[str, Any] | None) -> str:
+    if not sentence:
+        return ""
+    quote = f'Quote: "{_clip(sentence["text"], 300)}"'
+    return f"{quote} (Page {sentence['page']})" if sentence["page"] else quote
+
+
 def extract_tables_from_report(rep: Dict[str, Any]) -> List[Dict[str, Any]]:
     """
     從研報中擷取結構化統計表格 (例如美國公債各天期殖利率/利差/TIPS 平衡率表、10Y 國債標售統計表)。
