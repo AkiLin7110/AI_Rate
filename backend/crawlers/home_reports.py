@@ -11,7 +11,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import parse_qs, urljoin, urlsplit
+from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 from backend.crawlers.sync_state import (
     CrawlFailure,
@@ -203,6 +203,34 @@ def request_pdf(context, url):
             if attempt or exception_code(exc) != "timeout":
                 raise
     return None
+
+
+BARCLAYS_SEARCH_URL = "https://live.barcap.com/RSX/content-archive/v1/REST/publication/search?responseDetailLevel=STANDARD"
+
+
+def barclays_pdf_links(context, pub_id):
+    """Official PDF links for one homepage publication, looked up by its pubId.
+
+    An unfiltered search returns only the newest page of the whole archive, so
+    older reports in the lookback window would never match.
+    """
+    response = context.request.get(
+        BARCLAYS_SEARCH_URL + "&pubId=" + quote(pub_id), timeout=30000
+    )
+    check_response(response)
+    try:
+        publications = response.json()["data"]["publications"]
+        if not isinstance(publications, list):
+            raise ValueError()
+    except (KeyError, ValueError, TypeError):
+        raise CrawlFailure("response_changed") from None
+    return [
+        "https://live.barcap.com/PRC/servlets/dv.search?docID=" + str(d["docId"])
+        for publication in publications
+        if str(publication.get("basicInfo", {}).get("pubId")) == pub_id
+        for d in publication.get("documents", [])
+        if d.get("docId") and d.get("mediaType") == "application/pdf"
+    ]
 
 
 class HomeRun:
