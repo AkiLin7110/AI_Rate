@@ -165,6 +165,7 @@ PYTHON_TASKS = {
     "test:e2e": ["-m", "tests.e2e.test_dashboard_browser"],
     "test:relocation": ["-m", "scripts.verification.check_project_relocation"],
     "env:check": ["-m", "scripts.development.check_environment"],
+    "research:extract": ["-m", "backend.research.theme_analysis"],
     "lint:python": ["-m", "ruff", "check", *PYTHON_SOURCES],
     "format:python": ["-m", "black", *PYTHON_SOURCES],
 }
