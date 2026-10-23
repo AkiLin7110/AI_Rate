@@ -311,9 +311,11 @@ class CrawlerIntegrationTests(unittest.TestCase):
 
         process = Mock(returncode=0, wait=wait, poll=lambda: 0)
         real_popen = service.subprocess.Popen
+        launches = []
 
         def launch(cmd, **kwargs):
             if "backend.crawlers.portal_worker" in cmd:
+                launches.append((cmd, kwargs))
                 return process
             return real_popen(cmd, **kwargs)
 
@@ -325,6 +327,11 @@ class CrawlerIntegrationTests(unittest.TestCase):
         ):
             result = service.execute_single_crawler("ms")
         self.assertEqual((result["added"], result["counts"]["duplicates"]), (1, 0))
+        # The worker ends with the API, so a restart cannot orphan its browser.
+        cmd, kwargs = launches[0]
+        self.assertIn("--exit-with-parent", cmd)
+        self.assertEqual(kwargs["stdin"], service.subprocess.PIPE)
+        process.stdin.close.assert_called_once()
 
     def test_restart_recovers_checkpoint_without_advancing_cursor(self):
         job_id = "a" * 32
