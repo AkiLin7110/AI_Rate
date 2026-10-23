@@ -862,6 +862,71 @@ def _is_prose(text: str) -> bool:
     return not (len(words) >= 7 and upper > 0.5 * letters)
 
 
+# 作者明確提出的建議（第一人稱建議動詞、交易部位用語）。
+_STRONG_RECOMMENDATION = [
+    r"\b(?:we|i)\s+(?:would\s+|still\s+|continue\s+to\s+|now\s+|also\s+)?"
+    r"(?:recommend|favou?r)\b",
+    r"\bcontinu(?:e|ing)\s+to\s+recommend\b",
+    r"\brecommend(?:ed|s)?\s+(?:holding|buying|selling|receiving|paying|entering|"
+    r"adding|taking|maintaining|staying|positioning|going|being)\b",
+    r"\b(?:our|top)\s+(?:trade\s+idea|trade\s+recommendation|recommended\s+trade|"
+    r"preferred\s+trade|trade)s?\s*(?:is|are|:)",
+    r"\b(?:we|i)\s+(?:remain|stay|are|turn|go)\s+(?:tactically\s+|structurally\s+)?"
+    r"(?:long|short|overweight|underweight|received|paid)\b",
+]
+# 需搭配交易標的才算建議，避免把行情描述或經濟預測當成建議。
+_WEAK_RECOMMENDATION = [
+    r"\b(?:we|i)\s+(?:would\s+|still\s+|continue\s+to\s+)?(?:like|prefer|suggest|advise|"
+    r"maintain|keep|hold|reiterate|initiate|enter|add|close|exit|unwind|fade|buy|"
+    r"sell|receive|pay|look\s+to|see\s+value\s+in)\b",
+    r"\b(?:stay|remain|go)\s+(?:long|short|overweight|underweight)\b",
+    r"^(?:favou?r|buy|sell|receive|pay|stay|maintain|hold|enter|initiate|add|fade|"
+    r"retain|take\s+profits?|use\s+any)\b",
+    r"^(?:go\s+)?(?:long|short)\s+(?!term\b|end\b|run\b|dated\b)",
+]
+# 維持「預測／基準情境」屬經濟觀點，不是交易建議。
+_MAINTAINED_VIEW = re.compile(
+    r"\b(?:maintain|keep|hold|reiterate)\s+(?:the\s+|our\s+)?(?:[\w-]+\s+){0,3}?"
+    r"(?:base\s+case|view|forecasts?|expectations?|call|assumptions?|outlook|"
+    r"estimates?|bias)\b"
+)
+_TRADE_INSTRUMENT = re.compile(
+    r"\b(?:\d+s\s*/?\s*\d+s|\d+(?:y|m|yr|-year)\b|steepen\w*|flatten\w*|swaps?|"
+    r"swaptions?|spreads?|curve|duration|bonds?|notes?|bills?|treasur\w*|gilts?|"
+    r"bunds?|jgbs?|oats?|btps?|acgbs?|ois|irs|sofr|€str|estr|sonia|tona|tiie|"
+    r"breakevens?|tips|linkers?|futures?|basis|receivers?|payers?|butterfly|fly|"
+    r"belly|front[- ]end|long[- ]end|carry|usd|eur|jpy|gbp|aud|nzd|cny|cnh|krw|"
+    r"inr|fx|hy|ig|cds|credit|equit(?:y|ies)|stocks?|positions?|exposure)",
+    re.I,
+)
+
+
+def _recommendation_score(text: str) -> int:
+    """0 表示不是建議；3 以上為作者明確建議，分數越高語氣越明確。"""
+    lowered = text.lower().strip(" \"“'")
+    if re.search(
+        r"\brecommend\w*\s+(?:that\s+)?(?:you|investors|readers|clients)\s+"
+        r"(?:read|consult|refer|review|seek)",
+        lowered,
+    ):
+        return 0
+    if any(re.search(p, lowered) for p in _STRONG_RECOMMENDATION):
+        score = 3
+    elif any(re.search(p, lowered) for p in _WEAK_RECOMMENDATION):
+        if _MAINTAINED_VIEW.search(lowered) or re.search(
+            r"\bprefer\s+to\s+(?:look|use|measure|focus|think|view|wait|assess|"
+            r"analy[sz]e|compare|rely)\b",
+            lowered,
+        ):
+            return 0
+        score = 2
+    else:
+        return 0
+    if _TRADE_INSTRUMENT.search(text):
+        score += 1
+    return score if score >= 3 else 0
+
+
 def extract_tables_from_report(rep: Dict[str, Any]) -> List[Dict[str, Any]]:
     """
     從研報中擷取結構化統計表格 (例如美國公債各天期殖利率/利差/TIPS 平衡率表、10Y 國債標售統計表)。
