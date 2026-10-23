@@ -3858,6 +3858,7 @@ def main() -> None:
     from backend.market.daily_refresh import recover_interrupted_runs
 
     recover_interrupted_runs()
+    threading.Thread(target=backfill_report_extractions, daemon=True).start()
     print(f"Rates Desk API listening on http://{args.host}:{args.port}")
     try:
         server.serve_forever()
