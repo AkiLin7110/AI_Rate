@@ -180,3 +180,278 @@ class SyncStateTests(unittest.TestCase):
             (TimeoutError(), "timeout"),
         ]:
             self.assertEqual(sync.exception_code(exc), expected)
+
+
+class HomeRunTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.patch = patch.object(sync, "SHARED_DB", self.root / "sync.sqlite3")
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        args = SimpleNamespace(
+            target_date="", keyword="", result=str(self.root / "worker.json")
+        )
+        self.run = home.HomeRun("barclays", self.root, args)
+        self.run.window.update(start_date="2026-09-23", end_date="2026-10-23")
+
+    def test_screenshot_titles_and_anz_weeklies_are_eligible(self):
+        for broker, title in [
+            ("barclays", "Fund positioning: More off-benchmark"),
+            ("barclays", "September CPI: Well, well, well"),
+            ("barclays", "AI IG Credit: One theme, increasingly different trades"),
+            ("barclays", "Fundamentals in focus and reporting calendar"),
+            ("anz", "ANZ Weekly"),
+            ("anz", "New Zealand Weekly Focus"),
+        ]:
+            self.assertTrue(is_relevant_report(broker, title), title)
+
+    def test_cadence_is_not_coverage(self):
+        self.run.complete = True
+        result = self.run.result()
+        self.assertTrue(result["coverage_complete"])
+        self.assertEqual(result["status"], "no_results")
+
+    def test_missing_pdf_is_not_no_results_or_complete(self):
+        self.run.complete = True
+        self.run.problem("pdf_missing", {"title": "New report"})
+        result = self.run.result()
+        self.assertEqual(result["status"], "error")
+        self.assertFalse(result["coverage_complete"])
+
+    def test_access_denied_is_an_explicit_skip(self):
+        self.run.complete = True
+        self.run.problem("access_denied", {"title": "Restricted"}, skipped=True)
+        self.assertTrue(self.run.result()["coverage_complete"])
+        self.assertEqual(self.run.counts["skipped"], 1)
+
+    def test_checkpoint_retains_results_on_timeout(self):
+        self.run.items = [{"title": "Already downloaded", "path": "original.pdf"}]
+        self.run.problem("timeout")
+        self.run.checkpoint()
+        saved = json.loads((self.root / "worker.checkpoint.json").read_text())
+        self.assertEqual(saved["status"], "partial")
+        self.assertEqual(len(saved["items"]), 1)
+        self.assertFalse(saved["coverage_complete"])
+
+    def test_pagination_waits_until_old_rows_are_replaced(self):
+        old = dict(
+            rows=[dict(href="https://example.com/1", title="Old")],
+            login=False,
+            empty=False,
+        )
+        new = dict(
+            rows=[dict(href="https://example.com/2", title="New")],
+            login=False,
+            empty=False,
+        )
+        page = SimpleNamespace(wait_for_timeout=Mock())
+        with patch.object(home, "bounded_json", side_effect=[old] * 8 + [new] * 5):
+            result = home.wait_home_snapshot(
+                page, "hsbc", previous_rows=(("https://example.com/1", "Old"),)
+            )
+        self.assertEqual(result["rows"], new["rows"])
+        self.assertGreaterEqual(page.wait_for_timeout.call_count, 8)
+
+    def test_distinct_ids_same_title_and_date_are_both_downloaded(self):
+        rows = [
+            dict(
+                title="New report",
+                href=f"https://live.barcap.com/BU/research/content/publication-viewer?pubId={i}",
+                context="23 October 2026",
+            )
+            for i in [1, 2, 1]
+        ]
+        fetched = []
+        with patch.object(
+            self.run,
+            "accept",
+            side_effect=lambda row, content: fetched.append(row["href"]),
+        ):
+            home.process_rows(self.run, {"rows": rows}, lambda row: b"original-pdf")
+        self.assertEqual(len(fetched), 2)
+
+    def test_unversioned_cached_article_is_rechecked_for_revisions(self):
+        row = dict(
+            title="New report",
+            href="https://live.barcap.com/BU/research/content/publication-viewer?pubId=1",
+            context="23 October 2026",
+        )
+        self.run.remember(row, {"path": "previous.pdf"})
+        with patch.object(self.run, "accept") as accept:
+            home.process_rows(self.run, {"rows": [row]}, lambda r: b"revised-pdf")
+        accept.assert_called_once_with(row, b"revised-pdf")
+
+    def test_partial_scan_resumes_one_frozen_window_with_hash_verified_files(self):
+        import hashlib
+
+        row = dict(
+            title="New report",
+            href="https://live.barcap.com/BU/research/content/publication-viewer?pubId=1",
+        )
+        path = (
+            self.root / "downloads" / (hashlib.sha256(b"original").hexdigest() + ".pdf")
+        )
+        path.parent.mkdir()
+        path.write_bytes(b"original")
+        self.run.window["scope_resolved"] = True
+        self.run.remember(row, dict(path=str(path), published_date="2026-10-23"))
+        sync.save_result("barclays", self.run.result())
+        resumed = home.HomeRun("barclays", self.root, self.run.args)
+        resumed.restore_progress()
+        self.assertTrue(resumed.window["continuation"])
+        self.assertEqual(resumed.window["end"], self.run.window["end"])
+        fetch = Mock()
+        home.process_rows(resumed, {"rows": [row]}, fetch)
+        fetch.assert_not_called()
+        self.assertEqual(resumed.counts["duplicates"], 1)
+        path.write_bytes(b"corrupt")
+        repaired = home.HomeRun("barclays", self.root, self.run.args)
+        repaired.restore_progress()
+        self.assertFalse(repaired.source_records)
+
+    def test_completed_or_expired_scan_does_not_reuse_unversioned_cache(self):
+        self.run.remember(
+            dict(title="New", href="https://example.com/1"), {"path": "untrusted.pdf"}
+        )
+        for complete, end in [
+            (True, self.run.started),
+            (False, "2026-09-01T00:00:00+00:00"),
+        ]:
+            result = self.run.result()
+            result.update(coverage_complete=complete)
+            result["window"] = dict(result["window"], scope_resolved=True, end=end)
+            sync.save_result("barclays", result)
+            resumed = home.HomeRun("barclays", self.root, self.run.args)
+            resumed.restore_progress()
+            self.assertFalse(resumed.window.get("continuation"))
+            self.assertFalse(resumed.source_records)
+
+    def test_jpm_card_subtitle_does_not_block_article_readiness(self):
+        driver = Mock(current_window_handle="listing")
+        path = self.root / "native.pdf"
+        path.write_bytes(b"original-pdf")
+        module = SimpleNamespace(
+            build_driver=Mock(return_value=driver),
+            open_article=Mock(),
+            current_article_info=Mock(return_value={"doc_id": "GPS-123-0"}),
+            try_direct_pdf_download=Mock(return_value=path),
+        )
+        row = dict(
+            title="US Treasury Market Daily : This is fine.",
+            href="https://jpmorganmarkets.com/research/content/GPS-123-0",
+        )
+        snapshot = dict(
+            rows=[row],
+            selected=[],
+            login=False,
+            empty=False,
+            end=True,
+            next=False,
+            ordered=False,
+            total=1,
+            view_all=[],
+            frame_path=[],
+        )
+        run = home.HomeRun("jpm", self.root, self.run.args)
+        with (
+            patch("backend.crawlers.portal_worker.load_module", return_value=module),
+            patch.object(home, "wait_jpm_snapshots", return_value=[snapshot]),
+            patch.object(run, "accept") as accept,
+        ):
+            home.run_jpm_home(run)
+        module.open_article.assert_called_once_with(driver, row["href"], "")
+        accept.assert_called_once_with(row, b"original-pdf")
+
+    def test_redownload_repairs_corrupt_hash_named_file(self):
+        import hashlib
+
+        from backend.crawlers import crawler_jobs
+
+        row = dict(
+            title="New report", href="https://example.com/1", context="23 October 2026"
+        )
+        content = b"original-pdf"
+        dest = self.root / "downloads" / (hashlib.sha256(content).hexdigest() + ".pdf")
+        dest.parent.mkdir()
+        dest.write_bytes(b"corrupt")
+        with (
+            patch(
+                "backend.crawlers.recurring_reports.is_media_companion",
+                return_value=False,
+            ),
+            patch(
+                "backend.crawlers.recurring_reports.verified_date",
+                return_value="2026-10-23",
+            ),
+            patch.object(crawler_jobs, "validate_artifact"),
+        ):
+            self.run.accept(row, content)
+        self.assertEqual(dest.read_bytes(), content)
+
+    def test_skipped_media_does_not_block_unrelated_research(self):
+        rows = [
+            dict(
+                title="Video: new view",
+                href="https://example.com/1",
+                context="23 October 2026",
+            ),
+            dict(
+                title="Equity company update",
+                href="https://example.com/2",
+                context="23 October 2026",
+            ),
+        ]
+        fetched = []
+        with patch.object(
+            self.run,
+            "accept",
+            side_effect=lambda row, content: fetched.append(row["title"]),
+        ):
+            home.process_rows(self.run, {"rows": rows}, lambda row: b"original-pdf")
+        self.assertEqual(fetched, ["Equity company update"])
+        self.assertEqual(self.run.issues[0]["code"], "media")
+
+    def test_outside_window_has_an_explicit_document_disposition(self):
+        row = dict(
+            title="Old report",
+            href="https://example.com/1",
+            context="01 September 2026",
+        )
+        fetch = Mock()
+        home.process_rows(self.run, {"rows": [row]}, fetch)
+        fetch.assert_not_called()
+        self.assertEqual(self.run.counts["skipped"], 1)
+        self.assertEqual(self.run.result()["documents"][0]["reason"], "outside_window")
+
+    def test_explicit_no_pdf_is_skipped_but_missing_link_is_pending_failure(self):
+        for code, skipped in [("no_pdf", True), ("pdf_missing", False)]:
+            row = dict(title="Report " + code, href="https://example.com/" + code)
+            with patch.object(
+                home, "fetch_playwright_pdf", side_effect=sync.CrawlFailure(code)
+            ) as fetch:
+                home.process_rows(self.run, {"rows": [row]}, fetch)
+            self.assertEqual(self.run.issues[-1]["skipped"], skipped)
+        documents = self.run.result()["documents"]
+        self.assertEqual([d["disposition"] for d in documents], ["skipped", "failed"])
+
+    def test_failed_article_does_not_discard_other_articles(self):
+        rows = [
+            dict(title="Failed", href="https://example.com/1"),
+            dict(title="Good", href="https://example.com/2"),
+        ]
+
+        def fetch(row):
+            if row["title"] == "Failed":
+                raise sync.CrawlFailure("pdf_missing")
+            return b"original-pdf"
+
+        with patch.object(
+            self.run,
+            "accept",
+            side_effect=lambda row, content: self.run.items.append(row),
+        ):
+            home.process_rows(self.run, {"rows": rows}, fetch)
+        self.assertEqual(self.run.items[0]["title"], "Good")
+        self.assertEqual(self.run.result()["status"], "partial")
