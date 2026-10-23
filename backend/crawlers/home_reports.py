@@ -449,3 +449,166 @@ def asset_class(label):
     if re.search(r"multi.asset|commodity|commodities|跨資產", label):
         return "multi_asset"
     return "unclassified"
+
+
+def fetch_playwright_pdf(run, context, page, row, listing_page=None):
+    import time
+
+    broker, href = run.broker, row.get("href", "")
+    deadline = time.monotonic() + 120
+
+    def download(url):
+        from backend.crawlers.sync_state import safe_url
+
+        if time.monotonic() > deadline:
+            raise CrawlFailure("timeout")
+        run.current_report = dict(title=row["title"], url=safe_url(url))
+        run.checkpoint()
+        return request_pdf(context, url)
+
+    if broker in {"hsbc", "nomura"} and href:
+        content = download(href)
+        if content:
+            return content
+    if not href and broker == "anz":
+        return fetch_anz_pdf(run, context, listing_page or page, row)
+    if not href:
+        raise CrawlFailure("pdf_missing")
+    response = page.goto(href, wait_until="domcontentloaded", timeout=45000)
+    if response:
+        check_response(response)
+    if broker == "ms":
+        native = page.locator('a[href*="/rendition/pdf/"]').first
+        try:
+            native.wait_for(state="attached", timeout=20000)
+        except Exception as exc:
+            if exception_code(exc) != "timeout":
+                raise
+            text = page.locator("body").text_content(timeout=5000) or ""
+            if re.search(
+                r"access (?:restricted|denied)|not entitled", text[:2000], re.I
+            ):
+                raise CrawlFailure("access_denied") from None
+            if re.search(r"sign in to|log in to", text[:2000], re.I):
+                raise CrawlFailure("auth_required") from None
+            raise CrawlFailure("pdf_missing") from None
+        pdf_url = native.get_attribute("href", timeout=5000)
+        content = download(urljoin(page.url, pdf_url or ""))
+        if content:
+            return content
+        raise CrawlFailure("pdf_missing")
+    else:
+        page.wait_for_timeout(1200)
+    if broker == "nomura":
+        try:
+            page.locator(
+                '#pdf-download-btn, #pdf-download-container a, a[href*=".file"]'
+            ).first.wait_for(state="attached", timeout=15000)
+        except Exception as exc:
+            if exception_code(exc) != "timeout":
+                raise
+    text = (page.locator("body").text_content(timeout=5000) or "")[:2000]
+    if re.search(
+        r"no pdf (?:version )?available|pdf (?:version )?(?:is )?not available|html[- ]only|僅提供網頁",
+        text,
+        re.I,
+    ):
+        raise CrawlFailure("no_pdf")
+    if re.search(
+        r"access (?:restricted|denied)|not entitled|not authorized", text, re.I
+    ):
+        raise CrawlFailure("access_denied")
+    if page.locator('input[type="password"]:visible').count() or re.search(
+        r"sign in to|log in to", text, re.I
+    ):
+        raise CrawlFailure("auth_required")
+    # Widget/auth/analytics frames are not research content. Their unfinished
+    # navigations can block DOM queries for minutes; collect the main document's
+    # native links and iframe/embed source URLs instead.
+    links = bounded_json(
+        page,
+        "() => Array.from(document.querySelectorAll('a[href], iframe[src], embed[src], object[data]')).map(e=>e.href||e.src||e.data).filter(Boolean)",
+        timeout=5000,
+    )
+    nomura_links = (
+        bounded_json(
+            page,
+            "() => Array.from(document.querySelectorAll('#pdf-download-btn, #pdf-download-container a')).map(e=>e.href).filter(Boolean)",
+            timeout=5000,
+        )
+        if broker == "nomura"
+        else []
+    )
+    if broker == "barclays":
+        # The homepage establishes membership. The official metadata supplies PDF IDs.
+        pub_id = parse_qs(urlsplit(href).query).get("pubId", [""])[0]
+        for link in links:
+            if "docID=" in link:
+                content = download(link)
+                if content:
+                    return content
+        if pub_id and not any(
+            ".pdf" in link.lower() or "docid=" in link.lower() for link in links
+        ):
+            response = context.request.get(
+                "https://live.barcap.com/RSX/content-archive/v1/REST/publication/search?responseDetailLevel=STANDARD&pageSize=100",
+                timeout=30000,
+            )
+            check_response(response)
+            try:
+                publications = response.json()["data"]["publications"]
+                if not isinstance(publications, list):
+                    raise ValueError()
+            except (KeyError, ValueError, TypeError):
+                raise CrawlFailure("response_changed") from None
+            for publication in publications:
+                if str(publication.get("basicInfo", {}).get("pubId")) != pub_id:
+                    continue
+                links.extend(
+                    "https://live.barcap.com/PRC/servlets/dv.search?docID="
+                    + str(d["docId"])
+                    for d in publication.get("documents", [])
+                    if d.get("docId") and d.get("mediaType") == "application/pdf"
+                )
+    candidates = list(nomura_links)
+    for link in links:
+        if any(
+            s in link.lower()
+            for s in [
+                ".pdf",
+                ".file",
+                "/rendition/pdf/",
+                "docid=",
+                "/file/",
+                "download",
+            ]
+        ):
+            candidates.append(urljoin(page.url, link))
+        source = parse_qs(urlsplit(link).query).get("src", [])
+        candidates.extend(source)
+    for link in dict.fromkeys(candidates):
+        if broker == "ms" and "/rendition/pdf/" not in link:
+            continue
+        content = download(link)
+        if content:
+            return content
+    buttons = page.locator(
+        'button[aria-label*="pdf" i], button[title*="pdf" i], a[download]'
+    ).or_(
+        page.get_by_role(
+            "button", name=re.compile(r"^(download(?: pdf)?|pdf|下載(?: PDF)?)$", re.I)
+        )
+    )
+    if buttons.count():
+        try:
+            with page.expect_download(timeout=15000) as download:
+                buttons.first.click(timeout=10000)
+            path = download.value.path()
+            if path and Path(path).read_bytes().startswith(b"%PDF-"):
+                return Path(path).read_bytes()
+        except Exception as exc:
+            if exception_code(exc) not in {"timeout", "internal_error"}:
+                raise
+    if broker == "anz":
+        return fetch_anz_pdf(run, context, listing_page or page, row)
+    raise CrawlFailure("pdf_missing")
