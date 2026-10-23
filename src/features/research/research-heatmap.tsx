@@ -395,8 +395,12 @@ export function ReportThemesHeatmapCard({
     return () => controller.abort();
   }, []);
 
-  const handleRunCrawler = async (overrideBroker?: string) => {
+  const handleRunCrawler = async (
+    overrideBroker?: string,
+    overrideMode?: 'live' | 'login',
+  ) => {
     const target = overrideBroker || crawlerBroker;
+    const mode = overrideMode || crawlerMode;
     setCrawlerRunning(true);
     setCrawlerResult(null);
     setCrawlerLogs([
@@ -409,7 +413,7 @@ export function ReportThemesHeatmapCard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           broker_id: target,
-          mode: crawlerMode,
+          mode,
           keyword: crawlerKeyword,
           target_date: crawlerDate,
         }),
