@@ -638,6 +638,10 @@ DISCLAIMER_PHRASES = [
     "rights of investors",
     "expectations from the investors",
     "responsibilities of investors",
+    # 評等分布與投資銀行業務揭露
+    "mandatory disclosures",
+    "supplied material services",
+    "investment banking services",
 ]
 
 METADATA_PATTERNS = [
