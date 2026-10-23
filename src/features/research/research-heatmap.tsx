@@ -2479,7 +2479,7 @@ export function ReportThemesHeatmapCard({
                 </div>
 
                 <label className="flex items-center gap-2 text-sm">
-                  出版日期（留空更新最新日報及近 14 天週報）
+                  出版日期（留空從上次完整成功後補抓；首次回抓30天）
                   <input
                     type="date"
                     value={crawlerDate}
