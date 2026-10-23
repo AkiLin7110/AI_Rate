@@ -420,3 +420,32 @@ class HomeRun:
             source_records=list(self.source_records.values()),
             documents=list(self.documents.values()),
         )
+
+
+def excluded_kind(title):
+    if re.search(r"\b(podcast|webcast|webinar|video|replay|invitation)\b", title, re.I):
+        return "media"
+    if re.search(r"\bbrochure\b", title, re.I):
+        return "non_research"
+    if re.fullmatch(
+        r"\s*(?:investor charter|privacy policy|terms of use|important disclosures|disclaimer|analyst directory)\s*",
+        title,
+        re.I,
+    ):
+        return "non_research"
+    return ""
+
+
+def asset_class(label):
+    label = str(label).strip().lower()
+    if re.search(r"equity|equities|股票", label):
+        return "equity"
+    if re.search(r"fixed income|credit|rates|bond|債券|利率", label):
+        return "bond"
+    if re.search(r"\bfx\b|foreign exchange|外匯", label):
+        return "fx"
+    if re.search(r"economic|macro|總經", label):
+        return "macro"
+    if re.search(r"multi.asset|commodity|commodities|跨資產", label):
+        return "multi_asset"
+    return "unclassified"
