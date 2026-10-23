@@ -1036,6 +1036,41 @@ def sync_all_existing_reports(
     }
 
 
+def _extractor_version(zero_inference_json: Any) -> int:
+    try:
+        value = json.loads(zero_inference_json or "{}")
+    except (TypeError, ValueError):
+        return 0
+    version = value.get("extractor_version") if isinstance(value, dict) else 0
+    return version if isinstance(version, int) else 0
+
+
+def pending_reports(db_path=None) -> List[Dict[str, str]]:
+    """列出尚未萃取或萃取版本過舊的研報（id、source_name、title）。"""
+    conn = sqlite3.connect(str(db_path or SHARED_DB), timeout=30.0)
+    try:
+        rows = conn.execute(
+            "SELECT id, source_name, title, zero_inference_json FROM reports"
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {"id": rep_id, "source_name": source or "", "title": title or ""}
+        for rep_id, source, title, zero in rows
+        if _extractor_version(zero) != EXTRACTOR_VERSION
+    ]
+
+
+def backfill_pending_reports(db_path=None) -> Dict[str, Any]:
+    """對尚未萃取或版本過舊的研報補萃取。"""
+    pending = pending_reports(db_path)
+    if not pending:
+        return {"status": "success", "themes_added": 0, "reports_enriched": 0}
+    return sync_all_existing_reports(
+        db_path=db_path, report_ids=[r["id"] for r in pending]
+    )
+
+
 if __name__ == "__main__":
     res = sync_all_existing_reports()
     print("Theme Extraction Result:", json.dumps(res, indent=2, ensure_ascii=False))
