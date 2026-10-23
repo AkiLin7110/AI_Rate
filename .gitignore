@@ -107,6 +107,8 @@ temp/
 *.backup
 *.orig
 *.swp
+*.swo
+*.swn
 *~
 logs/
 *.log
