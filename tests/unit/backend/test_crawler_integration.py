@@ -398,6 +398,8 @@ class CrawlerIntegrationTests(unittest.TestCase):
 
         item = self.artifact(text="Podcast | The Weekly Worldview")
         self.assertTrue(is_media_companion(Path(item["path"]).read_bytes()))
+        item = self.artifact(text="Play video with Meike Becker")
+        self.assertTrue(is_media_companion(Path(item["path"]).read_bytes()))
         item = self.artifact(text="Global Economic Briefing | The Weekly Worldview")
         self.assertFalse(is_media_companion(Path(item["path"]).read_bytes()))
 

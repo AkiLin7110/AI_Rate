@@ -115,7 +115,11 @@ def is_media_companion(content):
     from pypdf import PdfReader
 
     cover = PdfReader(BytesIO(content)).pages[0].extract_text() or ""
-    return bool(re.search(r"(?im)^\s*(?:podcast|video)\s*[|:]", cover[:500]))
+    return bool(
+        re.search(
+            r"(?im)^\s*(?:(?:podcast|video)\s*[|:]|play video with\b)", cover[:1000]
+        )
+    )
 
 
 def direct_pdf(context, url):
