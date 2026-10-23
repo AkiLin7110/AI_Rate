@@ -577,37 +577,6 @@ def fetch_playwright_pdf(run, context, page, row, listing_page=None):
         if broker == "nomura"
         else []
     )
-    if broker == "barclays":
-        # The homepage establishes membership. The official metadata supplies PDF IDs.
-        pub_id = parse_qs(urlsplit(href).query).get("pubId", [""])[0]
-        for link in links:
-            if "docID=" in link:
-                content = download(link)
-                if content:
-                    return content
-        if pub_id and not any(
-            ".pdf" in link.lower() or "docid=" in link.lower() for link in links
-        ):
-            response = context.request.get(
-                "https://live.barcap.com/RSX/content-archive/v1/REST/publication/search?responseDetailLevel=STANDARD&pageSize=100",
-                timeout=30000,
-            )
-            check_response(response)
-            try:
-                publications = response.json()["data"]["publications"]
-                if not isinstance(publications, list):
-                    raise ValueError()
-            except (KeyError, ValueError, TypeError):
-                raise CrawlFailure("response_changed") from None
-            for publication in publications:
-                if str(publication.get("basicInfo", {}).get("pubId")) != pub_id:
-                    continue
-                links.extend(
-                    "https://live.barcap.com/PRC/servlets/dv.search?docID="
-                    + str(d["docId"])
-                    for d in publication.get("documents", [])
-                    if d.get("docId") and d.get("mediaType") == "application/pdf"
-                )
     candidates = list(nomura_links)
     for link in links:
         if any(
