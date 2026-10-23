@@ -500,6 +500,14 @@ def fetch_playwright_pdf(run, context, page, row, listing_page=None):
         content = download(href)
         if content:
             return content
+    if broker == "barclays" and href:
+        # The homepage establishes membership; the API supplies the PDF without
+        # loading each article page.
+        pub_id = parse_qs(urlsplit(href).query).get("pubId", [""])[0]
+        for link in barclays_pdf_links(context, pub_id) if pub_id else []:
+            content = download(link)
+            if content:
+                return content
     if not href and broker == "anz":
         return fetch_anz_pdf(run, context, listing_page or page, row)
     if not href:
