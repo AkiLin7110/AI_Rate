@@ -534,6 +534,18 @@ class HomeRunTests(unittest.TestCase):
         self.assertIn("&pubId=" + pub_id, context.request.get.call_args.args[0])
         page.goto.assert_not_called()
 
+    def test_barclays_feature_and_viewer_links_share_identity(self):
+        pub_id = "6a9b21e42707bb2cfadcc6f6"
+        viewer = "https://live.barcap.com/BU/research/content/publication-viewer?pubId="
+        feature = "https://live.barcap.com/go/publications/link?contentPubID=FC"
+        self.assertEqual(home.source_identity("barclays", feature + pub_id), pub_id)
+        self.assertEqual(home.source_identity("barclays", viewer + pub_id), pub_id)
+        # An unrecognised contentPubID is never guessed into a pubId.
+        self.assertEqual(
+            home.source_identity("barclays", feature[:-2] + "XYZ"),
+            "/go/publications/link",
+        )
+
 
 class HomeDOMTests(unittest.TestCase):
     @classmethod
