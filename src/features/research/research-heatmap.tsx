@@ -1,3 +1,4 @@
+import { CrawlerResults } from './crawler-results';
 import { Badge } from '@/shared/ui/badge-control';
 import { Button } from '@/shared/ui/button-control';
 import {
@@ -56,11 +57,7 @@ import {
   type CrawlerResult,
   type CrawlerStatus,
 } from '../../shared/api-client';
-import {
-  crawlerMessage,
-  reportFrequency,
-  signed,
-} from '../../shared/dashboard-helpers';
+import { reportFrequency, signed } from '../../shared/dashboard-helpers';
 import type {
   ReportHeatmapData,
   SovereignTradingTheme,
@@ -2490,11 +2487,13 @@ export function ReportThemesHeatmapCard({
                     className="border rounded px-2 py-1"
                   />
                 </label>
-                {crawlerResult && (
-                  <output className="block text-sm">
-                    {crawlerMessage(crawlerResult)}
-                  </output>
-                )}
+                <CrawlerResults
+                  result={crawlerResult}
+                  busy={crawlerRunning}
+                  onAction={(broker, mode) => {
+                    void handleRunCrawler(broker, mode);
+                  }}
+                />
                 {/* 券商選擇按鈕組 */}
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
