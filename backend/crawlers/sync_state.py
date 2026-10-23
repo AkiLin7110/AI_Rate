@@ -213,3 +213,9 @@ def exception_code(exc):
     if any(s in text for s in ["net::", "connection", "dns", "resolve host"]):
         return "network_error"
     return "internal_error"
+
+
+def exception_detail(exc):
+    """Class name plus the first message line; Playwright raises a bare ``Error``."""
+    lines = str(exc).strip().splitlines()
+    return f"{type(exc).__name__}: {lines[0]}" if lines else type(exc).__name__
