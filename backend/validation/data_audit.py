@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 from backend.research.pdf_validation import (
     report_pdf_available,
+    report_pdf_digest,
     report_pdf_matches,
 )
 from backend.storage.sqlite_store import (
@@ -820,7 +821,7 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                 "source_url": report["source_url"],
             })
             continue
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = report_pdf_digest(path)
         prior = seen_pdf_hashes.get(digest)
         if prior:
             findings.append({
