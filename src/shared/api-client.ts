@@ -195,8 +195,14 @@ export type CrawlerIssue = {
   skipped?: boolean;
 };
 export type CrawlerStatus = {
+  engine_status?: string;
+  last_job?: CrawlerResult | null;
   database_reports_count: number;
   database_themes_count: number;
   system_time: string;
-  crawlers: Array<{ id: string; last_run?: { message?: string } | null }>;
+  crawlers: Array<{
+    id: string;
+    last_run?: CrawlerResult | null;
+    last_success?: string | null;
+  }>;
 };
