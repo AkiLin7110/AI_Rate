@@ -69,9 +69,9 @@ CRAWLER_REGISTRY: Dict[str, Dict[str, Any]] = {
     "hsbc": {
         "id": "hsbc",
         "name": "HSBC Global Investment Research",
-        "name_zh": "滙豐全球研究 (HSBC Reach P38)",
+        "name_zh": "滙豐全球研究 (HSBC Reach)",
         "engine": "Reach Portal Connector",
-        "platform": "HSBC Reach (P38 Fixed Income)",
+        "platform": "HSBC Reach Research",
     },
 }
 
