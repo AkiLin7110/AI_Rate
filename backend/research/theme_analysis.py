@@ -915,165 +915,114 @@ def extract_report_summaries(
     }
 
 
+_THEME_COLUMNS = (
+    "id",
+    "report_id",
+    "country",
+    "title",
+    "driver",
+    "driver_zh",
+    "recommended_expression",
+    "research_recommendation",
+    "horizon",
+    "risk_catalyst",
+    "source",
+    "asset_class",
+    "original_section",
+    "original_page",
+    "original_paragraph",
+)
+_SUMMARY_COLUMNS = (
+    "key_points",
+    "inference",
+    "outcome",
+    "zh_key_points",
+    "zh_inference",
+    "zh_outcome",
+)
+# 分批提交以縮短寫入鎖的持有時間，讓爬蟲與頁面寫入可以穿插。
+_SYNC_BATCH = 25
+
+
+def _previously_extracted(zero_inference_json: Any) -> bool:
+    try:
+        value = json.loads(zero_inference_json or "{}")
+    except (TypeError, ValueError):
+        return False
+    return isinstance(value, dict) and bool(value)
+
+
 def sync_all_existing_reports(
     force: bool = False, db_path=None, report_ids=None
 ) -> Dict[str, Any]:
     """
-    掃描 shared.db 中所有 reports，提煉交易策略主題並寫入 trading_themes 表。
-    同時補齊 reports 表的 key_points, inference, outcome, zh_*, zero_inference_json, trading_themes_json。
+    萃取研報四大維度與交易主題，寫入 reports 與 trading_themes。
+    該研報原有的交易主題整批替換；摘要欄位若來自先前的自動萃取（或 force）即覆寫，
+    否則只補空白欄位，保留人工填寫的摘要。
     """
     now = _iso_now()
     themes_added = 0
-    themes_updated = 0
     reports_enriched = 0
 
-    conn = sqlite3.connect(str(db_path or SHARED_DB))
+    conn = sqlite3.connect(str(db_path or SHARED_DB), timeout=30.0)
     conn.row_factory = sqlite3.Row
-    c = conn.cursor()
     try:
         if report_ids is None:
-            rows = c.execute("SELECT * FROM reports").fetchall()
-        elif not report_ids:
-            rows = []
+            rows = conn.execute("SELECT * FROM reports").fetchall()
         else:
-            rows = c.execute(
-                "SELECT * FROM reports WHERE id IN ("
-                + ",".join("?" for _ in report_ids)
-                + ")",
-                report_ids,
-            ).fetchall()
-        for r_row in rows:
-            rep = dict(r_row)
+            ids = list(report_ids)
+            rows = []
+            for i in range(0, len(ids), 500):
+                chunk = ids[i : i + 500]
+                rows += conn.execute(
+                    "SELECT * FROM reports WHERE id IN ("
+                    + ",".join("?" for _ in chunk)
+                    + ")",
+                    chunk,
+                ).fetchall()
+        for row in rows:
+            rep = dict(row)
             rep_id = rep["id"]
+            analysis = _analyze_report(rep)
+            themes = extract_themes_from_report(rep, analysis)
+            summary_fields = extract_report_summaries(rep, analysis)
 
-            # 1. 提煉交易主題
-            themes = extract_themes_from_report(rep)
-
-            # 2. 提煉摘要與零推論
-            summary_fields = extract_report_summaries(rep)
-
-            # 寫入 / 更新 trading_themes 表
+            conn.execute("DELETE FROM trading_themes WHERE report_id=?", (rep_id,))
             for t in themes:
-                t_id = t["id"]
-                c.execute("SELECT id FROM trading_themes WHERE id=?", (t_id,))
-                exists = c.fetchone() is not None
-                if exists:
-                    c.execute(
-                        """
-                        UPDATE trading_themes SET
-                            title = ?, driver = ?, driver_zh = ?, recommended_expression = ?,
-                            research_recommendation = ?, horizon = ?, risk_catalyst = ?,
-                            country = ?, source = ?, asset_class = ?, updated_at = ?,
-                            original_section = ?, original_page = ?, original_paragraph = ?,
-                            report_id = ?
-                        WHERE id = ?
-                    """,
-                        (
-                            t.get("title", ""),
-                            t.get("driver", ""),
-                            t.get("driver_zh", ""),
-                            t.get("recommended_expression", ""),
-                            t.get("research_recommendation", ""),
-                            t.get("horizon", "核心配置"),
-                            t.get("risk_catalyst", ""),
-                            t.get("country", "US"),
-                            t.get("source", rep.get("source_name", "")),
-                            t.get("asset_class", "bond"),
-                            now,
-                            t.get("original_section", ""),
-                            t.get("original_page", ""),
-                            t.get("original_paragraph", ""),
-                            rep_id,
-                            t_id,
-                        ),
-                    )
-                    themes_updated += 1
-                else:
-                    c.execute(
-                        """
-                        INSERT INTO trading_themes (
-                            id, report_id, country, title, driver, driver_zh,
-                            recommended_expression, research_recommendation, horizon,
-                            risk_catalyst, source, asset_class, created_at, updated_at,
-                            original_section, original_page, original_paragraph
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                        (
-                            t_id,
-                            rep_id,
-                            t.get("country", "US"),
-                            t.get("title", ""),
-                            t.get("driver", ""),
-                            t.get("driver_zh", ""),
-                            t.get("recommended_expression", ""),
-                            t.get("research_recommendation", ""),
-                            t.get("horizon", "核心配置"),
-                            t.get("risk_catalyst", ""),
-                            t.get("source", rep.get("source_name", "")),
-                            t.get("asset_class", "bond"),
-                            now,
-                            now,
-                            t.get("original_section", ""),
-                            t.get("original_page", ""),
-                            t.get("original_paragraph", ""),
-                        ),
-                    )
-                    themes_added += 1
+                conn.execute(
+                    "INSERT OR REPLACE INTO trading_themes ("
+                    + ", ".join(_THEME_COLUMNS)
+                    + ", created_at, updated_at) VALUES ("
+                    + ", ".join("?" for _ in _THEME_COLUMNS)
+                    + ", ?, ?)",
+                    [t[k] for k in _THEME_COLUMNS] + [now, now],
+                )
+            themes_added += len(themes)
 
-            # 更新 reports 表結構
-            themes_json = json.dumps(themes, ensure_ascii=False)
-            zero_inf_json = json.dumps(
-                summary_fields["zero_inference"], ensure_ascii=False
+            overwrite = force or _previously_extracted(rep.get("zero_inference_json"))
+            assignments = ", ".join(
+                f"{k} = ?" if overwrite else f"{k} = COALESCE(NULLIF({k}, ''), ?)"
+                for k in _SUMMARY_COLUMNS
             )
-
-            if force:
-                update_sql = """
-                    UPDATE reports SET
-                        trading_themes_json = ?,
-                        zero_inference_json = ?,
-                        key_points = ?,
-                        inference = ?,
-                        outcome = ?,
-                        zh_key_points = ?,
-                        zh_inference = ?,
-                        zh_outcome = ?,
-                        updated_at = ?
-                    WHERE id = ?
-                """
-            else:
-                update_sql = """
-                    UPDATE reports SET
-                        trading_themes_json = ?,
-                        zero_inference_json = ?,
-                        key_points = COALESCE(NULLIF(key_points, ''), ?),
-                        inference = COALESCE(NULLIF(inference, ''), ?),
-                        outcome = COALESCE(NULLIF(outcome, ''), ?),
-                        zh_key_points = COALESCE(NULLIF(zh_key_points, ''), ?),
-                        zh_inference = COALESCE(NULLIF(zh_inference, ''), ?),
-                        zh_outcome = COALESCE(NULLIF(zh_outcome, ''), ?),
-                        updated_at = ?
-                    WHERE id = ?
-                """
-            c.execute(
-                update_sql,
-                (
-                    themes_json,
-                    zero_inf_json,
-                    summary_fields["key_points"],
-                    summary_fields["inference"],
-                    summary_fields["outcome"],
-                    summary_fields["zh_key_points"],
-                    summary_fields["zh_inference"],
-                    summary_fields["zh_outcome"],
+            conn.execute(
+                "UPDATE reports SET trading_themes_json = ?, zero_inference_json = ?, "
+                + assignments
+                + ", updated_at = ? WHERE id = ?",
+                [
+                    json.dumps(themes, ensure_ascii=False),
+                    json.dumps(summary_fields["zero_inference"], ensure_ascii=False),
+                    *(summary_fields[k] for k in _SUMMARY_COLUMNS),
                     now,
                     rep_id,
-                ),
+                ],
             )
             if is_rates_strategy_flagship(rep):
-                c.execute(
+                conn.execute(
                     "UPDATE reports SET report_tier='flagship' WHERE id=?", (rep_id,)
                 )
             reports_enriched += 1
+            if reports_enriched % _SYNC_BATCH == 0:
+                conn.commit()
 
         conn.commit()
     finally:
@@ -1082,7 +1031,6 @@ def sync_all_existing_reports(
     return {
         "status": "success",
         "themes_added": themes_added,
-        "themes_updated": themes_updated,
         "reports_enriched": reports_enriched,
         "as_of": now,
     }
