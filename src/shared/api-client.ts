@@ -181,6 +181,19 @@ export type CrawlerResult = {
   latest_report_title?: string;
   latest_report_date?: string;
 };
+export type CrawlerIssue = {
+  broker_id: string;
+  stage: string;
+  code: string;
+  message: string;
+  action?: string;
+  title?: string;
+  url?: string;
+  http_status?: number | null;
+  detail?: string;
+  retryable?: boolean;
+  skipped?: boolean;
+};
 export type CrawlerStatus = {
   database_reports_count: number;
   database_themes_count: number;
