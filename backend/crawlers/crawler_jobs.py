@@ -135,14 +135,32 @@ def get_crawler_status() -> Dict[str, Any]:
             }
         )
 
+    jobs = list(_JOBS.values())
+    active = next((j for j in jobs if j.get("state") == "running"), None)
+    persisted = (
+        sorted(
+            (p for p in RUN_DIR.glob("*.json") if p.name.count(".") == 1),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if RUN_DIR.exists()
+        else []
+    )
+    latest = active or (get_crawler_job(persisted[0].stem) if persisted else None)
+    for entry in crawlers_info:
+        saved = read_state(entry["id"], database=SHARED_DB)
+        if saved.get("result_json"):
+            entry["last_run"] = json.loads(saved["result_json"])
+        entry["last_success"] = saved.get("covered_until")
     return {
-        "engine_status": "idle",
+        "engine_status": "running" if active else "idle",
         "mode": "real_crawler_only",
         "generator_used": False,
         "database_reports_count": rep_count,
         "database_themes_count": theme_count,
         "crawlers": crawlers_info,
         "recent_runs": CRAWLER_HISTORY[:10],
+        "last_job": latest,
         "system_time": _now_str(),
     }
 
