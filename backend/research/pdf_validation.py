@@ -140,9 +140,11 @@ def report_pdf_digest(path: Path) -> str:
     stat = path.stat()
     signature = (stat.st_size, stat.st_mtime_ns)
     with _AVAILABILITY_LOCK:
+        _load_cache()
         cached = _DIGESTS.get(str(path))
         if cached and cached[:2] == signature:
             return cached[2]
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         _DIGESTS[str(path)] = (*signature, digest)
+        _schedule_save()
         return digest
