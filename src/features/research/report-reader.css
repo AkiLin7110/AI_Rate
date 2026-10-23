@@ -556,7 +556,14 @@
 
 /* Original documents retain the broker's PDF typography and page geometry. */
 .report-reader[data-focused='true'] {
+  position: fixed;
+  inset: 12px;
+  z-index: 40;
+  height: auto;
   grid-template-columns: minmax(0, 1fr);
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 0 0 100vmax #0f172a80;
 }
 .report-reader[data-focused='true'] .reader-list-panel {
   display: none;
@@ -764,6 +771,10 @@
 @media print {
   .report-reader-shell {
     height: auto !important;
+  }
+  .report-reader[data-focused='true'] {
+    position: static;
+    box-shadow: none;
   }
   .reader-height-handle {
     display: none;

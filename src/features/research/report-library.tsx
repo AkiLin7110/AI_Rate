@@ -1027,6 +1027,7 @@ export function ReportsView({
       {activeSubTab === 'database' && (
         <ReportReader
           focused={readerFocused}
+          onExitFocus={() => setFocusedReportId(null)}
           error={uploadError}
           reportId={textValue(selectedReport?.id, '')}
           showDetail={showReportDetail}

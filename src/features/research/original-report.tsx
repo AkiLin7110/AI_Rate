@@ -285,6 +285,7 @@ export function OriginalReport({
           </a>
           <Button
             variant="outline"
+            className="original-focus-toggle"
             aria-pressed={focused}
             onClick={onToggleFocus}
           >

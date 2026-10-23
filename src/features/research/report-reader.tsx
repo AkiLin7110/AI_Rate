@@ -111,6 +111,7 @@ export function ReportReader({
   highlight,
   error,
   focused = false,
+  onExitFocus,
 }: {
   list: ReactNode;
   children: ReactNode;
@@ -120,12 +121,19 @@ export function ReportReader({
   highlight: string | null;
   error: string | null;
   focused?: boolean;
+  onExitFocus?: () => void;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const { anchor, width, height, extraHeight, changeExtraHeight } =
     useReaderLayout();
   const heightDrag = useRef<{ pageY: number; extra: number } | null>(null);
+  const normalScroll = useRef(0);
+  const normalListScroll = useRef(0);
+  const exitFocus = useRef(onExitFocus);
+  useLayoutEffect(() => {
+    exitFocus.current = onExitFocus;
+  }, [onExitFocus]);
   const [ratio, setRatio] = useState(() => {
     try {
       const saved = Number(localStorage.getItem(READER_WIDTH_KEY));
@@ -147,6 +155,73 @@ export function ReportReader({
       /* Layout still works without storage. */
     }
   };
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!focused || !element) return;
+    const panel = detail.current;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const pagePosition = { x: window.scrollX, y: window.scrollY };
+    const panelPosition = normalScroll.current;
+    const list = element.querySelector<HTMLElement>('.reader-list-scroll');
+    const listPosition = normalListScroll.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const siblings: { element: HTMLElement; inert: boolean }[] = [];
+    for (
+      let node: HTMLElement | null = element;
+      node?.parentElement;
+      node = node.parentElement
+    ) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling === node || !(sibling instanceof HTMLElement)) continue;
+        siblings.push({ element: sibling, inert: sibling.inert });
+        sibling.inert = true;
+      }
+      if (node.parentElement === document.body) break;
+    }
+    const controls = () =>
+      [
+        ...element.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], iframe, [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((control) => control.getClientRects().length > 0);
+    element
+      .querySelector<HTMLElement>('.original-focus-toggle')
+      ?.focus({ preventScroll: true });
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        exitFocus.current?.();
+      } else if (event.key === 'Tab') {
+        const items = controls();
+        const target = event.shiftKey ? items.at(-1) : items[0];
+        if (
+          document.activeElement === (event.shiftKey ? items[0] : items.at(-1))
+        ) {
+          event.preventDefault();
+          target?.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', keydown);
+    return () => {
+      window.removeEventListener('keydown', keydown);
+      document.body.style.overflow = previousOverflow;
+      siblings.forEach((sibling) => {
+        sibling.element.inert = sibling.inert;
+      });
+      // Restore after the resized document viewer has completed its alignment.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!element.isConnected) return;
+          if (panel) panel.scrollTop = panelPosition;
+          if (list) list.scrollTop = listPosition;
+          window.scrollTo(pagePosition.x, pagePosition.y);
+          previousFocus?.focus({ preventScroll: true });
+        }),
+      );
+    };
+  }, [focused]);
   useLayoutEffect(() => {
     if (detail.current) detail.current.scrollTop = 0;
   }, [reportId]);
@@ -184,6 +259,9 @@ export function ReportReader({
         data-wide={wide}
         data-detail={showDetail}
         data-focused={focused}
+        role={focused ? 'dialog' : undefined}
+        aria-modal={focused ? true : undefined}
+        aria-label={focused ? '專注研報閱讀' : undefined}
         style={
           split
             ? ({
@@ -192,7 +270,18 @@ export function ReportReader({
             : undefined
         }
       >
-        <section className="reader-list-panel" aria-label="研報清單">
+        <section
+          className="reader-list-panel"
+          aria-label="研報清單"
+          onScrollCapture={(event) => {
+            if (
+              !focused &&
+              event.target instanceof HTMLElement &&
+              event.target.classList.contains('reader-list-scroll')
+            )
+              normalListScroll.current = event.target.scrollTop;
+          }}
+        >
           {error && !wide && !showDetail && (
             <p role="alert" className="reader-error">
               {error}
@@ -251,6 +340,10 @@ export function ReportReader({
           ref={detail}
           className="reader-detail-panel"
           aria-label="研報閱讀區"
+          onScroll={() => {
+            if (!focused && detail.current)
+              normalScroll.current = detail.current.scrollTop;
+          }}
         >
           {!wide && (
             <Button
