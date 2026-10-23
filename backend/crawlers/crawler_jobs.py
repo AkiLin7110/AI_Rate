@@ -395,6 +395,7 @@ RUN_DIR = (
 _LOCK = threading.Lock()
 _BUSY = set()
 _JOBS = {}
+_PROGRESS = {}
 WORKER_PYTHON = PYTHON_EXECUTABLE
 
 
@@ -619,7 +620,9 @@ def import_artifacts(
 
 
 @persist_documents_after
-def execute_single_crawler(broker_id, mode="live", keyword="", target_date=""):
+def execute_single_crawler(
+    broker_id, mode="live", keyword="", target_date="", job_id=""
+):
     broker = broker_id.lower()
     if broker not in CRAWLER_REGISTRY or mode not in ("live", "scan", "login"):
         return dict(
@@ -665,6 +668,13 @@ def execute_single_crawler(broker_id, mode="live", keyword="", target_date=""):
         else:
             RUN_DIR.mkdir(parents=True, exist_ok=True)
             result_path = RUN_DIR / (uuid.uuid4().hex + ".worker.json")
+            if job_id:
+                with _LOCK:
+                    _PROGRESS[job_id] = result_path
+                    _JOBS[job_id].update(active_broker=broker, stage="browser")
+                    _JOBS[job_id].setdefault("workers", {})[broker] = result_path.name
+                    persisted_job = dict(_JOBS[job_id])
+                _atomic_json(RUN_DIR / (job_id + ".json"), persisted_job)
             cmd = [
                 str(WORKER_PYTHON),
                 "-B",
