@@ -77,6 +77,10 @@ __pycache__/
 .mypy_cache/
 .coverage
 htmlcov/
+.ipynb_checkpoints/
+.hypothesis/
+.tox/
+.nox/
 
 # Browser test artifacts
 test-results/
@@ -97,6 +101,8 @@ temp/
 *~
 logs/
 *.log
+nohup.out
+*.pid
 *.zip
 *.7z
 *.rar
