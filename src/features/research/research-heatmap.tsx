@@ -52,6 +52,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   API,
   awaitCrawlerResult,
+  pollCrawlerJob,
   type CrawlerResult,
   type CrawlerStatus,
 } from '../../shared/api-client';
@@ -359,6 +360,7 @@ export function ReportThemesHeatmapCard({
       if (res.ok) {
         const d = await res.json();
         setCrawlerStatus(d);
+        if (d.last_job) setCrawlerResult(d.last_job);
       }
     } catch (e) {
       console.error('Failed to load crawler status:', e);
@@ -369,7 +371,23 @@ export function ReportThemesHeatmapCard({
     const controller = new AbortController();
     void fetch(`${API}/crawler/status`, { signal: controller.signal })
       .then(async (res) => {
-        if (res.ok) setCrawlerStatus(await res.json());
+        if (res.ok) {
+          const state = (await res.json()) as CrawlerStatus;
+          setCrawlerStatus(state);
+          if (state.last_job) {
+            setCrawlerResult(state.last_job);
+            if (state.last_job.state === 'running') {
+              setCrawlerRunning(true);
+              try {
+                await pollCrawlerJob(state.last_job, (progress) => {
+                  if (!controller.signal.aborted) setCrawlerResult(progress);
+                });
+              } finally {
+                if (!controller.signal.aborted) setCrawlerRunning(false);
+              }
+            }
+          }
+        }
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) console.error(error);
