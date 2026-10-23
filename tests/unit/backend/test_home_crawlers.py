@@ -497,6 +497,23 @@ class HomeDOMTests(unittest.TestCase):
             self.assertEqual(len(snapshot["rows"]), 1, broker)
             self.assertTrue(snapshot["end"])
 
+    def test_barclays_card_title_is_headline_without_summary_or_tab_hint(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        href = "/BU/research/content/publication-viewer?pubId=123"
+        page.set_content(
+            f'<base href="{home.HOME_URLS["barclays"]}"><main><article>'
+            f'<a href="{href}"><span>(opens in a new tab)</span></a>'
+            f'<a href="{href}"><h3>Fund positioning: More off-benchmark</h3>'
+            "<p>De-risk. With market liquidity becoming challenging.</p>"
+            "<span>(opens in a new tab)</span></a></article></main>"
+        )
+        snapshot = page.evaluate(home.SNAPSHOT_SCRIPT, "barclays")
+        self.assertEqual(
+            [r["title"] for r in snapshot["rows"]],
+            ["Fund positioning: More off-benchmark"],
+        )
+
     def test_pagination_and_carousel_are_distinguished(self):
         page = self.browser.new_page()
         self.addCleanup(page.close)
