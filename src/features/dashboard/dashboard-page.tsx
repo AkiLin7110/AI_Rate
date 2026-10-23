@@ -38,6 +38,19 @@ export function RatesDashboard() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    // The library does not depend on market data. Start it now so a slow
+    // workspace projection neither delays nor clears the report list; a failed
+    // request keeps the last loaded list and the section banner reports it.
+    const reportsLoaded = request<{ items: Record<string, unknown>[] }>(
+      '/reports?mode=library',
+      { signal: AbortSignal.timeout(15000) },
+    ).then(
+      ({ items }) => {
+        setReports(items);
+        return true;
+      },
+      () => false,
+    );
     try {
       let w: Workspace;
       try {
@@ -53,30 +66,18 @@ export function RatesDashboard() {
         });
       }
       setWorkspace(w);
-      const sections = await Promise.allSettled([
-        request<Overview>('/overview'),
-        request<{ items: Record<string, unknown>[] }>('/reports?mode=library', {
-          signal: AbortSignal.timeout(15000),
-        }),
+      const [overviewResult, reportsOk] = await Promise.all([
+        request<Overview>('/overview').catch(() => null),
+        reportsLoaded,
       ]);
-      setOverview(
-        sections[0].status === 'fulfilled'
-          ? (sections[0].value as Overview)
-          : null,
-      );
-      // A slow or interrupted library request keeps the last loaded list; the
-      // section error banner reports the failure instead of showing zero reports.
-      if (sections[1].status === 'fulfilled') {
-        setReports(
-          (sections[1].value as { items: Record<string, unknown>[] }).items,
-        );
-      }
+      setOverview(overviewResult);
       setQualityRevision((revision) => revision + 1);
 
-      const failures = sections
-        .map((r, i) => (r.status === 'rejected' ? ['連線摘要', '券報'][i] : ''))
-        .filter(Boolean);
-      setSectionErrors(failures);
+      setSectionErrors(
+        [overviewResult ? '' : '連線摘要', reportsOk ? '' : '券報'].filter(
+          Boolean,
+        ),
+      );
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : '本機 API 尚未啟動');
