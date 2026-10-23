@@ -49,6 +49,13 @@ class ReportPdfAvailabilityTest(unittest.TestCase):
             timer.cancel()
         pdf_validation._save_timer = None
 
+    def restart(self):
+        """Forget in-memory results as a new API process would."""
+        self.cancel_pending_save()
+        pdf_validation._AVAILABILITY.clear()
+        pdf_validation._DIGESTS.clear()
+        pdf_validation._cache_loaded = False
+
     def checks(self):
         return patch.object(
             pdf_validation,
@@ -90,6 +97,39 @@ class ReportPdfAvailabilityTest(unittest.TestCase):
                 thread.join()
         self.assertEqual(results, [True] * 4)
         self.assertEqual(check.call_count, 1)
+
+    def test_results_survive_restart_without_reparsing(self):
+        self.restart()
+        self.assertTrue(report_pdf_available(self.path, "report.pdf"))
+        digest = pdf_validation.report_pdf_digest(self.path)
+        pdf_validation._save_cache()
+        self.restart()
+        with (
+            self.checks() as check,
+            patch.object(
+                pdf_validation.hashlib,
+                "sha256",
+                side_effect=AssertionError("re-hashed"),
+            ),
+        ):
+            self.assertTrue(report_pdf_available(self.path, "report.pdf"))
+            self.assertEqual(pdf_validation.report_pdf_digest(self.path), digest)
+        check.assert_not_called()
+
+    def test_saved_result_for_replaced_file_is_rechecked(self):
+        self.restart()
+        self.assertTrue(report_pdf_available(self.path, "report.pdf"))
+        pdf_validation._save_cache()
+        self.restart()
+        before = self.path.stat().st_mtime_ns
+        self.path.write_bytes(b"not a pdf")
+        os.utime(self.path, ns=(before + 2_000_000_000, before + 2_000_000_000))
+        self.assertFalse(report_pdf_available(self.path, "report.pdf"))
+
+    def test_unreadable_cache_file_falls_back_to_checking(self):
+        self.restart()
+        pdf_validation._CACHE_PATH.write_text("{not json", encoding="utf-8")
+        self.assertTrue(report_pdf_available(self.path, "report.pdf"))
 
 
 if __name__ == "__main__":
