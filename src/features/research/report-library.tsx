@@ -18,7 +18,6 @@ import {
   BookOpenText,
   CheckCircle2,
   Compass,
-  Copy,
   ExternalLink,
   FileText,
   Flame,
@@ -63,6 +62,7 @@ import type {
 import { RatesStatisticsTableWidget } from './report-statistics';
 import { ReportThemesHeatmapCard } from './research-heatmap';
 import { ReportList } from './report-list';
+import { OriginalReport } from './original-report';
 import {
   ReportReader,
   ReportHeading,
@@ -109,10 +109,13 @@ export function ReportsView({
   const [reportDetailTab, setReportDetailTab] =
     useState<ReportDetailTab>('zero_inference');
   const [showReportDetail, setShowReportDetail] = useState(false);
+  const [focusedReportId, setFocusedReportId] = useState<string | null>(null);
   const openReport = (id: string) => {
     setSelectedReportId(id);
     setShowReportDetail(true);
     setHighlightThemeTitle(null);
+    setFocusedReportId(null);
+    setCopiedSection(null);
   };
   const [highlightThemeTitle, setHighlightThemeTitle] = useState<string | null>(
     null,
@@ -642,6 +645,18 @@ export function ReportsView({
     return filteredReports[0] || null;
   }, [filteredReports, reports, selectedReportId]);
 
+  const readerFocused =
+    focusedReportId === textValue(selectedReport?.id, '') &&
+    (reportDetailTab === 'full_text' || reportDetailTab === 'all');
+  useEffect(() => {
+    if (
+      focusedReportId &&
+      focusedReportId !== textValue(selectedReport?.id, '')
+    ) {
+      queueMicrotask(() => setFocusedReportId(null));
+    }
+  }, [selectedReport?.id, focusedReportId]);
+
   const childReports = useMemo(() => {
     if (!selectedReport) return [];
     try {
@@ -1011,10 +1026,14 @@ export function ReportsView({
       {/* ────────────────────────────────────────────────────────── */}
       {activeSubTab === 'database' && (
         <ReportReader
+          focused={readerFocused}
           error={uploadError}
           reportId={textValue(selectedReport?.id, '')}
           showDetail={showReportDetail}
-          onBack={() => setShowReportDetail(false)}
+          onBack={() => {
+            setFocusedReportId(null);
+            setShowReportDetail(false);
+          }}
           highlight={
             reportDetailTab === 'themes' || reportDetailTab === 'all'
               ? highlightThemeTitle
@@ -1126,7 +1145,12 @@ export function ReportsView({
                   />
                   <ReportTabs
                     active={reportDetailTab}
-                    onChange={setReportDetailTab}
+                    onChange={(tab) => {
+                      setShowReportDetail(true);
+                      setReportDetailTab(tab);
+                      if (tab !== 'full_text' && tab !== 'all')
+                        setFocusedReportId(null);
+                    }}
                     themeCount={reportThemes.length}
                     childCount={childReports.length}
                   />
@@ -1583,29 +1607,24 @@ export function ReportsView({
                   {/* 4. 原文內容 (Markdown / Text) */}
                   {(reportDetailTab === 'full_text' ||
                     reportDetailTab === 'all') && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                          研報完整內文
-                        </h3>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 text-[11px] px-2 text-slate-600 hover:text-slate-900 gap-1 cursor-pointer"
-                          onClick={() =>
-                            handleCopyText(String(r.body), 'full_body')
-                          }
-                        >
-                          <Copy className="size-3" />
-                          {copiedSection === 'full_body'
-                            ? '已複製全文'
-                            : '複製內文'}
-                        </Button>
-                      </div>
-                      <div className="reader-full-text">
-                        {textValue(r.body, '尚無研報原文')}
-                      </div>
-                    </div>
+                    <OriginalReport
+                      key={`${String(r.id)}:${String(r.pdf_available)}:${String(r.pdf_filename)}:${String(r.pdf_size)}`}
+                      report={r}
+                      focused={readerFocused}
+                      scrollToViewer={reportDetailTab === 'full_text'}
+                      onToggleFocus={() =>
+                        setFocusedReportId(
+                          readerFocused ? null : textValue(r.id),
+                        )
+                      }
+                      onCopy={() =>
+                        handleCopyText(
+                          typeof r.body === 'string' ? r.body : '',
+                          'full_body',
+                        )
+                      }
+                      copied={copiedSection === 'full_body'}
+                    />
                   )}
                 </div>
               );

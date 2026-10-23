@@ -109,6 +109,7 @@ export function ReportReader({
   onBack,
   highlight,
   error,
+  focused = false,
 }: {
   list: ReactNode;
   children: ReactNode;
@@ -117,6 +118,7 @@ export function ReportReader({
   onBack: () => void;
   highlight: string | null;
   error: string | null;
+  focused?: boolean;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
@@ -130,6 +132,7 @@ export function ReportReader({
     }
   });
   const wide = width >= 960;
+  const split = wide && !focused;
   const bounds = readerWidthBounds(width);
   const effectiveRatio = Math.min(bounds.max, Math.max(bounds.min, ratio));
   const changeRatio = (next: number) => {
@@ -192,8 +195,9 @@ export function ReportReader({
       className="report-reader"
       data-wide={wide}
       data-detail={showDetail}
+      data-focused={focused}
       style={
-        wide
+        split
           ? ({
               gridTemplateColumns: `${(effectiveRatio / 100) * (width - 12)}px 12px minmax(0, 1fr)`,
             } as CSSProperties)
@@ -208,7 +212,7 @@ export function ReportReader({
         )}
         {list}
       </section>
-      {wide && (
+      {split && (
         // A focusable ARIA window splitter is interactive; a native hr is not.
         <div
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A focusable window splitter needs an interactive ARIA separator.
@@ -316,7 +320,10 @@ export function ReportHeading({
 }) {
   const [infoOpen, setInfoOpen] = useState(false);
   const source = reportSource(report);
-  const hasPdf = Number(report.pdf_size) > 0;
+  const hasPdf =
+    typeof report.pdf_available === 'boolean'
+      ? report.pdf_available
+      : Number(report.pdf_size) > 0;
   const info = useRef<HTMLDetailsElement>(null);
   const actions: ReaderMenuAction[] = [
     {

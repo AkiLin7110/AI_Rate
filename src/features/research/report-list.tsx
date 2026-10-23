@@ -269,7 +269,9 @@ export function ReportList({
                     textValue(report.report_date),
                   )}
                 </span>
-                {Number(report.pdf_size) > 0 && <span>PDF</span>}
+                {(typeof report.pdf_available === 'boolean'
+                  ? report.pdf_available
+                  : Number(report.pdf_size) > 0) && <span>PDF</span>}
               </div>
             </article>
           );
