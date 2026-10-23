@@ -373,6 +373,18 @@ class CrawlerIntegrationTests(unittest.TestCase):
             worker.pdf_publication_date(Path(item["path"]).read_bytes()), ""
         )
 
+    def test_pdf_cover_date_after_disclosures_is_still_recognized(self):
+        item = self.artifact()
+        path = Path(item["path"])
+        canvas = Canvas(str(path), pagesize=(600, 1800))
+        text = canvas.beginText(30, 1750)
+        for _ in range(65):
+            text.textLine("Disclosure and research text")
+        text.textLine("October 20, 2026 06:45 PM GMT")
+        canvas.drawText(text)
+        canvas.save()
+        self.assertEqual(worker.pdf_publication_date(path.read_bytes()), "2026-10-20")
+
     def test_pdf_timestamp_is_a_publication_date(self):
         item = self.artifact()
         c = Canvas(item["path"])

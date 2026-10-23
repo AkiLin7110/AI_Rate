@@ -623,7 +623,7 @@ def pdf_publication_date(content):
 
     text = PdfReader(io.BytesIO(content)).pages[0].extract_text() or ""
     # Only the cover/header is evidence; never scan a prose date in the body.
-    for line in text.splitlines()[:55]:
+    for line in text.splitlines():
         line = line.strip().replace("\xa0", " ")
         line = re.sub(r"^(?:Published|Released|Date)\s*:\s*", "", line, flags=re.I)
         line = re.sub(
