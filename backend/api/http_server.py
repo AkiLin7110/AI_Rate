@@ -3826,6 +3826,22 @@ class ApiHandler(BaseHTTPRequestHandler):
         return decode_row(dict(row))
 
 
+def backfill_report_extractions() -> None:
+    """補萃取尚未萃取或萃取版本過舊的研報；在背景執行緒中呼叫。"""
+    from backend.research.theme_analysis import backfill_pending_reports
+
+    try:
+        result = backfill_pending_reports()
+    except Exception as exc:
+        print(f"研報補萃取失敗：{type(exc).__name__}: {exc}")
+        return
+    if result["reports_enriched"]:
+        print(
+            f"研報補萃取完成：{result['reports_enriched']} 篇，"
+            f"交易主題 {result['themes_added']} 筆"
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Rates Desk local API")
     parser.add_argument("--host", default="127.0.0.1")
