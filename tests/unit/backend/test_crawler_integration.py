@@ -285,6 +285,47 @@ class CrawlerIntegrationTests(unittest.TestCase):
         self.assertFalse(result["coverage_complete"])
         self.assertEqual(len(result["items"]), 1)
 
+    def test_worker_checkpoints_are_imported_before_process_finishes(self):
+        service.RUN_DIR.mkdir()
+        item = self.artifact()
+        result_path = service.RUN_DIR / ("b" * 32 + ".worker.json")
+        progress = dict(
+            status="success",
+            items=[item],
+            coverage_complete=True,
+            window={"scope_key": "home", "end": "2026-10-23T07:00:00+00:00"},
+        )
+        result_path.with_suffix(".checkpoint.json").write_text(json.dumps(progress))
+        waits = []
+
+        def wait(timeout):
+            waits.append(timeout)
+            if len(waits) == 1:
+                raise service.subprocess.TimeoutExpired("worker", timeout)
+            with sqlite3.connect(self.db) as conn:
+                self.assertEqual(
+                    conn.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 1
+                )
+            result_path.write_text(json.dumps(progress))
+            return 0
+
+        process = Mock(returncode=0, wait=wait, poll=lambda: 0)
+        real_popen = service.subprocess.Popen
+
+        def launch(cmd, **kwargs):
+            if "backend.crawlers.portal_worker" in cmd:
+                return process
+            return real_popen(cmd, **kwargs)
+
+        with (
+            patch.object(
+                service.uuid, "uuid4", return_value=SimpleNamespace(hex="b" * 32)
+            ),
+            patch.object(service.subprocess, "Popen", side_effect=launch),
+        ):
+            result = service.execute_single_crawler("ms")
+        self.assertEqual((result["added"], result["counts"]["duplicates"]), (1, 0))
+
     def test_live_window_covers_current_weekly_issue(self):
         current = __import__("datetime").date(2026, 9, 23)
         self.assertTrue(worker.date_in_scope("2026-09-16", today=current))

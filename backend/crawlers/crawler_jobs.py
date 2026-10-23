@@ -656,6 +656,7 @@ def execute_single_crawler(
         updated=0,
         generator_used=False,
     )
+    streamed_added, streamed_updated, streamed_paths = 0, 0, set()
     try:
         root = DATA_DIR / "crawlers" / broker
         inventory = root / "inventory.json"
@@ -710,14 +711,63 @@ def execute_single_crawler(
                     **process_group_options(),
                 )
                 try:
-                    proc.wait(timeout=600 if mode == "live" else 210)
-                    result = (
-                        json.loads(result_path.read_text())
-                        if result_path.exists()
-                        else dict(status="error", message="下載器未回傳結果", items=[])
-                    )
-                    if proc.returncode and result.get("status") == "success":
-                        result.update(status="error", message="下載程序非正常結束")
+                    deadline = time.monotonic() + (900 if mode == "live" else 210)
+                    started = time.time()
+                    while True:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise subprocess.TimeoutExpired(
+                                cmd, 900 if mode == "live" else 210
+                            )
+                        try:
+                            proc.wait(timeout=min(5, remaining))
+                            break
+                        except subprocess.TimeoutExpired:
+                            checkpoint = result_path.with_suffix(".checkpoint.json")
+                            if mode == "live" and checkpoint.exists():
+                                progress = json.loads(
+                                    checkpoint.read_text(encoding="utf-8")
+                                )
+                                pending = [
+                                    i
+                                    for i in progress.get("items", [])
+                                    if i.get("path") not in streamed_paths
+                                ]
+                                if pending:
+                                    _, _, new, changed = import_artifacts(
+                                        broker,
+                                        pending,
+                                        keyword,
+                                        target_date,
+                                        preserve_existing=True,
+                                    )
+                                    streamed_added += new
+                                    streamed_updated += changed
+                                    streamed_paths.update(
+                                        i.get("path") for i in pending
+                                    )
+                            last_progress = (
+                                checkpoint.stat().st_mtime
+                                if checkpoint.exists()
+                                else started
+                            )
+                            # A Node/browser operation with no native deadline must
+                            # not monopolize the entire batch indefinitely.
+                            if mode == "live" and time.time() - last_progress > 180:
+                                raise subprocess.TimeoutExpired(cmd, 180) from None
+                    result = _read_worker_result(result_path, broker)
+                    if proc.returncode and result.get("status") in {
+                        "success",
+                        "no_results",
+                        "partial",
+                    }:
+                        result.update(
+                            status="partial" if result.get("items") else "error",
+                            coverage_complete=False,
+                            message="下載程序非正常結束",
+                            issues=result.get("issues", [])
+                            + [issue(broker, "worker", "interrupted")],
+                        )
                 except subprocess.TimeoutExpired:
                     terminate_process_tree(proc)
                     try:
@@ -747,10 +797,14 @@ def execute_single_crawler(
                 if is_relevant_report(broker, item.get("title", ""), keyword)
             ]
         accepted, rejected, added, updated = (
-            import_artifacts(broker, items, keyword, target_date)
+            import_artifacts(
+                broker, items, keyword, target_date, preserve_existing=True
+            )
             if mode != "login"
             else ([], [], 0, 0)
         )
+        added += streamed_added
+        updated += streamed_updated
         status = result.get("status", "error")
         if rejected:
             status = "partial" if accepted else "error"
