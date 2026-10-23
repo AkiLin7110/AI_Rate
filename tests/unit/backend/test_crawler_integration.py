@@ -2,6 +2,7 @@ from tests.support.database_sandbox import ensure_test_database
 
 ensure_test_database()
 
+import itertools
 import json
 import sqlite3
 import tempfile
@@ -284,6 +285,39 @@ class CrawlerIntegrationTests(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertFalse(result["coverage_complete"])
         self.assertEqual(len(result["items"]), 1)
+
+    def test_worker_timeout_is_not_reported_as_service_restart(self):
+        service.RUN_DIR.mkdir()
+        result_path = service.RUN_DIR / ("b" * 32 + ".worker.json")
+        result_path.with_suffix(".checkpoint.json").write_text(
+            json.dumps({"items": [self.artifact()], "stage": "download"})
+        )
+        process = Mock(returncode=None, wait=Mock(return_value=None), poll=lambda: 0)
+        real_popen = service.subprocess.Popen
+        # After launch the first reading sets the deadline; later ones pass it.
+        clock = []
+
+        def launch(cmd, **kwargs):
+            if "backend.crawlers.portal_worker" in cmd:
+                clock.append(itertools.chain([0.0], itertools.repeat(10_000.0)))
+                return process
+            return real_popen(cmd, **kwargs)
+
+        with (
+            patch.object(
+                service.uuid, "uuid4", return_value=SimpleNamespace(hex="b" * 32)
+            ),
+            patch.object(service.subprocess, "Popen", side_effect=launch),
+            patch.object(
+                service.time,
+                "monotonic",
+                side_effect=lambda: next(clock[0]) if clock else 0.0,
+            ),
+        ):
+            result = service.execute_single_crawler("ms")
+        codes = [i["code"] for i in result["issues"]]
+        self.assertIn("timeout", codes)
+        self.assertNotIn("interrupted", codes)
 
     def test_worker_checkpoints_are_imported_before_process_finishes(self):
         service.RUN_DIR.mkdir()
