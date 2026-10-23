@@ -2850,9 +2850,9 @@ export function ReportThemesHeatmapCard({
                       name: 'HSBC Global Research',
                       zh: '滙豐全球研究',
                       icon: '🔴',
-                      engine: 'Reach Portal Direct Connector',
+                      engine: '原始 PDF 下載',
                       script: 'backend/crawlers/portal_worker.py --broker hsbc',
-                      desc: '掃描 Reach 日報與週報，只保留宏觀、利率、外匯與固定收益研究。',
+                      desc: '更新首頁及對應完整列表，不限日報、週報或資產類別。',
                     },
                   ].map((c) => (
                     <div
