@@ -506,6 +506,34 @@ class HomeRunTests(unittest.TestCase):
         )
         page.goto.assert_not_called()
 
+    def test_barclays_feature_link_pdf_is_looked_up_by_content_pub_id(self):
+        # Homepage feature cards link to /go/publications/link and carry the
+        # publication as contentPubID=FC<pubId>, not as pubId.
+        pub_id = "6a9b21e42707bb2cfadcc6f6"
+        response = Mock(status=200)
+        response.json.return_value = {
+            "data": {
+                "publications": [
+                    dict(
+                        basicInfo=dict(pubId=pub_id, pubDate="2026-10-20"),
+                        documents=[dict(docId="7", mediaType="application/pdf")],
+                    )
+                ]
+            }
+        }
+        context, page = Mock(), Mock()
+        context.request.get.return_value = response
+        row = dict(
+            title="The Global Energy Race",
+            href="https://live.barcap.com/go/publications/link?contentPubID=FC"
+            + pub_id,
+        )
+        with patch.object(home, "request_pdf", return_value=b"%PDF-1.7"):
+            content = home.fetch_playwright_pdf(self.run, context, page, row)
+        self.assertEqual(content, b"%PDF-1.7")
+        self.assertIn("&pubId=" + pub_id, context.request.get.call_args.args[0])
+        page.goto.assert_not_called()
+
 
 class HomeDOMTests(unittest.TestCase):
     @classmethod
