@@ -625,67 +625,12 @@ def extract_report_zero_inference(rep: dict, b_key: str = "") -> Optional[dict]:
                     return z
         except Exception:
             pass
-    core_conc = (rep.get("zh_key_points") or "").replace(
-        "【研報核心結論】", ""
-    ).strip() or rep.get("title", "")
-    raw_args = (
-        (rep.get("zh_inference") or "").replace("【關鍵論據與數值摘要】", "").strip()
-    )
-    key_args = [s.strip("-•* ") for s in raw_args.split("\n") if s.strip()]
-    if not key_args and rep.get("key_points"):
-        key_args = [s.strip("-•* ") for s in rep["key_points"].split("\n") if s.strip()]
-    if not key_args and rep.get("inference"):
-        key_args = [s.strip("-•* ") for s in rep["inference"].split("\n") if s.strip()]
-    if not key_args and rep.get("body"):
-        lines = [
-            line.strip("-•* ")
-            for line in rep["body"].split("\n")
-            if line.strip() and len(line.strip()) > 15
-        ][:3]
-        if lines:
-            key_args = lines
-        else:
-            key_args = ["研報內文暫無提煉之關鍵論據"]
-    elif not key_args:
-        key_args = ["研報內文暫無提煉之關鍵論據"]
+    # 尚未萃取的研報：以同一套原文擷取規則即時計算，不寫入資料庫。
+    from backend.research.theme_analysis import extract_report_summaries
 
-    raw_strat = (
-        (rep.get("zh_outcome") or "")
-        .split("【原文關鍵依據】")[0]
-        .replace("【交易或策略建議】", "")
-        .strip()
-    )
-    strat_rec = raw_strat or rep.get("outcome", "").strip() or "無明確策略建議"
-    raw_quote = (
-        (rep.get("zh_outcome") or "").split("【原文關鍵依據】")[1].strip()
-        if "【原文關鍵依據】" in (rep.get("zh_outcome") or "")
-        else ""
-    )
-    quote_evid = raw_quote or (
-        f'Quote: "{rep.get("body", "")[:200]}..."'
-        if rep.get("body")
-        else "原文未提供特定引文"
-    )
-
-    tbls = []
-    try:
-        from backend.research.theme_analysis import extract_tables_from_report
-
-        tbls = extract_tables_from_report(rep)
-    except Exception:
-        pass
-
-    return {
-        "broker_id": b_key,
-        "core_conclusion": core_conc,
-        "key_arguments_and_data": key_args,
-        "strategy_recommendations": strat_rec,
-        "quote_evidence": quote_evid,
-        "is_flagship": is_flagship,
-        "flagship_badge": "⭐ 旗艦利率策略" if is_flagship else "",
-        "report_tier": "flagship" if is_flagship else "regular",
-        "tables": tbls,
-    }
+    z = extract_report_summaries(rep)["zero_inference"]
+    z["broker_id"] = b_key or z["broker_id"]
+    return z
 
 
 def build_report_themes_heatmap(timeframe: str = "1w") -> Dict[str, Any]:
