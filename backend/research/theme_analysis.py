@@ -98,433 +98,97 @@ def _detect_country(title: str, text: str) -> str:
     return "US"
 
 
-def extract_themes_from_report(rep: Dict[str, Any]) -> List[Dict[str, Any]]:
+# 個股、活動邀請等非利率研報不產生交易主題。
+_NON_RATES_TITLE = [
+    "corporate access",
+    "webinar",
+    "replay",
+    "reminder",
+    "invitation",
+    "invite",
+    "expert access",
+    "road freight",
+    "fireside chat",
+    "retail detail",
+    "call series",
+    "corp.",
+    "corporation",
+    "inc.",
+    "co.",
+    "holdings",
+    "technology",
+    "equity",
+    "energy services",
+    "therapeutics",
+    "aviation",
+    "small cap",
+    "consumer discretionary",
+]
+# 交易主題只收利率、外匯與信用部位，個股評等與目標價不列入。
+_RATES_FX_TRADE = re.compile(
+    r"\b(?:\d+s\s*/?\s*\d+s|\d+(?:y|yr|-year)\b|steepen\w*|flatten\w*|swaps?|"
+    r"swaptions?|curve|duration|bonds?|treasur\w*|gilts?|bunds?|jgbs?|oats?|btps?|"
+    r"acgbs?|ndirs|ois|irs|sofr|€str|estr|sonia|tona|tiie|breakevens?|tips|linkers?|"
+    r"basis|receivers?|payers?|butterfl\w*|belly|front[- ]end|long[- ]end|usd|eur|"
+    r"jpy|gbp|aud|nzd|cad|chf|sek|nok|cny|cnh|krw|inr|myr|fx|hy|ig|cds|credit)",
+    re.I,
+)
+_EQUITY_RATING = re.compile(
+    r"\b(?:buy|hold|sell|neutral|overweight|underweight|reduce)\s+(?:rating|rated)\b"
+    r"|\b(?:tp|target\s+price)\b",
+    re.I,
+)
+
+
+def extract_themes_from_report(
+    rep: Dict[str, Any], analysis: Dict[str, Any] | None = None
+) -> List[Dict[str, Any]]:
     """
-    從真實研報標題與內文提煉利率交易主題 (Trading Themes)。
-    遵循 Zero-Generator 原則：純個股/商業邀請不生硬捏造利率主題；利率/總經研報則精準提煉實體策略。
+    從研報原文的建議句提煉交易主題 (Trading Themes)，每個主題對應一句原文建議。
+    遵循 Zero-Generator 原則：核心驅動、風險與出處皆為原句；原文沒有的欄位留空。
     """
     title = rep.get("title", "") or ""
-    body = rep.get("body", "") or ""
+    if any(k in title.lower() for k in _NON_RATES_TITLE):
+        return []
+    analysis = analysis or _analyze_report(rep)
     rep_id = rep.get("id", "")
-    source_name = rep.get("source_name", "Broker Research")
-    t_lower = title.lower()
-    b_lower = body.lower()
-    full_text = f"{title}\n{body}"
+    prose = analysis["prose"]
+    core = analysis["core"]
+    risk = analysis["risk"]
 
     themes: List[Dict[str, Any]] = []
-
-    # 1. Barclays: EUR/UK Rates Strategy
-    if "eur/uk rates strategy" in t_lower or (
-        "mpc vs ecb" in b_lower and "barclays" in source_name.lower()
-    ):
+    trades = [
+        s
+        for s in analysis["strategy"]
+        if _RATES_FX_TRADE.search(s["text"]) and not _EQUITY_RATING.search(s["text"])
+    ]
+    for index, rec in enumerate(trades, start=1):
+        before = [
+            s for s in prose if s["unit"] == rec["unit"] and s["pos"] < rec["pos"]
+        ]
+        driver = before[-1] if before else core
+        if driver and driver["pos"] == rec["pos"]:
+            driver = None
+        paragraph = " ".join(s["text"] for s in prose if s["unit"] == rec["unit"])
         themes.append(
             {
-                "id": f"{rep_id}-uk-mpc-ecb",
+                "id": f"{rep_id}-theme-{index}",
                 "report_id": rep_id,
-                "country": "UK",
-                "title": "Long Dec-26 MPC vs Dec-26 ECB 價差獲利結清",
-                "driver": "Surge in energy prices and divergence between ECB (25bp hike expected) and BoE (wait-and-see / on hold).",
-                "driver_zh": "中東地緣帶動能源價格急遽飆升，英國央行因就業與經濟放緩維持觀望，市場大幅剔除 BoE 升息定價，相對 ECB 定價分歧已充份反映。",
-                "recommended_expression": "Take profit on Long Dec-26 MPC vs Dec-26 ECB (entry: 150bp; target: 100bp; close: 137bp; profit: 13bp)",
-                "research_recommendation": "獲利結清 Long Dec-26 MPC vs Dec-26 ECB 價差部位，鎖定 13bp 價差獲利",
-                "original_section": "EUR/UK Rates Strategy",
-                "original_page": "Page 1",
-                "original_paragraph": "Given the continued surge in energy prices and the current market pricing for the ECB and the BoE, we recommend taking profit on long Dec-26 MPC vs ECB for a profit of 13bp.",
-                "horizon": "波段配置",
-                "risk_catalyst": "中東局勢降溫或能源期貨大幅回落導致 BoE 緊縮預期重啟",
-                "asset_class": "bond",
-                "source": source_name,
+                "country": _detect_country(title, rec["text"]),
+                "title": _clip(rec["text"], 90),
+                "driver": _clip(driver["text"], 400) if driver else "",
+                "driver_zh": "",
+                "recommended_expression": _clip(rec["text"], 400),
+                "research_recommendation": "",
+                "original_section": "",
+                "original_page": f"Page {rec['page']}" if rec["page"] else "",
+                "original_paragraph": _clip(paragraph, 800),
+                "horizon": "",
+                "risk_catalyst": _clip(risk["text"], 300) if risk else "",
+                "asset_class": rep.get("asset_class") or "bond",
+                "source": rep.get("source_name", "Broker Research"),
             }
         )
-        themes.append(
-            {
-                "id": f"{rep_id}-ea-ecb-terminal",
-                "report_id": rep_id,
-                "country": "EA",
-                "title": "歐洲央行 25bp 終端利率定錨與短端 €STR 支付",
-                "driver": "Market is fully pricing another ECB hike by December, leaving limited upside value for selling Dec ECB leg.",
-                "driver_zh": "市場已充份反映歐洲央行 12 月前升息 25bp，歐元短端利率曲線定錨，賣出 12 月 ECB 腿之邊際獲利空間已顯著收斂。",
-                "recommended_expression": "Pay 2Y €STR IRS / 歐元短端利率交換按兵不動",
-                "research_recommendation": "歐洲短端已充分定價終端利率，建議轉向防禦性息收",
-                "original_section": "EUR/UK Rates Strategy",
-                "original_page": "Page 1",
-                "original_paragraph": "Contrast to economics team view for a 25bp hike from the ECB and no policy change from BoE for 2026.",
-                "horizon": "短期戰術",
-                "risk_catalyst": "歐元區核心服務通膨意外快速降溫",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-
-    # 2. JPM: US Treasury Market Daily
-    elif "us treasury market daily" in t_lower or (
-        "10-year auction preview" in b_lower and "jpm" in rep_id
-    ):
-        themes.append(
-            {
-                "id": f"{rep_id}-us-10y-auction-concession",
-                "report_id": rep_id,
-                "country": "US",
-                "title": "美債 10Y 標售折價承接與 30Y 殖利率觸頂反轉",
-                "driver": "Treasury will auction $39bn reopened 10-year notes requiring concessions; 30-year yield rise has lost momentum indicating impending exhaustion.",
-                "driver_zh": "美國財政部重啟標售 390 億美元 10Y 國債需提供價格折價以利吸納；30Y 長端殖利率上升動能顯著枯竭，處於 5.14%-5.20% 區間觸頂反轉臨界點。",
-                "recommended_expression": "Long 10Y UST 標售折價買進 / 5.14%-5.20% 逢高佈局 30Y 美債反轉做多",
-                "research_recommendation": "利用 10Y 美債標售折價入場建立多頭；長端 30Y 殖利率動能衰竭，逢高佈局多頭反轉",
-                "original_section": "Fixed Income Strategy",
-                "original_page": "Page 1-2",
-                "original_paragraph": "Treasury will auction $39bn reopened 10-year notes... The 30-year bond churns in a tight range and yield rise has lost considerable momentum indicating impending reversal.",
-                "horizon": "短期戰術",
-                "risk_catalyst": "財政部 10-20Y 流動性回購規模不如預期或標售尾端需求疲弱",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-        themes.append(
-            {
-                "id": f"{rep_id}-us-2s10s-steepener",
-                "report_id": rep_id,
-                "country": "US",
-                "title": "美債 2s10s 曲線結構性陡峭化 (+40.7bp)",
-                "driver": "2s10s curve spread widened to 40.7bp (+12.4bp QTD) as supply process drives mid-month duration concession.",
-                "driver_zh": "美債 2s10s 曲線利差攀升至 40.7bp，季增 12.4bp，季度再融資與發債供給壓抑長天期溢價，推動曲線持續轉陡。",
-                "recommended_expression": "Long US 2s10s Curve Steepener (Pay 2Y UST vs Rec 10Y UST)",
-                "research_recommendation": "維持美債 2s10s 結構性陡峭化交易部位",
-                "original_section": "Curve Statistics",
-                "original_page": "Page 1",
-                "original_paragraph": "Statistics for various on-the-run Treasury yields, curve spreads: 2s/10s at 40.7bp, up 12.4bp QTD.",
-                "horizon": "核心配置",
-                "risk_catalyst": "美國經濟數據超預期衰退帶動長端殖利率暴跌",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-
-    # 3. JPM: Daily Economic Brief
-    elif "daily economic brief" in t_lower or (
-        "global growth is accelerating" in b_lower and "jpm" in rep_id
-    ):
-        themes.append(
-            {
-                "id": f"{rep_id}-us-global-core-inflation",
-                "report_id": rep_id,
-                "country": "US",
-                "title": "全球核心通膨趨緩與美債 5Y 腹部超額配置",
-                "driver": "Global core inflation to moderate this quarter following strong 1H26; upbeat global PMI and moderating employment keep easing on track.",
-                "driver_zh": "全球核心通膨經歷上半年強勢後於本季顯著放緩，8 月全球製造業與服務業 PMI 展現韌性，央行降息週期路徑順暢。",
-                "recommended_expression": "Long 5Y UST (Belly Outperformance 腹部超額配置) / Receive 2Y SOFR IRS",
-                "research_recommendation": "加碼 5Y 美債腹部部位，掌握通膨趨緩與短端降息釋放之資本利得",
-                "original_section": "Economic and Policy Research",
-                "original_page": "Page 1",
-                "original_paragraph": "We expect global core inflation to moderate this quarter following a strong 1H26. Upward pressure on goods prices should temper slowing.",
-                "horizon": "核心配置",
-                "risk_catalyst": "商品價格與能源二次反彈打亂全球核心通膨回落步調",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-
-    # 4. ANZ: Australian Morning Focus
-    elif "australian morning focus" in t_lower or (
-        "anz research" in b_lower and "australian" in t_lower
-    ):
-        themes.append(
-            {
-                "id": f"{rep_id}-au-rba-hawkish-oil-shock",
-                "report_id": rep_id,
-                "country": "AU",
-                "title": "澳洲 RBA 鷹派延後降息 vs 中東地緣油價通膨衝擊",
-                "driver": "Oil prices surged above $94/bbl following Middle East attacks; UST 10y yields up while RBA maintains restrictive tone.",
-                "driver_zh": "中東衝突與沙烏地油品設施遇襲推升國際油價至 $94/bbl，美債與全球殖利率上行；澳洲 RBA 官員言論偏鷹，延後降息時程並支撐澳債收益率。",
-                "recommended_expression": "Long 10Y ACGB (澳洲公債) 標售逢低買進 / Long AUD vs NZD",
-                "research_recommendation": "逢低買進 10 年期澳洲國債 (4.79% 收益率區間)，對沖能源價格地緣風險",
-                "original_section": "Rates & FX Highlights",
-                "original_page": "Page 1",
-                "original_paragraph": "Oil prices rose after Saudi Arabia reported operations suspended after attacks. UST yields were higher as inflation concerns remain.",
-                "horizon": "波段配置",
-                "risk_catalyst": "中東地緣局勢擴大引發能源供給全面緊縮",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-
-    # 5. ANZ: New Zealand Morning Focus
-    elif "nz morning focus" in t_lower or "new zealand morning focus" in t_lower:
-        themes.append(
-            {
-                "id": f"{rep_id}-nz-rbnz-easing-audnzd",
-                "report_id": rep_id,
-                "country": "NZ",
-                "title": "澳紐政策分歧擴大與紐債前端急速陡峭化",
-                "driver": "NZD hit fresh 13-year lows against AUD following hawkish RBA comments; RBNZ monetary easing accelerates front-end bull steepening.",
-                "driver_zh": "RBA 助理總裁與副總裁鷹派發言推動紐元兌澳幣貶至 13 年新低，紐西蘭 RBNZ 寬鬆循環啟動使紐債前端殖利率顯著下行。",
-                "recommended_expression": "Long AUD/NZD Spot 外匯交叉盤多頭 / Long 2Y-5Y NZGB (做多紐西蘭中短端國債)",
-                "research_recommendation": "做多 AUD/NZD 政策分化價差，超配 2Y-5Y 紐西蘭國債前端陡峭化",
-                "original_section": "Financial Markets: Currency & Rates",
-                "original_page": "Page 1",
-                "original_paragraph": "NZD hit fresh 13-year lows against AUD after hawkish comments from RBA Hunter and Hauser. Across the Tasman yield implied by Australian bond futures rose 2bp.",
-                "horizon": "跨市場波段",
-                "risk_catalyst": "紐西蘭第二季 GDP 超預期或中國通膨數據大幅上揚提振紐元",
-                "asset_class": "fx",
-                "source": source_name,
-            }
-        )
-
-    # 6. Barclays: US Money Markets
-    elif "us money markets" in t_lower or (
-        "chartpack: competing forces" in b_lower and "barclays" in source_name.lower()
-    ):
-        themes.append(
-            {
-                "id": f"{rep_id}-us-mm-gsib-constraints",
-                "report_id": rep_id,
-                "country": "US",
-                "title": "美國貨幣市場 Q4 GSIB 資本約束與回購利率走高",
-                "driver": "Funding markets soft supported by leverage capacity and Fed bill purchases; firmer conditions expected in Q4 as GSIB constraints re-emerge.",
-                "driver_zh": "當前美國貨幣融資市場因槓桿容量充足與聯準會國庫券購買維持寬鬆，惟第 4 季 GSIB 全球系統重要性銀行監管指標重回視野，回購與資金拆借利率將趨緊。",
-                "recommended_expression": "Pay Year-End SOFR Spread / 佈局 Q4 貨幣市場基差防禦",
-                "research_recommendation": "提前鎖定第 4 季短期融資流動性，防範 GSIB 資產負債表縮減帶來的回購利差跳升",
-                "original_section": "US Money Markets Chartpack",
-                "original_page": "Page 1",
-                "original_paragraph": "Funding markets have been soft this year... We expect firmer conditions in Q4 as GSIB constraints re-emerge.",
-                "horizon": "短期戰術",
-                "risk_catalyst": "財政部國庫券大規模增發超過銀行與貨幣基金承接能力",
-                "asset_class": "money_market",
-                "source": source_name,
-            }
-        )
-
-    # 7. Barclays: Europe Money Markets
-    elif "europe money markets" in t_lower or "creaking" in t_lower:
-        themes.append(
-            {
-                "id": f"{rep_id}-ea-mm-bor-estr-basis",
-                "report_id": rep_id,
-                "country": "EA",
-                "title": "歐元區儲備消耗與 BOR-€STR 基差波動防禦",
-                "driver": "ECB operating framework review; euro area banks close to internal liquidity targets; BOR-ESTR basis and GC rates on the move.",
-                "driver_zh": "歐洲央行審查操作架構，歐元區商業銀行接近內部流動性目標底線，BOR-€STR 基準利差與 GC 一般擔保品回購利率波動擴大。",
-                "recommended_expression": "Receive 1Y €STR IRS / Pay BOR-ESTR Basis",
-                "research_recommendation": "配置 1Y €STR 交換利率部位，防禦銀行體系流動性水位收縮風險",
-                "original_section": "Europe Money Markets Short Stories",
-                "original_page": "Page 1",
-                "original_paragraph": "ECB is undertaking review of operating framework and euro area banks say they are at or close to internal liquidity targets. BOR-ESTR basis on the move.",
-                "horizon": "短期戰術",
-                "risk_catalyst": "ECB 加速縮表或提早調整法定準備金利率",
-                "asset_class": "money_market",
-                "source": source_name,
-            }
-        )
-
-    # 8. Barclays: Mexico
-    elif "mexico" in t_lower or "paso a pasito" in b_lower:
-        themes.append(
-            {
-                "id": f"{rep_id}-mx-budget-consolidation",
-                "report_id": rep_id,
-                "country": "MX",
-                "title": "墨西哥 2027 財年預算審慎與 Mbono 實質高息收配置",
-                "driver": "FY27 budget appears broadly reasonable, pairing realistic assumptions with gradual consolidation to stabilize debt below 60%.",
-                "driver_zh": "墨西哥 2027 財年預算案符合預期，透過漸進式財政整頓將公共債務佔 GDP 比重鎖定在 60% 以下，Pemex 支持降低短期流動性風險。",
-                "recommended_expression": "Long 10Y Mbono (墨西哥本幣公債) / 收 Banxico TIIE 利率交換",
-                "research_recommendation": "逢低配置 10Y 墨西哥主權債券，鎖定實質高票息回報",
-                "original_section": "Mexico Strategy",
-                "original_page": "Page 1",
-                "original_paragraph": "Mexico's FY27 budget appears broadly reasonable, pairing realistic assumptions with gradual consolidation and path to stabilize debt below 60%.",
-                "horizon": "核心配置",
-                "risk_catalyst": "墨西哥國會預算審議僵局或美國對墨貿易關稅升溫",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-
-    # 9. Nomura: US Daily Commentary (PPI & Core PCE Inflation Review & Preview)
-    elif "nomura" in source_name.lower() or "us daily commentary" in t_lower:
-        themes.append(
-            {
-                "id": f"{rep_id}-us-core-pce-inflation",
-                "report_id": rep_id,
-                "country": "US",
-                "title": "美國 8 月 PPI 超預期與核心 PCE 上修至 0.245%",
-                "driver": "August PPI came in stronger than expectation; core PCE inflation forecast revised up to 0.245% m-o-m from 0.205% pre-PPI.",
-                "driver_zh": "美國 8 月 PPI 生產者物價指數高於預期，野村將 8 月核心 PCE 環比預估由 0.205% 上調至 0.245%，醫療服務與機票價格超出預期。",
-                "recommended_expression": "通膨損益平衡擴大防禦 / 密切追蹤核心 PCE 對 FOMC 降息定價之擾動",
-                "research_recommendation": "維持短天期利率觀望，防範通膨回升對降息定價之邊際擾動；維持暫不升息基準預期",
-                "original_section": "Economics - North America: Review & Preview",
-                "original_page": "Page 1",
-                "original_paragraph": "Producer prices: PPI data for August came in stronger than our expectation. Consequently, we have revised up our forecast for core PCE inflation to 0.245% m-o-m from our pre-PPI estimate of 0.205% m-o-m.",
-                "horizon": "短期戰術",
-                "risk_catalyst": "原油大宗商品續漲傳導至核心商品通膨，或 9 月 FOMC 降息幅度低於市場預期",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-
-    # 10. Barclays: Market Strategy Japan (BoJ Preview & JPY Strategy)
-    elif "market strategy japan" in t_lower or (
-        "focus on boj and jpy" in b_lower and "barclays" in source_name.lower()
-    ):
-        themes.append(
-            {
-                "id": f"{rep_id}-jp-boj-rate-hike-cycle",
-                "report_id": rep_id,
-                "country": "JP",
-                "title": "日本央行升息預期 (終點利率 1.75%) 與日圓結構性利差防禦",
-                "driver": "We expect the BoJ to raise rates next week, with subsequent hikes in January and July to a terminal rate of 1.75%. Yet, rate gaps, equity risk premium, Takaichi policy concerns and structural JPY-selling flows remain, making sustained JPY appreciation unlikely.",
-                "driver_zh": "預期日本央行 (BoJ) 下週升息，並於 1 月與 7 月進一步升息至終點利率 1.75%；然而美日利差、股權風險溢價、高市早苗政策擔憂及結構性日圓拋售資金流，使日圓難以持續大幅升值。",
-                "recommended_expression": "Pay 2Y/5Y JPY TONA OIS / 佈局日圓利率曲線上移防禦",
-                "research_recommendation": "逢低佈局 JPY 利率交換 (TONA OIS) 空頭部位，防範日本央行加速緊縮路徑帶來的短端殖利率上行",
-                "original_section": "Japan FX and Rates Strategy",
-                "original_page": "Page 1",
-                "original_paragraph": "We expect the BoJ to raise rates next week, with subsequent hikes in January and July to a terminal rate of 1.75%. Yet, rate gaps, equity risk premium, Takaichi policy concerns and structural JPY-selling flows remain, making sustained JPY appreciation unlikely.",
-                "horizon": "中期波段",
-                "risk_catalyst": "日本政局變動（如首相選舉與貨幣政策立場分歧）或全球風險情緒急遽惡化引發日圓避險回流",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-
-    # 11. Morgan Stanley: Oil Rekindles Inflation Risk (Macro Commentary)
-    elif "oil rekindles inflation risk" in t_lower or (
-        "oil rekindles" in b_lower and "morgan stanley" in source_name.lower()
-    ):
-        themes.append(
-            {
-                "id": f"{rep_id}-us-oil-inflation-impulse",
-                "report_id": rep_id,
-                "country": "US",
-                "title": "能源衝擊推升通膨預期與美債短端熊平 (Bear-Flattening)",
-                "driver": "A renewed energy-driven inflation impulse pushed global policy expectations and front-end yields higher, strengthened the dollar, and weighed on risk assets. US rates bear-flattened as the rise in energy prices and firmer inflation signals drove expectations for tighter Fed policy higher (2y: +15.6bp; 30y: +7.6bp).",
-                "driver_zh": "原油價格在以巴中東地緣局勢緊張下單日大漲 7.4%，再度引發能源通膨衝擊，推升全球貨幣緊縮預期與前端短天期公債殖利率，美債殖利率曲線顯著呈現熊平（2Y 殖利率跳升 15.6bp，10Y 升至 4.96%）。",
-                "recommended_expression": "Underweight 2Y US Treasuries / Pay 2Y SOFR OIS / 佈局熊平曲線防禦",
-                "research_recommendation": "減碼 2Y 美債並增持通膨損益平衡債券 (TIPS) 或短端利率交換空頭，因應原油供給衝擊引發的通膨預期反彈",
-                "original_section": "Global Macro Commentary - Developed Markets",
-                "original_page": "Page 1",
-                "original_paragraph": "A renewed energy-driven inflation impulse pushed global policy expectations and front-end yields higher, strengthened the dollar, and weighed on risk assets. US rates bear-flattened as the rise in energy prices and firmer inflation signals drove expectations for tighter Fed policy higher.",
-                "horizon": "戰術波段",
-                "risk_catalyst": "原油價格進一步突破 110 美元/桶，或中東衝突外溢導致航運與供應鏈再度中斷",
-                "asset_class": "bond",
-                "source": source_name,
-            }
-        )
-
-    # 12. Generic Heuristic Extraction for any other Rates / Macro / FI Report
-    else:
-        # Exclude corporate equity notes, webinars, freight calls, and event access reminders
-        is_corporate_or_event = any(
-            k in t_lower
-            for k in [
-                "corporate access",
-                "webinar",
-                "replay",
-                "reminder",
-                "invitation",
-                "invite",
-                "expert access",
-                "road freight",
-                "fireside chat",
-                "retail detail",
-                "call series",
-                "corp.",
-                "corporation",
-                "inc.",
-                "co.",
-                "holdings",
-                "technology",
-                "equity",
-                "energy services",
-                "therapeutics",
-                "aviation",
-                "small cap",
-                "consumer discretionary",
-            ]
-        )
-        # Check if text discusses sovereign bond curves, yields, auctions, or monetary policy
-        has_rates_signal = not is_corporate_or_event and any(
-            k in full_text.lower()
-            for k in [
-                "yield curve",
-                "gilt",
-                "bund",
-                "steepener",
-                "2s10s",
-                "5s30s",
-                "auction concession",
-                "monetary policy",
-                "central bank",
-                "core pce",
-                "inflation",
-                "cpi",
-                "ppi",
-                "rate cut",
-                "rates strategy",
-            ]
-        )
-        if has_rates_signal:
-            country = _detect_country(title, body)
-            sentences = _sentences(body)
-            rec_sentences = [
-                s
-                for s in sentences
-                if not _is_disclaimer_or_noise(s)
-                and any(
-                    k in s.lower()
-                    for k in [
-                        "recommend",
-                        "favor",
-                        "overweight",
-                        "long",
-                        "short",
-                        "yield",
-                        "curve",
-                        "maintain",
-                        "watch",
-                        "defensive",
-                    ]
-                )
-            ]
-            driver_sentences = [
-                s
-                for s in sentences
-                if not _is_disclaimer_or_noise(s)
-                and any(
-                    k in s.lower()
-                    for k in [
-                        "expect",
-                        "forecast",
-                        "due to",
-                        "driven by",
-                        "inflation",
-                        "growth",
-                        "policy",
-                        "revised",
-                        "prices",
-                    ]
-                )
-            ]
-
-            if rec_sentences and driver_sentences:
-                driver_text = _clean_complete_sentence(driver_sentences[0], 280)
-                rec_text = _clean_complete_sentence(rec_sentences[0], 220)
-                themes.append(
-                    {
-                        "id": f"{rep_id}-{country.lower()}-extracted-theme",
-                        "report_id": rep_id,
-                        "country": country,
-                        "title": f"{title} — {country} 利率策略觀點",
-                        "driver": driver_text,
-                        "driver_zh": f"原文指出：{driver_text}",
-                        "recommended_expression": rec_text,
-                        "research_recommendation": f"依研報建議佈局 {country} 利率與久期部位",
-                        "original_section": "Research Insights",
-                        "original_page": "Page 1",
-                        "original_paragraph": rec_text,
-                        "horizon": "波段配置",
-                        "risk_catalyst": "總體經濟數據與央行決策變動",
-                        "asset_class": "bond",
-                        "source": source_name,
-                    }
-                )
-
     return themes
 
 
