@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import type { CrawlerResult } from '../../shared/api-client';
 import { crawlerMessage } from '../../shared/dashboard-helpers';
 
@@ -58,121 +59,180 @@ export function CrawlerResults({
       <p className={healthy ? 'text-emerald-800' : 'text-amber-900'}>
         {crawlerMessage(result)}
       </p>
-      {rows.map((row, index) => (
-        <article
-          key={`${row.broker_id}-${index}`}
-          className="rounded-lg border border-slate-200 p-3 space-y-2"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong>
-              {names[row.broker_id || ''] || row.broker_name || '券商'}
-            </strong>
-            <span>
-              {row.mode === 'login' && row.status === 'success'
-                ? '登入完成，尚未重新檢查報告'
-                : row.status === 'running'
-                  ? stages[row.stage || ''] || '執行中'
-                  : row.coverage_complete
-                    ? '涵蓋檢查完成'
-                    : '涵蓋尚未完整'}
-            </span>
-          </div>
-          <p>{row.message}</p>
-          {row.status === 'running' && row.current_report?.title && (
-            <p className="text-xs text-slate-600">
-              正在處理：{row.current_report.title}
-            </p>
-          )}
-          {row.window?.start && (
-            <p className="text-xs text-slate-600">
-              本次回查：{row.window.start_date || row.window.start.slice(0, 10)}{' '}
-              ～ {row.window.end_date || row.window.end?.slice(0, 10)}
-              {row.window.date_basis === 'publication'
-                ? '（以出版日期查找，延遲上架資料可能未揭露）'
-                : ''}
-            </p>
-          )}
-          {row.window?.continuation && (
-            <p className="text-xs text-slate-600">
-              接續前次未完成的回查；完成後再次更新，會補查之後上架的資料。
-            </p>
-          )}
-          {row.counts && (
-            <p className="text-xs">
-              發現 {row.counts.discovered || 0} · 新增 {row.added || 0} · 重複{' '}
-              {row.counts.duplicates || 0} · 略過 {row.counts.skipped || 0} ·
-              失敗 {row.counts.failed || 0}
-            </p>
-          )}
-          {!!row.issues?.length && (
-            <details>
-              <summary className="cursor-pointer text-blue-700">
-                查看明細（{row.issues.length}）
+      {rows.map((row, index) => {
+        const name = names[row.broker_id || ''] || row.broker_name || '券商';
+        const key = `${row.broker_id}-${index}`;
+        const collapsed =
+          completed &&
+          row.status !== 'running' &&
+          !(row.mode === 'login' && row.status === 'success') &&
+          !row.coverage_complete;
+        const body = (
+          <RowBody
+            row={row}
+            busy={busy}
+            completed={completed}
+            nestedIssues={!collapsed}
+            onAction={onAction}
+          />
+        );
+        if (collapsed)
+          return (
+            <details
+              key={key}
+              className="group rounded-lg border border-slate-200 px-3 py-2"
+            >
+              <summary className="flex cursor-pointer items-center gap-2">
+                <ChevronRight
+                  className="size-4 shrink-0 text-slate-500 transition-transform group-open:rotate-90"
+                  aria-hidden="true"
+                />
+                <strong className="shrink-0">{name}</strong>
+                <span className="shrink-0 text-xs text-amber-900">
+                  涵蓋尚未完整
+                </span>
+                <span className="min-w-0 flex-1 truncate text-slate-700 group-open:whitespace-normal">
+                  {row.message}
+                </span>
+                {row.counts && (
+                  <span className="shrink-0 text-xs text-slate-600">
+                    新增 {row.added || 0} · 失敗 {row.counts.failed || 0}
+                  </span>
+                )}
               </summary>
-              <ul className="mt-2 space-y-3">
-                {row.issues.map((problem, i) => (
-                  <li
-                    key={i}
-                    className={
-                      problem.skipped ? 'text-slate-600' : 'text-rose-800'
-                    }
-                  >
-                    <p>
-                      {problem.skipped
-                        ? '已略過'
-                        : stages[problem.stage] || problem.stage}
-                      ：{problem.message}
-                      {problem.http_status
-                        ? `（HTTP ${problem.http_status}）`
-                        : ''}
-                    </p>
-                    {problem.title && <p>{problem.title}</p>}
-                    {problem.detail && (
-                      <p className="text-xs">{problem.detail}</p>
-                    )}
-                    {problem.action && (
-                      <p className="text-xs">{problem.action}</p>
-                    )}
-                    {problem.url && (
-                      <a
-                        href={problem.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline"
-                      >
-                        查看來源
-                      </a>
-                    )}
-                    <span className="ml-2 text-xs text-slate-500">
-                      {problem.code}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className="mt-2 space-y-2">{body}</div>
             </details>
-          )}
-          {completed && row.broker_id && row.broker_id !== 'all' && (
-            <div className="flex gap-3">
-              <button
-                type="button"
-                disabled={busy}
-                className="text-blue-700 underline disabled:opacity-50"
-                onClick={() => onAction(row.broker_id!, 'login')}
-              >
-                登入券商
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                className="text-blue-700 underline disabled:opacity-50"
-                onClick={() => onAction(row.broker_id!, 'live')}
-              >
-                重試更新
-              </button>
+          );
+        return (
+          <article
+            key={key}
+            className="rounded-lg border border-slate-200 p-3 space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong>{name}</strong>
+              <span>
+                {row.mode === 'login' && row.status === 'success'
+                  ? '登入完成，尚未重新檢查報告'
+                  : row.status === 'running'
+                    ? stages[row.stage || ''] || '執行中'
+                    : row.coverage_complete
+                      ? '涵蓋檢查完成'
+                      : '涵蓋尚未完整'}
+              </span>
             </div>
-          )}
-        </article>
-      ))}
+            <p>{row.message}</p>
+            {row.status === 'running' && row.current_report?.title && (
+              <p className="text-xs text-slate-600">
+                正在處理：{row.current_report.title}
+              </p>
+            )}
+            {body}
+          </article>
+        );
+      })}
     </section>
+  );
+}
+
+function RowBody({
+  row,
+  busy,
+  completed,
+  nestedIssues,
+  onAction,
+}: {
+  row: CrawlerResult;
+  busy: boolean;
+  completed: boolean;
+  nestedIssues: boolean;
+  onAction: (broker: string, mode: 'live' | 'login') => void;
+}) {
+  const issues = !!row.issues?.length && (
+    <ul className="mt-2 space-y-3">
+      {row.issues.map((problem, i) => (
+        <li
+          key={i}
+          className={problem.skipped ? 'text-slate-600' : 'text-rose-800'}
+        >
+          <p>
+            {problem.skipped
+              ? '已略過'
+              : stages[problem.stage] || problem.stage}
+            ：{problem.message}
+            {problem.http_status ? `（HTTP ${problem.http_status}）` : ''}
+          </p>
+          {problem.title && <p>{problem.title}</p>}
+          {problem.detail && <p className="text-xs">{problem.detail}</p>}
+          {problem.action && <p className="text-xs">{problem.action}</p>}
+          {problem.url && (
+            <a
+              href={problem.url}
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              查看來源
+            </a>
+          )}
+          <span className="ml-2 text-xs text-slate-500">{problem.code}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      {row.window?.start && (
+        <p className="text-xs text-slate-600">
+          本次回查：{row.window.start_date || row.window.start.slice(0, 10)} ～{' '}
+          {row.window.end_date || row.window.end?.slice(0, 10)}
+          {row.window.date_basis === 'publication'
+            ? '（以出版日期查找，延遲上架資料可能未揭露）'
+            : ''}
+        </p>
+      )}
+      {row.window?.continuation && (
+        <p className="text-xs text-slate-600">
+          接續前次未完成的回查；完成後再次更新，會補查之後上架的資料。
+        </p>
+      )}
+      {row.counts && (
+        <p className="text-xs">
+          發現 {row.counts.discovered || 0} · 新增 {row.added || 0} · 重複{' '}
+          {row.counts.duplicates || 0} · 略過 {row.counts.skipped || 0} · 失敗{' '}
+          {row.counts.failed || 0}
+        </p>
+      )}
+      {issues &&
+        (nestedIssues ? (
+          <details>
+            <summary className="cursor-pointer text-blue-700">
+              查看明細（{row.issues!.length}）
+            </summary>
+            {issues}
+          </details>
+        ) : (
+          issues
+        ))}
+      {completed && row.broker_id && row.broker_id !== 'all' && (
+        <div className="flex gap-3">
+          <button
+            type="button"
+            disabled={busy}
+            className="text-blue-700 underline disabled:opacity-50"
+            onClick={() => onAction(row.broker_id!, 'login')}
+          >
+            登入券商
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="text-blue-700 underline disabled:opacity-50"
+            onClick={() => onAction(row.broker_id!, 'live')}
+          >
+            重試更新
+          </button>
+        </div>
+      )}
+    </>
   );
 }
