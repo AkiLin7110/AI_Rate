@@ -373,7 +373,8 @@ def main():
         open_report(
             "Global rates weekly: A longer view of policy and government bond supply"
         )
-        assert detail.evaluate("el => el.scrollTop") == 0
+        expect(page.locator(".original-text-view")).to_be_visible()
+        assert page.locator(".original-text-view").evaluate("el => el.scrollTop") == 0
         expect(page.get_by_role("button", name="PDF 尚未取得")).to_be_disabled()
         page.get_by_role("navigation", name="研報內容").get_by_role(
             "button", name="關聯專題 1"
@@ -396,7 +397,7 @@ def main():
         more.click()
         page.get_by_role("menuitem", name="全部展開", exact=True).click()
         expect(page.locator(".reader-summary")).to_be_visible()
-        expect(page.locator(".reader-full-text")).to_be_visible()
+        expect(page.locator(".report-original")).to_be_visible()
         check("theme content and expand-all actions")
 
         page.get_by_role("button", name=re.compile("^報告交易主題")).click()
