@@ -99,6 +99,15 @@ SNAPSHOT_SCRIPT = r"""(broker) => {
 }"""
 
 
+def barclays_pub_id(href):
+    """pubId of a Barclays link; feature links carry it as contentPubID=FC<pubId>."""
+    query = parse_qs(urlsplit(href).query)
+    if query.get("pubId"):
+        return query["pubId"][0]
+    match = re.fullmatch(r"FC([0-9a-f]{24})", query.get("contentPubID", [""])[0], re.I)
+    return match[1] if match else ""
+
+
 def source_identity(broker, href):
     parsed = urlsplit(href)
     query = parse_qs(parsed.query)
@@ -504,7 +513,7 @@ def fetch_playwright_pdf(run, context, page, row, listing_page=None):
     if broker == "barclays" and href:
         # The homepage establishes membership; the API supplies the PDF without
         # loading each article page.
-        pub_id = parse_qs(urlsplit(href).query).get("pubId", [""])[0]
+        pub_id = barclays_pub_id(href)
         for link in barclays_pdf_links(context, pub_id) if pub_id else []:
             content = download(link)
             if content:
