@@ -930,10 +930,32 @@ def execute_single_crawler(
     return record
 
 
-def run_all_crawlers(mode="live", keyword="", target_date=""):
-    results = [
-        execute_single_crawler(b, mode, keyword, target_date) for b in CRAWLER_REGISTRY
-    ]
+def run_all_crawlers(mode="live", keyword="", target_date="", job_id=""):
+    results = []
+    for broker in CRAWLER_REGISTRY:
+        try:
+            result = execute_single_crawler(
+                broker, mode, keyword, target_date, job_id=job_id
+            )
+        except Exception as exc:
+            failure = issue(
+                broker, "worker", exception_code(exc), detail=type(exc).__name__
+            )
+            result = dict(
+                status="error",
+                broker_id=broker,
+                items=[],
+                logs=[failure["message"]],
+                issues=[failure],
+                message=failure["message"],
+                coverage_complete=False,
+            )
+        results.append(result)
+        if job_id:
+            with _LOCK:
+                _JOBS[job_id]["results"] = list(results)
+                progress = dict(_JOBS[job_id])
+            _atomic_json(RUN_DIR / (job_id + ".json"), progress)
     good = sum(r["status"] in ("success", "no_results") for r in results)
     has_progress = good or any(r.get("items") for r in results)
     return dict(
@@ -944,6 +966,8 @@ def run_all_crawlers(mode="live", keyword="", target_date=""):
         ),
         broker_id="all",
         results=results,
+        issues=[i for r in results for i in r.get("issues", [])],
+        coverage_complete=all(r.get("coverage_complete", False) for r in results),
         items=[i for r in results for i in r["items"]],
         added=sum(r.get("added", 0) for r in results),
         updated=sum(r.get("updated", 0) for r in results),
