@@ -94,8 +94,8 @@ _NON_RATES_TITLE = [
 ]
 # 交易主題只收利率、外匯與信用部位，個股評等與目標價不列入。
 _RATES_FX_TRADE = re.compile(
-    r"\b(?:\d+s\s*/?\s*\d+s|\d+(?:y|yr|-year)\b|steepen\w*|flatten\w*|swaps?|"
-    r"swaptions?|curve|duration|bonds?|treasur\w*|gilts?|bunds?|jgbs?|oats?|btps?|"
+    r"\b(?:\d+s\s*/?\s*\d+s|\d+(?:y|yr|-year)\b|[a-z]{3}-\d{2}\b|steepen\w*|"
+    r"flatten\w*|swaps?|swaptions?|curve|duration|bonds?|treasur\w*|gilts?|bunds?|jgbs?|oats?|btps?|"
     r"acgbs?|ndirs|ois|irs|sofr|€str|estr|sonia|tona|tiie|breakevens?|tips|linkers?|"
     r"basis|receivers?|payers?|butterfl\w*|belly|front[- ]end|long[- ]end|usd|eur|"
     r"jpy|gbp|aud|nzd|cad|chf|sek|nok|cny|cnh|krw|inr|myr|fx|hy|ig|cds|credit)",
@@ -527,6 +527,7 @@ _STRONG_RECOMMENDATION = [
     r"preferred\s+trade|trade)s?\s*(?:is|are|:)",
     r"\b(?:we|i)\s+(?:remain|stay|are|turn|go)\s+(?:tactically\s+|structurally\s+)?"
     r"(?:long|short|overweight|underweight|received|paid)\b",
+    r"^take\s+profits?\b",
 ]
 # 需搭配交易標的才算建議，避免把行情描述或經濟預測當成建議。
 _WEAK_RECOMMENDATION = [
@@ -535,7 +536,7 @@ _WEAK_RECOMMENDATION = [
     r"sell|receive|pay|look\s+to|see\s+value\s+in)\b",
     r"\b(?:stay|remain|go)\s+(?:long|short|overweight|underweight)\b",
     r"^(?:favou?r|buy|sell|receive|pay|stay|maintain|hold|enter|initiate|add|fade|"
-    r"retain|take\s+profits?|use\s+any)\b",
+    r"retain|use\s+any)\b",
     r"^(?:go\s+)?(?:long|short)\s+(?!term\b|end\b|run\b|dated\b)",
 ]
 # 維持「預測／基準情境」屬經濟觀點，不是交易建議。
@@ -545,9 +546,9 @@ _MAINTAINED_VIEW = re.compile(
     r"estimates?|bias)\b"
 )
 _TRADE_INSTRUMENT = re.compile(
-    r"\b(?:\d+s\s*/?\s*\d+s|\d+(?:y|m|yr|-year)\b|steepen\w*|flatten\w*|swaps?|"
-    r"swaptions?|spreads?|curve|duration|bonds?|notes?|bills?|treasur\w*|gilts?|"
-    r"bunds?|jgbs?|oats?|btps?|acgbs?|ois|irs|sofr|€str|estr|sonia|tona|tiie|"
+    r"\b(?:\d+s\s*/?\s*\d+s|\d+(?:y|m|yr|-year)\b|[a-z]{3}-\d{2}\b|steepen\w*|"
+    r"flatten\w*|swaps?|swaptions?|spreads?|curve|duration|bonds?|notes?|bills?|"
+    r"treasur\w*|gilts?|bunds?|jgbs?|oats?|btps?|acgbs?|ois|irs|sofr|€str|estr|sonia|tona|tiie|"
     r"breakevens?|tips|linkers?|futures?|basis|receivers?|payers?|butterfly|fly|"
     r"belly|front[- ]end|long[- ]end|carry|usd|eur|jpy|gbp|aud|nzd|cny|cnh|krw|"
     r"inr|fx|hy|ig|cds|credit|equit(?:y|ies)|stocks?|positions?|exposure)",
