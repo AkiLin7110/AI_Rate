@@ -847,6 +847,10 @@ def _is_prose(text: str) -> bool:
         return False
     if re.search(r"https?://|www\.|@|(?:\.\s?){5,}", text):
         return False
+    if len(re.findall(r"\b\d{1,2}-[A-Z][a-z]{2}-\d{2}\b", text)) >= 2 or re.search(
+        r"\s-\s-\s", text
+    ):
+        return False
     words = re.findall(r"[A-Za-z][A-Za-z'’-]*", text)
     cjk = re.findall(r"[぀-ヿ一-鿿]", text)
     if len(words) < 7 and len(cjk) < 20:
