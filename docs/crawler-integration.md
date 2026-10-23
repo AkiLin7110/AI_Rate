@@ -1,61 +1,55 @@
-# 券商日報與週報更新
+# 券商研究更新與錯誤處理
 
-Dashboard「報告與 Commentary → 每日更新研報」執行六家券商背景任務。單家登入失效或下載失敗時會繼續處理其他券商，並顯示各家的實際結果。
+「每日更新研報」會依序執行 Barclays、JPM、Morgan Stanley、Nomura、ANZ、HSBC。更新採手動觸發，沒有自動排程。單家失敗不會停止其他券商。
 
-## 操作
+## 抓取範圍
 
-- 全部更新：點「每日更新研報」。
-- 單家更新／登入：在爬蟲控制台選券商與模式。登入模式會開 Chrome，由使用者完成驗證並保存登入狀態。
-- 日期留空：取得已設定系列的最新日報，以及近 14 天的週報；搜尋結果受券商列表可見範圍限制。
-- 指定日期：以 PDF 的出版日期篩選。搜尋列表的上架日可能跨日，不能直接替代出版日期。
-- 關鍵字：逗號分隔，任一符合。
-- 掃描模式：驗證既有下載紀錄，不開瀏覽器。
-- 報告庫：可分別篩選日報、週報、專題或全部；頻率與「旗艦」等編輯分類分開保存。
+預設取得登入後首頁／訂閱列表中的所有原始研究 PDF，不限日報、週報或資產類別。頻率僅用於分類，不再作為下載白名單。未知頻率顯示「研究報告」；沒有官方資產類別的報告顯示「未分類研究」。
 
-觸發方式為手動更新，目前沒有設定自動排程。
+| 券商     | 首頁入口                                                         | 下載方式                                                                                           |
+| -------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Barclays | `https://live.barcap.com/BU/`                                    | 首頁文章、原始 PDF 連結；官方 metadata 只輔助確認該文章 PDF ID，不用無法核對訂閱範圍的列表替代首頁 |
+| JPM      | `https://markets.jpmorgan.com/jpmm/#homepage`                    | 首頁及 iframe 的研究連結，沿用 Selenium 文章 iframe 與原始 PDF 下載器                              |
+| MS       | `https://ny.matrix.ms.com/eqr/research/portal/home/global`       | 首頁文章與 `/rendition/pdf/` 原件                                                                  |
+| Nomura   | `https://www.nomuranow.com/research/m/Home`                      | 首頁 publication 卡片與官方 PDF                                                                    |
+| ANZ      | `https://research.anz.com/all_research`                          | 當前列表的實際文章卡片、原始連結與預覽視窗下載                                                     |
+| HSBC     | `https://www.research.hsbc.com/ibcom/in/reach/servlet/ReachHome` | 首頁研究及對應 View All 列表，官方 `/R/` 原件                                                      |
 
-## 已驗證路徑與範圍
+只跟隨頁面實際提供的分頁／載入更多／同範圍完整列表。沒有可驗證的歷史範圍、列表結尾或最新日期排序時，回報「涵蓋尚未完整」，不能將首頁有限快照視為完整回補。首頁標題如 LATEST RESEARCH 不足以證明列表按日期由新到舊。
 
-| 券商 | 日報 | 週報 | 2026-09-24 驗證狀態 |
-| --- | --- | --- | --- |
-| JPM | Daily Economic Briefing、US Treasury Market Daily | US Weekly Prospects、U.S. Fixed Income Markets Weekly | 已下載、驗證及入庫 |
-| MS | Global Macro Commentary | European Economics Weekly、The Weekly Worldview、Sunday Start | 已下載、驗證及入庫；排除音訊附頁 |
-| Nomura | US Daily Commentary | Japan / Europe Economic Weekly、FX and Rates Weekly Analytics、Macro Strategy Weekly 等實際搜尋命中系列 | 已下載、驗證及入庫 |
-| HSBC | Precious Metals Daily | Global Credit Weekly、European and US Credit: Weekly Chartpack | 已下載、驗證及入庫 |
-| Barclays | 原有驗證過的下載器介面 | 登入後才能核對目前週報清單 | 登入失效，未完成本輪實抓 |
-| ANZ | Australian / NZ Morning Focus 介面 | 搜尋設定已加入週報 | 登入失效，週報路徑尚未實證 |
+## 補抓、登入與保存
 
-搜尋僅涵蓋設定系列與登入帳戶可見內容，不能解讀為已取得券商全部出版物。MS 使用四組實際系列搜尋；Nomura 使用官方 `q=weekly` 全文搜尋；HSBC 使用 Reach 的 `searchbox`；JPM 切入文章 iframe 後沿 Past Issues 與相關週報連結更新。
+- 新版首次回抓30天。各家之後從上次完整成功時間向前重疊兩天，補到本次任務開始時間；出版日期以台北日期判斷。
+- 舊版 last_run 不作為完整成功基準。來源視圖改變時重新回抓30天。
+- 優先使用列表上架／更新時間；只有出版日期時，畫面註明可能無法發現延遲上架資料。
+- 指定出版日期或關鍵字只影響該次任務，不推進一般更新的基準。
+- 每家上限15分鐘；瀏覽器連續3分鐘無進度也會結束該家並接續下一家。失敗、逾時與部分完成不推進基準。每份通過驗證的下載保存檢查點，執行期間約每5秒將新成果入庫；程序中斷或服務重啟後可取回已完成的報告。
+- 原件依 SHA-256 入庫；同標題、同日期的不同內容會保留。沒有可靠版本資訊時，補抓窗口內重新核對原件。同內容重跑不改寫既有摘要，也不冒充新增或內容更新。
+- 24小時內重試未完成任務時，沿用該次凍結的回查窗口，核對本機雜湊後接續未完成文件，避免大型列表每次都卡在前15分鐘。窗口完成後，下一次一般更新重新核對重疊區間內的無版本 PDF，補查凍結時間之後的資料。超過24小時、來源視圖改變或檔案損壞時不沿用這份快取。
+- 瀏覽器登入使用各家獨立 profile。Edge／日常 Chrome 的登入不會自動共用。按結果卡的「登入券商」完成人工登入，再按「重試更新」。
+- 無下載權限、影音附頁及明確非研究內容列為略過；找不到原始 PDF、驗證失敗及分頁錯誤列為待處理問題。
 
-## 資料保護
+## 更新結果與錯誤
 
-- 每份原始 PDF 核對格式、可擷取文字、券商身分、標題及出版日期；權限頁、合規文件與錯檔不入庫。
-- 不用要求日期或本機檔名替 PDF 推定日期；日期不明或在未來會拒收。
-- 內容 SHA-256 決定入庫 ID；相同檔案重跑不新增記錄。同標題、同日期的不同內容不會被自動刪除。
-- 重跑保留既有摘要；主題提煉限定於本次匯入的記錄與同一資料庫。
-- 日報／週報篩選只影響新資料搜尋，不刪除已入庫的其他研究。
-- 下載失敗、拒收與登入問題分開回報；成功數以通過驗證的入庫份數計算。
-- API 與 PDF 擷取器使用獨立 Python 程序，系統 Python 不需直接安裝 pypdf。
+研報庫及爬蟲控制台共用每家結果卡，顯示回查日期、涵蓋狀態與發現／新增／重複／略過／失敗數。可展開錯誤階段、中文原因、HTTP 狀態、來源及處理建議。重新整理仍可讀取最近任務。
 
-## 檔案與 API
+失敗類別包含：登入失效、權限不足、限流、網路、憑證、頁面結構、接口格式、缺少 PDF、PDF 驗證、瀏覽器啟動或中斷、逾時、服務中斷及涵蓋不足。登入檢查失敗不能代替所有網路／格式錯誤。錯誤與日誌不得包含密碼、Cookie、Token 或授權標頭。
 
-- `backend/crawlers/recurring_reports.py`：已登入研究列表與文章下載。
-- `backend/crawlers/portal_worker.py`：隔離瀏覽器、日期與頻率處理。
-- `backend/crawlers/crawler_jobs.py`：背景工作、驗證、入庫。
-- `.runtime/workspace/data/crawlers/{broker}/inventory.json`：通過驗證的原檔來源。
-- `.runtime/workspace/data/crawlers/{broker}/last_run.json`：最近執行狀態。
-- `.runtime/workspace/data/crawlers/runs/`：背景任務 JSON、worker 記錄與下載檢查點。
-- `.runtime/workspace/data/uploads/reports/`：dashboard 提供下載的原始 PDF。
+## API 與資料
 
-`POST /api/crawler/run` 回傳 `job_id`，以 `GET /api/crawler/jobs/{job_id}` 追蹤。工作進行中再送任務會回 409，避免同時使用同一登入 profile。
+保留 `POST /api/crawler/run`、`POST /api/brokers/sync`、`GET /api/crawler/jobs/{job_id}`、`GET /api/crawler/status`。執行入口仍接受 `broker_id`、`mode`、`keyword`、`target_date`；背景執行回202，已有任務回409。
 
-## 測試
+結果新增相容欄位：`results`、`issues`、`counts`、`coverage_complete`、`window`、`source_view`、`stage`。`issues` 包含 `broker_id`、`stage`、`code`、`message`、`action`、`title`、已去除敏感參數的 `url`、`http_status`、`retryable`、`skipped`。`GET /api/crawler/status` 另提供 `last_job` 與各家 `last_success`。
+
+`documents` 逐篇保存文章 ID、版本、來源、上架時間、出版日期、PDF 雜湊，以及下載／重複／略過／失敗／待處理狀態與原因。未解析出 PDF 連結是待處理失敗；官方明確標示無 PDF 版本則略過。
+
+同步基準與最近結果存入 `data/rates_workspace.sqlite3` 的 `crawler_sync_state`。原始 PDF 仍由 `data/document_library.sqlite3` 保存；登入 profile、下載檢查點及工作日誌位於 `.runtime/workspace/data/crawlers/`。既有報告與人工摘要不需要資料遷移。
+
+## 驗證
 
 ```sh
-./run.sh python -m unittest tests.unit.backend.test_broker_adapters tests.unit.backend.test_anz_pdf_download tests.unit.backend.test_crawler_integration -v
-./run.sh test:backend
-./run.sh typecheck
-./run.sh build
+./run.sh python -m unittest tests.unit.backend.test_home_crawlers tests.unit.backend.test_crawler_integration tests.unit.backend.test_crawler_browser tests.unit.backend.test_broker_adapters tests.unit.backend.test_anz_pdf_download -v
+./run.sh verify
 ```
 
-測試使用臨時 SQLite 快照。券商登入與實際下載需要該電腦的有效帳戶與網路，測試不會自動寄信或建立排程。
+離線測試使用暫存資料庫與明確標示的合成頁面，不能代替六家有效帳戶的實站驗證。只有清單範圍完整、窗口內原件取得或明確略過且驗證成功，才能標記完整成功；缺登入或權限者維持「待實站驗證」。
