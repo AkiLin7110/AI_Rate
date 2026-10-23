@@ -775,9 +775,36 @@ def execute_single_crawler(broker_id, mode="live", keyword="", target_date=""):
                 ),
             )
         message = result.get("message", "")
+        issues = result.get("issues", [])
+        for rejected_message in rejected:
+            issues.append(
+                issue(broker, "validation", "pdf_invalid", detail=rejected_message)
+            )
+        if mode == "login" and status == "needs_login" and not issues:
+            issues.append(issue(broker, "login", "auth_required"))
+        if status in {"error", "timeout", "needs_dependency"} and not issues:
+            code = {"timeout": "timeout", "needs_dependency": "dependency_missing"}.get(
+                status, "internal_error"
+            )
+            issues.append(issue(broker, "worker", code))
+        counts = result.get("counts", {})
+        counts.update(
+            added=added,
+            updated=updated,
+            duplicates=max(0, len(accepted) - added - updated),
+            failed=max(
+                counts.get("failed", 0),
+                len([i for i in issues if not i.get("skipped")]),
+            ),
+        )
+        complete = bool(result.get("coverage_complete")) and not rejected
+        if mode == "live" and status in {"success", "no_results"} and not complete:
+            status = "partial" if accepted else "error"
+        if complete and accepted and not added and not updated:
+            message = "檢查完成，全部已下載；沒有新報告"
         record.update(
             status=status,
-            message=message,
+            message=safe_text(message),
             items=accepted,
             added=added,
             updated=updated,
@@ -787,11 +814,19 @@ def execute_single_crawler(broker_id, mode="live", keyword="", target_date=""):
                 c: sum(r.get("report_cadence") == c for r in accepted)
                 for c in ("daily", "weekly")
             },
+            issues=issues,
+            counts=counts,
+            coverage_complete=complete,
+            window=result.get("window", {}),
+            source_view=result.get("source_view", ""),
+            live_validation=result.get("live_validation", "pending"),
+            source_records=result.get("source_records", []),
+            documents=result.get("documents", []),
             logs=[
-                f"[{status}] {message}",
+                f"[{status}] {safe_text(message)}",
                 f"已入庫 {len(accepted)} 篇；新增 {added}、更新 {updated}；拒收 {len(rejected)} 份。",
             ]
-            + rejected,
+            + [safe_text(r) for r in rejected],
         )
     except Exception as exc:
         record.update(
