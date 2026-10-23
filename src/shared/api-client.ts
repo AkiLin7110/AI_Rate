@@ -135,6 +135,38 @@ type CrawlerReport = {
 };
 export type CrawlerResult = {
   status: string;
+  mode?: string;
+  broker_id?: string;
+  broker_name?: string;
+  executed_at?: string;
+  stage?: string;
+  active_broker?: string;
+  current_report?: { title: string; url?: string } | null;
+  results?: CrawlerResult[];
+  issues?: CrawlerIssue[];
+  coverage_complete?: boolean;
+  source_view?: string;
+  live_validation?: string;
+  window?: {
+    start?: string;
+    end?: string;
+    start_date?: string;
+    end_date?: string;
+    last_success?: string;
+    date_basis?: string;
+    filtered?: boolean;
+    continuation?: boolean;
+    requested_end?: string;
+  };
+  counts?: {
+    discovered?: number;
+    downloaded?: number;
+    duplicates?: number;
+    skipped?: number;
+    failed?: number;
+    added?: number;
+    updated?: number;
+  };
   message?: string;
   error?: string;
   job_id?: string;
