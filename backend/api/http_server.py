@@ -31,7 +31,7 @@ from backend.market.bloomberg_client import (
     create_job,
     run_refresh,
 )
-from backend.research.pdf_validation import report_pdf_matches
+from backend.research.pdf_validation import report_pdf_available, report_pdf_matches
 from backend.storage.document_library import persist_runtime_documents
 from backend.storage.sqlite_store import (
     DATA_DIR,
@@ -3041,24 +3041,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                         params,
                     ).fetchall()
                     items = [{**dict(row), **decode_row(dict(row))} for row in rows]
-                    from pypdf import PdfReader
-
                     for item in items:
                         filename = item.get("pdf_filename")
-                        pdf_path = (
-                            REPORT_UPLOAD_DIR / Path(str(filename)).name
-                            if filename
-                            else None
+                        item["pdf_available"] = bool(
+                            filename
+                            and report_pdf_available(
+                                REPORT_UPLOAD_DIR / Path(str(filename)).name,
+                                str(filename),
+                            )
                         )
-                        item["pdf_available"] = False
-                        if pdf_path and report_pdf_matches(pdf_path, str(filename)):
-                            try:
-                                item["pdf_available"] = (
-                                    len(PdfReader(str(pdf_path), strict=False).pages)
-                                    > 0
-                                )
-                            except Exception:
-                                pass
                     safe_fields = (
                         "id",
                         "title",
