@@ -517,6 +517,28 @@ export function ReportsView({
     }
   };
 
+  const handleCrawlerAction = async (
+    broker: string,
+    mode: 'live' | 'login',
+  ) => {
+    setDailyCrawlerRunning(true);
+    setUploadError(null);
+    try {
+      const response = await fetch(`${API}/crawler/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ broker_id: broker, mode }),
+      });
+      const result = await awaitCrawlerResult(response, setCrawlerOutcome);
+      setCrawlerOutcome(result);
+      if (mode === 'live') await reloadAfter(crawlerMessage(result));
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : '券商更新失敗');
+    } finally {
+      setDailyCrawlerRunning(false);
+    }
+  };
+
   const filteredReports = useMemo(() => {
     return reports.filter((r) => {
       const tier = textValue(r.report_tier || 'weekly').toLowerCase();
@@ -888,7 +910,14 @@ export function ReportsView({
         </div>
       </div>
 
-      {dailyCrawlerNotice && (
+      <CrawlerResults
+        result={crawlerOutcome}
+        busy={dailyCrawlerRunning || syncingBrokers}
+        onAction={(broker, mode) => {
+          void handleCrawlerAction(broker, mode);
+        }}
+      />
+      {dailyCrawlerNotice && !crawlerOutcome && (
         <output className="block flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
           <span className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
