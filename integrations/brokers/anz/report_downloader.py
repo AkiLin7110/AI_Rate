@@ -286,7 +286,7 @@ def open_preview_and_collect_pdf(
     before_pages = set(context.pages)
 
     def title_locator():
-        return page.locator(f"a:has-text('{title}')").first
+        return page.locator("a").filter(has_text=title).first
 
     try:
         with page.expect_popup(timeout=2500) as popup_info:
