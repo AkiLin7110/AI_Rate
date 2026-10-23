@@ -26,6 +26,7 @@ from typing import Any, Dict, List
 
 from backend.crawlers.sync_state import (
     exception_code,
+    exception_detail,
     issue,
     read_state,
     safe_text,
@@ -935,7 +936,7 @@ def execute_single_crawler(
         )
     except Exception as exc:
         failure = issue(
-            broker, "worker", exception_code(exc), detail=type(exc).__name__
+            broker, "worker", exception_code(exc), detail=exception_detail(exc)
         )
         record.update(
             status="error",
@@ -968,7 +969,7 @@ def run_all_crawlers(mode="live", keyword="", target_date="", job_id=""):
             )
         except Exception as exc:
             failure = issue(
-                broker, "worker", exception_code(exc), detail=type(exc).__name__
+                broker, "worker", exception_code(exc), detail=exception_detail(exc)
             )
             result = dict(
                 status="error",
@@ -1049,7 +1050,7 @@ def start_crawler_job(broker_id="all", mode="live", keyword="", target_date=""):
             )
         except Exception as exc:
             failure = issue(
-                broker_id, "worker", exception_code(exc), detail=type(exc).__name__
+                broker_id, "worker", exception_code(exc), detail=exception_detail(exc)
             )
             result = dict(
                 status="error",
