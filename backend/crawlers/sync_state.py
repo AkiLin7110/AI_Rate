@@ -14,7 +14,7 @@ from backend.settings import SHARED_DB
 def safe_url(value):
     try:
         parsed = urlsplit(str(value))
-        allowed = {"doc", "pubid", "docid", "page", "pagesize"}
+        allowed = {"doc", "pubid", "contentpubid", "docid", "page", "pagesize"}
         query = [(k, v) for k, v in parse_qsl(parsed.query) if k.lower() in allowed]
         host = parsed.hostname or ""
         if parsed.port:
