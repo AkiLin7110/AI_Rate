@@ -44,7 +44,9 @@ SNAPSHOT_SCRIPT = r"""(broker) => {
   document.querySelectorAll('[data-rates-next]').forEach(e => e.removeAttribute('data-rates-next'));
   const rows = [];
   for (const a of document.querySelectorAll('a')) {
-    const title = (a.innerText || a.getAttribute('aria-label') || '').trim();
+    // Screen-reader hints are not part of the title; Barclays cards also wrap the summary in the link.
+    let title = (a.innerText || a.getAttribute('aria-label') || '').replace(/\(opens in a new tab\)/gi, '').trim();
+    if (broker === 'barclays') title = title.split('\n').map(s => s.trim()).find(Boolean) || '';
     const href = a.href || '';
     const card = a.closest('tr, article, .card, .research-card, .search-result-card, .publication, li') || a.parentElement;
     const context = (card?.innerText || '').trim();
