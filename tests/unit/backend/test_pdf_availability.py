@@ -1,0 +1,83 @@
+from tests.support.database_sandbox import ensure_test_database
+
+ensure_test_database()
+
+import io
+import os
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from pypdf import PdfWriter
+
+from backend.research import pdf_validation
+from backend.research.pdf_validation import report_pdf_available
+
+
+def pdf_bytes():
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+class ReportPdfAvailabilityTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        # Non-ASCII folder names match the Windows and Mac project location.
+        self.folder = Path(self.temp.name) / "永豐研報"
+        self.folder.mkdir()
+        self.path = self.folder / "report.pdf"
+        self.path.write_bytes(pdf_bytes())
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def checks(self):
+        return patch.object(
+            pdf_validation,
+            "report_pdf_matches",
+            wraps=pdf_validation.report_pdf_matches,
+        )
+
+    def test_unchanged_file_is_checked_once(self):
+        with self.checks() as check:
+            self.assertTrue(report_pdf_available(self.path, "report.pdf"))
+            self.assertTrue(report_pdf_available(self.path, "report.pdf"))
+        self.assertEqual(check.call_count, 1)
+
+    def test_replaced_file_is_checked_again(self):
+        self.assertTrue(report_pdf_available(self.path, "report.pdf"))
+        before = self.path.stat().st_mtime_ns
+        self.path.write_bytes(b"not a pdf")
+        # Windows timestamps can be coarse; move mtime explicitly.
+        os.utime(self.path, ns=(before + 2_000_000_000, before + 2_000_000_000))
+        self.assertFalse(report_pdf_available(self.path, "report.pdf"))
+
+    def test_missing_file_is_unavailable(self):
+        self.assertFalse(report_pdf_available(self.folder / "gone.pdf", "gone.pdf"))
+
+    def test_parallel_listings_share_one_check(self):
+        results = []
+        with self.checks() as check:
+            threads = [
+                threading.Thread(
+                    target=lambda: results.append(
+                        report_pdf_available(self.path, "report.pdf")
+                    )
+                )
+                for _ in range(4)
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(results, [True] * 4)
+        self.assertEqual(check.call_count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
