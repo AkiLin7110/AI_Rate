@@ -3,6 +3,8 @@
 import os
 import signal
 import subprocess
+import sys
+import threading
 
 
 def process_group_options() -> dict:
@@ -28,3 +30,34 @@ def terminate_process_tree(process, *, force: bool = False) -> None:
             os.killpg(process.pid, signal.SIGKILL if force else signal.SIGTERM)
         except ProcessLookupError:
             pass
+
+
+def exit_when_parent_closes_stdin() -> None:
+    """End this process tree once the parent's stdin pipe reaches EOF.
+
+    Workers run in their own process group so timeouts can stop browsers, which
+    also lets them outlive an API restart. An orphan keeps the broker's browser
+    profile locked, so the next crawl of that broker fails at launch. The pipe
+    closes however the parent ends, including a forced kill.
+    """
+
+    def watch() -> None:
+        # Read the raw descriptor: a thread blocked in sys.stdin holds its
+        # buffer lock and makes a normal interpreter shutdown abort.
+        try:
+            while os.read(sys.stdin.fileno(), 65536):
+                pass
+        except (AttributeError, OSError, ValueError):
+            pass
+        if os.name == "nt":
+            subprocess.run(
+                ["taskkill", "/PID", str(os.getpid()), "/T", "/F"],
+                capture_output=True,
+                check=False,
+            )
+        else:
+            # The Playwright driver closes its browser on SIGTERM.
+            os.killpg(os.getpgrp(), signal.SIGTERM)
+        os._exit(1)
+
+    threading.Thread(target=watch, daemon=True).start()
