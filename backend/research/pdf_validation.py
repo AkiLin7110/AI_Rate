@@ -118,6 +118,7 @@ def report_pdf_available(path: Path, expected_filename: str) -> bool:
     signature = (stat.st_size, stat.st_mtime_ns)
     # Concurrent page loads wait for one check instead of parsing the same file twice.
     with _AVAILABILITY_LOCK:
+        _load_cache()
         cached = _AVAILABILITY.get(key)
         if cached and cached[:2] == signature:
             return cached[2]
@@ -130,6 +131,7 @@ def report_pdf_available(path: Path, expected_filename: str) -> bool:
             except Exception:
                 pass
         _AVAILABILITY[key] = (*signature, available)
+        _schedule_save()
         return available
 
 
