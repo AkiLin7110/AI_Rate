@@ -110,9 +110,8 @@ def barclays_pub_id(href):
 
 def source_identity(broker, href):
     parsed = urlsplit(href)
-    query = parse_qs(parsed.query)
-    if broker == "barclays" and query.get("pubId"):
-        return query["pubId"][0]
+    if broker == "barclays" and barclays_pub_id(href):
+        return barclays_pub_id(href)
     if broker == "jpm":
         match = re.search(r"GPS-\d+-\d+", href)
         if match:
