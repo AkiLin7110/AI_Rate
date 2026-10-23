@@ -2803,10 +2803,10 @@ export function ReportThemesHeatmapCard({
                       name: 'Barclays Live Research',
                       zh: '巴克萊證券',
                       icon: '🏛️',
-                      engine: 'Playwright 原始 PDF 下載',
+                      engine: '原始 PDF 下載',
                       script:
                         'backend/crawlers/portal_worker.py --broker barclays',
-                      desc: '抓取近 14 日宏觀／利率日報與週報，排除個股、活動邀請及合規文件。',
+                      desc: '更新首頁目前訂閱範圍內的所有研究原始 PDF，不限資產類別或報告頻率。',
                     },
                     {
                       id: 'jpm',
