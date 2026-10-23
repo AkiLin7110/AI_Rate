@@ -723,6 +723,7 @@ def execute_single_crawler(
                 target_date,
                 "--result",
                 str(result_path),
+                "--exit-with-parent",
             ]
             if not WORKER_PYTHON.exists():
                 result = dict(
@@ -733,9 +734,12 @@ def execute_single_crawler(
             else:
                 # New process group permits timeout cleanup of browser children.
                 worker_log = result_path.with_suffix(".log").open("w", encoding="utf-8")
+                # The worker exits when this pipe closes, so an API restart
+                # cannot leave it holding the broker's browser profile.
                 proc = subprocess.Popen(
                     cmd,
                     cwd=str(ROOT),
+                    stdin=subprocess.PIPE,
                     stdout=worker_log,
                     stderr=subprocess.STDOUT,
                     **process_group_options(),
@@ -828,6 +832,8 @@ def execute_single_crawler(
                         except subprocess.TimeoutExpired:
                             terminate_process_tree(proc, force=True)
                             proc.wait()
+                    if proc.stdin:
+                        proc.stdin.close()
                     worker_log.close()
         items = result.get("items", [])
         if mode == "scan":
