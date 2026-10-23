@@ -858,6 +858,8 @@ def _is_prose(text: str) -> bool:
         return False
     if re.search(r"https?://|www\.|@|(?:\.\s?){5,}", text):
         return False
+    if re.match(r"(?:Fig\.?|Figure|Exhibit|Chart|Table)\s*\d+", text):
+        return False
     if len(re.findall(r"\b\d{1,2}-[A-Z][a-z]{2}-\d{2}\b", text)) >= 2 or re.search(
         r"\s-\s-\s", text
     ):
