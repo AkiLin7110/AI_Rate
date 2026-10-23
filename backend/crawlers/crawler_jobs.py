@@ -925,6 +925,8 @@ def execute_single_crawler(
             CRAWLER_HISTORY.insert(0, record)
             del CRAWLER_HISTORY[25:]
         _atomic_json(DATA_DIR / "crawlers" / broker / "last_run.json", record)
+        if mode != "login":
+            save_result(broker, record, job_id=job_id, database=SHARED_DB)
     return record
 
 
