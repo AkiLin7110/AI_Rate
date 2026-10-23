@@ -1151,3 +1151,83 @@ def run_home(broker, root, args):
             )
     run.checkpoint()
     return run.result()
+
+
+def login_home(broker, root):
+    """A visible, broker-owned browser; never borrow an Edge/Chrome profile."""
+    import time
+
+    try:
+        if broker == "jpm":
+            from backend.crawlers.portal_worker import BASE, load_module
+
+            module = load_module(
+                "login_home_jpm", BASE / "jpmorgan/report_downloader.py"
+            )
+            module.PROFILE_DIR = Path(root) / "profile"
+            module.log = lambda *a: None
+            driver = module.build_driver()
+            try:
+                driver.get(HOME_URLS[broker])
+                until = time.monotonic() + 180
+                while time.monotonic() < until:
+                    snapshot = driver.execute_script(
+                        "return (" + SNAPSHOT_SCRIPT + ")(arguments[0]);", broker
+                    )
+                    if not snapshot["password"] and (
+                        snapshot["rows"] or snapshot["authenticated"]
+                    ):
+                        return dict(
+                            status="success",
+                            message="登入狀態已保存，請按重試更新研究報告",
+                            items=[],
+                            issues=[],
+                        )
+                    time.sleep(1)
+            finally:
+                driver.quit()
+        else:
+            from playwright.sync_api import sync_playwright
+
+            from backend.crawlers.portal_worker import persistent
+
+            with sync_playwright() as pw, persistent(pw, Path(root), True) as context:
+                page = context.new_page()
+                response = page.goto(
+                    HOME_URLS[broker], wait_until="domcontentloaded", timeout=45000
+                )
+                if response:
+                    check_response(response)
+                until = time.monotonic() + 180
+                while time.monotonic() < until:
+                    snapshot = page.evaluate(SNAPSHOT_SCRIPT, broker)
+                    if not snapshot["password"] and (
+                        snapshot["rows"] or snapshot["authenticated"]
+                    ):
+                        return dict(
+                            status="success",
+                            message="登入狀態已保存，請按重試更新研究報告",
+                            items=[],
+                            issues=[],
+                        )
+                    page.wait_for_timeout(1000)
+        failure = issue(
+            broker,
+            "login",
+            "auth_required",
+            detail="登入視窗等待180秒後尚未確認研究列表",
+        )
+    except Exception as exc:
+        failure = issue(
+            broker,
+            "login",
+            exception_code(exc),
+            detail=type(exc).__name__,
+            http_status=getattr(exc, "http_status", None),
+        )
+    return dict(
+        status="needs_login" if failure["code"] == "auth_required" else "error",
+        message=failure["message"],
+        items=[],
+        issues=[failure],
+    )
