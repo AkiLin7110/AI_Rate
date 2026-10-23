@@ -616,6 +616,8 @@ class HomeDOMTests(unittest.TestCase):
                 patch.object(
                     home, "request_pdf", side_effect=lambda ctx, url: pdfs[url]
                 ),
+                # Article-page PDF links remain the fallback when the API has none.
+                patch.object(home, "barclays_pdf_links", return_value=[]),
             ):
                 run = home.HomeRun("barclays", downloads.parent, args)
                 home.run_playwright(run)
