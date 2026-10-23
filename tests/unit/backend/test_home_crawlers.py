@@ -177,6 +177,13 @@ class SyncStateTests(unittest.TestCase):
             (RuntimeError("net::ERR_NAME_NOT_RESOLVED"), "network_error"),
             (RuntimeError("net::ERR_CERT_AUTHORITY_INVALID"), "certificate_error"),
             (RuntimeError("InvalidSessionIdException"), "browser_error"),
+            (
+                RuntimeError(
+                    "BrowserType.launch_persistent_context: Failed to create a "
+                    "ProcessSingleton for your profile directory."
+                ),
+                "browser_error",
+            ),
             (TimeoutError(), "timeout"),
         ]:
             self.assertEqual(sync.exception_code(exc), expected)
