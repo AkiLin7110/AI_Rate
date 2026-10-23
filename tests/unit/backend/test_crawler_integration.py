@@ -448,6 +448,13 @@ class CrawlerIntegrationTests(unittest.TestCase):
             db_path=self.db, report_ids=[accepted[0]["id"]]
         )
 
+    def test_preserved_duplicate_skips_extraction(self):
+        item = self.artifact()
+        service.import_artifacts("ms", [item])
+        self.enrich.reset_mock()
+        service.import_artifacts("ms", [item], preserve_existing=True)
+        self.enrich.assert_not_called()
+
     def test_article_identity_ignores_tracking(self):
         from backend.crawlers.recurring_reports import article_identity
 
