@@ -4,10 +4,14 @@ ensure_test_database()
 
 import unittest
 
+import json
+
 from backend.research.theme_analysis import (
+    EXTRACTOR_VERSION,
     _is_prose,
     _recommendation_score,
     _report_sentences,
+    extract_report_summaries,
 )
 
 # 依實際 J.P. Morgan 日報的 PDF 文字層格式：硬換行、bullet、聯絡資訊與頁碼標記。
@@ -66,7 +70,9 @@ class SentenceSegmentationTest(unittest.TestCase):
         self.assertNotIn("Global Markets Strategy", texts)
 
     def test_table_rows_are_not_prose(self):
-        body = "[Page 1]\nSpot 6m 1y 2y 3y\n3m 1.30 (-1) 1.72 (-4) 1.98 (-6) 2.20 (-9)\n"
+        body = (
+            "[Page 1]\nSpot 6m 1y 2y 3y\n3m 1.30 (-1) 1.72 (-4) 1.98 (-6) 2.20 (-9)\n"
+        )
         self.assertEqual(prose(body), [])
 
 
@@ -94,6 +100,49 @@ class RecommendationRuleTest(unittest.TestCase):
         ]:
             with self.subTest(text=text):
                 self.assertEqual(_recommendation_score(text), 0)
+
+
+class ReportSummaryTest(unittest.TestCase):
+    def summary(self, body, title="US Treasury Market Daily"):
+        rep = dict(id="r1", title=title, body=body, source_name="J.P. Morgan Research")
+        return extract_report_summaries(rep)
+
+    def test_recommendation_and_quote_are_verbatim_with_real_page(self):
+        result = self.summary(RATES_DAILY)
+        zero = result["zero_inference"]
+        self.assertEqual(zero["strategy_recommendations"], RECOMMENDATION)
+        self.assertEqual(zero["quote_evidence"], f'Quote: "{RECOMMENDATION}" (Page 1)')
+        self.assertTrue(zero["core_conclusion"].startswith("Treasury yields declined"))
+        self.assertEqual(zero["extractor_version"], EXTRACTOR_VERSION)
+        self.assertEqual(result["zh_outcome"], f"• 交易策略：{RECOMMENDATION}")
+
+    def test_report_without_recommendation_never_gets_one(self):
+        result = self.summary(MACRO_MORNING)
+        zero = result["zero_inference"]
+        self.assertEqual(zero["strategy_recommendations"], "")
+        self.assertEqual(result["outcome"], "")
+        self.assertEqual(result["zh_outcome"], "")
+        self.assertNotIn("建議", json.dumps(zero, ensure_ascii=False))
+        self.assertIn("base case", zero["core_conclusion"])
+        self.assertIn("(Page 1)", zero["quote_evidence"])
+
+    def test_summary_sentences_all_come_from_the_report(self):
+        zero = self.summary(MACRO_MORNING)["zero_inference"]
+        flat = " ".join(
+            " ".join(MACRO_MORNING.split()).replace("multi- ", "multi-").split()
+        )
+        for text in [zero["core_conclusion"], *zero["key_arguments_and_data"]]:
+            with self.subTest(text=text):
+                self.assertIn(text, flat)
+
+    def test_table_only_report_has_empty_summary_not_title(self):
+        body = (
+            "[Page 1]\nSpot 6m 1y 2y 3y\n3m 1.30 (-1) 1.72 (-4) 1.98 (-6) 2.20 (-9)\n"
+        )
+        zero = self.summary(body, title="Yen RV Analytics")["zero_inference"]
+        self.assertEqual(zero["core_conclusion"], "")
+        self.assertEqual(zero["key_arguments_and_data"], [])
+        self.assertEqual(zero["quote_evidence"], "")
 
 
 if __name__ == "__main__":
