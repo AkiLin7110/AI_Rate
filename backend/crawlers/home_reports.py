@@ -657,3 +657,110 @@ def fetch_anz_pdf(run, context, page, row):
     if not path or not Path(path).is_file():
         raise CrawlFailure("pdf_missing")
     return Path(path).read_bytes()
+
+
+def process_rows(run, snapshot, fetch):
+    from backend.crawlers.portal_worker import keyword_matches
+
+    dates = []
+    for row in snapshot["rows"]:
+        if row.get("listed_at"):
+            run.window["date_basis"] = "listing_or_publication"
+        value = row_date(row)
+        if value:
+            dates.append(value)
+        identity = source_identity(run.broker, row.get("href", "")) or row[
+            "title"
+        ] + row.get("context", "")
+        key = identity, row.get("version", "")
+        if key in run.seen:
+            continue
+        run.seen.add(key)
+        run.counts["discovered"] += 1
+        run.document(row, "pending")
+        kind = excluded_kind(row["title"])
+        if kind:
+            run.document(row, "skipped", kind)
+            run.counts["skipped"] += 1
+            run.issues.append(
+                {
+                    **issue(
+                        run.broker,
+                        "listing",
+                        "pdf_invalid",
+                        title=row["title"],
+                        url=row.get("href", ""),
+                        skipped=True,
+                    ),
+                    "code": kind,
+                    "message": "非原始研究 PDF，已略過",
+                    "action": "",
+                    "retryable": False,
+                }
+            )
+            continue
+        if not in_window(row, run.window) or not keyword_matches(
+            row["title"], run.args.keyword
+        ):
+            run.counts["skipped"] += 1
+            run.document(
+                row,
+                "skipped",
+                (
+                    "outside_window"
+                    if not in_window(row, run.window)
+                    else "keyword_filter"
+                ),
+            )
+            continue
+        cached = run.source_records.get(identity)
+        if (
+            cached
+            and (row.get("version") or run.window.get("continuation"))
+            and cached.get("version", "") == row.get("version", "")
+            and cached.get("signature") == row_signature(row)
+        ):
+            if not any(i["path"] == cached["item"]["path"] for i in run.items):
+                run.items.append(cached["item"])
+                run.counts["duplicates"] += 1
+            run.document(
+                row,
+                "duplicate",
+                (
+                    "verified_official_version"
+                    if row.get("version")
+                    else "same_frozen_scan"
+                ),
+                cached["item"],
+            )
+            run.checkpoint()
+            continue
+        run.stage = "download"
+        from backend.crawlers.sync_state import safe_url
+
+        run.current_report = dict(title=row["title"], url=safe_url(row.get("href", "")))
+        run.checkpoint()
+        try:
+            content = fetch(row)
+            run.stage = "validation"
+            run.accept(row, content)
+        except Exception as exc:
+            code = exception_code(exc)
+            if code == "internal_error" and isinstance(exc, ValueError):
+                code = "pdf_invalid"
+            run.problem(
+                code,
+                row,
+                skipped=code in {"access_denied", "no_pdf"},
+                http_status=getattr(exc, "http_status", None),
+                detail=f"{type(exc).__name__}: {str(exc).splitlines()[0] if str(exc) else code}",
+            )
+            run.document(
+                row,
+                "skipped" if code in {"access_denied", "no_pdf"} else "failed",
+                code,
+            )
+            run.checkpoint()
+            if code in {"auth_required", "rate_limited", "browser_error"}:
+                raise CrawlFailure(code) from None
+    return dates
