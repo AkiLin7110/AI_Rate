@@ -919,54 +919,40 @@ def main():
     result = dict(status="error", message="下載器未完成", items=[])
     try:
         root = paths(args.broker)
-        if (
-            args.mode == "live"
-            and not any((root / "profile").rglob("Cookies"))
-            and not (root / "state/browser-state.json").exists()
-        ):
-            result.update(
-                status="needs_login",
-                message="尚未建立這台電腦的券商登入狀態；請先選擇登入模式。",
-            )
+        if args.mode == "live":
+            from backend.crawlers.home_reports import run_home
+
+            result = run_home(args.broker, root, args)
             Path(args.result).write_text(
                 json.dumps(result, ensure_ascii=False), encoding="utf-8"
             )
-            return 1
-        if args.broker in ("ms", "nomura", "anz"):
-            status, message, items = run_existing(args.broker, root, args)
-        elif args.broker == "jpm":
-            status, message, items = run_jpm(root, args)
-        else:
-            status, message, items = run_portal(args.broker, root, args)
-        if args.mode == "live":
-            counts = {
-                cadence: sum(i.get("cadence") == cadence for i in items)
-                for cadence in ("daily", "weekly")
-            }
-            result["coverage"] = counts
-            if (
-                status == "success"
-                and not args.target_date
-                and not all(counts.values())
-            ):
-                status = "partial"
-                message += " 日報／週報覆蓋尚未完整。"
-        result.update(status=status, message=message, items=items)
-    except ModuleNotFoundError as exc:
-        result.update(status="needs_dependency", message=f"缺少下載器套件：{exc.name}")
-    except Exception as exc:
-        import traceback
+            return 0 if result["status"] in ("success", "no_results", "partial") else 1
+        if args.mode == "login":
+            from backend.crawlers.home_reports import login_home
 
-        tb = traceback.format_exc()
-        try:
-            (root / "logs" / "error.log").write_text(
-                f"{type(exc).__name__}: {exc}\n{tb}", encoding="utf-8"
+            result = login_home(args.broker, root)
+            Path(args.result).write_text(
+                json.dumps(result, ensure_ascii=False), encoding="utf-8"
             )
-        except Exception:
-            pass
+            return 0 if result["status"] == "success" else 1
+    except ModuleNotFoundError:
+        from backend.crawlers.sync_state import issue
+
+        result.update(
+            status="needs_dependency",
+            message="缺少爬蟲套件",
+            issues=[issue(args.broker, "browser", "dependency_missing")],
+        )
+    except Exception as exc:
+        from backend.crawlers.sync_state import exception_code, issue
+
+        failure = issue(
+            args.broker, "login", exception_code(exc), detail=type(exc).__name__
+        )
         result.update(
             status="error",
-            message=f"下載器執行失敗 ({type(exc).__name__} - {exc})，請檢查連線或登入狀態。",
+            message=failure["message"],
+            issues=[failure],
         )
     Path(args.result).write_text(
         json.dumps(result, ensure_ascii=False), encoding="utf-8"
