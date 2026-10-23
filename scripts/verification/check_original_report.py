@@ -6,6 +6,7 @@ port 7110. Every API response is intercepted; no business data or login is used.
 
 import io
 import json
+import os
 import re
 from pathlib import Path
 from urllib.parse import urlparse
@@ -19,6 +20,7 @@ from scripts.verification.check_report_reader import fixtures
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "docs/qa/original-report"
+BASE_URL = os.environ.get("READER_TEST_BASE_URL", "http://127.0.0.1:7110")
 
 
 def synthetic_pdf():
@@ -161,7 +163,7 @@ def main():
         context.route("**/api/**", api)
         page = context.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto("http://127.0.0.1:7110/docs/qa/original-report/fixture.html")
+        page.goto(BASE_URL + "/docs/qa/original-report/fixture.html")
         page.get_by_role("button", name=re.compile("^研報資料庫")).click()
         page.get_by_role("navigation", name="研報內容").get_by_role(
             "button", name="研報原文", exact=True
@@ -247,6 +249,14 @@ def main():
         check(
             "native PDF page and zoom controls work and retain their state across text switches"
         )
+        original.get_by_role("button", name="專注閱讀", exact=True).click()
+        expect(native.locator("#pageSelector")).to_have_value("2")
+        expect(zoom).to_have_value("125%")
+        page.keyboard.press("Escape")
+        expect(page.locator(".reader-list-panel")).to_be_visible()
+        expect(native.locator("#pageSelector")).to_have_value("2")
+        expect(zoom).to_have_value("125%")
+        check("native PDF page and zoom also survive focus mode and Escape")
 
         def open_report(title):
             page.locator(".reader-row-title").get_by_role(
@@ -326,7 +336,7 @@ def main():
         unsupported.route("**/api/**", api)
         fallback = unsupported.new_page()
         fallback.on("pageerror", lambda error: errors.append(str(error)))
-        fallback.goto("http://127.0.0.1:7110/docs/qa/original-report/fixture.html")
+        fallback.goto(BASE_URL + "/docs/qa/original-report/fixture.html")
         fallback.get_by_role("button", name=re.compile("^研報資料庫")).click()
         fallback.get_by_role("navigation", name="研報內容").get_by_role(
             "button", name="研報原文", exact=True

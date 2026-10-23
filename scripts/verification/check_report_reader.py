@@ -5,6 +5,7 @@ is running on port 7110. Screenshots and the disposable HTML stay in docs/qa/.
 """
 
 import json
+import os
 import re
 from pathlib import Path
 from urllib.parse import urlparse
@@ -244,7 +245,10 @@ def main():
             "https://example.test/**",
             lambda route: route.fulfill(body="Synthetic original"),
         )
-        url = "http://127.0.0.1:7110/docs/qa/report-reader/fixture.html"
+        url = (
+            os.environ.get("READER_TEST_BASE_URL", "http://127.0.0.1:7110")
+            + "/docs/qa/report-reader/fixture.html"
+        )
 
         def database():
             page.get_by_role("button", name=re.compile("^研報資料庫")).click()
