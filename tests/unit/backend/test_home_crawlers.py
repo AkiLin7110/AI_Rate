@@ -455,3 +455,163 @@ class HomeRunTests(unittest.TestCase):
             home.process_rows(self.run, {"rows": rows}, fetch)
         self.assertEqual(self.run.items[0]["title"], "Good")
         self.assertEqual(self.run.result()["status"], "partial")
+
+
+class HomeDOMTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+
+        from backend.runtime import browser_launch_options
+
+        cls.pw = sync_playwright().start()
+        try:
+            cls.browser = cls.pw.chromium.launch(
+                **browser_launch_options(), headless=True
+            )
+        except Exception:
+            cls.pw.stop()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def test_six_home_shapes_collect_non_recurring_research(self):
+        links = {
+            "barclays": "/BU/research/content/publication-viewer?pubId=123",
+            "jpm": "/jpmm/research.article_page?doc=GPS-123-0",
+            "ms": "/eqr/article/webapp/123",
+            "nomura": "/research/japi/publication/123",
+            "anz": "/file/123",
+            "hsbc": "/R/10/123",
+        }
+        for broker, href in links.items():
+            page = self.browser.new_page()
+            self.addCleanup(page.close)
+            page.set_content(
+                f'<base href="{home.HOME_URLS[broker]}"><main><h1>LATEST RESEARCH</h1><article><a href="{href}">Company update: a new view</a><time datetime="2026-10-23">23 October 2026</time></article><p>No more results</p></main>'
+            )
+            snapshot = page.evaluate(home.SNAPSHOT_SCRIPT, broker)
+            self.assertEqual(len(snapshot["rows"]), 1, broker)
+            self.assertTrue(snapshot["end"])
+
+    def test_pagination_and_carousel_are_distinguished(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.set_content(
+            '<base href="https://www.research.hsbc.com/"><a href="#">Next &gt;</a><nav class="pagination"><a href="?page=2">Next</a></nav>'
+        )
+        self.assertTrue(page.evaluate(home.SNAPSHOT_SCRIPT, "hsbc")["next"])
+        self.assertEqual(
+            page.locator('[data-rates-next="true"]').get_attribute("href"), "?page=2"
+        )
+
+    def test_numbered_next_page_and_load_more(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        for controls in [
+            '<nav class="pagination"><button aria-current="page">1</button><button>2</button></nav>',
+            "<button>Load more</button>",
+        ]:
+            page.set_content(controls)
+            self.assertTrue(page.evaluate(home.SNAPSHOT_SCRIPT, "nomura")["next"])
+
+    def test_shell_is_not_empty_results(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.set_content('<main><h1>Research</h1><div id="app">Loading</div></main>')
+        snapshot = page.evaluate(home.SNAPSHOT_SCRIPT, "nomura")
+        self.assertFalse(snapshot["empty"])
+        self.assertFalse(snapshot["rows"])
+
+    def test_login_form_is_authentication_failure(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.set_content('<main><h1>Sign in</h1><input type="password"></main>')
+        self.assertTrue(page.evaluate(home.SNAPSHOT_SCRIPT, "barclays")["login"])
+
+    def test_latest_heading_does_not_prove_newest_sort(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.set_content(
+            "<h1>LATEST RESEARCH</h1><select><option selected>Order by date (oldest)</option><option>Order by date (newest)</option></select>"
+        )
+        self.assertFalse(page.evaluate(home.SNAPSHOT_SCRIPT, "nomura")["ordered"])
+        page.locator("select").select_option(label="Order by date (newest)")
+        self.assertTrue(page.evaluate(home.SNAPSHOT_SCRIPT, "nomura")["ordered"])
+
+    def test_full_feed_pages_validate_and_checkpoint_original_pdfs(self):
+        from reportlab.pdfgen.canvas import Canvas
+
+        from backend.crawlers import crawler_jobs
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            downloads = root / "crawlers/barclays/downloads"
+            downloads.mkdir(parents=True)
+            args = SimpleNamespace(
+                target_date="", keyword="", result=str(root / "worker.json")
+            )
+            context = self.browser.new_context()
+            self.addCleanup(context.close)
+            titles = [
+                "Fund positioning: More off-benchmark",
+                "September CPI: Well, well, well",
+            ]
+            pdfs = {}
+            for i, title in enumerate(titles):
+                output = io.BytesIO()
+                canvas = Canvas(output)
+                canvas.drawString(30, 700, "Barclays " + title)
+                canvas.drawString(30, 680, "23 October 2026")
+                canvas.save()
+                pdfs[f"https://live.barcap.com/original-{i}.pdf"] = output.getvalue()
+
+            def route(request):
+                url = request.request.url
+                if "publication-viewer" in url:
+                    index = 1 if "pubId=1" in url else 0
+                    html = f'<a href="https://live.barcap.com/original-{index}.pdf">PDF</a>'
+                else:
+                    index = 1 if "page=2" in url else 0
+                    html = f'<h1>Research</h1><article><a href="/BU/research/content/publication-viewer?pubId={index}">{titles[index]}</a><time>23 October 2026</time></article>'
+                    html += (
+                        "<p>No more results</p>"
+                        if index
+                        else '<nav class="pagination"><a href="?page=2">Next</a></nav>'
+                    )
+                request.fulfill(status=200, content_type="text/html", body=html)
+
+            context.route("**/*", route)
+
+            @contextmanager
+            def fake_context(*args):
+                yield context
+
+            with (
+                patch.object(sync, "SHARED_DB", root / "sync.sqlite3"),
+                patch.object(crawler_jobs, "DATA_DIR", root),
+                patch("backend.crawlers.portal_worker.persistent", fake_context),
+                patch("playwright.sync_api.sync_playwright", lambda: fake_context()),
+                patch("playwright.sync_api.Page.wait_for_timeout"),
+                patch.object(
+                    home, "request_pdf", side_effect=lambda ctx, url: pdfs[url]
+                ),
+            ):
+                run = home.HomeRun("barclays", downloads.parent, args)
+                home.run_playwright(run)
+                result = run.result()
+            self.assertTrue(result["coverage_complete"], result["issues"])
+            self.assertEqual(len(result["items"]), 2)
+            self.assertTrue(
+                all(
+                    Path(i["path"]).read_bytes().startswith(b"%PDF-")
+                    for i in result["items"]
+                )
+            )
+            self.assertEqual(
+                len(json.loads((root / "worker.checkpoint.json").read_text())["items"]),
+                2,
+            )
