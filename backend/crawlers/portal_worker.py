@@ -915,7 +915,12 @@ def main():
     parser.add_argument("--keyword", default="")
     parser.add_argument("--target-date", default="")
     parser.add_argument("--result", required=True)
+    parser.add_argument("--exit-with-parent", action="store_true")
     args = parser.parse_args()
+    if args.exit_with_parent:
+        from backend.processes import exit_when_parent_closes_stdin
+
+        exit_when_parent_closes_stdin()
     result = dict(status="error", message="下載器未完成", items=[])
     try:
         root = paths(args.broker)
