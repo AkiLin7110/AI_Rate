@@ -1012,20 +1012,28 @@ def start_crawler_job(broker_id="all", mode="live", keyword="", target_date=""):
     def run():
         try:
             result = (
-                run_all_crawlers(mode, keyword, target_date)
+                run_all_crawlers(mode, keyword, target_date, job_id=job_id)
                 if broker_id == "all"
-                else execute_single_crawler(broker_id, mode, keyword, target_date)
+                else execute_single_crawler(
+                    broker_id, mode, keyword, target_date, job_id=job_id
+                )
             )
         except Exception as exc:
+            failure = issue(
+                broker_id, "worker", exception_code(exc), detail=type(exc).__name__
+            )
             result = dict(
                 status="error",
-                message=f"任務失敗 ({type(exc).__name__})",
+                message=failure["message"],
+                issues=[failure],
+                coverage_complete=False,
                 logs=[],
                 items=[],
             )
         final = dict(result, job_id=job_id, state="completed")
         with _LOCK:
             _JOBS[job_id] = final
+            _PROGRESS.pop(job_id, None)
         _atomic_json(RUN_DIR / (job_id + ".json"), final)
 
     threading.Thread(target=run, daemon=True).start()
