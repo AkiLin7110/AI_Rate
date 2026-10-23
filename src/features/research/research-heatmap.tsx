@@ -2831,10 +2831,10 @@ export function ReportThemesHeatmapCard({
                       name: 'Nomura Global Markets',
                       zh: '野村證券',
                       icon: '⛩️',
-                      engine: 'Playwright Persistent Session',
+                      engine: '券商獨立登入',
                       script:
-                        'integrations/brokers/nomura/report_downloader.py',
-                      desc: '保留 US Daily Commentary，並搜尋近 14 日 Weekly／Week Ahead 研究。',
+                        'backend/crawlers/portal_worker.py --broker nomura',
+                      desc: '更新首頁研究完整列表及分頁，不再限制 Daily／Weekly 標題。',
                     },
                     {
                       id: 'anz',
