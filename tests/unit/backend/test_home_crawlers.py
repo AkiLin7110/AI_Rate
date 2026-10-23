@@ -152,6 +152,14 @@ class SyncStateTests(unittest.TestCase):
             self.assertNotIn(secret, encoded)
         self.assertIn("pubId=123", encoded)
 
+    def test_barclays_feature_link_id_survives_url_sanitizing(self):
+        url = sync.safe_url(
+            "https://live.barcap.com/go/publications/link"
+            "?contentPubID=FC6a9b21e42707bb2cfadcc6f6&token=abc"
+        )
+        self.assertIn("contentPubID=FC6a9b21e42707bb2cfadcc6f6", url)
+        self.assertNotIn("token", url)
+
     def test_entire_sensitive_headers_are_redacted(self):
         text = sync.safe_text(
             "Authorization: Bearer actual-secret-token\nCookie: session=secret1; refresh=secret2\nSet-Cookie: auth=secret3; HttpOnly"
