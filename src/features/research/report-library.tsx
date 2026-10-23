@@ -2243,22 +2243,26 @@ export function ReportsView({
                                     </h4>
 
                                     {/* 核心驅動：中文展示 */}
-                                    <p className="text-[11.5px] text-slate-700 leading-relaxed font-medium">
-                                      <span className="font-bold text-slate-900">
-                                        💡 核心驅動：
-                                      </span>
-                                      {t.driver_zh || t.driver}
-                                    </p>
-
-                                    {/* 核心驅動：英文原文 */}
-                                    <div className="rounded bg-slate-50 p-2 text-[11px] text-slate-700 border border-slate-200/80">
-                                      <span className="font-bold text-slate-800 block mb-0.5">
-                                        🌐 核心驅動 (英文原文 Macro Driver)：
-                                      </span>
-                                      <p className="italic leading-relaxed text-slate-600 font-serif">
-                                        {t.driver}
+                                    {(t.driver_zh || t.driver) && (
+                                      <p className="text-[11.5px] text-slate-700 leading-relaxed font-medium">
+                                        <span className="font-bold text-slate-900">
+                                          💡 核心驅動：
+                                        </span>
+                                        {t.driver_zh || t.driver}
                                       </p>
-                                    </div>
+                                    )}
+
+                                    {/* 核心驅動：英文原文（有中文說明時才另列） */}
+                                    {t.driver_zh && t.driver && (
+                                      <div className="rounded bg-slate-50 p-2 text-[11px] text-slate-700 border border-slate-200/80">
+                                        <span className="font-bold text-slate-800 block mb-0.5">
+                                          🌐 核心驅動 (英文原文 Macro Driver)：
+                                        </span>
+                                        <p className="italic leading-relaxed text-slate-600 font-serif">
+                                          {t.driver}
+                                        </p>
+                                      </div>
+                                    )}
                                   </div>
 
                                   <div className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5">
