@@ -91,6 +91,7 @@ temp/
 *.temp
 *.part
 *.bak
+*.backup
 *.orig
 *.swp
 *~
@@ -109,3 +110,5 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+.history/
+.claude/settings.local.json
