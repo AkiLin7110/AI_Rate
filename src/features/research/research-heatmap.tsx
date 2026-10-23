@@ -415,9 +415,10 @@ export function ReportThemesHeatmapCard({
         }),
       });
       if (res.ok) {
-        const data = await awaitCrawlerResult(res, (progress) =>
-          setCrawlerLogs(progress.logs || []),
-        );
+        const data = await awaitCrawlerResult(res, (progress) => {
+          setCrawlerLogs(progress.logs || []);
+          setCrawlerResult(progress);
+        });
         setCrawlerResult(data);
         if (data.logs && Array.isArray(data.logs)) {
           setCrawlerLogs(data.logs);
