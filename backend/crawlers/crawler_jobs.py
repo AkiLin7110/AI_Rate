@@ -477,18 +477,6 @@ def validate_artifact(broker, item):
     title_matches = bool(title) and (
         not tokens or matched_title_tokens >= max(1, math.ceil(len(set(tokens)) * 0.6))
     )
-    research_markers = (
-        "global markets research",
-        "global economic research",
-        "market strategy",
-        "fixed income strategy",
-        "economics -",
-        "commentary",
-        "review & preview",
-    )
-    looks_like_research = title_matches and any(
-        marker in text.lower() for marker in research_markers
-    )
     regulatory_noise = [
         "investor charter",
         "compliance officer",
@@ -497,7 +485,9 @@ def validate_artifact(broker, item):
         "title of reportdate",
         "play video with",
     ]
-    if any(v in text.lower() for v in regulatory_noise) and not looks_like_research:
+    # Research from any asset class can contain compliance appendices. Reject
+    # standalone boilerplate only when the claimed research title is absent.
+    if any(v in text.lower() for v in regulatory_noise) and not title_matches:
         raise ValueError("監管合規揭露、投資人憲章或草稿範本，非有效投資研究文件")
     if any(
         v in text.lower()

@@ -88,6 +88,14 @@ class CrawlerIntegrationTests(unittest.TestCase):
                 conn.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 1
             )
 
+    def test_general_research_with_compliance_appendix_is_accepted(self):
+        item = self.artifact(
+            text="Morgan Stanley Yield Curve Strategy compliance officer"
+        )
+        accepted, rejected, _, _ = service.import_artifacts("ms", [item])
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(rejected, [])
+
     def test_download_guard_skips_only_when_verified_local_pdf_still_exists(self):
         item = self.artifact()
         inventory = self.root / "inventory.json"
