@@ -1046,6 +1046,22 @@ def get_crawler_job(job_id):
     if job_id in _JOBS:
         job = dict(_JOBS[job_id])
         if job["state"] == "running":
+            path = _PROGRESS.get(job_id)
+            checkpoint = path.with_suffix(".checkpoint.json") if path else None
+            if checkpoint and checkpoint.exists():
+                try:
+                    progress = json.loads(checkpoint.read_text())
+                    current = dict(
+                        progress, broker_id=job.get("active_broker"), status="running"
+                    )
+                    job["results"] = [
+                        r
+                        for r in job.get("results", [])
+                        if r.get("broker_id") != job.get("active_broker")
+                    ] + [current]
+                    job["stage"] = progress.get("stage")
+                except (OSError, ValueError):
+                    pass
             job["logs"] = [
                 "下載任務執行中；登入模式請在開啟的瀏覽器完成驗證。",
                 "目前處理：" + ", ".join(sorted(_BUSY)),
