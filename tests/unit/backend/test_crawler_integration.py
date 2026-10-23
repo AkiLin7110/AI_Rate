@@ -457,9 +457,7 @@ class CrawlerIntegrationTests(unittest.TestCase):
 
     def test_extraction_failure_keeps_imported_report(self):
         self.enrich.side_effect = sqlite3.OperationalError("database is locked")
-        accepted, rejected, added, _ = service.import_artifacts(
-            "ms", [self.artifact()]
-        )
+        accepted, rejected, added, _ = service.import_artifacts("ms", [self.artifact()])
         self.assertEqual((len(accepted), rejected, added), (1, [], 1))
         with sqlite3.connect(self.db) as conn:
             self.assertEqual(
