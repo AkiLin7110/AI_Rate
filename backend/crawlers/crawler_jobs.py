@@ -634,8 +634,17 @@ def import_artifacts(
     added, updated, written = _upsert_verified_reports(
         accepted, preserve_existing=preserve_existing
     )
-    # Broker research is stored as an original document.  Do not create
-    # inferred strategy themes, forecasts or recommendations on ingestion.
+    if written:
+        # 新寫入的研報自動萃取零推論摘要與交易主題；人工摘要不覆寫。
+        # 萃取失敗不影響入庫，可再執行 theme_analysis 補跑。
+        from backend.research import theme_analysis
+
+        try:
+            theme_analysis.sync_all_existing_reports(
+                db_path=SHARED_DB, report_ids=written
+            )
+        except Exception:
+            pass
     return accepted, rejected, added, updated
 
 
