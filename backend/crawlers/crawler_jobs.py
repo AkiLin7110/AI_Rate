@@ -420,7 +420,12 @@ _PROGRESS = {}
 WORKER_PYTHON = PYTHON_EXECUTABLE
 
 
-def _read_worker_result(path, broker):
+def _read_worker_result(path, broker, interrupted=True):
+    """Final worker result, else its checkpoint marked incomplete.
+
+    A worker stopped for exceeding its time limit passes interrupted=False: the
+    caller reports the timeout, which is not a service restart.
+    """
     for candidate in [path, path.with_suffix(".checkpoint.json")]:
         try:
             result = json.loads(candidate.read_text())
@@ -434,7 +439,7 @@ def _read_worker_result(path, broker):
                     coverage_complete=False,
                     message="下載器中斷，已取回完成下載的報告",
                     issues=result.get("issues", [])
-                    + [issue(broker, "worker", "interrupted")],
+                    + ([issue(broker, "worker", "interrupted")] if interrupted else []),
                 )
             return result
         except (OSError, ValueError):
@@ -809,7 +814,9 @@ def execute_single_crawler(
                     except subprocess.TimeoutExpired:
                         terminate_process_tree(proc, force=True)
                         proc.wait()
-                    saved_result = _read_worker_result(result_path, broker)
+                    saved_result = _read_worker_result(
+                        result_path, broker, interrupted=False
+                    )
                     saved = saved_result.get("items", [])
                     result = dict(
                         saved_result,
