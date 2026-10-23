@@ -927,3 +927,208 @@ def run_playwright(run):
             break
         else:
             run.problem("coverage_incomplete", detail="分頁未能確認結束")
+
+
+def jpm_snapshots(driver):
+    snapshots = []
+
+    def visit(path, depth=0):
+        snapshot = driver.execute_script(
+            "return (" + SNAPSHOT_SCRIPT + ")(arguments[0]);", "jpm"
+        )
+        snapshot["frame_path"] = path
+        snapshots.append(snapshot)
+        if depth >= 5:
+            return
+        for index in range(len(driver.find_elements("tag name", "iframe"))):
+            try:
+                frame = driver.find_elements("tag name", "iframe")[index]
+                driver.switch_to.frame(frame)
+                visit(path + [index], depth + 1)
+            finally:
+                driver.switch_to.parent_frame()
+
+    driver.switch_to.default_content()
+    visit([])
+    driver.switch_to.default_content()
+    return snapshots
+
+
+def jpm_frame(driver, path):
+    driver.switch_to.default_content()
+    for index in path:
+        driver.switch_to.frame(driver.find_elements("tag name", "iframe")[index])
+
+
+def wait_jpm_snapshots(driver, minimum=3):
+    import time
+
+    previous, stable, snapshots = None, 0, []
+    for observation in range(30):
+        snapshots = jpm_snapshots(driver)
+        if any(s["login"] for s in snapshots):
+            break
+        signature = tuple(
+            (tuple(s["frame_path"]), tuple((r["href"], r["title"]) for r in s["rows"]))
+            for s in snapshots
+        )
+        stable = stable + 1 if signature == previous else 0
+        previous = signature
+        if (
+            observation >= minimum
+            and stable >= 3
+            and any(s["rows"] or s["empty"] for s in snapshots)
+        ):
+            break
+        time.sleep(1)
+    return snapshots
+
+
+def run_jpm_home(run):
+    """Page the feed and checkpoint each original PDF through the existing downloader."""
+    import time
+
+    from backend.crawlers.portal_worker import BASE, load_module
+
+    module = load_module("home_jpm", BASE / "jpmorgan/report_downloader.py")
+    module.PROFILE_DIR = run.root / "profile"
+    module.DOWNLOAD_DIR = run.root / "downloads"
+    module.HISTORY_PATH = run.root / "state/jpm_download_history.json"
+    module.log = lambda *a: None
+    driver = module.build_driver(headless=True)
+    try:
+        run.stage = "listing"
+        driver.get(HOME_URLS["jpm"])
+        snapshots = wait_jpm_snapshots(driver, minimum=12)
+        selected = "|".join(sorted({v for s in snapshots for v in s["selected"]}))
+        run.scope += ":" + selected
+        run.window = window_for(
+            "jpm", run.scope, run.started, run.args.target_date, run.args.keyword
+        )
+        run.restore_progress()
+
+        def fetch(row):
+            listing_window = driver.current_window_handle
+            driver.switch_to.new_window("tab")
+            try:
+                # Homepage cards concatenate series and subtitle; the article's
+                # h1 often contains only the series. Match identity through its
+                # official link, then validate the full title against the PDF.
+                module.open_article(driver, row["href"], "")
+                info = module.current_article_info(driver)
+                doc = info.get("doc_id") or source_identity("jpm", row["href"])
+                if not re.fullmatch(r"GPS-\d+-\d+", doc):
+                    raise CrawlFailure("pdf_missing")
+                path = module.try_direct_pdf_download(
+                    driver, doc, row_date(row), time.time()
+                )
+                if path is None:
+                    raise CrawlFailure("pdf_missing")
+                return Path(path).read_bytes()
+            finally:
+                driver.close()
+                driver.switch_to.window(listing_window)
+                driver.switch_to.default_content()
+
+        collected, signatures, followed, per_frame = {}, set(), set(), {}
+        for _ in range(500):
+            if any(s["login"] for s in snapshots):
+                raise CrawlFailure("auth_required")
+            relevant = [s for s in snapshots if s["rows"] or s["empty"]]
+            if not relevant:
+                raise CrawlFailure("page_changed")
+            for snapshot in relevant:
+                key = tuple(snapshot["frame_path"])
+                identities = per_frame.setdefault(key, set())
+                for row in snapshot["rows"]:
+                    identity = source_identity("jpm", row["href"])
+                    collected[identity] = row
+                    identities.add(identity)
+            process_rows(
+                run,
+                {"rows": [r for snapshot in relevant for r in snapshot["rows"]]},
+                fetch,
+            )
+            signature = tuple(sorted(collected))
+            if signature in signatures:
+                run.problem(
+                    "coverage_incomplete", detail="JPM 分頁沒有帶來新的研究項目"
+                )
+                break
+            signatures.add(signature)
+            run.stage = "pagination"
+            boundary = run.args.target_date or run.window["start_date"]
+            if all(
+                s.get("ordered")
+                and s["rows"]
+                and all(row_date(r) and row_date(r) < boundary for r in s["rows"])
+                for s in relevant
+            ):
+                run.complete = True
+                break
+            next_frames = [s for s in relevant if s["next"]]
+            if next_frames:
+                for snapshot in next_frames:
+                    jpm_frame(driver, snapshot["frame_path"])
+                    driver.find_element(
+                        "css selector", '[data-rates-next="true"]'
+                    ).click()
+                time.sleep(1.5)
+                snapshots = wait_jpm_snapshots(driver, minimum=8)
+                continue
+            research_home = next((s for s in relevant if s.get("research_home")), None)
+            if research_home and "research_home" not in followed:
+                followed.add("research_home")
+                jpm_frame(driver, research_home["frame_path"])
+                handles = set(driver.window_handles)
+                driver.find_element(
+                    "css selector", '[data-rates-research-home="true"]'
+                ).click()
+                for _ in range(15):
+                    new_handles = set(driver.window_handles) - handles
+                    if new_handles:
+                        driver.switch_to.window(new_handles.pop())
+                        break
+                    time.sleep(1)
+                time.sleep(3)
+                snapshots = wait_jpm_snapshots(driver, minimum=8)
+                continue
+            choices = [
+                v
+                for s in relevant
+                for v in s["view_all"]
+                if v["href"] not in followed
+                and urlsplit(v["href"]).netloc == urlsplit(HOME_URLS["jpm"]).netloc
+            ]
+            if choices:
+                followed.add(choices[0]["href"])
+                driver.switch_to.default_content()
+                driver.get(choices[0]["href"])
+                time.sleep(1.5)
+                snapshots = wait_jpm_snapshots(driver, minimum=8)
+                continue
+            run.complete = all(
+                s["end"]
+                or s["empty"]
+                or (
+                    s.get("total") is not None
+                    and len(per_frame[tuple(s["frame_path"])]) >= s["total"]
+                )
+                or (
+                    s.get("ordered")
+                    and s["rows"]
+                    and all(row_date(r) and row_date(r) < boundary for r in s["rows"])
+                )
+                for s in relevant
+            )
+            if not run.complete:
+                run.problem(
+                    "coverage_incomplete",
+                    detail="JPM 列表未提供可驗證的結尾；仍會處理已發現報告",
+                )
+            break
+        else:
+            run.problem("coverage_incomplete", detail="JPM 分頁未能確認結束")
+
+    finally:
+        driver.quit()
