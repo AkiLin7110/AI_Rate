@@ -2911,6 +2911,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 )
             elif path == "/api/overview":
                 self._send(build_overview())
+            elif path == "/api/backtests/instruments":
+                from backend.market.backtesting import catalog
+
+                self._send({"items": catalog()})
             elif path == "/api/data-quality/original-lineage":
                 archive = ROOT / "data/audits/original_894_lineage_20260927.json"
                 self._send(
@@ -3275,7 +3279,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if reference_errors:
                     self._send({"errors": reference_errors}, 422)
                     return
-            if path == "/api/positions":
+            if path == "/api/backtests/run":
+                from backend.market.backtesting import run_backtest
+
+                self._send(run_backtest(payload))
+            elif path == "/api/positions":
 
                 def action():
                     from backend.workspace.workspace_projection import manual_record
