@@ -37,7 +37,6 @@ test('workspace loading and unavailable states keep status and retry controls', 
 });
 
 for (const [view, label] of [
-  ['positions', '部位'],
   ['trades', 'Trade Sheet'],
   ['review', '複盤'],
 ]) {
@@ -48,6 +47,28 @@ for (const [view, label] of [
     assert.match(html, /<button/);
   });
 }
+
+test('positions opens with a holdings table and collapsed entry controls', () => {
+  const html = render(TraderWorkspaceView, {
+    ...workspaceProps,
+    view: 'positions',
+  });
+  assert.match(html, /持倉清單/);
+  assert.match(html, /成交價格／利率/);
+  assert.match(html, /新增部位/);
+  assert.doesNotMatch(html, /<form/);
+});
+
+test('trade sheet distinguishes planned parameters from actual fills', () => {
+  const html = render(TraderWorkspaceView, {
+    ...workspaceProps,
+    view: 'trades',
+  });
+  assert.match(html, /策略假說與進出場條件/);
+  assert.match(html, /預計交易腿/);
+  assert.match(html, /保存交易計畫/);
+  assert.doesNotMatch(html, /實際成交價格/);
+});
 
 test('research library preserves consensus, research navigation and refresh controls', () => {
   const html = render(ReportsView, {

@@ -545,6 +545,11 @@ export type Workspace = {
   valuation_available: boolean;
 };
 
+export type TradingTarget = {
+  view: 'positions' | 'trades';
+  tradeSheetId: string;
+};
+
 export type ManualLeg = {
   country?: string;
   asset_class?: string;
@@ -559,6 +564,7 @@ export type ManualLeg = {
   [key: string]: string | number | undefined;
 };
 export type RecordData = {
+  linked_trade_sheet_id?: string;
   record_source?: string;
   view_difference?: string;
   tomorrow_plan?: string;

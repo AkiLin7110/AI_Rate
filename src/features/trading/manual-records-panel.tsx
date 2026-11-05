@@ -6,8 +6,11 @@ import { Today } from '../workspace/today-updates';
 import type {
   ManualLeg,
   RecordData,
+  TradingTarget,
   Workspace,
 } from '../workspace/workspace-types';
+import { PositionList } from './position-list';
+import { ExecutionConfirmation } from './execution-confirmation';
 
 const recordFields: Record<string, Array<[string, string]>> = {
   positions: [
@@ -26,11 +29,11 @@ const recordFields: Record<string, Array<[string, string]>> = {
     ['combo_notes', '部位紀錄'],
   ],
   trades: [
-    ['title', '交易名稱'],
+    ['title', '策略名稱'],
     ['country', '國家代碼'],
     ['asset_class', '商品類別'],
     ['tenor', '天期'],
-    ['market_pricing', '人工記錄的市場觀察'],
+    ['market_pricing', '市場觀察／預計交易表達'],
     ['view_difference', '交易假說'],
     ['catalyst', '催化事件'],
     ['rationale', '交易理由'],
@@ -249,6 +252,8 @@ export function ManualWorkspace({
   onReload,
   importedReportThemes = [],
   onReportThemesConsumed,
+  tradingTarget,
+  onNavigateTrade,
 }: {
   view: string;
   api: string;
@@ -256,6 +261,8 @@ export function ManualWorkspace({
   onReload: () => Promise<void>;
   importedReportThemes?: RecordData[];
   onReportThemesConsumed?: () => void;
+  tradingTarget?: TradingTarget | null;
+  onNavigateTrade?: (target: TradingTarget) => void;
 }) {
   const path =
     view === 'positions'
@@ -263,7 +270,27 @@ export function ManualWorkspace({
       : view === 'trades'
         ? '/trade-sheets'
         : '/daily-reviews';
+  const fieldGroups: Array<[string, Array<[string, string]>]> =
+    view === 'trades'
+      ? [
+          ['策略範圍', recordFields.trades.slice(0, 4)],
+          ['交易論點與催化劑', recordFields.trades.slice(4, 8)],
+          ['退出與風險條件', recordFields.trades.slice(8)],
+        ]
+      : [['', recordFields[view]]];
   const [rows, setRows] = useState<RecordData[]>([]);
+  const [linkedPositions, setLinkedPositions] = useState<RecordData[]>([]);
+  const [editorOpen, setEditorOpen] = useState(view !== 'positions');
+  const [positionStatus, setPositionStatus] = useState(
+    tradingTarget ? 'all' : 'active',
+  );
+  const [sourceId, setSourceId] = useState(
+    tradingTarget?.view === 'positions'
+      ? tradingTarget.tradeSheetId
+      : undefined,
+  );
+  const [executionTrade, setExecutionTrade] = useState<RecordData | null>(null);
+  const [executionLegs, setExecutionLegs] = useState<ManualLeg[]>([]);
   const [form, setForm] = useState<RecordData>({});
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -279,19 +306,31 @@ export function ManualWorkspace({
   } | null>(null);
   const load = useCallback(async () => {
     try {
-      const d = await apiRequest<{ items: RecordData[] }>(api, path);
+      const [d, positions] = await Promise.all([
+        apiRequest<{ items: RecordData[] }>(api, path),
+        view === 'trades'
+          ? apiRequest<{ items: RecordData[] }>(api, '/positions?status=all')
+          : Promise.resolve({ items: [] }),
+      ]);
       setRows(d.items);
+      setLinkedPositions(positions.items);
       setLoadError('');
     } catch (e) {
       setRows([]);
       setLoadError(String(e));
     }
-  }, [api, path]);
+  }, [api, path, view]);
   useEffect(() => {
     queueMicrotask(() => {
       void load();
     });
   }, [load]);
+  useEffect(() => {
+    if (tradingTarget?.view !== 'trades' || !rows.length) return;
+    document
+      .getElementById(`trade-${tradingTarget.tradeSheetId}`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [tradingTarget, rows]);
   useEffect(() => {
     if (view !== 'trades' || !importedReportThemes.length) return;
     const themes = importedReportThemes;
@@ -327,15 +366,24 @@ export function ManualWorkspace({
     onReportThemesConsumed?.();
   }, [view, importedReportThemes, onReportThemesConsumed]);
   const reset = () => {
+    setExecutionTrade(null);
     setForm({});
     setReferences([]);
     setLegs([]);
+    if (view === 'positions') setEditorOpen(false);
     setNotice('');
   };
   const edit = (r: RecordData) => {
+    setExecutionTrade(null);
     setForm(r);
     setReferences(r.reference_ids || []);
     setLegs(r.manual_legs || []);
+    setEditorOpen(true);
+    requestAnimationFrame(() =>
+      document
+        .getElementById('manual-record-editor')
+        ?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+    );
     setNotice('正在編輯人工紀錄');
   };
   const selectReviewDate = (reviewDate: string) => {
@@ -401,6 +449,7 @@ export function ManualWorkspace({
     }
   };
   const close = async (r: RecordData) => {
+    setBusy(true);
     try {
       await apiRequest(
         api,
@@ -412,6 +461,8 @@ export function ManualWorkspace({
       setNotice('部位已關閉；未生成損益。');
     } catch (e) {
       setNotice(String(e));
+    } finally {
+      setBusy(false);
     }
   };
   const importCsv = async (commit = false) => {
@@ -437,16 +488,24 @@ export function ManualWorkspace({
       setBusy(false);
     }
   };
-  const convert = async (r: RecordData) => {
+  const convert = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!executionTrade) return;
     setBusy(true);
     try {
       const result = await apiRequest<{ items: RecordData[] }>(
         api,
-        `/trade-sheets/${encodeURIComponent(r.id || '')}/positions`,
-        {},
+        `/trade-sheets/${encodeURIComponent(executionTrade.id || '')}/positions`,
+        {
+          execution_legs: executionLegs,
+          expected_plan_legs: executionTrade.manual_legs,
+        },
       );
+      setExecutionTrade(null);
+      setExecutionLegs([]);
+      await load();
       setNotice(
-        `已按 ${result.items.length} 腿建立人工部位，可至目前部位查看。`,
+        `已按 ${result.items.length} 腿的成交資料建立部位，原交易計畫已保留。`,
       );
     } catch (e) {
       setNotice(String(e));
@@ -461,14 +520,24 @@ export function ManualWorkspace({
           view === 'positions'
             ? '目前部位'
             : view === 'trades'
-              ? 'Trade Sheet'
+              ? 'Trade Sheet · 策略計畫'
               : '每日複盤'
         }
       >
         <p className="mb-3 text-sm text-slate-600">
-          人工紀錄標示「使用者輸入」；舊紀錄保留並標示待確認。行情尚未核實，P&L、即時
-          DV01、估值及情境風險不可計算。
+          {view === 'positions'
+            ? '管理實際持倉、成交資料與部位狀態。可回看來源交易計畫；新增或編輯時再展開表單。'
+            : view === 'trades'
+              ? '記錄交易假說、催化事件與進出場計畫。交易腿為預計參數，成交後確認實際資料再建立部位。'
+              : '記錄每日判斷、執行與學習，追蹤盤前、盤後打卡。'}
         </p>
+        <details className="mb-4 text-xs text-slate-500">
+          <summary className="cursor-pointer">資料與估值狀態</summary>
+          <p className="mt-2">
+            人工紀錄標示「使用者輸入」；舊紀錄保留並標示待確認。行情尚未核實，P&amp;L、即時
+            DV01、估值及情境風險不可計算。
+          </p>
+        </details>
         {loadError && (
           <p role="alert" className="text-red-700">
             此紀錄介面讀取失敗：{loadError}
@@ -486,309 +555,464 @@ export function ManualWorkspace({
             onSelect={selectReviewDate}
           />
         )}
-        <form onSubmit={save} className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-2">
-            {recordFields[view].map(([k, label]) => (
-              <label key={k} className="block text-sm">
-                {label}
-                {[
-                  'view_difference',
-                  'rationale',
-                  'judgment',
-                  'execution',
-                  'learning',
-                  'tomorrow_plan',
-                  'pnl_attribution',
-                  'combo_notes',
-                ].includes(k) ? (
-                  <textarea
-                    className={input}
-                    value={
-                      typeof form[k] === 'number'
-                        ? form[k]
-                        : textValue(form[k] ?? '')
-                    }
-                    onChange={(e) => setForm({ ...form, [k]: e.target.value })}
-                  />
-                ) : (
-                  <input
-                    className={input}
-                    type={k.endsWith('date') ? 'date' : 'text'}
-                    required={[
-                      'book',
-                      'country',
-                      'ticker',
-                      'asset_class',
-                      'title',
-                      'review_date',
-                      'entry_price',
-                    ].includes(k)}
-                    value={
-                      typeof form[k] === 'number'
-                        ? form[k]
-                        : textValue(form[k] ?? '')
-                    }
-                    onChange={(e) => setForm({ ...form, [k]: e.target.value })}
-                  />
-                )}
-              </label>
-            ))}
-          </div>
-          {view !== 'positions' && (
-            <label className="block text-sm">
-              引用已核實觀測（可多選）
-              <select
-                multiple
-                aria-label="引用已核實觀測"
-                className={`${input} h-28`}
-                value={references}
-                onChange={(e) =>
-                  setReferences(
-                    Array.from(e.target.selectedOptions).map((o) => o.value),
-                  )
-                }
+        {view === 'positions' && (
+          <>
+            <PositionList
+              rows={rows}
+              status={positionStatus}
+              sourceId={sourceId}
+              onStatus={setPositionStatus}
+              onClearSource={() => setSourceId(undefined)}
+              onEdit={edit}
+              onClose={(row) => void close(row)}
+              onNavigateTrade={onNavigateTrade}
+              busy={busy}
+            />
+            <button
+              className={`${button} mt-4`}
+              disabled={busy}
+              onClick={() => {
+                reset();
+                setEditorOpen(!editorOpen);
+              }}
+            >
+              {editorOpen ? '收起部位表單' : '新增部位'}
+            </button>
+          </>
+        )}
+        {(view !== 'positions' || editorOpen) && (
+          <form
+            id="manual-record-editor"
+            onSubmit={save}
+            className="mt-4 space-y-4"
+          >
+            <h3 className="font-semibold">
+              {view === 'positions'
+                ? form.id
+                  ? '編輯成交與持倉資料'
+                  : '新增實際部位'
+                : view === 'trades'
+                  ? '策略假說與進出場條件'
+                  : '複盤紀錄'}
+            </h3>
+            {fieldGroups.map(([heading, fields]) => (
+              <fieldset
+                key={heading}
+                className="rounded-lg border border-slate-200 p-3"
               >
-                {(data?.series || [])
-                  .filter((s) => s.latest.status === 'verified')
-                  .map((s) => (
-                    <option key={s.latest.id} value={s.latest.id}>
-                      {s.country} · {s.label} · {s.latest.period} ·{' '}
-                      {s.latest.value} {s.latest.unit}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          {view === 'trades' && (
-            <div className="rounded border p-3">
-              <h3 className="mb-2 text-sm font-semibold">多腿人工參數</h3>
-              {legs.map((leg, i) => (
-                <div
-                  key={i}
-                  className="mb-3 grid gap-2 rounded border p-2 sm:grid-cols-3"
-                >
-                  {[
-                    ['country', '國家'],
-                    ['asset_class', '商品類別'],
-                    ['ticker', '商品代碼'],
-                    ['currency', '幣別'],
-                    ['tenor', '天期'],
-                    ['direction', '方向'],
-                    ['notional', '本金'],
-                    ['quantity', '數量'],
-                    ['entry_price', '成交價格'],
-                  ].map(([k, label]) => (
-                    <label key={k} className="text-xs">
-                      第{i + 1}腿 {label}
-                      <input
-                        className={input}
-                        value={leg[k] ?? ''}
-                        onChange={(e) =>
-                          setLegs(
-                            legs.map((l, j) =>
-                              j === i ? { ...l, [k]: e.target.value } : l,
-                            ),
-                          )
-                        }
-                      />
+                {heading && (
+                  <legend className="px-2 text-sm font-semibold text-slate-700">
+                    {heading}
+                  </legend>
+                )}
+                <div className="grid gap-3 md:grid-cols-2">
+                  {fields.map(([k, label]) => (
+                    <label key={k} className="block text-sm">
+                      {label}
+                      {[
+                        'view_difference',
+                        'rationale',
+                        'judgment',
+                        'execution',
+                        'learning',
+                        'tomorrow_plan',
+                        'pnl_attribution',
+                        'combo_notes',
+                      ].includes(k) ? (
+                        <textarea
+                          className={input}
+                          value={
+                            typeof form[k] === 'number'
+                              ? form[k]
+                              : textValue(form[k] ?? '')
+                          }
+                          onChange={(e) =>
+                            setForm({ ...form, [k]: e.target.value })
+                          }
+                        />
+                      ) : (
+                        <input
+                          className={input}
+                          type={k.endsWith('date') ? 'date' : 'text'}
+                          required={[
+                            'book',
+                            'country',
+                            'ticker',
+                            'asset_class',
+                            'title',
+                            'review_date',
+                            'entry_price',
+                          ].includes(k)}
+                          value={
+                            typeof form[k] === 'number'
+                              ? form[k]
+                              : textValue(form[k] ?? '')
+                          }
+                          onChange={(e) =>
+                            setForm({ ...form, [k]: e.target.value })
+                          }
+                        />
+                      )}
                     </label>
                   ))}
-                  <button
-                    type="button"
-                    className={button}
-                    onClick={() => setLegs(legs.filter((_, j) => i !== j))}
-                  >
-                    移除此腿
-                  </button>
                 </div>
-              ))}
-              <button
-                type="button"
-                className={button}
-                onClick={() => setLegs([...legs, {}])}
-              >
-                新增交易腿
-              </button>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button className={button} disabled={busy} type="submit">
-              保存人工紀錄
-            </button>
-            <button className={button} type="button" onClick={reset}>
-              新增／清空表單
-            </button>
-            {view === 'review' && (
-              <>
-                <button
-                  className={button}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void checkin('morning')}
+              </fieldset>
+            ))}
+            {view !== 'positions' && (
+              <label className="block text-sm">
+                引用已核實觀測（可多選）
+                <select
+                  multiple
+                  aria-label="引用已核實觀測"
+                  className={`${input} h-28`}
+                  value={references}
+                  onChange={(e) =>
+                    setReferences(
+                      Array.from(e.target.selectedOptions).map((o) => o.value),
+                    )
+                  }
                 >
-                  盤前打卡
-                </button>
-                <button
-                  className={button}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void checkin('evening')}
-                >
-                  盤後打卡
-                </button>
-              </>
-            )}
-          </div>
-        </form>
-      </Panel>
-      {view === 'positions' && (
-        <Panel title="CSV 匯入">
-          <p className="mb-2 text-xs">
-            使用
-            external_position_id、book、country、currency、ticker、asset_class、entry_price、quantity、notional
-            等欄位；先檢查再匯入。
-          </p>
-          <label className="text-sm">
-            CSV 內容
-            <textarea
-              aria-label="CSV 內容"
-              className={`${input} h-32`}
-              value={csv}
-              onChange={(e) => {
-                setCsv(e.target.value);
-                setImportPreview(null);
-              }}
-            />
-          </label>
-          <div className="mt-2 flex gap-2">
-            <button
-              className={button}
-              disabled={busy || !csv}
-              onClick={() => void importCsv()}
-            >
-              檢查 CSV
-            </button>
-            <button
-              className={button}
-              disabled={
-                busy || !importPreview || !!importPreview.errors?.length
-              }
-              onClick={() => void importCsv(true)}
-            >
-              確認匯入
-            </button>
-          </div>
-          {importPreview && (
-            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-xs">
-              {JSON.stringify(
-                {
-                  valid:
-                    importPreview.items?.length || importPreview.valid_count,
-                  errors: importPreview.errors,
-                  committed: importPreview.committed,
-                },
-                null,
-                2,
-              )}
-            </pre>
-          )}
-        </Panel>
-      )}
-      <Panel title="已保存紀錄">
-        <p className="mb-3 text-xs">{rows.length} 筆紀錄</p>
-        {rows.map((r) => (
-          <article key={r.id} className="mb-3 rounded-lg border p-3 text-sm">
-            <div className="flex flex-wrap justify-between gap-2">
-              <strong>
-                {r.title || r.ticker || r.review_date} · {r.status || ''}
-              </strong>
-              <span className="text-xs text-slate-500">
-                {r.record_source === 'user_input'
-                  ? '使用者輸入'
-                  : '舊紀錄／來源待確認'}
-              </span>
-            </div>
-            <p className="my-2 text-xs">
-              {r.country} {r.currency} {r.tenor_bucket || r.tenor} ·{' '}
-              {r.trade_date || r.review_date || r.updated_at}
-            </p>
-            {view === 'positions' && (
-              <p>
-                數量 {r.quantity} · 本金 {r.notional} · 成交 {r.entry_price}
-                （交易輸入）
-              </p>
+                  {(data?.series || [])
+                    .filter((s) => s.latest.status === 'verified')
+                    .map((s) => (
+                      <option key={s.latest.id} value={s.latest.id}>
+                        {s.country} · {s.label} · {s.latest.period} ·{' '}
+                        {s.latest.value} {s.latest.unit}
+                      </option>
+                    ))}
+                </select>
+              </label>
             )}
             {view === 'trades' && (
-              <p className="whitespace-pre-wrap">
-                {r.view_difference} · {r.rationale} ·{' '}
-                {r.manual_legs?.length || 0} 腿
-              </p>
-            )}
-            {view === 'review' && (
-              <>
-                <p className="whitespace-pre-wrap">判斷：{r.judgment}</p>
-                <p className="whitespace-pre-wrap">明日：{r.tomorrow_plan}</p>
-                <p className="text-xs">
-                  盤前 {r.morning_checkin_at || '未打卡'} · 盤後{' '}
-                  {r.evening_checkout_at || '未打卡'}
+              <div className="rounded border p-3">
+                <h3 className="mb-2 text-sm font-semibold">預計交易腿</h3>
+                <p className="mb-3 text-xs text-slate-500">
+                  設定計畫商品與預計規模；實際成交資料在建立部位時確認。
                 </p>
-              </>
-            )}
-            {!!r.reference_ids?.length && (
-              <details className="mt-3 text-xs">
-                <summary className="cursor-pointer">
-                  引用資料（{r.reference_ids?.length} 筆）
-                </summary>
-                {r.reference_ids?.map((id: string) => {
-                  const point = data?.series
-                    .flatMap((s) => s.history)
-                    .find((p) => p.id === id);
-                  return point ? (
-                    <div key={id} className="mt-2 rounded border p-2">
-                      <p>
-                        {point.country} · {point.label} · {point.period} ·{' '}
-                        {point.value} {point.unit}
-                      </p>
-                      <p>
-                        版本 {point.release_vintage} · 核對 {point.verified_at}{' '}
-                        ·{' '}
-                        {point.verification_kind === 'calculated'
-                          ? '官方輸入／計算已驗算'
-                          : '官方已核實'}
-                      </p>
-                      <Source url={point.source_url} />
-                    </div>
-                  ) : (
-                    <p key={id} className="mt-2 break-all text-amber-800">
-                      {id}
-                      ：引用舊版本目前未展示；請至資料管理查詢，不沿用為現行核實資料。
-                    </p>
-                  );
-                })}
-              </details>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button className={button} onClick={() => edit(r)}>
-                編輯紀錄
-              </button>
-              {view === 'positions' && r.status !== 'closed' && (
-                <button className={button} onClick={() => void close(r)}>
-                  關閉部位
+                {legs.map((leg, i) => (
+                  <div
+                    key={i}
+                    className="mb-3 grid gap-2 rounded border p-2 sm:grid-cols-3"
+                  >
+                    {[
+                      ['country', '國家'],
+                      ['asset_class', '商品類別'],
+                      ['ticker', '商品代碼'],
+                      ['currency', '幣別'],
+                      ['tenor', '天期'],
+                      ['direction', '預計方向（1／-1）'],
+                      ['notional', '預計本金'],
+                      ['quantity', '預計數量'],
+                      ['entry_price', '預計進場價格／利率'],
+                    ].map(([k, label]) => (
+                      <label key={k} className="text-xs">
+                        第{i + 1}腿 {label}
+                        <input
+                          className={input}
+                          value={leg[k] ?? ''}
+                          onChange={(e) =>
+                            setLegs(
+                              legs.map((l, j) =>
+                                j === i ? { ...l, [k]: e.target.value } : l,
+                              ),
+                            )
+                          }
+                        />
+                      </label>
+                    ))}
+                    <button
+                      type="button"
+                      className={button}
+                      onClick={() => setLegs(legs.filter((_, j) => i !== j))}
+                    >
+                      移除此腿
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className={button}
+                  onClick={() =>
+                    setLegs([
+                      ...legs,
+                      {
+                        country: form.country,
+                        asset_class: form.asset_class,
+                        tenor: form.tenor,
+                        direction: 1,
+                      },
+                    ])
+                  }
+                >
+                  新增交易腿
                 </button>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button className={button} disabled={busy} type="submit">
+                {view === 'trades'
+                  ? '保存交易計畫'
+                  : view === 'positions'
+                    ? '保存部位'
+                    : '保存人工紀錄'}
+              </button>
+              <button className={button} type="button" onClick={reset}>
+                新增／清空表單
+              </button>
+              {view === 'review' && (
+                <>
+                  <button
+                    className={button}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void checkin('morning')}
+                  >
+                    盤前打卡
+                  </button>
+                  <button
+                    className={button}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void checkin('evening')}
+                  >
+                    盤後打卡
+                  </button>
+                </>
               )}
+            </div>
+          </form>
+        )}
+      </Panel>
+      {view === 'positions' && (
+        <Panel title="批次匯入部位">
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">
+              展開 CSV 匯入
+            </summary>
+            <p className="mb-2 text-xs">
+              使用
+              external_position_id、book、country、currency、ticker、asset_class、entry_price、quantity、notional
+              等欄位；先檢查再匯入。
+            </p>
+            <label className="text-sm">
+              CSV 內容
+              <textarea
+                aria-label="CSV 內容"
+                className={`${input} h-32`}
+                value={csv}
+                onChange={(e) => {
+                  setCsv(e.target.value);
+                  setImportPreview(null);
+                }}
+              />
+            </label>
+            <div className="mt-2 flex gap-2">
+              <button
+                className={button}
+                disabled={busy || !csv}
+                onClick={() => void importCsv()}
+              >
+                檢查 CSV
+              </button>
+              <button
+                className={button}
+                disabled={
+                  busy || !importPreview || !!importPreview.errors?.length
+                }
+                onClick={() => void importCsv(true)}
+              >
+                確認匯入
+              </button>
+            </div>
+            {importPreview && (
+              <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-xs">
+                {JSON.stringify(
+                  {
+                    valid:
+                      importPreview.items?.length || importPreview.valid_count,
+                    errors: importPreview.errors,
+                    committed: importPreview.committed,
+                  },
+                  null,
+                  2,
+                )}
+              </pre>
+            )}
+          </details>
+        </Panel>
+      )}
+      {view !== 'positions' && (
+        <Panel title={view === 'trades' ? '已保存交易計畫' : '已保存紀錄'}>
+          <p className="mb-3 text-xs">{rows.length} 筆紀錄</p>
+          {rows.map((r) => (
+            <article
+              key={r.id}
+              id={`trade-${r.id}`}
+              className={`mb-3 rounded-lg border p-3 text-sm ${tradingTarget?.tradeSheetId === r.id ? 'border-cyan-500 ring-2 ring-cyan-100' : ''}`}
+            >
+              <div className="flex flex-wrap justify-between gap-2">
+                <strong>
+                  {r.title || r.ticker || r.review_date} · {r.status || ''}
+                </strong>
+                <span className="text-xs text-slate-500">
+                  {r.record_source === 'user_input'
+                    ? '使用者輸入'
+                    : '舊紀錄／來源待確認'}
+                </span>
+              </div>
+              <p className="my-2 text-xs">
+                {r.country} {r.currency} {r.tenor_bucket || r.tenor} ·{' '}
+                {r.trade_date || r.review_date || r.updated_at}
+              </p>
               {view === 'trades' && (
+                <>
+                  <p className="whitespace-pre-wrap">
+                    {r.view_difference} · {r.rationale} ·{' '}
+                    {r.manual_legs?.length || 0} 腿計畫 · 已建立{' '}
+                    {
+                      linkedPositions.filter(
+                        (p) => p.linked_trade_sheet_id === r.id,
+                      ).length
+                    }{' '}
+                    筆部位
+                  </p>
+                  <details className="mt-3 rounded border bg-slate-50 p-3">
+                    <summary className="cursor-pointer font-semibold">
+                      查看計畫條件與預計交易腿
+                    </summary>
+                    <dl className="my-3 grid gap-3 sm:grid-cols-2">
+                      {recordFields.trades.slice(4).map(([key, label]) => (
+                        <div key={key}>
+                          <dt className="text-xs text-slate-500">{label}</dt>
+                          <dd className="whitespace-pre-wrap">
+                            {textValue(r[key]) || '未填寫'}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {(r.manual_legs || []).map((leg, i) => (
+                      <p key={i} className="mt-2 border-t pt-2 text-xs">
+                        第{i + 1}腿 · {leg.ticker} · {leg.country}{' '}
+                        {leg.currency} {leg.tenor} · 預計方向{' '}
+                        {leg.direction || 1} · 預計數量 {leg.quantity || '—'} ·
+                        預計本金 {leg.notional || '—'} · 預計進場價{' '}
+                        {leg.entry_price ?? '未設定'}
+                      </p>
+                    ))}
+                  </details>
+                </>
+              )}
+              {view === 'review' && (
+                <>
+                  <p className="whitespace-pre-wrap">判斷：{r.judgment}</p>
+                  <p className="whitespace-pre-wrap">明日：{r.tomorrow_plan}</p>
+                  <p className="text-xs">
+                    盤前 {r.morning_checkin_at || '未打卡'} · 盤後{' '}
+                    {r.evening_checkout_at || '未打卡'}
+                  </p>
+                </>
+              )}
+              {!!r.reference_ids?.length && (
+                <details className="mt-3 text-xs">
+                  <summary className="cursor-pointer">
+                    引用資料（{r.reference_ids?.length} 筆）
+                  </summary>
+                  {r.reference_ids?.map((id: string) => {
+                    const point = data?.series
+                      .flatMap((s) => s.history)
+                      .find((p) => p.id === id);
+                    return point ? (
+                      <div key={id} className="mt-2 rounded border p-2">
+                        <p>
+                          {point.country} · {point.label} · {point.period} ·{' '}
+                          {point.value} {point.unit}
+                        </p>
+                        <p>
+                          版本 {point.release_vintage} · 核對{' '}
+                          {point.verified_at} ·{' '}
+                          {point.verification_kind === 'calculated'
+                            ? '官方輸入／計算已驗算'
+                            : '官方已核實'}
+                        </p>
+                        <Source url={point.source_url} />
+                      </div>
+                    ) : (
+                      <p key={id} className="mt-2 break-all text-amber-800">
+                        {id}
+                        ：引用舊版本目前未展示；請至資料管理查詢，不沿用為現行核實資料。
+                      </p>
+                    );
+                  })}
+                </details>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   className={button}
                   disabled={busy}
-                  onClick={() => void convert(r)}
+                  onClick={() => edit(r)}
                 >
-                  按人工交易腿轉為部位
+                  {view === 'trades' ? '編輯計畫' : '編輯紀錄'}
                 </button>
-              )}
-            </div>
-          </article>
-        ))}
-      </Panel>
+                {view === 'trades' && (
+                  <button
+                    className={button}
+                    disabled={
+                      busy ||
+                      !r.manual_legs?.length ||
+                      linkedPositions.some(
+                        (p) => p.linked_trade_sheet_id === r.id,
+                      )
+                    }
+                    onClick={() => {
+                      setExecutionTrade(r);
+                      setExecutionLegs(
+                        (r.manual_legs || []).map((leg) => ({
+                          ...leg,
+                          entry_price: '',
+                          book: leg.book || 'Manual',
+                          trade_date: taipeiToday(),
+                        })),
+                      );
+                      setNotice('已帶入預計規模，請核對並填入實際成交價。');
+                    }}
+                  >
+                    確認成交並轉入部位
+                  </button>
+                )}
+                {view === 'trades' &&
+                  linkedPositions.some(
+                    (p) => p.linked_trade_sheet_id === r.id,
+                  ) &&
+                  onNavigateTrade && (
+                    <button
+                      className={button}
+                      onClick={() =>
+                        onNavigateTrade({
+                          view: 'positions',
+                          tradeSheetId: r.id!,
+                        })
+                      }
+                    >
+                      查看已建立部位
+                    </button>
+                  )}
+              </div>
+              {view === 'trades' &&
+                executionTrade &&
+                executionTrade.id === r.id && (
+                  <ExecutionConfirmation
+                    trade={executionTrade}
+                    legs={executionLegs}
+                    busy={busy}
+                    onChange={setExecutionLegs}
+                    onConfirm={(event) => void convert(event)}
+                    onCancel={() => setExecutionTrade(null)}
+                  />
+                )}
+            </article>
+          ))}
+        </Panel>
+      )}
       {view === 'review' && data && <Today data={data} api={api} />}
     </div>
   );

@@ -22,7 +22,12 @@ import { InternationalWorkspace } from '../politics/international-panel';
 import { RegionalIndustryWorkspace } from '../regions/regional-industry-panel';
 import { ManualWorkspace } from '../trading/manual-records-panel';
 import { Today } from './today-updates';
-import type { RecordData, RefreshScope, Workspace } from './workspace-types';
+import type {
+  RecordData,
+  RefreshScope,
+  TradingTarget,
+  Workspace,
+} from './workspace-types';
 
 export function TraderWorkspaceView({
   view,
@@ -34,6 +39,8 @@ export function TraderWorkspaceView({
   reports,
   importedReportThemes = [],
   onReportThemesConsumed,
+  tradingTarget,
+  onNavigateTrade,
 }: {
   view: string;
   data: Workspace | null;
@@ -47,6 +54,8 @@ export function TraderWorkspaceView({
   reports: RecordData[];
   importedReportThemes?: RecordData[];
   onReportThemesConsumed?: () => void;
+  tradingTarget?: TradingTarget | null;
+  onNavigateTrade?: (target: TradingTarget) => void;
 }) {
   const [country, setCountry] = useState('US');
   const [tab, setTab] = useState('overview');
@@ -87,13 +96,15 @@ export function TraderWorkspaceView({
   if (['positions', 'trades', 'review'].includes(view))
     return (
       <ManualWorkspace
-        key={view}
+        key={`${view}:${tradingTarget?.tradeSheetId || ''}`}
         view={view}
         api={api}
         data={data}
         onReload={onReload}
         importedReportThemes={importedReportThemes}
         onReportThemesConsumed={onReportThemesConsumed}
+        tradingTarget={tradingTarget}
+        onNavigateTrade={onNavigateTrade}
       />
     );
 

@@ -1,6 +1,9 @@
 import { WorkspaceDataStatus } from '@/features/data/workspace-status';
 import { TraderWorkspaceView } from '@/features/workspace/workspace-page';
-import type { Workspace } from '@/features/workspace/workspace-types';
+import type {
+  TradingTarget,
+  Workspace,
+} from '@/features/workspace/workspace-types';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert-control';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -19,6 +22,13 @@ import { Header, MobileNav, Sidebar } from './dashboard-navigation';
 
 export function RatesDashboard() {
   const [view, setView] = useState<ViewKey>('overview');
+  const [tradingTarget, setTradingTarget] = useState<TradingTarget | null>(
+    null,
+  );
+  const navigate = (next: ViewKey) => {
+    setTradingTarget(null);
+    setView(next);
+  };
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [sectionErrors, setSectionErrors] = useState<string[]>([]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -160,7 +170,7 @@ export function RatesDashboard() {
       >
         <Sidebar
           view={view}
-          setView={setView}
+          setView={navigate}
           connected={Boolean(overview?.connection.connected)}
           collapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
@@ -173,7 +183,7 @@ export function RatesDashboard() {
             failed={Boolean(error)}
             asOf={workspace?.updates.day}
           />
-          <MobileNav view={view} setView={setView} />
+          <MobileNav view={view} setView={navigate} />
           <div className="space-y-5 p-4 md:p-7">
             {error && (
               <Alert variant="destructive">
@@ -206,7 +216,7 @@ export function RatesDashboard() {
                 reloadAfter={reloadAfter}
                 onImportThemes={(themes) => {
                   setPendingTradeThemes(themes);
-                  setView('trades');
+                  navigate('trades');
                 }}
               />
             )}
@@ -221,6 +231,11 @@ export function RatesDashboard() {
                 onRefresh={refreshVerifiedWorkspace}
                 importedReportThemes={pendingTradeThemes}
                 onReportThemesConsumed={() => setPendingTradeThemes([])}
+                tradingTarget={tradingTarget}
+                onNavigateTrade={(target) => {
+                  setTradingTarget(target);
+                  setView(target.view);
+                }}
               />
             )}
             {view === 'data' && (
