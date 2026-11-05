@@ -1,4 +1,5 @@
 import { WorkspaceDataStatus } from '@/features/data/workspace-status';
+import { BacktestView } from '@/features/backtest/backtest-page';
 import { TraderWorkspaceView } from '@/features/workspace/workspace-page';
 import type {
   TradingTarget,
@@ -220,7 +221,8 @@ export function RatesDashboard() {
                 }}
               />
             )}
-            {view !== 'data' && view !== 'reports' && (
+            {view === 'backtest' && <BacktestView />}
+            {view !== 'data' && view !== 'reports' && view !== 'backtest' && (
               <TraderWorkspaceView
                 view={view}
                 data={workspace}

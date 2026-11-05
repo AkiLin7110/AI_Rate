@@ -19,9 +19,10 @@ const workspaceProps = {
   reports: [],
 };
 
-test('dashboard preserves all nine navigation destinations', () => {
+test('dashboard includes backtesting and preserves existing navigation destinations', () => {
   const html = render(RatesDashboard);
-  assert.equal(navItems.length, 9);
+  assert.equal(navItems.length, 10);
+  assert.ok(navItems.some(([key]) => key === 'backtest'));
   for (const [, , label] of navItems) assert.ok(html.includes(label), label);
   assert.match(html, /正在載入已核實資料/);
 });

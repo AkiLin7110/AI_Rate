@@ -51,6 +51,7 @@ export const navItems = [
   ['international', ShieldAlert, '國際政治與互動'],
   ['market', Landmark, '國家市場地圖'],
   ['products', ChartNoAxesCombined, '商品反應'],
+  ['backtest', ChartNoAxesCombined, '回測與機會'],
   ['positions', WalletCards, '目前部位'],
   ['trades', FileText, 'Trade Sheet'],
   ['reports', BookOpenText, '報告與 Commentary'],
