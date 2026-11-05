@@ -3312,6 +3312,8 @@ class ApiHandler(BaseHTTPRequestHandler):
 
                 trade_id = path.split("/")[-2]
                 with connect(SHARED_DB) as conn:
+                    # Serialize the existence check and writes across browser tabs.
+                    conn.execute("BEGIN IMMEDIATE")
                     row = conn.execute(
                         "SELECT * FROM trade_sheets WHERE id=?", (trade_id,)
                     ).fetchone()
@@ -3323,6 +3325,45 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not legs or len(legs) > 20:
                         self._send({"error": "請先保存1–20腿完整人工參數"}, 422)
                         return
+                    executions = payload.get("execution_legs")
+                    if (
+                        "expected_plan_legs" in payload
+                        and payload["expected_plan_legs"] != legs
+                    ):
+                        self._send(
+                            {"error": "交易計畫已變更，請重新載入並核對成交資料"}, 409
+                        )
+                        return
+                    linked = conn.execute(
+                        "SELECT details_json FROM positions WHERE linked_trade_sheet_id=?",
+                        (trade_id,),
+                    ).fetchall()
+                    confirmed = any(
+                        isinstance(details, dict) and details.get("execution_confirmed")
+                        for details in (
+                            decode_row(dict(position)).get("details")
+                            for position in linked
+                        )
+                    )
+                    if confirmed:
+                        self._send(
+                            {"error": "此計畫已確認成交，請至目前部位編輯成交資料"}, 409
+                        )
+                        return
+                    if "execution_legs" in payload:
+                        if (
+                            not isinstance(executions, list)
+                            or len(executions) != len(legs)
+                            or any(not isinstance(item, dict) for item in executions)
+                        ):
+                            self._send({"error": "成交資料須逐腿對應原交易計畫"}, 422)
+                            return
+                        if linked:
+                            self._send(
+                                {"error": "此計畫已建立部位，請至目前部位編輯成交資料"},
+                                409,
+                            )
+                            return
                     entries = []
                     errors = []
                     for i, leg in enumerate(legs):
@@ -3338,12 +3379,50 @@ class ApiHandler(BaseHTTPRequestHandler):
                             "combo_leg": str(i + 1),
                             "combo_notes": trade["title"],
                         }
+                        if executions is not None:
+                            p["details"] = {"execution_confirmed": True}
+                            execution = executions[i]
+                            for key in (
+                                "entry_price",
+                                "quantity",
+                                "notional",
+                                "trade_date",
+                                "book",
+                            ):
+                                # Actual fills are separate inputs; never silently reuse
+                                # a planned price or size when an execution omits them.
+                                p[key] = execution.get(key)
+                            if p["entry_price"] in (None, ""):
+                                errors.append(f"第{i+1}腿缺少實際成交價格／利率")
+                            try:
+                                sizes = [
+                                    float(p[key] or 0)
+                                    for key in ("quantity", "notional")
+                                ]
+                                if not all(
+                                    math.isfinite(n) and n >= 0 for n in sizes
+                                ) or not any(n > 0 for n in sizes):
+                                    raise ValueError("invalid size")
+                            except (TypeError, ValueError):
+                                errors.append(f"第{i+1}腿實際數量／本金須至少一項大於0")
+                            try:
+                                if (
+                                    date.fromisoformat(p["trade_date"]).isoformat()
+                                    != p["trade_date"]
+                                ):
+                                    raise ValueError("invalid date")
+                            except (TypeError, ValueError):
+                                errors.append(f"第{i+1}腿交易日期須為有效YYYY-MM-DD")
+                            p["book"] = str(p["book"] or "").strip()
+                            if not p["book"]:
+                                errors.append(f"第{i+1}腿缺少交易簿")
                         for k in ("country", "ticker", "asset_class", "entry_price"):
-                            if leg.get(k) in (None, ""):
+                            if p.get(k) in (None, ""):
                                 errors.append(f"第{i+1}腿缺少{k}")
-                        if leg.get("notional") in (None, "") and leg.get(
-                            "quantity"
-                        ) in (None, ""):
+                        if p.get("notional") in (None, "") and p.get("quantity") in (
+                            None,
+                            "",
+                        ):
                             errors.append(f"第{i+1}腿缺少本金或數量")
                         errors.extend(validate_position(p))
                         entries.append(p)

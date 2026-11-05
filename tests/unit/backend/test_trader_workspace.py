@@ -893,6 +893,151 @@ class ManualApiTests(unittest.TestCase):
             len([p for p in positions if p["linked_trade_sheet_id"] == r["id"]]), 2
         )
 
+    def test_confirmed_execution_preserves_plan_and_links_actual_positions(self):
+        planned = dict(
+            country="US",
+            currency="USD",
+            asset_class="bond",
+            ticker="Execution test",
+            tenor="5Y",
+            direction=-1,
+            entry_price=99,
+            notional=1000,
+        )
+        _, trade = self.call(
+            "/api/trade-sheets", dict(title="Execution plan", manual_legs=[planned])
+        )
+        fill = dict(
+            entry_price=98.5,
+            quantity=0,
+            notional=2000,
+            book="Actual",
+            trade_date="2026-11-05",
+            ticker="must not override",
+        )
+        path = f'/api/trade-sheets/{trade["id"]}/positions'
+        status, result = self.call(path, dict(execution_legs=[fill]))
+        self.assertEqual(status, 201, result)
+        position = result["items"][0]
+        self.assertEqual(position["entry_price"], 98.5)
+        self.assertEqual(position["notional"], 2000)
+        self.assertEqual(position["ticker"], planned["ticker"])
+        self.assertEqual(position["direction"], -1)
+        self.assertEqual(position["book"], "Actual")
+        self.assertEqual(position["trade_date"], "2026-11-05")
+        self.assertEqual(position["linked_trade_sheet_id"], trade["id"])
+        saved = self.call("/api/trade-sheets/" + trade["id"])[1]
+        self.assertEqual(saved["manual_legs"], [planned])
+        self.assertEqual(saved["status"], trade["status"])
+        self.call("/api/positions/" + position["id"], dict(status="closed"), "PATCH")
+        self.assertEqual(self.call(path, dict(execution_legs=[fill]))[0], 409)
+        self.assertEqual(self.call(path, {})[0], 409)
+        unchanged = next(
+            row
+            for row in self.call("/api/positions?status=all")[1]["items"]
+            if row["id"] == position["id"]
+        )
+        self.assertEqual(unchanged["status"], "closed")
+
+    def test_confirmed_execution_serializes_tabs_and_rejects_changed_plan(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        planned = dict(
+            country="US",
+            asset_class="bond",
+            ticker="Concurrent test",
+            tenor="5Y",
+            notional=1000,
+        )
+        _, trade = self.call(
+            "/api/trade-sheets", dict(title="Concurrent plan", manual_legs=[planned])
+        )
+        path = f'/api/trade-sheets/{trade["id"]}/positions'
+        fill = dict(
+            entry_price=98, notional=1000, book="Actual", trade_date="2026-11-05"
+        )
+        self.assertEqual(
+            self.call(
+                path,
+                dict(
+                    execution_legs=[fill],
+                    expected_plan_legs=[{**planned, "ticker": "Stale product"}],
+                ),
+            )[0],
+            409,
+        )
+
+        def confirm(price):
+            return self.call(
+                path,
+                dict(
+                    execution_legs=[{**fill, "entry_price": price}],
+                    expected_plan_legs=[planned],
+                ),
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            results = list(workers.map(confirm, (97, 96)))
+        self.assertEqual(sorted(status for status, _ in results), [201, 409])
+        saved = next(
+            payload["items"][0] for status, payload in results if status == 201
+        )
+        positions = self.call("/api/positions?status=all")[1]["items"]
+        actual = [
+            row for row in positions if row["linked_trade_sheet_id"] == trade["id"]
+        ]
+        self.assertEqual(len(actual), 1)
+        self.assertEqual(actual[0]["entry_price"], saved["entry_price"])
+
+    def test_confirmed_execution_validation_is_atomic(self):
+        planned = dict(
+            country="US",
+            currency="USD",
+            asset_class="irs",
+            ticker="Validation test",
+            tenor="5Y",
+            notional=1000,
+        )
+        _, trade = self.call(
+            "/api/trade-sheets",
+            dict(title="Validation plan", manual_legs=[planned, planned]),
+        )
+        path = f'/api/trade-sheets/{trade["id"]}/positions'
+        fill = dict(
+            entry_price=-0.5,
+            quantity=0,
+            notional=1000,
+            book="Actual",
+            trade_date="2026-11-05",
+        )
+        invalid = [
+            {**fill, "entry_price": ""},
+            {**fill, "entry_price": "NaN"},
+            {**fill, "quantity": -1},
+            {**fill, "notional": 0},
+            {**fill, "notional": "inf"},
+            {**fill, "trade_date": "2026-02-30"},
+            {**fill, "trade_date": "20261105"},
+            {**fill, "book": "  "},
+            {},
+        ]
+        for second in invalid:
+            with self.subTest(second=second):
+                status, result = self.call(path, dict(execution_legs=[fill, second]))
+                self.assertEqual(status, 422, result)
+        for shape in (None, [], {}, [fill], [fill, None]):
+            with self.subTest(shape=shape):
+                self.assertEqual(self.call(path, dict(execution_legs=shape))[0], 422)
+        rows = self.call("/api/positions?status=all")[1]["items"]
+        self.assertFalse(
+            any(row["linked_trade_sheet_id"] == trade["id"] for row in rows)
+        )
+        status, result = self.call(
+            path, dict(execution_legs=[fill, {**fill, "entry_price": 0}])
+        )
+        self.assertEqual(status, 201, result)
+        self.assertEqual([row["entry_price"] for row in result["items"]], [-0.5, 0])
+
     def test_checkins_preserve_review_text(self):
         self.assertEqual(
             self.call(
