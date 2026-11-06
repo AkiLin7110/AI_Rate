@@ -340,7 +340,10 @@ def init_databases() -> None:
                 )
         conn.execute("PRAGMA optimize")
 
+    from backend.market.product_reactions import product_instruments
+
     universe = json.loads(UNIVERSE_PATH.read_text(encoding="utf-8"))
+    instruments = [*universe["instruments"], *product_instruments()]
     for country in COUNTRIES:
         path = COUNTRY_DIR / f"market_{country.lower()}.sqlite3"
         with connect(path) as conn:
@@ -642,7 +645,7 @@ def init_databases() -> None:
                         f"ALTER TABLE central_bank_communications ADD COLUMN {name} {definition}"
                     )
             now = utc_now()
-            for item in universe["instruments"]:
+            for item in instruments:
                 if item["country"] != country:
                     continue
                 conn.execute(

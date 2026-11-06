@@ -2915,6 +2915,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.backtesting import catalog
 
                 self._send({"items": catalog()})
+            elif path == "/api/products":
+                from backend.market.product_reactions import product_reactions
+
+                self._send(product_reactions())
             elif path == "/api/data-quality/original-lineage":
                 archive = ROOT / "data/audits/original_894_lineage_20260927.json"
                 self._send(
@@ -3531,6 +3535,20 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._idempotent(
                     lambda: (manual_record("reviews", self._save_review(payload)), 201)
                 )
+            elif path == "/api/products/refresh":
+                if payload.get("confirm") is not True:
+                    self._send(
+                        {"error": "confirm=true is required before Bloomberg access"},
+                        422,
+                    )
+                    return
+                job_id = create_job("products")
+                threading.Thread(
+                    target=run_refresh,
+                    args=(job_id, {"dataset": "products", "retry_failed": True}),
+                    daemon=True,
+                ).start()
+                self._send({"job_id": job_id}, 202)
             elif path == "/api/refresh":
                 if not payload.get("confirm"):
                     self._send(

@@ -1,0 +1,250 @@
+"""Bloomberg daily market moves; catalogue and calculations shared by both hosts."""
+
+from __future__ import annotations
+
+import calendar
+import json
+import math
+from datetime import date, timedelta
+
+from backend.storage.sqlite_store import (
+    COUNTRIES,
+    COUNTRY_DIR,
+    SHARED_DB,
+    connect,
+    utc_now,
+)
+
+TENORS = (1, 2, 3, 5, 7, 10, 20, 30)
+PERIODS = ("daily", "weekly", "monthly", "3m")
+GOVERNMENT_QUOTES = {
+    ("US", 1): ("USGG12M Index", "PX_LAST"),
+    ("IT", 1): ("GBOTS12M Index", "PX_LAST"),
+    ("IT", 2): ("GBTPGR2 Index", "PX_LAST"),
+    ("IT", 3): ("GBTPGR3 Index", "PX_LAST"),
+    ("ES", 1): ("GSPG12M Index", "PX_LAST"),
+    ("ES", 3): ("GSPG3YR Index", "PX_LAST"),
+    ("ES", 20): ("GTESP20Y Govt", "YLD_YTM_MID"),
+}
+
+
+def product_instruments():
+    items = []
+
+    def add(
+        country, key, asset, name, ticker, unit, tenor="", field="PX_LAST", **extra
+    ):
+        items.append(
+            dict(
+                series_id=f"PRODUCT_{key}",
+                country=country,
+                asset_class=asset,
+                name=name,
+                ticker=ticker,
+                field=field,
+                tenor=tenor,
+                unit=unit,
+                transform="identity",
+                active=True,
+                **extra,
+            )
+        )
+
+    # Yield indices deliberately have separate IDs from legacy bond-price rows.
+    for country, prefix in (
+        ("US", "USGG"),
+        ("UK", "GUKG"),
+        ("DE", "GDBR"),
+        ("FR", "GFRN"),
+        ("IT", "GBTP"),
+        ("ES", "GSPG"),
+    ):
+        for years in TENORS:
+            ticker = f"{prefix}{years}{'YR' if country == 'US' else ''} Index"
+            ticker, field = GOVERNMENT_QUOTES.get((country, years), (ticker, "PX_LAST"))
+            add(
+                country,
+                f"{country}_GOVT_{years}Y",
+                "cash",
+                f"{country} 公債 {years}Y",
+                ticker,
+                "pct",
+                f"{years}Y",
+                field=field,
+            )
+    for country, currency, prefix, benchmark in (
+        ("US", "USD", "USOSFR", "SOFR OIS"),
+        ("UK", "GBP", "BPSO", "SONIA OIS"),
+        ("EA", "EUR", "EUSA", "IRS"),
+    ):
+        for years in TENORS:
+            add(
+                country,
+                f"{currency}_IRS_{years}Y",
+                "irs",
+                f"{currency} {benchmark} {years}Y",
+                f"{prefix}{years} Curncy",
+                "pct",
+                f"{years}Y",
+                markets=(
+                    [country] if country != "EA" else ["EA", "DE", "FR", "IT", "ES"]
+                ),
+            )
+    for country, name, ticker in (
+        ("US", "S&P 500", "SPX Index"),
+        ("UK", "FTSE 100", "UKX Index"),
+        ("EA", "EURO STOXX 50", "SX5E Index"),
+        ("DE", "DAX", "DAX Index"),
+        ("FR", "CAC 40", "CAC Index"),
+        ("IT", "FTSE MIB", "FTSEMIB Index"),
+        ("ES", "IBEX 35", "IBEX Index"),
+    ):
+        add(country, f"{country}_EQUITY", "equity", name, ticker, "index")
+    for country, pair, quote, markets in (
+        ("US", "DXY", "美元指數；上升代表美元走強", ["US"]),
+        ("UK", "GBPUSD", "1 GBP = USD；上升代表英鎊對美元升值", ["UK"]),
+        (
+            "EA",
+            "EURUSD",
+            "1 EUR = USD；上升代表歐元對美元升值",
+            ["EA", "DE", "FR", "IT", "ES"],
+        ),
+        (
+            "EA",
+            "EURGBP",
+            "1 EUR = GBP；上升代表歐元對英鎊升值",
+            ["EA", "DE", "FR", "IT", "ES"],
+        ),
+        ("US", "USDJPY", "1 USD = JPY；上升代表美元對日圓升值", ["US"]),
+    ):
+        add(
+            country,
+            pair,
+            "fx",
+            pair,
+            f"{pair} {'Index' if pair == 'DXY' else 'Curncy'}",
+            "index" if pair == "DXY" else "fx",
+            "SPOT",
+            quote=quote,
+            markets=markets,
+        )
+    return items
+
+
+def months_before(day: date, months: int) -> date:
+    month_index = day.year * 12 + day.month - 1 - months
+    year, month = divmod(month_index, 12)
+    month += 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def summarize(item, rows, today=None):
+    today = today or date.today()
+    points = {}
+    for row in rows:
+        try:
+            day = date.fromisoformat(row["observation_date"])
+            value = float(row["value"])
+            if day > today or not math.isfinite(value):
+                continue
+            if item["unit"] != "pct" and value <= 0:
+                continue
+            points[day] = dict(
+                date=day.isoformat(),
+                value=value,
+                received_at=row["received_at"],
+                source_run_id=row["source_run_id"],
+            )
+        except (TypeError, ValueError):
+            continue
+    history = [points[day] for day in sorted(points)]
+    latest = history[-1] if history else None
+    changes = {}
+    trends = {}
+    for period in PERIODS:
+        baseline = None
+        target = None
+        if latest:
+            day = date.fromisoformat(latest["date"])
+            target = (
+                day - timedelta(days=1 if period == "daily" else 7)
+                if period in ("daily", "weekly")
+                else months_before(day, 1 if period == "monthly" else 3)
+            )
+            baseline = next(
+                (
+                    point
+                    for point in reversed(history[:-1])
+                    if point["date"] <= target.isoformat()
+                ),
+                None,
+            )
+            # Do not turn a gap in the source into a plausible period return.
+            if baseline and (target - date.fromisoformat(baseline["date"])).days > 7:
+                baseline = None
+        change = None
+        if baseline and latest:
+            change = (
+                (latest["value"] - baseline["value"]) * 100
+                if item["unit"] == "pct"
+                else (latest["value"] / baseline["value"] - 1) * 100
+            )
+        changes[period] = dict(
+            value=change,
+            baseline_date=baseline["date"] if baseline else None,
+            target_date=target.isoformat() if target else None,
+            unit="bp" if item["unit"] == "pct" else "%",
+        )
+        trends[period] = [
+            dict(date=point["date"], value=point["value"])
+            for point in history
+            if target
+            and point["date"] >= (baseline["date"] if baseline else target.isoformat())
+        ]
+    age = (today - date.fromisoformat(latest["date"])).days if latest else None
+    return dict(
+        **{**item, "markets": item.get("markets", [item["country"]])},
+        latest=latest,
+        changes=changes,
+        trends=trends,
+        age_days=age,
+        status="missing" if not latest else "stale" if age > 7 else "available",
+    )
+
+
+def product_reactions(today=None):
+    today = today or date.today()
+    instruments = product_instruments()
+    rows_by_id = {}
+    for country in COUNTRIES:
+        with connect(COUNTRY_DIR / f"market_{country.lower()}.sqlite3") as conn:
+            rows = conn.execute(
+                """SELECT series_id,observation_date,value,received_at,source_run_id
+                   FROM observations WHERE series_id LIKE 'PRODUCT_%'
+                   AND source='bloomberg' AND COALESCE(source_run_id,'') <> ''
+                   AND source_run_id NOT LIKE 'seed%' AND observation_date>=?
+                   ORDER BY observation_date""",
+                ((today - timedelta(days=210)).isoformat(),),
+            ).fetchall()
+        for row in rows:
+            rows_by_id.setdefault(row["series_id"], []).append(row)
+    with connect(SHARED_DB) as conn:
+        row = conn.execute(
+            "SELECT id,status,progress,message,result_json FROM refresh_jobs WHERE mode='products' ORDER BY created_at DESC,rowid DESC LIMIT 1"
+        ).fetchone()
+    job = dict(row) if row else None
+    if job:
+        job["result"] = json.loads(job.pop("result_json"))
+    return dict(
+        generated_at=utc_now(),
+        countries=list(COUNTRIES),
+        source="Bloomberg",
+        frequency="daily",
+        periods=list(PERIODS),
+        job=job,
+        methodology="Daily 比前一交易日；Weekly 比一週前；Monthly／3M 比一／三個曆月前。非交易日取之前最近觀測，最多容許七日缺口。利率為殖利率／交換利率差（bp），股匯為報價變動（%），股市不含股息。各列依自己的最新觀測日計算；歐元區國家共用 EUR IRS 與歐元匯率。",
+        items=[
+            summarize(item, rows_by_id.get(item["series_id"], []), today)
+            for item in instruments
+        ],
+    )
