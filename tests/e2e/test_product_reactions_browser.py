@@ -60,6 +60,12 @@ def main():
                 ), "Saved Bloomberg data must draw real trends"
                 page.screenshot(path=str(output / "desktop.png"), full_page=False)
 
+                seven = page.get_by_role("region", name="七市場商品表現")
+                credit = page.get_by_role("region", name="Credit 市場表現")
+                expect(
+                    credit.get_by_role("heading", name="Credit 市場表現")
+                ).to_be_visible()
+                assert credit.locator("tbody tr").count() == 13
                 markets = page.get_by_role("navigation", name="商品市場")
                 for country in (
                     "美國",
@@ -74,19 +80,19 @@ def main():
                     expect(
                         markets.get_by_role("button", name=country, exact=True)
                     ).to_have_attribute("aria-pressed", "true")
-                    assert page.locator("tbody tr").count() >= 10
+                    assert seven.locator("tbody tr").count() >= 10
                 categories = page.get_by_role("navigation", name="商品分類")
                 markets.get_by_role("button", name="德國", exact=True).click()
                 categories.get_by_role("button", name="股市", exact=True).click()
                 expect(
                     page.get_by_role("rowheader", name="DAX", exact=False)
                 ).to_be_visible()
-                assert page.locator("tbody tr").count() == 1
+                assert seven.locator("tbody tr").count() == 1
                 categories.get_by_role("button", name="匯市", exact=True).click()
                 expect(
                     page.get_by_text("1 EUR = USD；上升代表歐元對美元升值", exact=True)
                 ).to_be_visible()
-                assert page.locator("tbody tr").count() == 2
+                assert seven.locator("tbody tr").count() == 2
 
                 with patch(
                     "backend.market.bloomberg_client.connection_status",
@@ -105,18 +111,33 @@ def main():
                             "button", name="更新 Bloomberg 行情", exact=True
                         )
                     ).to_be_enabled()
-                assert page.locator("tbody tr").count() == 2
+                assert seven.locator("tbody tr").count() == 2
+
+                # Credit stays below the seven-market results and uses its own filter.
+                assert credit.locator("tbody tr").count() == 13
+                credit.get_by_role("button", name="公司債利差 OAS", exact=True).click()
+                assert credit.locator("tbody tr").count() == 5
+                expect(credit.locator("tbody")).to_contain_text("bp")
+                credit.screenshot(path=str(output / "credit-desktop.png"))
+                credit.get_by_role("button", name="CDX／iTraxx", exact=True).click()
+                assert credit.locator("tbody tr").count() == 3
+                credit.get_by_role("button", name="公司債總報酬", exact=True).click()
+                assert credit.locator("tbody tr").count() == 5
+                expect(credit.locator("tbody")).to_contain_text("%")
+                assert credit.locator("table svg").count() == 20
 
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.screenshot(path=str(output / "mobile.png"), full_page=False)
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth"
                 ), "Tables must scroll inside their panel on mobile"
+                credit.screenshot(path=str(output / "credit-mobile.png"))
                 assert not errors, errors
                 (output / "results.json").write_text(
                     json.dumps(
                         dict(
                             markets=7,
+                            credit=13,
                             periods=4,
                             offline_refresh=True,
                             mobile=True,

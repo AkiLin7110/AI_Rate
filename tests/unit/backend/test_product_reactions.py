@@ -128,6 +128,53 @@ class CalculationTests(unittest.TestCase):
         )
         self.assertEqual(us_yield["ticker"], "USGG10YR Index")
 
+    def test_credit_spreads_are_absolute_bp_and_total_returns_are_percent(self):
+        credit = [
+            item
+            for item in products.product_instruments()
+            if item["asset_class"] == "credit"
+        ]
+        self.assertEqual(len(credit), 13)
+        self.assertEqual(
+            {item["credit_group"] for item in credit}, {"oas", "cds", "total_return"}
+        )
+        for item in credit:
+            with self.subTest(item=item["name"]):
+                self.assertEqual(item["markets"], [])
+                result = products.summarize(
+                    item,
+                    [point("2026-11-05", 200), point("2026-11-06", 210)],
+                    date(2026, 11, 7),
+                )
+                change = result["changes"]["daily"]
+                self.assertAlmostEqual(
+                    change["value"], 5 if item["credit_group"] == "total_return" else 10
+                )
+                self.assertEqual(
+                    change["unit"],
+                    "%" if item["credit_group"] == "total_return" else "bp",
+                )
+                if item["credit_group"] == "oas":
+                    self.assertEqual(client._transform(0.91, item["transform"]), 91)
+                if item["credit_group"] == "cds":
+                    self.assertEqual(
+                        client._transform(61.435, item["transform"]), 61.435
+                    )
+
+    def test_credit_zero_and_negative_spreads_remain_valid(self):
+        item = next(
+            item
+            for item in products.product_instruments()
+            if item.get("credit_group") == "oas"
+        )
+        result = products.summarize(
+            item,
+            [point("2026-11-04", -1), point("2026-11-05", 0), point("2026-11-06", 2)],
+            date(2026, 11, 7),
+        )
+        self.assertEqual(result["changes"]["daily"]["value"], 2)
+        self.assertEqual(result["changes"]["daily"]["baseline_date"], "2026-11-05")
+
 
 class StorageAndRefreshTests(unittest.TestCase):
     @classmethod
@@ -212,6 +259,33 @@ class StorageAndRefreshTests(unittest.TestCase):
     def test_watermark_does_not_skip_new_or_lagging_series(self):
         series = products.product_instruments()[0]["series_id"]
         self.assertIsNone(client._latest_observation("US", [series, "not-loaded-yet"]))
+
+    def test_credit_oas_is_normalized_to_bp_in_storage(self):
+        item = next(
+            item
+            for item in products.product_instruments()
+            if item.get("credit_group") == "oas"
+        )
+        with patch.object(
+            client,
+            "_historical_rows",
+            return_value=[dict(ticker=item["ticker"], date="2094-01-02", value=0.91)],
+        ):
+            result = client.fetch_batch(
+                item["country"],
+                [item],
+                "credit-oas-units",
+                start_override="2094-01-01",
+                end_override="2094-01-03",
+            )
+        self.assertEqual(result["status"], "success")
+        with connect(products.COUNTRY_DIR / "market_us.sqlite3") as conn:
+            row = conn.execute(
+                "SELECT value,raw_value FROM observations WHERE series_id=? AND observation_date='2094-01-02'",
+                (item["series_id"],),
+            ).fetchone()
+        self.assertEqual(row["value"], 91)
+        self.assertEqual(row["raw_value"], "0.91")
 
     def test_explicit_product_refresh_reloads_successful_same_day_request(self):
         item = products.product_instruments()[0]

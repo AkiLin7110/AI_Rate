@@ -6,6 +6,7 @@ import {
   ProductReactions,
   ProductTable,
   ProductTrend,
+  CreditMarkets,
 } from '../../../src/features/products/product-reactions.tsx';
 import {
   productPeriods,
@@ -89,4 +90,41 @@ test('flat trends are finite and missing data never draws a fake line', () => {
     ),
     /<svg/,
   );
+});
+
+test('credit panel distinguishes spread bp from total-return percentages', () => {
+  const spread = {
+    ...item,
+    series_id: 'credit-oas',
+    asset_class: 'credit',
+    credit_group: 'oas',
+    name: 'USD IG 公司債 OAS',
+    ticker: 'LUACOAS Index',
+    unit: 'bp',
+    latest: { ...item.latest!, value: 91 },
+  } as ProductRow;
+  const totalReturn = {
+    ...item,
+    series_id: 'credit-return',
+    asset_class: 'credit',
+    credit_group: 'total_return',
+    name: 'USD IG 公司債總報酬',
+    ticker: 'LUACTRUU Index',
+    unit: 'index',
+    changes: Object.fromEntries(
+      productPeriods.map(([period]) => [
+        period,
+        { ...item.changes[period], value: 1.5, unit: '%' },
+      ]),
+    ),
+  } as ProductRow;
+  const html = renderToStaticMarkup(
+    createElement(CreditMarkets, { items: [spread, totalReturn] }),
+  );
+  assert.match(html, /Credit 市場表現/);
+  assert.match(html, /91\.00 bp/);
+  assert.match(html, /\+1\.50 %/);
+  assert.match(html, /公司債利差 OAS/);
+  assert.match(html, /CDX／iTraxx/);
+  assert.doesNotMatch(html, /91\.00%/);
 });
