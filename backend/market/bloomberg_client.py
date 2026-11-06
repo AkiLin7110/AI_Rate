@@ -222,11 +222,13 @@ def _latest_observation(country: str, series_ids: Iterable[str]) -> str | None:
         return None
     placeholders = ",".join("?" for _ in ids)
     with connect(COUNTRY_DIR / f"market_{country.lower()}.sqlite3") as conn:
-        row = conn.execute(
-            f"SELECT MAX(observation_date) AS max_date FROM observations WHERE series_id IN ({placeholders}) AND COALESCE(source_run_id,'') <> 'seed_rates_1y'",
+        rows = conn.execute(
+            f"SELECT series_id,MAX(observation_date) AS max_date FROM observations WHERE series_id IN ({placeholders}) AND source='bloomberg' AND COALESCE(source_run_id,'') NOT LIKE 'seed%' GROUP BY series_id",
             ids,
-        ).fetchone()
-        return row["max_date"] if row and row["max_date"] else None
+        ).fetchall()
+        return (
+            min(row["max_date"] for row in rows) if len(rows) == len(set(ids)) else None
+        )
 
 
 def _record_ledger(
@@ -265,7 +267,9 @@ def _record_ledger(
         )
 
 
-def _request_allowed(request: Dict[str, Any], retry_failed: bool) -> Tuple[bool, str]:
+def _request_allowed(
+    request: Dict[str, Any], retry_failed: bool, refresh_cached: bool = False
+) -> Tuple[bool, str]:
     fingerprint = _fingerprint(request)
     today = date.today().isoformat()
     with connect(SHARED_DB) as conn:
@@ -275,7 +279,7 @@ def _request_allowed(request: Dict[str, Any], retry_failed: bool) -> Tuple[bool,
         ).fetchone()
     if not row:
         return True, "new"
-    if row["status"] == "success":
+    if row["status"] == "success" and not refresh_cached:
         return False, "cached"
     if row["status"] == "failed" and row["attempt_date"] == today and not retry_failed:
         return False, "blocked_after_failure"
@@ -289,6 +293,7 @@ def fetch_batch(
     retry_failed: bool = False,
     start_override: str | None = None,
     end_override: str | None = None,
+    refresh_cached: bool = False,
 ) -> Dict[str, Any]:
     today = date.today().isoformat()
     configured_start = "2021-08-29"
@@ -311,20 +316,36 @@ def fetch_batch(
         "mode": mode,
         "country": country,
         "tickers": sorted(i["ticker"] for i in items),
+        "series_ids": sorted(i["series_id"] for i in items),
         "field": items[0]["field"],
         "start": start,
         "end": request_end,
     }
-    allowed, reason = _request_allowed(request, retry_failed)
+    allowed, reason = _request_allowed(request, retry_failed, refresh_cached)
     if not allowed:
         return {"status": reason, "rows": 0, "country": country}
     try:
-        observations = _historical_rows(
-            [i["ticker"] for i in items], items[0]["field"], start, request_end
+        history_args = (
+            [i["ticker"] for i in items],
+            items[0]["field"],
+            start,
+            request_end,
+        )
+        observations = (
+            _historical_rows(*history_args, trading_days_only=True)
+            if all(i["series_id"].startswith("PRODUCT_") for i in items)
+            else _historical_rows(*history_args)
         )
         if not observations:
             raise ValueError("Bloomberg returned no observations")
         ticker_map = {i["ticker"].upper(): i for i in items}
+        valid_tickers = {
+            str(point["ticker"]).upper()
+            for point in observations
+            if _transform(point["value"], "identity") is not None
+        }
+        if not set(ticker_map).issubset(valid_tickers):
+            raise ValueError("Bloomberg returned incomplete ticker coverage")
         rows = 0
         with connect(COUNTRY_DIR / f"market_{country.lower()}.sqlite3") as conn:
             for observation in observations:
@@ -435,23 +456,66 @@ def run_refresh(job_id: str, payload: Dict[str, Any]) -> None:
             for i in get_country_instruments()
             if i["active"] and i["country"] in countries
         ]
+        products_only = payload.get("dataset") == "products"
+        if products_only:
+            items = [i for i in items if i["series_id"].startswith("PRODUCT_")]
         groups: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = {}
         for item in items:
             groups.setdefault(
-                (item["country"], item["asset_class"], item["field"]), []
+                (
+                    item["country"],
+                    item["asset_class"]
+                    + (":products" if item["series_id"].startswith("PRODUCT_") else ""),
+                    item["field"],
+                ),
+                [],
             ).append(item)
+        batches = [
+            (country, group[offset : offset + 8])
+            for (country, _, _), group in groups.items()
+            for offset in range(0, len(group), 8)
+        ]
         results = []
-        for index, ((country, _, _), group) in enumerate(groups.items(), start=1):
+        for index, (country, group) in enumerate(batches, start=1):
             update_job(
                 job_id,
                 "running",
-                (index - 1) / max(len(groups), 1),
+                (index - 1) / max(len(batches), 1),
                 f"Fetching {country} {group[0]['asset_class']}",
             )
-            results.append(
-                fetch_batch(country, group[:8], mode, retry_failed=retry_failed)
+            result = fetch_batch(
+                country,
+                group,
+                mode,
+                retry_failed=retry_failed,
+                refresh_cached=products_only,
+                start_override=(
+                    (date.today() - timedelta(days=200)).isoformat()
+                    if products_only
+                    else None
+                ),
             )
-        failed = [r for r in results if r["status"] == "failed"]
+            # A bad or unlicensed security must not hide the rest of its batch.
+            if (
+                products_only
+                and result["status"] in ("failed", "blocked_after_failure")
+                and len(group) > 1
+            ):
+                for item in group:
+                    single = fetch_batch(
+                        country,
+                        [item],
+                        mode,
+                        retry_failed=retry_failed,
+                        refresh_cached=True,
+                        start_override=(date.today() - timedelta(days=200)).isoformat(),
+                    )
+                    results.append(dict(single, tickers=[item["ticker"]]))
+            else:
+                results.append(dict(result, tickers=[i["ticker"] for i in group]))
+        failed = [
+            r for r in results if r["status"] in ("failed", "blocked_after_failure")
+        ]
         final_status = "partial" if failed else "success"
         update_job(
             job_id,
@@ -460,5 +524,7 @@ def run_refresh(job_id: str, payload: Dict[str, Any]) -> None:
             f"Completed {len(results)} batches",
             {"batches": results},
         )
+    except Exception as exc:
+        update_job(job_id, "failed", 1.0, str(exc))
     finally:
         _refresh_lock.release()
