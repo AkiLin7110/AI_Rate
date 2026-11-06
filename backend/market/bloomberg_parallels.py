@@ -203,9 +203,22 @@ def connection_status(*, force: bool = False) -> dict:
     )
 
 
-def historical_rows(tickers: list[str], field: str, start: str, end: str) -> list[dict]:
+def historical_rows(
+    tickers: list[str],
+    field: str,
+    start: str,
+    end: str,
+    *,
+    trading_days_only: bool = False,
+) -> list[dict]:
     response = _execute(
-        "history", configuration(), tickers=tickers, field=field, start=start, end=end
+        "history",
+        configuration(),
+        tickers=tickers,
+        field=field,
+        start=start,
+        end=end,
+        trading_days_only=trading_days_only,
     )
     rows = response.get("rows")
     if not isinstance(rows, list) or not rows:

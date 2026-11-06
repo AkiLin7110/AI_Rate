@@ -172,20 +172,27 @@ def _transform(value: Any, transform: str) -> float | None:
 
 
 def _historical_rows(
-    tickers: list[str], field: str, start: str, end: str
+    tickers: list[str],
+    field: str,
+    start: str,
+    end: str,
+    *,
+    trading_days_only: bool = False,
 ) -> list[dict]:
     if sys.platform == "darwin":
         from backend.market.bloomberg_parallels import historical_rows
 
-        return historical_rows(tickers, field, start, end)
+        return historical_rows(
+            tickers, field, start, end, trading_days_only=trading_days_only
+        )
+    fill_options = {} if trading_days_only else {"Days": "WEEKDAYS", "Fill": "P"}
     frame = _get_blp().bdh(
         tickers=tickers,
         flds=field,
         start_date=start.replace("-", ""),
         end_date=end.replace("-", ""),
         Per="DAYS",
-        Days="WEEKDAYS",
-        Fill="P",
+        **fill_options,
     )
     if frame is None or frame.empty:
         raise ValueError("Bloomberg returned no observations")

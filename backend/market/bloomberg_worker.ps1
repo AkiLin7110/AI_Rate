@@ -28,8 +28,10 @@ try {
         $request.Set('startDate', ([string]$inputData.start).Replace('-', ''))
         $request.Set('endDate', ([string]$inputData.end).Replace('-', ''))
         $request.Set('periodicitySelection', 'DAILY')
-        $request.Set('nonTradingDayFillOption', 'NON_TRADING_WEEKDAYS')
-        $request.Set('nonTradingDayFillMethod', 'PREVIOUS_VALUE')
+        if (!$inputData.trading_days_only) {
+            $request.Set('nonTradingDayFillOption', 'NON_TRADING_WEEKDAYS')
+            $request.Set('nonTradingDayFillMethod', 'PREVIOUS_VALUE')
+        }
         [void]$session.SendRequest($request, $null)
         $complete = $false
         $deadline = [DateTime]::UtcNow.AddSeconds(60)
