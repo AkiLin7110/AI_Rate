@@ -110,32 +110,39 @@ def main():
                     ).to_be_enabled()
                 assert seven.locator("tbody tr").count() == 2
 
-                # Regional Credit buttons follow FX and replace the market tables.
+                # Credit belongs to the selected market, using one category after FX.
                 assert categories.get_by_role("button").all_text_contents() == [
                     "全部商品",
                     "利率",
                     "股市",
                     "匯市",
-                    "美國 Credit",
-                    "歐洲 Credit",
-                    "英國 Credit",
+                    "Credit",
                 ]
-                for region, count in (
-                    ("美國 Credit", 5),
-                    ("歐洲 Credit", 6),
-                    ("英國 Credit", 2),
+                categories.get_by_role("button", name="Credit", exact=True).click()
+                for market, heading, count in (
+                    ("美國", "美國 Credit", 5),
+                    ("英國", "英國 Credit", 2),
+                    ("歐元區", "歐洲 Credit", 6),
+                    ("德國", "德國（歐洲指數） Credit", 6),
+                    ("法國", "法國（歐洲指數） Credit", 6),
+                    ("義大利", "義大利（歐洲指數） Credit", 6),
+                    ("西班牙", "西班牙（歐洲指數） Credit", 6),
                 ):
-                    categories.get_by_role("button", name=region, exact=True).click()
+                    markets.get_by_role("button", name=market, exact=True).click()
                     expect(
-                        credit.get_by_role("heading", name=region + " 市場表現")
+                        credit.get_by_role("heading", name=heading + " 市場表現")
                     ).to_be_visible()
                     assert credit.locator("tbody tr").count() == count
                     expect(seven).to_have_count(0)
-                    expect(markets).to_have_count(0)
+                    expect(markets).to_be_visible()
+                    expect(
+                        categories.get_by_role("button", name="Credit", exact=True)
+                    ).to_have_attribute("aria-pressed", "true")
+                markets.get_by_role("button", name="英國", exact=True).click()
                 expect(
                     credit.get_by_role("button", name="CDX／iTraxx", exact=True)
                 ).to_have_count(0)
-                categories.get_by_role("button", name="歐洲 Credit", exact=True).click()
+                markets.get_by_role("button", name="歐元區", exact=True).click()
                 credit.get_by_role("button", name="公司債利差 OAS", exact=True).click()
                 assert credit.locator("tbody tr").count() == 2
                 expect(credit.locator("tbody")).to_contain_text("EUR")
@@ -150,17 +157,25 @@ def main():
                 assert credit.locator("tbody tr").count() == 2
                 expect(credit.locator("tbody")).to_contain_text("%")
                 assert credit.locator("table svg").count() == 8
-                categories.get_by_role("button", name="美國 Credit", exact=True).click()
+                markets.get_by_role("button", name="全部市場", exact=True).click()
+                expect(credit).to_have_count(3)
+                assert credit.locator("tbody tr").count() == 13
+                for region in ("美國 Credit", "歐洲 Credit", "英國 Credit"):
+                    expect(
+                        page.get_by_role("heading", name=region + " 市場表現")
+                    ).to_be_visible()
+                markets.get_by_role("button", name="美國", exact=True).click()
+                expect(credit).to_have_count(1)
                 assert credit.locator("tbody tr").count() == 5
                 expect(credit.locator("tbody")).not_to_contain_text("EUR")
                 expect(credit.locator("tbody")).not_to_contain_text("GBP")
                 categories.get_by_role("button", name="匯市", exact=True).click()
                 expect(credit).to_have_count(0)
                 expect(
-                    markets.get_by_role("button", name="德國", exact=True)
+                    markets.get_by_role("button", name="美國", exact=True)
                 ).to_have_attribute("aria-pressed", "true")
                 assert seven.locator("tbody tr").count() == 2
-                categories.get_by_role("button", name="美國 Credit", exact=True).click()
+                categories.get_by_role("button", name="Credit", exact=True).click()
 
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.screenshot(path=str(output / "mobile.png"), full_page=False)
