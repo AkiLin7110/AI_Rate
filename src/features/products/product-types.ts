@@ -11,7 +11,8 @@ export type ProductRow = {
   series_id: string;
   country: string;
   markets: string[];
-  asset_class: 'cash' | 'irs' | 'equity' | 'fx';
+  asset_class: 'cash' | 'irs' | 'equity' | 'fx' | 'credit';
+  credit_group?: 'oas' | 'cds' | 'total_return';
   name: string;
   ticker: string;
   field: string;

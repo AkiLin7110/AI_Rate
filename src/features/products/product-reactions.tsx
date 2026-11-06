@@ -15,6 +15,7 @@ const assetNames = {
   irs: 'IRS／OIS 交換利率',
   equity: '股市指數',
   fx: '匯市',
+  credit: 'Credit 信用市場',
 };
 const number = (value: number, digits = 2) =>
   value.toLocaleString('en-US', {
@@ -139,7 +140,11 @@ export function ProductTable({ items }: { items: ProductRow[] }) {
                         item.latest.value,
                         item.unit === 'fx' ? 4 : item.unit === 'pct' ? 3 : 2,
                       )}
-                      {item.unit === 'pct' ? '%' : ''}
+                      {item.unit === 'pct'
+                        ? '%'
+                        : item.unit === 'bp'
+                          ? ' bp'
+                          : ''}
                     </div>
                     <div className="mt-1 text-xs text-slate-500">
                       {item.latest.date}
@@ -190,6 +195,55 @@ export function ProductTable({ items }: { items: ProductRow[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+export function CreditMarkets({ items }: { items: ProductRow[] }) {
+  const [group, setGroup] = useState('all');
+  const matching = items.filter(
+    (item) => group === 'all' || item.credit_group === group,
+  );
+  return (
+    <section aria-label="Credit 市場表現">
+      <Panel title="Credit 市場表現">
+        <p className="text-sm text-slate-600">
+          USD／EUR／GBP 公司債 · IG 投資等級／HY 高收益 · CDX／iTraxx 5Y
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-slate-500">
+          OAS 與 CDS 顯示利差及擴大／收斂的 bp
+          變動；總報酬顯示含息指數及原幣別報酬率。各指數依其區域、評級與幣別定義追蹤。
+        </p>
+        <nav aria-label="Credit 指標" className="my-3 flex flex-wrap gap-2">
+          {[
+            ['all', '全部 Credit'],
+            ['oas', '公司債利差 OAS'],
+            ['cds', 'CDX／iTraxx'],
+            ['total_return', '公司債總報酬'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              className={`${button} ${group === key ? 'bg-cyan-100' : ''}`}
+              aria-pressed={group === key}
+              onClick={() => setGroup(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <p className="mb-3 text-xs text-slate-500">
+          {matching.filter((item) => item.latest).length}／{matching.length}{' '}
+          個有行情 · 使用上方「更新 Bloomberg 行情」一併更新 ·
+          各期間小圖獨立縮放
+        </p>
+        {matching.length > 0 ? (
+          <ProductTable items={matching} />
+        ) : (
+          <p className="text-sm text-amber-700">
+            尚無 Credit 清單，請重新讀取行情。
+          </p>
+        )}
+      </Panel>
+    </section>
   );
 }
 
@@ -273,6 +327,7 @@ export function ProductReactions({ api }: { api: string }) {
   const matching =
     data?.items.filter(
       (item) =>
+        item.asset_class !== 'credit' &&
         (country === 'all' || item.markets.includes(country)) &&
         (asset === 'all' ||
           (asset === 'rates'
@@ -398,15 +453,22 @@ export function ProductReactions({ api }: { api: string }) {
           正在載入商品行情…
         </output>
       )}
-      {data &&
-        Object.entries(assetNames).map(([key, name]) => {
-          const items = matching.filter((item) => item.asset_class === key);
-          return items.length > 0 ? (
-            <Panel key={key} title={name}>
-              <ProductTable items={items} />
-            </Panel>
-          ) : null;
-        })}
+      <section aria-label="七市場商品表現" className="space-y-5">
+        {data &&
+          Object.entries(assetNames).map(([key, name]) => {
+            const items = matching.filter((item) => item.asset_class === key);
+            return items.length > 0 ? (
+              <Panel key={key} title={name}>
+                <ProductTable items={items} />
+              </Panel>
+            ) : null;
+          })}
+      </section>
+      {data && (
+        <CreditMarkets
+          items={data.items.filter((item) => item.asset_class === 'credit')}
+        />
+      )}
     </div>
   );
 }
