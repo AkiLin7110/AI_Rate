@@ -62,10 +62,7 @@ def main():
 
                 seven = page.get_by_role("region", name="七市場商品表現")
                 credit = page.get_by_role("region", name="Credit 市場表現")
-                expect(
-                    credit.get_by_role("heading", name="Credit 市場表現")
-                ).to_be_visible()
-                assert credit.locator("tbody tr").count() == 13
+                expect(credit).to_have_count(0)
                 markets = page.get_by_role("navigation", name="商品市場")
                 for country in (
                     "美國",
@@ -113,31 +110,71 @@ def main():
                     ).to_be_enabled()
                 assert seven.locator("tbody tr").count() == 2
 
-                # Credit stays below the seven-market results and uses its own filter.
-                assert credit.locator("tbody tr").count() == 13
+                # Regional Credit buttons follow FX and replace the market tables.
+                assert categories.get_by_role("button").all_text_contents() == [
+                    "全部商品",
+                    "利率",
+                    "股市",
+                    "匯市",
+                    "美國 Credit",
+                    "歐洲 Credit",
+                    "英國 Credit",
+                ]
+                for region, count in (
+                    ("美國 Credit", 5),
+                    ("歐洲 Credit", 6),
+                    ("英國 Credit", 2),
+                ):
+                    categories.get_by_role("button", name=region, exact=True).click()
+                    expect(
+                        credit.get_by_role("heading", name=region + " 市場表現")
+                    ).to_be_visible()
+                    assert credit.locator("tbody tr").count() == count
+                    expect(seven).to_have_count(0)
+                    expect(markets).to_have_count(0)
+                expect(
+                    credit.get_by_role("button", name="CDX／iTraxx", exact=True)
+                ).to_have_count(0)
+                categories.get_by_role("button", name="歐洲 Credit", exact=True).click()
                 credit.get_by_role("button", name="公司債利差 OAS", exact=True).click()
-                assert credit.locator("tbody tr").count() == 5
+                assert credit.locator("tbody tr").count() == 2
+                expect(credit.locator("tbody")).to_contain_text("EUR")
                 expect(credit.locator("tbody")).to_contain_text("bp")
-                credit.screenshot(path=str(output / "credit-desktop.png"))
+                page.screenshot(
+                    path=str(output / "credit-desktop.png"), full_page=False
+                )
                 credit.get_by_role("button", name="CDX／iTraxx", exact=True).click()
-                assert credit.locator("tbody tr").count() == 3
+                assert credit.locator("tbody tr").count() == 2
+                expect(credit.locator("tbody")).to_contain_text("iTraxx")
                 credit.get_by_role("button", name="公司債總報酬", exact=True).click()
-                assert credit.locator("tbody tr").count() == 5
+                assert credit.locator("tbody tr").count() == 2
                 expect(credit.locator("tbody")).to_contain_text("%")
-                assert credit.locator("table svg").count() == 20
+                assert credit.locator("table svg").count() == 8
+                categories.get_by_role("button", name="美國 Credit", exact=True).click()
+                assert credit.locator("tbody tr").count() == 5
+                expect(credit.locator("tbody")).not_to_contain_text("EUR")
+                expect(credit.locator("tbody")).not_to_contain_text("GBP")
+                categories.get_by_role("button", name="匯市", exact=True).click()
+                expect(credit).to_have_count(0)
+                expect(
+                    markets.get_by_role("button", name="德國", exact=True)
+                ).to_have_attribute("aria-pressed", "true")
+                assert seven.locator("tbody tr").count() == 2
+                categories.get_by_role("button", name="美國 Credit", exact=True).click()
 
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.screenshot(path=str(output / "mobile.png"), full_page=False)
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth"
                 ), "Tables must scroll inside their panel on mobile"
-                credit.screenshot(path=str(output / "credit-mobile.png"))
+                page.evaluate("window.scrollTo(0, 0)")
+                page.screenshot(path=str(output / "credit-mobile.png"), full_page=False)
                 assert not errors, errors
                 (output / "results.json").write_text(
                     json.dumps(
                         dict(
                             markets=7,
-                            credit=13,
+                            credit_regions={"US": 5, "EA": 6, "UK": 2},
                             periods=4,
                             offline_refresh=True,
                             mobile=True,

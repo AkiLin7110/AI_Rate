@@ -119,7 +119,19 @@ test('credit panel distinguishes spread bp from total-return percentages', () =>
     ),
   } as ProductRow;
   const html = renderToStaticMarkup(
-    createElement(CreditMarkets, { items: [spread, totalReturn] }),
+    createElement(CreditMarkets, {
+      items: [
+        spread,
+        totalReturn,
+        {
+          ...spread,
+          series_id: 'credit-cds',
+          credit_group: 'cds',
+          name: 'CDX IG 5Y',
+        },
+      ],
+      regionLabel: '美國 Credit',
+    }),
   );
   assert.match(html, /Credit 市場表現/);
   assert.match(html, /91\.00 bp/);
@@ -127,4 +139,26 @@ test('credit panel distinguishes spread bp from total-return percentages', () =>
   assert.match(html, /公司債利差 OAS/);
   assert.match(html, /CDX／iTraxx/);
   assert.doesNotMatch(html, /91\.00%/);
+  assert.match(html, /美國 Credit 市場表現/);
+});
+
+test('regional credit hides indicator filters absent from that region', () => {
+  const sterling = {
+    ...item,
+    asset_class: 'credit',
+    credit_group: 'oas',
+    country: 'UK',
+    name: 'GBP IG 公司債 OAS',
+    unit: 'bp',
+  } as ProductRow;
+  const html = renderToStaticMarkup(
+    createElement(CreditMarkets, {
+      items: [sterling],
+      regionLabel: '英國 Credit',
+    }),
+  );
+  assert.match(html, /英國 Credit 市場表現/);
+  assert.match(html, /公司債利差 OAS/);
+  assert.doesNotMatch(html, /CDX／iTraxx/);
+  assert.doesNotMatch(html, /<button[^>]*>公司債總報酬/);
 });
