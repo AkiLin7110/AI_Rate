@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import os
 import socket
 import sys
 import threading
@@ -20,7 +22,13 @@ from backend.storage.sqlite_store import (
 _refresh_lock = threading.Lock()
 
 
-def connection_status(host: str = "127.0.0.1", port: int = 8194) -> Dict[str, Any]:
+def connection_status(
+    host: str = "127.0.0.1", port: int = 8194, *, force: bool = False
+) -> Dict[str, Any]:
+    if sys.platform == "darwin":
+        from backend.market import bloomberg_parallels
+
+        return bloomberg_parallels.connection_status(force=force)
     if sys.platform != "win32":
         return {
             "supported": False,
@@ -33,6 +41,18 @@ def connection_status(host: str = "127.0.0.1", port: int = 8194) -> Dict[str, An
             "checked_at": utc_now(),
         }
     installed = {"blpapi": False, "xbbg": False}
+    if os.environ.get("RATES_TESTING") == "1":
+        return {
+            "supported": True,
+            "connected": False,
+            "transport": "windows",
+            "host": host,
+            "port": port,
+            "packages": installed,
+            "message": "Live Bloomberg access is disabled during automated tests",
+            "errors": [],
+            "checked_at": utc_now(),
+        }
     errors: List[str] = []
     for module in installed:
         try:
@@ -41,12 +61,36 @@ def connection_status(host: str = "127.0.0.1", port: int = 8194) -> Dict[str, An
         except Exception as exc:
             errors.append(f"{module}: {exc}")
     connected = False
+    session = None
     try:
         with socket.create_connection((host, port), timeout=0.75):
-            connected = True
-    except OSError as exc:
+            pass
+        if all(installed.values()):
+            import blpapi
+
+            options = blpapi.SessionOptions()
+            options.setServerHost(host)
+            options.setServerPort(port)
+            options.setConnectTimeout(1000)
+            options.setNumStartAttempts(1)
+            session = blpapi.Session(options)
+            connected = bool(session.start() and session.openService("//blp/refdata"))
+            if not connected:
+                errors.append(
+                    "Bloomberg API session or reference-data service unavailable"
+                )
+    except Exception as exc:
         errors.append(str(exc))
+    finally:
+        if session is not None:
+            try:
+                session.stop()
+            except Exception as exc:
+                connected = False
+                errors.append(f"Bloomberg session cleanup failed: {exc}")
     return {
+        "supported": True,
+        "transport": "windows",
         "connected": connected,
         "host": host,
         "port": port,
@@ -118,11 +162,51 @@ def _transform(value: Any, transform: str) -> float | None:
         number = float(value)
     except (TypeError, ValueError):
         return None
+    if not math.isfinite(number):
+        return None
     if transform == "hundred_minus":
         return 100.0 - number
     if transform == "bp_to_pct":
         return number / 100.0
     return number
+
+
+def _historical_rows(
+    tickers: list[str], field: str, start: str, end: str
+) -> list[dict]:
+    if sys.platform == "darwin":
+        from backend.market.bloomberg_parallels import historical_rows
+
+        return historical_rows(tickers, field, start, end)
+    frame = _get_blp().bdh(
+        tickers=tickers,
+        flds=field,
+        start_date=start.replace("-", ""),
+        end_date=end.replace("-", ""),
+        Per="DAYS",
+        Days="WEEKDAYS",
+        Fill="P",
+    )
+    if frame is None or frame.empty:
+        raise ValueError("Bloomberg returned no observations")
+    observations = []
+    for index, row in frame.iterrows():
+        observation_date = (
+            index.strftime("%Y-%m-%d")
+            if hasattr(index, "strftime")
+            else str(index)[:10]
+        )
+        if hasattr(frame.columns, "nlevels") and frame.columns.nlevels > 1:
+            values = {str(col[0]).upper(): row[col] for col in frame.columns}
+        elif len(tickers) == 1:
+            values = {tickers[0].upper(): row.iloc[0]}
+        else:
+            values = {str(col).upper(): row[col] for col in frame.columns}
+        observations.extend(
+            {"ticker": ticker, "date": observation_date, "value": value}
+            for ticker, value in values.items()
+        )
+    return observations
 
 
 def _latest_observation(country: str, series_ids: Iterable[str]) -> str | None:
@@ -228,33 +312,23 @@ def fetch_batch(
     if not allowed:
         return {"status": reason, "rows": 0, "country": country}
     try:
-        frame = _get_blp().bdh(
-            tickers=[i["ticker"] for i in items],
-            flds=items[0]["field"],
-            start_date=start.replace("-", ""),
-            end_date=request_end.replace("-", ""),
-            Per="DAYS",
-            Days="WEEKDAYS",
-            Fill="P",
+        observations = _historical_rows(
+            [i["ticker"] for i in items], items[0]["field"], start, request_end
         )
-        if frame is None or frame.empty:
+        if not observations:
             raise ValueError("Bloomberg returned no observations")
         ticker_map = {i["ticker"].upper(): i for i in items}
         rows = 0
         with connect(COUNTRY_DIR / f"market_{country.lower()}.sqlite3") as conn:
-            for index, row in frame.iterrows():
-                observation_date = (
-                    index.strftime("%Y-%m-%d")
-                    if hasattr(index, "strftime")
-                    else str(index)[:10]
-                )
-                if hasattr(frame.columns, "nlevels") and frame.columns.nlevels > 1:
-                    values = {str(col[0]).upper(): row[col] for col in frame.columns}
-                elif len(items) == 1:
-                    values = {items[0]["ticker"].upper(): row.iloc[0]}
-                else:
-                    values = {str(col).upper(): row[col] for col in frame.columns}
-                for ticker, raw in values.items():
+            for observation in observations:
+                ticker = str(observation["ticker"]).upper()
+                observation_date = date.fromisoformat(observation["date"]).isoformat()
+                if not start <= observation_date <= request_end:
+                    raise ValueError(
+                        "Bloomberg observation is outside the requested range"
+                    )
+                raw = observation["value"]
+                if ticker in ticker_map:
                     item = ticker_map.get(ticker)
                     if not item:
                         continue
@@ -276,6 +350,8 @@ def fetch_batch(
                         ),
                     )
                     rows += 1
+            if not rows:
+                raise ValueError("Bloomberg returned no valid observations")
         _record_ledger(request, "success", rows=rows)
         return {
             "status": "success",
@@ -337,7 +413,7 @@ def run_refresh(job_id: str, payload: Dict[str, Any]) -> None:
             "ES",
         ]
         retry_failed = bool(payload.get("retry_failed"))
-        status = connection_status()
+        status = connection_status(force=True)
         if not status["connected"]:
             update_job(
                 job_id,

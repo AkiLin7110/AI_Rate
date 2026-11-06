@@ -4,6 +4,7 @@ from tests.support.database_sandbox import ensure_test_database
 
 ensure_test_database()
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -88,14 +89,19 @@ class PlatformProcessTests(unittest.TestCase):
                 child.stdin.close()
                 child.stderr.close()
 
-    def test_mac_does_not_probe_bloomberg_or_import_sdk(self):
+    def test_mac_uses_parallels_without_probing_local_bloomberg(self):
         with (
             patch.object(bloomberg_client.sys, "platform", "darwin"),
             patch.object(bloomberg_client.socket, "create_connection") as connect,
+            patch(
+                "backend.market.bloomberg_parallels.connection_status",
+                return_value={"supported": True, "connected": True},
+            ) as bridge,
         ):
             status = bloomberg_client.connection_status()
-            self.assertFalse(status["supported"])
-            self.assertFalse(status["connected"])
+            self.assertTrue(status["supported"])
+            self.assertTrue(status["connected"])
+            bridge.assert_called_once_with(force=False)
             connect.assert_not_called()
             with self.assertRaisesRegex(RuntimeError, "Windows"):
                 bloomberg_client._get_blp()
@@ -103,6 +109,7 @@ class PlatformProcessTests(unittest.TestCase):
     def test_windows_probes_sdk_and_desktop_connection(self):
         fake = Mock()
         with (
+            patch.dict(os.environ, {"RATES_TESTING": "0"}),
             patch.object(bloomberg_client.sys, "platform", "win32"),
             patch.dict("sys.modules", {"blpapi": fake, "xbbg": fake}),
             patch.object(bloomberg_client.socket, "create_connection") as connect,
@@ -111,3 +118,7 @@ class PlatformProcessTests(unittest.TestCase):
             self.assertTrue(status["connected"])
             self.assertTrue(all(status["packages"].values()))
             connect.assert_called_once_with(("127.0.0.1", 8194), timeout=0.75)
+            fake.Session.return_value.openService.assert_called_once_with(
+                "//blp/refdata"
+            )
+            fake.Session.return_value.stop.assert_called_once()

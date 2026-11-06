@@ -1,0 +1,234 @@
+"""Run Bloomberg's installed .NET API in the logged-in Parallels guest.
+
+Only JSON crosses the VM boundary. The Windows worker never opens a database,
+needs no Python installation, and is sent in memory rather than via a share.
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import gzip
+import json
+import math
+import os
+import shutil
+import subprocess
+import threading
+import time
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from backend.settings import RUNTIME_DIR
+
+_MARKER = "RATES_BBG_JSON:"
+_DEFAULT_DLL = r"C:\blp\API\Office Tools\Bloomberglp.Blpapi.dll"
+_WORKER = Path(__file__).with_name("bloomberg_worker.ps1")
+_worker_lock = threading.Lock()
+_status_lock = threading.Lock()
+_status_cache: tuple[tuple[str, str], float, dict] | None = None
+_probe_key: tuple[str, str] | None = None
+
+
+def configuration() -> dict[str, str]:
+    path = RUNTIME_DIR / "bloomberg.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    if not isinstance(data, dict):
+        raise ValueError(".runtime/bloomberg.json must contain a JSON object")
+    result = {
+        "vm": os.environ.get("RATES_BLOOMBERG_VM", data.get("vm", "Windows 11")),
+        "dll_path": os.environ.get(
+            "RATES_BLOOMBERG_DLL", data.get("dll_path", _DEFAULT_DLL)
+        ),
+    }
+    for key, value in result.items():
+        if not isinstance(value, str) or not value.strip() or value.startswith("-"):
+            raise ValueError(f"Invalid Bloomberg configuration: {key}")
+    return result
+
+
+def _execute(operation: str, config: dict, **parameters: Any) -> dict:
+    if os.environ.get("RATES_TESTING") == "1":
+        raise RuntimeError("Live Bloomberg access is disabled during automated tests")
+    executable = shutil.which("prlctl")
+    if not executable:
+        raise RuntimeError("找不到 Parallels，請先安裝並啟動 Windows 與 Bloomberg。")
+    payload = dict(operation=operation, dll_path=config["dll_path"], **parameters)
+    encoded_payload = base64.b64encode(json.dumps(payload).encode()).decode()
+    script = f"$payloadBase64='{encoded_payload}'\n" + _WORKER.read_text(
+        encoding="utf-8"
+    )
+    compressed = base64.b64encode(gzip.compress(script.encode("utf-8"))).decode()
+    # Parallels may invoke cmd.exe, whose limit is smaller than CreateProcess's.
+    # Expand only our trusted worker code; user parameters remain base64 JSON.
+    loader = (
+        f"$m=[IO.MemoryStream]::new([Convert]::FromBase64String('{compressed}'));"
+        "$g=[IO.Compression.GZipStream]::new($m,[IO.Compression.CompressionMode]::Decompress);"
+        "$r=[IO.StreamReader]::new($g);& ([ScriptBlock]::Create($r.ReadToEnd()));$r.Dispose()"
+    )
+    # Keep the whole loader quoted when prlctl joins guest arguments. It contains
+    # no double quotes or user text; the JSON is inside the compressed payload.
+    quoted_loader = f'"{loader}"'
+    if len(quoted_loader) > 7600:
+        raise ValueError("Bloomberg request exceeds the Windows command-line limit")
+    command = [
+        executable,
+        "exec",
+        config["vm"],
+        "--current-user",
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        quoted_loader,
+    ]
+    if not _worker_lock.acquire(timeout=10):
+        raise RuntimeError("Bloomberg 正在處理其他請求，請稍後重試。")
+    try:
+        try:
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                timeout=45 if operation == "status" else 90,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(
+                "Windows／Bloomberg 回應逾時，請確認虛擬機與 Terminal 正常。"
+            ) from exc
+    finally:
+        _worker_lock.release()
+    output = result.stdout.decode("utf-8-sig", errors="replace")
+    lines = [line for line in output.splitlines() if line.startswith(_MARKER)]
+    if not lines:
+        # Do not echo arbitrary shell output or the encoded command to the UI.
+        raise RuntimeError(
+            f"無法從 Parallels 的 {config['vm']} 取得回應，請啟動 Windows、登入 Bloomberg，並確認 Parallels Tools 可用。"
+        )
+    try:
+        response = json.loads(lines[-1][len(_MARKER) :])
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Windows 回傳的 Bloomberg 資料格式錯誤。") from exc
+    if not isinstance(response, dict) or response.get("version") != 1:
+        raise RuntimeError("Windows 回傳的 Bloomberg 協定版本錯誤。")
+    if result.returncode or response.get("ok") is not True:
+        raise RuntimeError(response.get("error") or "Bloomberg API request failed")
+    return response
+
+
+def _probe_status(config: dict) -> dict:
+    result = {
+        "supported": True,
+        "connected": False,
+        "transport": "parallels",
+        "vm": config["vm"],
+        "host": "127.0.0.1",
+        "port": 8194,
+        "packages": {"dotnet": False},
+        "checking": False,
+    }
+    try:
+        _execute("status", config)
+        result.update(
+            connected=True,
+            packages={"dotnet": True},
+            message="Bloomberg 已透過 Parallels 連線",
+            errors=[],
+        )
+    except (OSError, RuntimeError, ValueError) as exc:
+        result.update(message=str(exc), errors=[str(exc)])
+    result["checked_at"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+def _refresh_status(config: dict, key: tuple[str, str]) -> None:
+    global _status_cache, _probe_key
+    try:
+        result = _probe_status(config)
+        with _status_lock:
+            _status_cache = (key, time.monotonic(), result)
+    finally:
+        with _status_lock:
+            if _probe_key == key:
+                _probe_key = None
+
+
+def connection_status(*, force: bool = False) -> dict:
+    global _status_cache, _probe_key
+    pending = {
+        "supported": True,
+        "connected": False,
+        "transport": "parallels",
+        "host": "127.0.0.1",
+        "port": 8194,
+        "packages": {"dotnet": False},
+        "checking": False,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if os.environ.get("RATES_TESTING") == "1":
+        return dict(
+            pending,
+            message="Live Bloomberg access is disabled during automated tests",
+            errors=[],
+        )
+    try:
+        config = configuration()
+    except (OSError, ValueError) as exc:
+        return dict(pending, message=str(exc), errors=[str(exc)])
+    key = (config["vm"], config["dll_path"])
+    if force:
+        # Explicit refresh / diagnostics may wait; ordinary page loads never do.
+        result = _probe_status(config)
+        with _status_lock:
+            _status_cache = (key, time.monotonic(), result)
+        return copy.deepcopy(result)
+    with _status_lock:
+        if (
+            _status_cache is not None
+            and _status_cache[0] == key
+            and time.monotonic() - _status_cache[1] < 30
+        ):
+            return copy.deepcopy(_status_cache[2])
+        if _probe_key != key:
+            _probe_key = key
+            threading.Thread(
+                target=_refresh_status, args=(config, key), daemon=True
+            ).start()
+    return dict(
+        pending,
+        vm=config["vm"],
+        checking=True,
+        message="正在確認 Parallels 的 Bloomberg 連線",
+        errors=[],
+    )
+
+
+def historical_rows(tickers: list[str], field: str, start: str, end: str) -> list[dict]:
+    response = _execute(
+        "history", configuration(), tickers=tickers, field=field, start=start, end=end
+    )
+    rows = response.get("rows")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Bloomberg returned no observations")
+    expected = {ticker.upper() for ticker in tickers}
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("ticker"), str):
+            raise ValueError("Invalid Bloomberg observation")
+        observation_date = date.fromisoformat(row["date"]).isoformat()
+        if (
+            not start <= observation_date <= end
+            or row["ticker"].upper() not in expected
+        ):
+            raise ValueError("Bloomberg observation is outside the requested range")
+        value = row.get("value")
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError("Bloomberg returned a non-finite observation")
+        seen.add(row["ticker"].upper())
+    if seen != expected:
+        raise ValueError("Bloomberg returned incomplete ticker coverage")
+    return rows

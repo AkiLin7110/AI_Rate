@@ -93,7 +93,7 @@ def inspect_environment(native: bool = False, bloomberg: bool = False) -> dict:
     required_modules = (
         *REQUIRED_MODULES,
         *(("tzdata",) if sys.platform == "win32" else ()),
-        *(("blpapi", "xbbg") if bloomberg else ()),
+        *(("blpapi", "xbbg") if bloomberg and sys.platform == "win32" else ()),
     )
     for name in required_modules:
         spec = importlib.util.find_spec(name)
@@ -118,14 +118,12 @@ def inspect_environment(native: bool = False, bloomberg: bool = False) -> dict:
     if bloomberg:
         from backend.market.bloomberg_client import connection_status
 
-        bloomberg_status = connection_status()
-        if (
-            sys.platform != "win32"
-            or not bloomberg_status["connected"]
-            or not all(bloomberg_status["packages"].values())
+        bloomberg_status = connection_status(force=True)
+        if not bloomberg_status["connected"] or not all(
+            bloomberg_status["packages"].values()
         ):
             failures.append(
-                "Bloomberg requires Windows, approved SDK packages and a connected Terminal"
+                "Bloomberg requires a connected Windows Terminal (locally or through Parallels) and its API libraries"
             )
     executables = [
         NODE_EXECUTABLE,
