@@ -7,12 +7,18 @@ export function Sidebar({
   view,
   setView,
   connected,
+  connectionMessage,
+  connectionTransport,
+  connectionChecking,
   collapsed,
   onToggleCollapse,
 }: {
   view: ViewKey;
   setView: (v: ViewKey) => void;
   connected: boolean;
+  connectionMessage?: string;
+  connectionTransport?: 'windows' | 'parallels';
+  connectionChecking?: boolean;
   collapsed: boolean;
   onToggleCollapse: () => void;
 }) {
@@ -89,11 +95,7 @@ export function Sidebar({
           className={`flex items-center gap-2 text-xs font-medium ${
             collapsed ? 'justify-center' : ''
           } ${connected ? 'text-emerald-300' : 'text-amber-300'}`}
-          title={
-            connected
-              ? 'Bloomberg Desktop 已連線 (127.0.0.1:8194)'
-              : 'Bloomberg Desktop 未連線'
-          }
+          title={connectionMessage || 'Bloomberg 未連線'}
         >
           <span
             className={`size-2 shrink-0 rounded-full ${
@@ -104,13 +106,19 @@ export function Sidebar({
           />
           {!collapsed && (
             <span className="truncate">
-              {connected ? 'Bloomberg Desktop' : 'Bloomberg 未連線'}
+              {connected
+                ? connectionTransport === 'parallels'
+                  ? 'Bloomberg · Parallels'
+                  : 'Bloomberg Desktop'
+                : connectionChecking
+                  ? 'Bloomberg 連線檢查中'
+                  : 'Bloomberg 未連線'}
             </span>
           )}
         </div>
         {!collapsed && (
           <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-            127.0.0.1:8194 · 無背景輪詢
+            {connectionMessage || '開啟並登入 Windows Bloomberg 後刷新'}
           </p>
         )}
       </div>

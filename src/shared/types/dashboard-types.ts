@@ -22,7 +22,14 @@ export type Risk = {
 
 export type Overview = {
   as_of: string;
-  connection: { connected: boolean; message: string; checked_at: string };
+  connection: {
+    connected: boolean;
+    message: string;
+    checked_at: string;
+    transport?: 'windows' | 'parallels';
+    vm?: string;
+    checking?: boolean;
+  };
   risk: Risk | null;
   policies: Array<{
     bank: string;

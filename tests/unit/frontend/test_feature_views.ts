@@ -93,3 +93,39 @@ test('research library preserves consensus, research navigation and refresh cont
   assert.match(html, /每日更新研報/);
   assert.match(html, /報告交易主題/);
 });
+
+test('sidebar distinguishes Parallels from native Bloomberg and shows offline recovery', async () => {
+  const { Sidebar } =
+    await import('../../../src/features/dashboard/dashboard-navigation.tsx');
+  const props = {
+    view: 'overview',
+    setView: () => {},
+    connected: true,
+    collapsed: false,
+    onToggleCollapse: () => {},
+  };
+  assert.match(
+    render(Sidebar, {
+      ...props,
+      connectionTransport: 'parallels',
+      connectionMessage: 'Bloomberg 已透過 Parallels 連線',
+    }),
+    /Bloomberg · Parallels/,
+  );
+  assert.match(
+    render(Sidebar, { ...props, connectionTransport: 'windows' }),
+    /Bloomberg Desktop/,
+  );
+  const offline = render(Sidebar, {
+    ...props,
+    connected: false,
+    connectionTransport: 'parallels',
+    connectionMessage: '請啟動 Windows 並登入 Bloomberg',
+  });
+  assert.match(
+    render(Sidebar, { ...props, connected: false, connectionChecking: true }),
+    /Bloomberg 連線檢查中/,
+  );
+  assert.match(offline, /請啟動 Windows 並登入 Bloomberg/);
+  assert.doesNotMatch(offline, /127\.0\.0\.1:8194/);
+});

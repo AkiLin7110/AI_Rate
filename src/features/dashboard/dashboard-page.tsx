@@ -104,6 +104,68 @@ export function RatesDashboard() {
     queueMicrotask(() => void load());
   }, [load]);
   useEffect(() => {
+    if (!overview?.connection.checking) return;
+    let active = true;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const controller = new AbortController();
+    const poll = async () => {
+      try {
+        const result = await request<{ connection: Overview['connection'] }>(
+          '/health',
+          {
+            signal: AbortSignal.any([
+              controller.signal,
+              AbortSignal.timeout(5000),
+            ]),
+          },
+        );
+        if (!active) return;
+        if (result.connection.checking && ++attempts < 45) {
+          timer = setTimeout(() => void poll(), 2000);
+          return;
+        }
+        setOverview((current) =>
+          current
+            ? {
+                ...current,
+                connection: result.connection.checking
+                  ? {
+                      ...result.connection,
+                      checking: false,
+                      connected: false,
+                      message:
+                        '連線檢查逾時；請確認 Windows 與 Bloomberg 後刷新',
+                    }
+                  : result.connection,
+              }
+            : current,
+        );
+      } catch {
+        if (active)
+          setOverview((current) =>
+            current
+              ? {
+                  ...current,
+                  connection: {
+                    ...current.connection,
+                    checking: false,
+                    connected: false,
+                    message: '無法取得連線狀態，請重新載入',
+                  },
+                }
+              : current,
+          );
+      }
+    };
+    timer = setTimeout(() => void poll(), 2000);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [overview?.connection.checking]);
+  useEffect(() => {
     if (view !== 'data' || !workspace) return;
     let active = true;
     queueMicrotask(() => {
@@ -173,6 +235,9 @@ export function RatesDashboard() {
           view={view}
           setView={navigate}
           connected={Boolean(overview?.connection.connected)}
+          connectionMessage={overview?.connection.message}
+          connectionTransport={overview?.connection.transport}
+          connectionChecking={overview?.connection.checking}
           collapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         />
