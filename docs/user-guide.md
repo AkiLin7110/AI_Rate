@@ -59,7 +59,7 @@ Dashboard：`http://localhost:7110/`
 
 最新值旁列出資料日，各期間下方列出實際比較日期；展開「Bloomberg 來源」可查看代碼、欄位、擷取時間及來源版本。紅色表示上升、綠色表示下降；各小圖獨立縮放，不以線的斜率比較不同商品。
 
-七市場表格下方的「Credit 市場表現」另列 13 個指標，不受上方國家或資產篩選影響，可獨立切換公司債利差 OAS、CDX／iTraxx 與公司債總報酬。涵蓋 USD／EUR 的 IG、HY 及 GBP IG 公司債，並提供 CDX IG、iTraxx Europe Main、Crossover 的 Generic 5Y 信用指數。
+「商品分類」在「匯市」右側依序提供「美國 Credit」、「歐洲 Credit」、「英國 Credit」。點選後只顯示該地區的 Credit 行情，分別有 5、6、2 個指標；國家市場選擇暫時收起，切回利率／股市／匯市時恢復原先國家。各地區可再切換其有資料的公司債利差 OAS、CDX／iTraxx 與公司債總報酬。涵蓋 USD／EUR 的 IG、HY 及 GBP IG 公司債，並提供 CDX IG、iTraxx Europe Main、Crossover 的 Generic 5Y 信用指數。
 
 Credit 沿用 Daily／Weekly／Monthly／3M 與各期間趨勢圖。OAS 原始百分點先換算成 bp；OAS 與 CDS 的期間變動是利差絕對差（bp），上升表示利差擴大或保護成本增加。總報酬使用含息指數的百分比變動，按指數計價幣別呈現。Generic CDS 在換券時會切換系列，跨換券日的變動包含成分與到期日差異。按上方「更新 Bloomberg 行情」會一併更新 Credit；各列依自身資料日計算，發布落後的指數保留其實際日期。
 
