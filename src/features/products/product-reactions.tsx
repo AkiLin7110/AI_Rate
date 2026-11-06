@@ -24,6 +24,12 @@ const number = (value: number, digits = 2) =>
   });
 const signed = (value: number) => `${value > 0 ? '+' : ''}${number(value)}`;
 
+export const creditRegions = [
+  { key: 'credit-us', country: 'US', label: '美國 Credit' },
+  { key: 'credit-europe', country: 'EA', label: '歐洲 Credit' },
+  { key: 'credit-uk', country: 'UK', label: '英國 Credit' },
+] as const;
+
 export function ProductTrend({
   points,
   label,
@@ -198,16 +204,24 @@ export function ProductTable({ items }: { items: ProductRow[] }) {
   );
 }
 
-export function CreditMarkets({ items }: { items: ProductRow[] }) {
+export function CreditMarkets({
+  items,
+  regionLabel,
+}: {
+  items: ProductRow[];
+  regionLabel?: string;
+}) {
   const [group, setGroup] = useState('all');
   const matching = items.filter(
     (item) => group === 'all' || item.credit_group === group,
   );
   return (
     <section aria-label="Credit 市場表現">
-      <Panel title="Credit 市場表現">
+      <Panel
+        title={regionLabel ? `${regionLabel} 市場表現` : 'Credit 市場表現'}
+      >
         <p className="text-sm text-slate-600">
-          USD／EUR／GBP 公司債 · IG 投資等級／HY 高收益 · CDX／iTraxx 5Y
+          {regionLabel || 'USD／EUR／GBP'} · 公司債利差與含息總報酬
         </p>
         <p className="mt-2 text-xs leading-relaxed text-slate-500">
           OAS 與 CDS 顯示利差及擴大／收斂的 bp
@@ -219,16 +233,22 @@ export function CreditMarkets({ items }: { items: ProductRow[] }) {
             ['oas', '公司債利差 OAS'],
             ['cds', 'CDX／iTraxx'],
             ['total_return', '公司債總報酬'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              className={`${button} ${group === key ? 'bg-cyan-100' : ''}`}
-              aria-pressed={group === key}
-              onClick={() => setGroup(key)}
-            >
-              {label}
-            </button>
-          ))}
+          ]
+            .filter(
+              ([key]) =>
+                key === 'all' ||
+                items.some((item) => item.credit_group === key),
+            )
+            .map(([key, label]) => (
+              <button
+                key={key}
+                className={`${button} ${group === key ? 'bg-cyan-100' : ''}`}
+                aria-pressed={group === key}
+                onClick={() => setGroup(key)}
+              >
+                {label}
+              </button>
+            ))}
         </nav>
         <p className="mb-3 text-xs text-slate-500">
           {matching.filter((item) => item.latest).length}／{matching.length}{' '}
@@ -255,6 +275,7 @@ export function ProductReactions({ api }: { api: string }) {
   const [job, setJob] = useState<ProductJob | null>(null);
   const [starting, setStarting] = useState(false);
   const [reload, setReload] = useState(0);
+  const creditRegion = creditRegions.find((region) => region.key === asset);
   const busy =
     starting || Boolean(job && ['queued', 'running'].includes(job.status));
 
@@ -325,14 +346,15 @@ export function ProductReactions({ api }: { api: string }) {
   };
 
   const matching =
-    data?.items.filter(
-      (item) =>
-        item.asset_class !== 'credit' &&
-        (country === 'all' || item.markets.includes(country)) &&
-        (asset === 'all' ||
-          (asset === 'rates'
-            ? ['cash', 'irs'].includes(item.asset_class)
-            : item.asset_class === asset)),
+    data?.items.filter((item) =>
+      creditRegion
+        ? item.asset_class === 'credit' && item.country === creditRegion.country
+        : item.asset_class !== 'credit' &&
+          (country === 'all' || item.markets.includes(country)) &&
+          (asset === 'all' ||
+            (asset === 'rates'
+              ? ['cash', 'irs'].includes(item.asset_class)
+              : item.asset_class === asset)),
     ) ?? [];
   const failures =
     job?.result?.batches?.filter((batch) =>
@@ -400,27 +422,30 @@ export function ProductReactions({ api }: { api: string }) {
         )}
         {data && (
           <>
-            <nav aria-label="商品市場" className="mt-4 flex flex-wrap gap-2">
-              {[
-                ['all', '全部市場'],
-                ...data.countries.map((code) => [code, countryNames[code]]),
-              ].map(([code, name]) => (
-                <button
-                  key={code}
-                  className={`${button} ${country === code ? 'bg-cyan-100' : ''}`}
-                  aria-pressed={country === code}
-                  onClick={() => setCountry(code)}
-                >
-                  {name}
-                </button>
-              ))}
-            </nav>
+            {!creditRegion && (
+              <nav aria-label="商品市場" className="mt-4 flex flex-wrap gap-2">
+                {[
+                  ['all', '全部市場'],
+                  ...data.countries.map((code) => [code, countryNames[code]]),
+                ].map(([code, name]) => (
+                  <button
+                    key={code}
+                    className={`${button} ${country === code ? 'bg-cyan-100' : ''}`}
+                    aria-pressed={country === code}
+                    onClick={() => setCountry(code)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </nav>
+            )}
             <nav aria-label="商品分類" className="mt-3 flex flex-wrap gap-2">
               {[
                 ['all', '全部商品'],
                 ['rates', '利率'],
                 ['equity', '股市'],
                 ['fx', '匯市'],
+                ...creditRegions.map((region) => [region.key, region.label]),
               ].map(([key, label]) => (
                 <button
                   key={key}
@@ -453,20 +478,24 @@ export function ProductReactions({ api }: { api: string }) {
           正在載入商品行情…
         </output>
       )}
-      <section aria-label="七市場商品表現" className="space-y-5">
-        {data &&
-          Object.entries(assetNames).map(([key, name]) => {
-            const items = matching.filter((item) => item.asset_class === key);
-            return items.length > 0 ? (
-              <Panel key={key} title={name}>
-                <ProductTable items={items} />
-              </Panel>
-            ) : null;
-          })}
-      </section>
-      {data && (
+      {!creditRegion && (
+        <section aria-label="七市場商品表現" className="space-y-5">
+          {data &&
+            Object.entries(assetNames).map(([key, name]) => {
+              const items = matching.filter((item) => item.asset_class === key);
+              return items.length > 0 ? (
+                <Panel key={key} title={name}>
+                  <ProductTable items={items} />
+                </Panel>
+              ) : null;
+            })}
+        </section>
+      )}
+      {data && creditRegion && (
         <CreditMarkets
-          items={data.items.filter((item) => item.asset_class === 'credit')}
+          key={creditRegion.key}
+          regionLabel={creditRegion.label}
+          items={matching}
         />
       )}
     </div>
