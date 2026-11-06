@@ -32,7 +32,16 @@ def product_instruments():
     items = []
 
     def add(
-        country, key, asset, name, ticker, unit, tenor="", field="PX_LAST", **extra
+        country,
+        key,
+        asset,
+        name,
+        ticker,
+        unit,
+        tenor="",
+        field="PX_LAST",
+        transform="identity",
+        **extra,
     ):
         items.append(
             dict(
@@ -44,7 +53,7 @@ def product_instruments():
                 field=field,
                 tenor=tenor,
                 unit=unit,
-                transform="identity",
+                transform=transform,
                 active=True,
                 **extra,
             )
@@ -128,6 +137,50 @@ def product_instruments():
             quote=quote,
             markets=markets,
         )
+    for country, currency, rating, spread, total_return in (
+        ("US", "USD", "IG", "LUACOAS", "LUACTRUU"),
+        ("US", "USD", "HY", "LF98OAS", "LF98TRUU"),
+        ("EA", "EUR", "IG", "LECPOAS", "LECPTREU"),
+        ("EA", "EUR", "HY", "LP01OAS", "LP01TREU"),
+        ("UK", "GBP", "IG", "LC61OAS", "LC61TRGU"),
+    ):
+        for group, ticker, unit, label in (
+            ("oas", spread, "bp", "公司債 OAS"),
+            ("total_return", total_return, "index", "公司債總報酬"),
+        ):
+            add(
+                country,
+                f"CREDIT_{currency}_{rating}_{group.upper()}",
+                "credit",
+                f"{currency} {rating} {label}",
+                f"{ticker} Index",
+                unit,
+                markets=[],
+                credit_group=group,
+                transform="pct_to_bp" if group == "oas" else "identity",
+                quote=(
+                    f"{currency} 計價 · 選擇權調整利差；上升代表利差擴大"
+                    if group == "oas"
+                    else f"{currency} 計價 · 含息總報酬指數；變動為該幣別報酬，未換算匯率"
+                ),
+            )
+    for country, name, ticker in (
+        ("US", "CDX IG 5Y", "CDX IG CDSI GEN 5Y Corp"),
+        ("EA", "iTraxx Europe Main 5Y", "ITRX EUR CDSI GEN 5Y Corp"),
+        ("EA", "iTraxx Europe Crossover 5Y", "ITRX XOVER CDSI GEN 5Y Corp"),
+    ):
+        add(
+            country,
+            f"CREDIT_{name.upper().replace(' ', '_')}",
+            "credit",
+            name,
+            ticker,
+            "bp",
+            "5Y",
+            markets=[],
+            credit_group="cds",
+            quote="Generic 當期 CDS 指數利差；上升代表保護成本增加，跨換券日包含系列切換影響",
+        )
     return items
 
 
@@ -147,7 +200,7 @@ def summarize(item, rows, today=None):
             value = float(row["value"])
             if day > today or not math.isfinite(value):
                 continue
-            if item["unit"] != "pct" and value <= 0:
+            if item["unit"] not in ("pct", "bp") and value <= 0:
                 continue
             points[day] = dict(
                 date=day.isoformat(),
@@ -187,13 +240,17 @@ def summarize(item, rows, today=None):
             change = (
                 (latest["value"] - baseline["value"]) * 100
                 if item["unit"] == "pct"
-                else (latest["value"] / baseline["value"] - 1) * 100
+                else (
+                    latest["value"] - baseline["value"]
+                    if item["unit"] == "bp"
+                    else (latest["value"] / baseline["value"] - 1) * 100
+                )
             )
         changes[period] = dict(
             value=change,
             baseline_date=baseline["date"] if baseline else None,
             target_date=target.isoformat() if target else None,
-            unit="bp" if item["unit"] == "pct" else "%",
+            unit="bp" if item["unit"] in ("pct", "bp") else "%",
         )
         trends[period] = [
             dict(date=point["date"], value=point["value"])

@@ -168,6 +168,8 @@ def _transform(value: Any, transform: str) -> float | None:
         return 100.0 - number
     if transform == "bp_to_pct":
         return number / 100.0
+    if transform == "pct_to_bp":
+        return number * 100.0
     return number
 
 
