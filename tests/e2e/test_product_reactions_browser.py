@@ -1,0 +1,138 @@
+"""Exercise product filters, four charts, offline refresh and mobile layout."""
+
+from tests.support.database_sandbox import ensure_test_database
+
+ensure_test_database()
+
+import json
+import threading
+from http.server import ThreadingHTTPServer
+from unittest.mock import patch
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+from backend.api.http_server import ApiHandler
+from backend.runtime import browser_launch_options
+from backend.settings import ROOT, SHARED_DB
+from backend.storage.sqlite_store import connect, init_databases
+
+
+def main():
+    init_databases()
+    with connect(SHARED_DB) as conn:
+        conn.execute("DELETE FROM refresh_jobs WHERE mode='products'")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    output = ROOT / "docs/qa/products"
+    output.mkdir(parents=True, exist_ok=True)
+    errors = []
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                **browser_launch_options(), headless=True
+            )
+            try:
+                page = browser.new_page(viewport={"width": 1512, "height": 1080})
+                page.on("pageerror", lambda error: errors.append(str(error)))
+
+                def proxy(route):
+                    parsed = urlparse(route.request.url)
+                    response = route.fetch(
+                        url=base
+                        + parsed.path
+                        + ("?" + parsed.query if parsed.query else ""),
+                        timeout=60000,
+                    )
+                    route.fulfill(response=response)
+
+                page.route("**/api/**", proxy)
+                page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
+                page.get_by_role("button", name="商品反應", exact=True).first.click()
+                page.get_by_role("navigation", name="商品市場").wait_for(timeout=60000)
+                for label in ("Daily", "Weekly", "Monthly", "3M"):
+                    expect(
+                        page.get_by_role("columnheader", name=label + "／趨勢").first
+                    ).to_be_visible()
+                assert (
+                    page.locator("table svg").count() > 0
+                ), "Saved Bloomberg data must draw real trends"
+                page.screenshot(path=str(output / "desktop.png"), full_page=False)
+
+                markets = page.get_by_role("navigation", name="商品市場")
+                for country in (
+                    "美國",
+                    "英國",
+                    "歐元區",
+                    "德國",
+                    "法國",
+                    "義大利",
+                    "西班牙",
+                ):
+                    markets.get_by_role("button", name=country, exact=True).click()
+                    expect(
+                        markets.get_by_role("button", name=country, exact=True)
+                    ).to_have_attribute("aria-pressed", "true")
+                    assert page.locator("tbody tr").count() >= 10
+                categories = page.get_by_role("navigation", name="商品分類")
+                markets.get_by_role("button", name="德國", exact=True).click()
+                categories.get_by_role("button", name="股市", exact=True).click()
+                expect(
+                    page.get_by_role("rowheader", name="DAX", exact=False)
+                ).to_be_visible()
+                assert page.locator("tbody tr").count() == 1
+                categories.get_by_role("button", name="匯市", exact=True).click()
+                expect(
+                    page.get_by_text("1 EUR = USD；上升代表歐元對美元升值", exact=True)
+                ).to_be_visible()
+                assert page.locator("tbody tr").count() == 2
+
+                with patch(
+                    "backend.market.bloomberg_client.connection_status",
+                    return_value={"connected": False},
+                ):
+                    page.get_by_role(
+                        "button", name="更新 Bloomberg 行情", exact=True
+                    ).click()
+                    expect(
+                        page.get_by_text(
+                            "Bloomberg 尚未連線；目前顯示已保存的行情。", exact=True
+                        )
+                    ).to_be_visible(timeout=15000)
+                    expect(
+                        page.get_by_role(
+                            "button", name="更新 Bloomberg 行情", exact=True
+                        )
+                    ).to_be_enabled()
+                assert page.locator("tbody tr").count() == 2
+
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.screenshot(path=str(output / "mobile.png"), full_page=False)
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                ), "Tables must scroll inside their panel on mobile"
+                assert not errors, errors
+                (output / "results.json").write_text(
+                    json.dumps(
+                        dict(
+                            markets=7,
+                            periods=4,
+                            offline_refresh=True,
+                            mobile=True,
+                            errors=errors,
+                        ),
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

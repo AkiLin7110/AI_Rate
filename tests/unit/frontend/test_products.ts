@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  ProductReactions,
+  ProductTable,
+  ProductTrend,
+} from '../../../src/features/products/product-reactions.tsx';
+import {
+  productPeriods,
+  type ProductRow,
+} from '../../../src/features/products/product-types.ts';
+
+const points = [
+  { date: '2026-11-05', value: 4 },
+  { date: '2026-11-06', value: 4.1 },
+];
+const item = {
+  series_id: 'PRODUCT_US_GOVT_10Y',
+  country: 'US',
+  markets: ['US'],
+  asset_class: 'cash',
+  name: 'US 公債 10Y',
+  ticker: 'USGG10YR Index',
+  field: 'PX_LAST',
+  tenor: '10Y',
+  unit: 'pct',
+  latest: {
+    ...points[1],
+    received_at: '2026-11-07T01:00:00Z',
+    source_run_id: 'receipt-123',
+  },
+  status: 'stale',
+  age_days: 10,
+  changes: Object.fromEntries(
+    productPeriods.map(([key]) => [
+      key,
+      {
+        value: key === '3m' ? null : 10,
+        unit: 'bp',
+        baseline_date: key === '3m' ? null : points[0].date,
+        target_date: points[0].date,
+      },
+    ]),
+  ),
+  trends: Object.fromEntries(
+    productPeriods.map(([key]) => [key, key === '3m' ? [] : points]),
+  ),
+} as ProductRow;
+
+test('products exposes refresh and explains daily frequency before cache loads', () => {
+  const html = renderToStaticMarkup(
+    createElement(ProductReactions, { api: '/api' }),
+  );
+  assert.match(html, /商品行情與反應/);
+  assert.match(html, /更新 Bloomberg 行情/);
+  assert.match(html, /Bloomberg 日頻行情/);
+});
+
+test('product table shows four returns with charts, source, dates and missing history', () => {
+  const html = renderToStaticMarkup(
+    createElement(ProductTable, { items: [item] }),
+  );
+  for (const [, label] of productPeriods) assert.ok(html.includes(label));
+  assert.match(html, /4\.100%/);
+  assert.match(html, /\+10\.00 bp/);
+  assert.match(html, /USGG10YR Index/);
+  assert.match(html, /receipt-123/);
+  assert.match(html, /基準 2026-11-05/);
+  assert.match(html, /資料已逾 10 天/);
+  assert.match(html, /比較資料不足/);
+  assert.equal((html.match(/<svg/g) || []).length, 3);
+});
+
+test('flat trends are finite and missing data never draws a fake line', () => {
+  const html = renderToStaticMarkup(
+    createElement(ProductTrend, {
+      points: points.map((point) => ({ ...point, value: 4 })),
+      label: '平盤',
+    }),
+  );
+  assert.match(html, /aria-label="平盤"/);
+  assert.doesNotMatch(html, /NaN|Infinity/);
+  assert.match(html, /3\.00,16\.00 101\.00,16\.00/);
+  assert.doesNotMatch(
+    renderToStaticMarkup(
+      createElement(ProductTrend, { points: [], label: '缺值' }),
+    ),
+    /<svg/,
+  );
+});
