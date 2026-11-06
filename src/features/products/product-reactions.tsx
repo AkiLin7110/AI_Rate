@@ -275,7 +275,10 @@ export function ProductReactions({ api }: { api: string }) {
   const [job, setJob] = useState<ProductJob | null>(null);
   const [starting, setStarting] = useState(false);
   const [reload, setReload] = useState(0);
-  const creditRegion = creditRegions.find((region) => region.key === asset);
+  const creditCountry = country === 'US' || country === 'UK' ? country : 'EA';
+  const selectedCreditRegions = creditRegions.filter(
+    (region) => country === 'all' || region.country === creditCountry,
+  );
   const busy =
     starting || Boolean(job && ['queued', 'running'].includes(job.status));
 
@@ -347,8 +350,9 @@ export function ProductReactions({ api }: { api: string }) {
 
   const matching =
     data?.items.filter((item) =>
-      creditRegion
-        ? item.asset_class === 'credit' && item.country === creditRegion.country
+      asset === 'credit'
+        ? item.asset_class === 'credit' &&
+          (country === 'all' || item.country === creditCountry)
         : item.asset_class !== 'credit' &&
           (country === 'all' || item.markets.includes(country)) &&
           (asset === 'all' ||
@@ -422,30 +426,28 @@ export function ProductReactions({ api }: { api: string }) {
         )}
         {data && (
           <>
-            {!creditRegion && (
-              <nav aria-label="商品市場" className="mt-4 flex flex-wrap gap-2">
-                {[
-                  ['all', '全部市場'],
-                  ...data.countries.map((code) => [code, countryNames[code]]),
-                ].map(([code, name]) => (
-                  <button
-                    key={code}
-                    className={`${button} ${country === code ? 'bg-cyan-100' : ''}`}
-                    aria-pressed={country === code}
-                    onClick={() => setCountry(code)}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </nav>
-            )}
+            <nav aria-label="商品市場" className="mt-4 flex flex-wrap gap-2">
+              {[
+                ['all', '全部市場'],
+                ...data.countries.map((code) => [code, countryNames[code]]),
+              ].map(([code, name]) => (
+                <button
+                  key={code}
+                  className={`${button} ${country === code ? 'bg-cyan-100' : ''}`}
+                  aria-pressed={country === code}
+                  onClick={() => setCountry(code)}
+                >
+                  {name}
+                </button>
+              ))}
+            </nav>
             <nav aria-label="商品分類" className="mt-3 flex flex-wrap gap-2">
               {[
                 ['all', '全部商品'],
                 ['rates', '利率'],
                 ['equity', '股市'],
                 ['fx', '匯市'],
-                ...creditRegions.map((region) => [region.key, region.label]),
+                ['credit', 'Credit'],
               ].map(([key, label]) => (
                 <button
                   key={key}
@@ -478,7 +480,7 @@ export function ProductReactions({ api }: { api: string }) {
           正在載入商品行情…
         </output>
       )}
-      {!creditRegion && (
+      {asset !== 'credit' && (
         <section aria-label="七市場商品表現" className="space-y-5">
           {data &&
             Object.entries(assetNames).map(([key, name]) => {
@@ -491,13 +493,19 @@ export function ProductReactions({ api }: { api: string }) {
             })}
         </section>
       )}
-      {data && creditRegion && (
-        <CreditMarkets
-          key={creditRegion.key}
-          regionLabel={creditRegion.label}
-          items={matching}
-        />
-      )}
+      {data &&
+        asset === 'credit' &&
+        selectedCreditRegions.map((region) => (
+          <CreditMarkets
+            key={`${country}:${region.key}`}
+            regionLabel={
+              country !== 'all' && !['US', 'UK', 'EA'].includes(country)
+                ? `${countryNames[country]}（歐洲指數） Credit`
+                : region.label
+            }
+            items={matching.filter((item) => item.country === region.country)}
+          />
+        ))}
     </div>
   );
 }
