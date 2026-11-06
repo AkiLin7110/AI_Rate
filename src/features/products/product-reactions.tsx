@@ -1,0 +1,412 @@
+import { useEffect, useState } from 'react';
+import { apiRequest } from '@/shared/api-client';
+import { button, countryNames, Panel } from '@/shared/workspace-helpers';
+import {
+  productPeriods,
+  type ProductData,
+  type ProductJob,
+  type ProductRow,
+  type TrendPoint,
+} from './product-types';
+
+const cell = 'px-3 py-3 text-right align-top whitespace-nowrap';
+const assetNames = {
+  cash: '公債殖利率',
+  irs: 'IRS／OIS 交換利率',
+  equity: '股市指數',
+  fx: '匯市',
+};
+const number = (value: number, digits = 2) =>
+  value.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+const signed = (value: number) => `${value > 0 ? '+' : ''}${number(value)}`;
+
+export function ProductTrend({
+  points,
+  label,
+}: {
+  points: TrendPoint[];
+  label: string;
+}) {
+  if (points.length < 2)
+    return <span className="text-xs text-slate-400">趨勢資料不足</span>;
+  const values = points.map((point) => point.value);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const start = Date.parse(points[0].date);
+  const elapsed = Date.parse(points[points.length - 1].date) - start;
+  const path = points
+    .map((point) => {
+      const x = 3 + ((Date.parse(point.date) - start) / (elapsed || 1)) * 98;
+      const y =
+        high === low ? 16 : 28 - ((point.value - low) / (high - low)) * 24;
+      return `${x.toFixed(2)},${y.toFixed(2)}`;
+    })
+    .join(' ');
+  const last = points[points.length - 1];
+  const color =
+    last.value > points[0].value
+      ? '#be123c'
+      : last.value < points[0].value
+        ? '#047857'
+        : '#64748b';
+  return (
+    <svg
+      viewBox="0 0 104 32"
+      aria-label={label}
+      className="ml-auto mt-1 h-8 w-28"
+    >
+      <title>
+        {label}：{points[0].date} 至 {last.date}；{number(points[0].value, 4)} →{' '}
+        {number(last.value, 4)}
+      </title>
+      <path d="M3 28H101" stroke="#e2e8f0" fill="none" />
+      <polyline
+        points={path}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function ProductTable({ items }: { items: ProductRow[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b bg-slate-50 text-xs text-slate-500">
+            <th scope="col" className="px-3 py-3 text-left">
+              市場／商品
+            </th>
+            <th scope="col" className={cell}>
+              最新值／資料日
+            </th>
+            {productPeriods.map(([key, label]) => (
+              <th scope="col" className={cell} key={key}>
+                {label}／趨勢
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr className="border-b border-slate-100" key={item.series_id}>
+              <th
+                scope="row"
+                className="min-w-48 px-3 py-3 text-left align-top font-normal"
+              >
+                <div className="font-semibold text-slate-900">{item.name}</div>
+                <div className="mt-1 text-xs text-slate-500">
+                  {countryNames[item.country]} ·{' '}
+                  {item.tenor || assetNames[item.asset_class]}
+                </div>
+                {item.quote && (
+                  <div className="mt-1 max-w-64 text-xs text-slate-500">
+                    {item.quote}
+                  </div>
+                )}
+                <details className="mt-1 text-xs text-slate-500">
+                  <summary className="cursor-pointer">Bloomberg 來源</summary>
+                  <p className="mt-1">
+                    {item.ticker} · {item.field}
+                  </p>
+                  {item.latest && (
+                    <>
+                      <p>
+                        擷取{' '}
+                        {new Date(item.latest.received_at).toLocaleString(
+                          'zh-TW',
+                        )}
+                      </p>
+                      <p className="max-w-64 break-all">
+                        版本 {item.latest.source_run_id}
+                      </p>
+                    </>
+                  )}
+                </details>
+              </th>
+              <td className={`${cell} font-mono tabular-nums`}>
+                {item.latest ? (
+                  <>
+                    <div className="font-semibold">
+                      {number(
+                        item.latest.value,
+                        item.unit === 'fx' ? 4 : item.unit === 'pct' ? 3 : 2,
+                      )}
+                      {item.unit === 'pct' ? '%' : ''}
+                    </div>
+                    <div className="mt-1 text-xs text-slate-500">
+                      {item.latest.date}
+                    </div>
+                    {item.status === 'stale' && (
+                      <div className="mt-1 text-xs text-amber-700">
+                        資料已逾 {item.age_days} 天
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-xs text-amber-700">尚無行情</span>
+                )}
+              </td>
+              {productPeriods.map(([period, label]) => {
+                const change = item.changes[period];
+                return (
+                  <td
+                    className={cell}
+                    key={period}
+                    title={
+                      change.baseline_date
+                        ? `${change.baseline_date} → ${item.latest?.date}`
+                        : '歷史不足或來源有缺口'
+                    }
+                  >
+                    <div
+                      className={`font-mono tabular-nums ${change.value === null ? 'text-slate-400' : change.value > 0 ? 'text-rose-700' : change.value < 0 ? 'text-emerald-700' : 'text-slate-600'}`}
+                    >
+                      {change.value === null
+                        ? '—'
+                        : `${signed(change.value)} ${change.unit}`}
+                    </div>
+                    <ProductTrend
+                      points={item.trends[period]}
+                      label={`${item.name} ${label}`}
+                    />
+                    <div className="mt-1 text-[10px] text-slate-400">
+                      {change.baseline_date
+                        ? `基準 ${change.baseline_date}`
+                        : '比較資料不足'}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function ProductReactions({ api }: { api: string }) {
+  const [data, setData] = useState<ProductData | null>(null);
+  const [country, setCountry] = useState('US');
+  const [asset, setAsset] = useState('all');
+  const [error, setError] = useState('');
+  const [job, setJob] = useState<ProductJob | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [reload, setReload] = useState(0);
+  const busy =
+    starting || Boolean(job && ['queued', 'running'].includes(job.status));
+
+  useEffect(() => {
+    let active = true;
+    void apiRequest<ProductData>(api, '/products')
+      .then((snapshot) => {
+        if (active) {
+          setData(snapshot);
+          setJob(snapshot.job);
+          setError('');
+        }
+      })
+      .catch((reason: Error) => {
+        if (active) setError(reason.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, reload]);
+
+  useEffect(() => {
+    if (!job || !['queued', 'running'].includes(job.status)) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void apiRequest<ProductJob>(api, `/refresh/${job.id}`)
+        .then(async (next) => {
+          if (!active) return;
+          setJob(next);
+          if (!['queued', 'running'].includes(next.status)) {
+            const snapshot = await apiRequest<ProductData>(api, '/products');
+            if (active) setData(snapshot);
+          }
+        })
+        .catch((reason: Error) => {
+          if (active) {
+            setError(reason.message);
+            setJob(null);
+          }
+        });
+    }, 1500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [api, job]);
+
+  const refresh = async () => {
+    setStarting(true);
+    setError('');
+    try {
+      const created = await apiRequest<{ job_id: string }>(
+        api,
+        '/products/refresh',
+        { confirm: true },
+      );
+      setJob({
+        id: created.job_id,
+        status: 'queued',
+        progress: 0,
+        message: '正在連接 Bloomberg',
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '行情更新失敗');
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const matching =
+    data?.items.filter(
+      (item) =>
+        (country === 'all' || item.markets.includes(country)) &&
+        (asset === 'all' ||
+          (asset === 'rates'
+            ? ['cash', 'irs'].includes(item.asset_class)
+            : item.asset_class === asset)),
+    ) ?? [];
+  const failures =
+    job?.result?.batches?.filter((batch) =>
+      ['failed', 'blocked_after_failure'].includes(batch.status),
+    ) ?? [];
+  return (
+    <div className="space-y-5">
+      <Panel title="商品行情與反應">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-sm text-slate-600">
+              七個市場 · 公債與 IRS／OIS 各 tenor · 股市 · 匯市
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Bloomberg 日頻行情 · 依各市場收盤時間更新 · 紅升綠跌
+            </p>
+          </div>
+          <button
+            className={button}
+            disabled={busy}
+            onClick={() => void refresh()}
+          >
+            {busy ? '行情更新中…' : '更新 Bloomberg 行情'}
+          </button>
+        </div>
+        {job && (
+          <output
+            className="mt-3 block rounded-lg bg-slate-50 p-3 text-sm"
+            aria-live="polite"
+          >
+            {busy
+              ? `正在更新 ${Math.round(job.progress * 100)}% · ${job.message}`
+              : job.status === 'success'
+                ? '行情更新完成'
+                : job.status === 'partial'
+                  ? '部分行情未取得；已保存可用商品，缺值可重試。'
+                  : job.status === 'offline'
+                    ? 'Bloomberg 尚未連線；目前顯示已保存的行情。'
+                    : `行情未完成：${job.message}`}
+          </output>
+        )}
+        {failures.length > 0 && (
+          <details className="mt-2 text-xs text-amber-800">
+            <summary>查看未取得商品</summary>
+            {failures.map((batch, index) => (
+              <p className="mt-1" key={index}>
+                {batch.tickers.join('、')}：{batch.message || batch.status}
+              </p>
+            ))}
+          </details>
+        )}
+        {error && (
+          <div
+            role="alert"
+            className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"
+          >
+            {error}
+            <button
+              className={`${button} ml-3`}
+              onClick={() => setReload((value) => value + 1)}
+            >
+              重新讀取
+            </button>
+          </div>
+        )}
+        {data && (
+          <>
+            <nav aria-label="商品市場" className="mt-4 flex flex-wrap gap-2">
+              {[
+                ['all', '全部市場'],
+                ...data.countries.map((code) => [code, countryNames[code]]),
+              ].map(([code, name]) => (
+                <button
+                  key={code}
+                  className={`${button} ${country === code ? 'bg-cyan-100' : ''}`}
+                  aria-pressed={country === code}
+                  onClick={() => setCountry(code)}
+                >
+                  {name}
+                </button>
+              ))}
+            </nav>
+            <nav aria-label="商品分類" className="mt-3 flex flex-wrap gap-2">
+              {[
+                ['all', '全部商品'],
+                ['rates', '利率'],
+                ['equity', '股市'],
+                ['fx', '匯市'],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  className={`${button} ${asset === key ? 'bg-cyan-100' : ''}`}
+                  aria-pressed={asset === key}
+                  onClick={() => setAsset(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <p className="mt-3 text-xs text-slate-500">
+              目前 {matching.length} 個商品 ·{' '}
+              {matching.filter((item) => item.latest).length} 個有行情 ·
+              尚無行情可按上方更新補齊最近六個月資料
+            </p>
+            <details className="mt-3 text-xs text-slate-500">
+              <summary className="cursor-pointer">期間與計算方式</summary>
+              <p className="mt-2 max-w-4xl leading-relaxed">
+                {data.methodology} 歐元區以 EUR IRS 表示利率；公債列出
+                1、2、3、5、7、10、20、30Y，未獲授權或無該 tenor
+                時保留缺值。趨勢圖各自縮放，線的斜率不可跨商品比較。
+              </p>
+            </details>
+          </>
+        )}
+      </Panel>
+      {!data && !error && (
+        <output className="block p-4 text-sm text-slate-500">
+          正在載入商品行情…
+        </output>
+      )}
+      {data &&
+        Object.entries(assetNames).map(([key, name]) => {
+          const items = matching.filter((item) => item.asset_class === key);
+          return items.length > 0 ? (
+            <Panel key={key} title={name}>
+              <ProductTable items={items} />
+            </Panel>
+          ) : null;
+        })}
+    </div>
+  );
+}

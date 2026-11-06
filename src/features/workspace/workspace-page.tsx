@@ -1,6 +1,7 @@
 import { CentralBankForecastPaths } from '@/features/central-banks/forecast-paths';
 import { MacroIntegrationGuide } from '@/features/macro/market-integration-guide';
 import { PoliticalRiskMap } from '@/features/politics/risk-map';
+import { ProductReactions } from '@/features/products/product-reactions';
 import { useState } from 'react';
 import {
   button,
@@ -108,6 +109,7 @@ export function TraderWorkspaceView({
       />
     );
 
+  if (view === 'products') return <ProductReactions api={api} />;
   if (!data)
     return loading ? (
       <output className="block desk-panel rounded-xl border bg-white p-6 text-sm text-slate-600">
@@ -123,17 +125,6 @@ export function TraderWorkspaceView({
     );
   if (view === 'international')
     return <InternationalWorkspace data={data.international_events} />;
-  if (view === 'products')
-    return (
-      <Panel title="商品行情與反應">
-        <Missing reason={data.unavailable.products} />
-        <ul className="mt-4 list-disc space-y-2 pl-5 text-sm">
-          <li>公債、IRS／OIS：缺少逐筆核實的行情與時間戳。</li>
-          <li>期貨：缺少獲授權的合約價格、到期與規格證據。</li>
-          <li>外匯及能源：缺少同一時間、單位及來源版本的價格核對。</li>
-        </ul>
-      </Panel>
-    );
   const matching = data.series.filter((s) => s.country === country);
   const tabs = [
     ['overview', '總覽'],
