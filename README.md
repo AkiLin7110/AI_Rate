@@ -5,7 +5,7 @@ React／TypeScript 前端與 Python API，提供七國經濟數據、央行研�
 | 平台 | 啟動 | 可用功能 |
 | --- | --- | --- |
 | Windows | `.\launch_dashboard.ps1` | 全部功能，含 Bloomberg 擷取（需 Terminal 登入與授權 SDK） |
-| macOS | `./launch_dashboard.sh` | Bloomberg 擷取以外的全部功能；已儲存行情照常顯示 |
+| macOS | `./launch_dashboard.sh` | 全部功能；Bloomberg 擷取透過 Parallels 的 Windows（需啟動並登入 Terminal） |
 
 工作台位於 <http://localhost:7110/>，API 位於 <http://127.0.0.1:8765/api/health>。執行環境的準備方式見 [執行環境說明](docs/environment/local-environment.md)。
 
@@ -39,7 +39,7 @@ Mac 使用 `./run.sh <指令>`，Windows 使用 `.\run.ps1 <指令>`。
 | `format`、`format:python` | 直接格式化專案來源 |
 | `test:e2e` | 前端啟動後執行瀏覽器操作測試 |
 | `test:relocation` | `build` 後驗證搬移到新路徑的冷啟動 |
-| `env:check` | 檢查執行環境都在專案內；Windows 加 `--bloomberg` 檢查 SDK 與 Terminal |
+| `env:check` | 檢查執行環境都在專案內；加 `--bloomberg` 檢查原生 Windows SDK 或 Mac／Parallels 的 Bloomberg 連線 |
 | `research:extract` | 列出尚未萃取摘要的研報並補萃取；加 `--check` 只列出不寫入 |
 | `python -m <模組>` | 執行 `scripts/` 內的維護工具 |
 | `package` | 產生傳送用 ZIP（見下方） |

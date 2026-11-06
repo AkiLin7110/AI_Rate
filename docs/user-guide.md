@@ -7,7 +7,7 @@
 | 平台 | 啟動 | 關閉 |
 | --- | --- | --- |
 | Windows（Bloomberg Terminal 已登入） | `.\launch_dashboard.ps1` | `.\stop_dashboard.ps1` |
-| macOS（無 Bloomberg 擷取） | `./launch_dashboard.sh` | `./stop_dashboard.sh` |
+| macOS（Bloomberg 透過 Parallels） | `./launch_dashboard.sh` | `./stop_dashboard.sh` |
 
 Dashboard：`http://localhost:7110/`  
 本機 API：`http://127.0.0.1:8765/api/health`
@@ -98,4 +98,4 @@ Trade Sheet 保存策略假說、市場觀察、催化事件、失效條件與�
 
 Windows 使用 `.\run.ps1`。測試使用資料庫副本，不會呼叫 Bloomberg 或券商網站。
 
-設定與原始文件由 `data/document_library.sqlite3` 持久保存。維護工具請經 `./run.sh python -m ...`／`.\run.ps1 python -m ...` 執行。Mac 不支援 Bloomberg 擷取；其他操作與已儲存資料可用。
+設定與原始文件由 `data/document_library.sqlite3` 持久保存。維護工具請經 `./run.sh python -m ...`／`.\run.ps1 python -m ...` 執行。Mac 的 Bloomberg 擷取透過 Parallels 的 Windows；請先啟動 Windows 並登入 Bloomberg。Windows 原生啟動仍使用本機 SDK。設定與診斷見 [執行環境說明](environment/local-environment.md)。

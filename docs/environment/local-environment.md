@@ -5,9 +5,9 @@
 | 平台 | Bloomberg 擷取 | 其他功能 |
 | --- | --- | --- |
 | Windows 64 位元 | 可用（需 Terminal 登入、授權與 `blpapi`／`xbbg`） | 可用 |
-| macOS | 不支援，畫面顯示未連線；已儲存行情照常顯示 | 可用 |
+| macOS | 透過 Parallels 的 Windows 與已登入 Terminal；使用 Windows 安裝的 Bloomberg .NET API | 可用 |
 
-目前已實測的是 macOS Apple Silicon；Windows 與 Bloomberg 連線需在公司電腦驗收。
+Mac／Parallels 的 API 連線與單一商品歷史取數已在 Apple Silicon／Windows ARM 實測。Windows 原生 Python SDK 路徑有隔離測試，仍需在公司 Windows 電腦完成實機驗收。
 
 ## Windows 準備步驟
 
@@ -32,6 +32,28 @@
 4. 檢查：`.\run.ps1 env:check --bloomberg`，確認所有執行檔與套件都在專案內，且 Bloomberg SDK 可載入、Terminal 已連線。
 
 `requirements-lock.txt` 是目前 Mac 已驗證的完整版本清單；`requirements-maintenance.txt` 只有重建歷史資料的維護工具需要。
+
+## Mac 透過 Parallels 取數
+
+1. 在 Parallels 啟動 `Windows 11`，登入 Bloomberg Terminal，確認能顯示行情。
+2. Windows 需已安裝 Bloomberg Office Tools 的 `.NET API`，預設位置為 `C:\blp\API\Office Tools\Bloomberglp.Blpapi.dll`。Mac 需能執行 Parallels 附帶的 `prlctl`，虛擬機需有可用的 Parallels Tools。
+3. 在 Mac 照常執行 `./launch_dashboard.sh`。側欄顯示「Bloomberg · Parallels」代表 API Session 與行情服務都已驗證；按「每日刷新內容」取得行情。
+4. 如需診斷，執行 `./run.sh env:check --bloomberg`；此檢查只驗證 API 服務，不下載行情。
+
+Mac 不需安裝 Windows 的 `blpapi`／`xbbg`，Windows 虛擬機也不需另外安裝 Python。取數程式經 Parallels 在目前登入的 Windows 使用者下執行，只回傳 JSON；無須開放網路連接埠或共享資料夾。日期、欄位轉換、增量更新、請求紀錄與資料庫寫入由 Mac 的專案處理。
+
+預設不需設定。虛擬機名稱或 DLL 位置不同時，建立本機檔案 `.runtime/bloomberg.json`：
+
+```json
+{
+  "vm": "Windows 11",
+  "dll_path": "C:\\blp\\API\\Office Tools\\Bloomberglp.Blpapi.dll"
+}
+```
+
+也可在啟動程式前設定 `RATES_BLOOMBERG_VM`／`RATES_BLOOMBERG_DLL` 環境變數，優先於 JSON。設定留在本機 `.runtime/`，不會提交或打包。換電腦時依該電腦的 Parallels／Bloomberg 安裝調整。
+
+程式不會自動啟動或恢復虛擬機，也不代為登入 Bloomberg。Windows 暫停、未登入、缺少 API 或逾時時，畫面顯示原因並保留既有行情。一般頁面先顯示「正在確認」並在背景檢查，完成後自動更新側欄，不會阻擋離線功能；狀態快取 30 秒，手動刷新會重新檢查。等候其他取數請求的上限為 10 秒，單一歷史取數最多再等待 90 秒。Windows 原生執行仍直接使用本機 `blpapi`／`xbbg`，不會呼叫 Parallels。
 
 ## 啟動、關閉與驗證
 
