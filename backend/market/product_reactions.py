@@ -355,22 +355,38 @@ def swap_spread_reactions(instruments, rows_by_id, today):
     return spreads
 
 
-def product_reactions(today=None):
-    today = today or date.today()
-    instruments = product_instruments()
+def load_product_histories(since=None, country=None, series_id=None):
+    """Receipt-verified raw Bloomberg history shared by both research views."""
     rows_by_id = {}
-    for country in COUNTRIES:
-        with connect(COUNTRY_DIR / f"market_{country.lower()}.sqlite3") as conn:
+    for code in ([country] if country else COUNTRIES):
+        clauses = []
+        values = []
+        for column, value, operator in (
+            ("observation_date", since, ">="),
+            ("series_id", series_id, "="),
+        ):
+            if value is not None:
+                clauses.append(f" AND {column}{operator}?")
+                values.append(value)
+        with connect(COUNTRY_DIR / f"market_{code.lower()}.sqlite3") as conn:
             rows = conn.execute(
-                """SELECT series_id,observation_date,value,received_at,source_run_id
+                """SELECT series_id,observation_date,value,received_at,source_run_id,source
                    FROM observations WHERE series_id LIKE 'PRODUCT_%'
                    AND source='bloomberg' AND COALESCE(source_run_id,'') <> ''
-                   AND source_run_id NOT LIKE 'seed%' AND observation_date>=?
-                   ORDER BY observation_date""",
-                ((today - timedelta(days=210)).isoformat(),),
+                   AND source_run_id NOT LIKE 'seed%'"""
+                + "".join(clauses)
+                + " ORDER BY observation_date",
+                values,
             ).fetchall()
         for row in rows:
             rows_by_id.setdefault(row["series_id"], []).append(row)
+    return rows_by_id
+
+
+def product_reactions(today=None):
+    today = today or date.today()
+    instruments = product_instruments()
+    rows_by_id = load_product_histories(since=(today - timedelta(days=210)).isoformat())
     with connect(SHARED_DB) as conn:
         row = conn.execute(
             "SELECT id,status,progress,message,result_json FROM refresh_jobs WHERE mode='products' ORDER BY created_at DESC,rowid DESC LIMIT 1"
