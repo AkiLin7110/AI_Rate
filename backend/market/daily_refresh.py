@@ -215,6 +215,7 @@ def check_quality_delta(job_id, before, after):
         )
         return {"checked": 0, "reused": reused, "failed": 0}
     failed = []
+    checks = None
     for index, item in enumerate(pending, start=1):
         detail = " · ".join(
             filter(
@@ -229,7 +230,9 @@ def check_quality_delta(job_id, before, after):
         update_run_message(
             job_id, f"正在核對新資料（{index}/{len(pending)}）：{detail}"
         )
-        if not _displayable_receipt(item):
+        if item.get("kind") == "macro" and checks is None:
+            checks = verified_checks_snapshot()
+        if not _displayable_receipt(item, checks):
             failed.append(item)
             continue
         with connect(SHARED_DB) as conn:
@@ -314,7 +317,7 @@ def report_change_counts(job_id):
     )
 
 
-def _displayable_receipt(item):
+def _displayable_receipt(item, checks=None):
     kind = item.get("kind")
     if kind == "report":
         report_id = str(item.get("entity_key") or "").removeprefix("report:")
@@ -335,13 +338,15 @@ def _displayable_receipt(item):
             and report_pdf_matches(path, str(filename))
         )
     if kind == "macro":
+        if checks is None:
+            checks = verified_checks_snapshot()
         country = str(item.get("country") or "").upper()
         entity_key = str(item.get("entity_key") or "").removeprefix("macro:")
         series_id, separator, period = entity_key.rpartition(":")
         matching = (
             [
                 (key, value)
-                for key, value in verified_checks_snapshot().items()
+                for key, value in checks.items()
                 if key[:3] == (country, series_id, period)
             ]
             if separator
@@ -387,12 +392,17 @@ def today_updates(day=None):
             (day,),
         ).fetchone()
     unique = {}
+    checks = None
     for row in rows:
         key = (row["country"], row["entity_key"])
         item = json.loads(row["payload_json"])
         if item.get("kind") not in ("report", "macro"):
             continue
-        if not _displayable_receipt(item):
+        # One request validates every macro receipt against one current proof
+        # snapshot. Rechecking its file stamp for each row dominated page load.
+        if item.get("kind") == "macro" and checks is None:
+            checks = verified_checks_snapshot()
+        if not _displayable_receipt(item, checks):
             continue
         unique[key] = item
     items = sorted(
