@@ -50,6 +50,31 @@ def main():
         with (
             patch("backend.market.backtesting.catalog", return_value=items),
             patch("backend.market.backtesting._history", side_effect=saved_history),
+            patch(
+                "backend.market.backtesting.review_reasons",
+                return_value={
+                    "status": "research_hypotheses",
+                    "as_of": "2026-01-07",
+                    "persistence": "unresolved",
+                    "report_count": 1,
+                    "evidence": [
+                        {
+                            "report_id": "scenario-source",
+                            "report_title": "測試原文：原因與持續性",
+                            "source_name": "Isolated research",
+                            "source_url": "https://example.org/research",
+                            "published_date": "2026-01-01",
+                            "market": "US",
+                            "factors": ["成長／就業"],
+                            "quote": "US equity earnings remain supported by persistent growth until policy changes.",
+                            "page": 2,
+                            "duration_quotes": [
+                                "Persistent growth until policy changes."
+                            ],
+                        }
+                    ],
+                },
+            ),
             sync_playwright() as playwright,
         ):
             browser = playwright.chromium.launch(
@@ -432,6 +457,100 @@ def main():
                             full_page=True,
                         )
                     page.set_viewport_size({"width": 1600, "height": 1100})
+                assert not errors, errors
+                # Separate capital scenario: initial + next-quote add + gap stop.
+                histories["PRODUCT_US_EQUITY"] = [
+                    {**row, "value": value}
+                    for row, value in zip(
+                        history, [90, 95, 100, 100, 110, 120, 60] + [60] * 23
+                    )
+                ]
+                page.get_by_label("商品類別", exact=True).select_option("equity")
+                page.get_by_label("商品", exact=True).select_option("PRODUCT_US_EQUITY")
+                page.get_by_label("策略", exact=True).select_option("momentum")
+                page.get_by_label("結束日期", exact=True).fill("2026-01-07")
+                page.get_by_label("持有筆數", exact=True).fill("10")
+                page.get_by_label("股匯／總報酬門檻（%）", exact=True).fill("1")
+                page.get_by_label("股匯／總報酬來回成本（報酬 bp）", exact=True).fill(
+                    "0"
+                )
+                run.click()
+
+                def run_capital_scenario():
+                    page.get_by_role(
+                        "button", name="查找原因與持續性證據", exact=True
+                    ).click()
+                    expect(
+                        page.get_by_role(
+                            "heading", name="測試原文：原因與持續性", exact=True
+                        )
+                    ).to_be_visible()
+                    page.get_by_role("button", name="帶入判斷來源", exact=True).click()
+                    page.get_by_text("02 · 設定原因判斷與本金模擬", exact=True).click()
+                    simulate = page.get_by_role(
+                        "button", name="模擬加碼與本金停損", exact=True
+                    )
+                    expect(simulate).to_be_disabled()
+                    page.get_by_label("原因與持續性判斷", exact=True).fill(
+                        "獲利與成長因素持續，已核對當時原文。"
+                    )
+                    page.get_by_label("原因失效條件", exact=True).fill(
+                        "政策反向或資料遭撤回時失效。"
+                    )
+                    page.get_by_label("持續性結論", exact=True).select_option(
+                        "continuing"
+                    )
+                    page.get_by_label("原因確認日", exact=True).fill("2026-01-01")
+                    page.get_by_label("判斷有效至", exact=True).fill("2026-01-20")
+                    page.get_by_label("初始投入本金", exact=True).fill("100")
+                    page.get_by_role(
+                        "checkbox", name="我已核對當時的原因", exact=False
+                    ).check()
+                    simulate.click()
+                    expect(
+                        page.get_by_label("本金加碼模擬結果", exact=True)
+                    ).to_be_visible()
+
+                run_capital_scenario()
+                capital_results = page.get_by_label("本金加碼模擬結果", exact=True)
+                expect(
+                    capital_results.get_by_text("本金停損", exact=True)
+                ).to_be_visible()
+                expect(
+                    capital_results.get_by_text("-45.00%", exact=True)
+                ).to_be_visible()
+                expect(
+                    capital_results.get_by_text("加碼 2026-01-06", exact=False)
+                ).to_be_visible()
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_function(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                )
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                ), "Capital UI overflows on mobile"
+                capital_results.screenshot(
+                    path=str(ROOT / "tmp" / "backtest-capital-mobile.png")
+                )
+                page.set_viewport_size({"width": 1600, "height": 1100})
+                capital_results.screenshot(
+                    path=str(ROOT / "tmp" / "backtest-capital-desktop.png")
+                )
+                page.get_by_label("初始投入本金", exact=True).fill("200")
+                expect(capital_results).to_have_count(0)
+                page.get_by_label("結束日期", exact=True).fill("2026-01-05")
+                run.click()
+                run_capital_scenario()
+                confirm_add = page.get_by_role(
+                    "button", name="手動確認此模擬加碼建議", exact=True
+                )
+                expect(confirm_add).to_be_enabled()
+                confirm_add.click()
+                expect(
+                    page.get_by_role(
+                        "button", name="已確認此模擬建議 · 尚未成交", exact=True
+                    )
+                ).to_be_disabled()
                 assert not errors, errors
                 legacy_response = True
                 run.click()
