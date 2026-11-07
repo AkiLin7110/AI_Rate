@@ -9,6 +9,7 @@ import statistics
 from datetime import date
 
 from backend.market.backtest_metrics import is_return, pnl_move, signal_move
+from backend.market.capital_backtest import capital_parameters, simulate_capital
 from backend.market.deviation_reasons import review_reasons
 from backend.market.product_reactions import (
     load_product_histories,
@@ -326,8 +327,9 @@ def simulate(points, p, item=None):
 
 def run_backtest(payload):
     p = parameters(payload)
+    capital = capital_parameters(payload.get("capital"), p)
     include_reasons = payload.get("review_reasons") is True
-    if include_reasons and payload.get("series_id", "all") == "all":
+    if (capital or include_reasons) and payload.get("series_id", "all") == "all":
         raise ValueError("原因檢核與本金模擬請選擇單一商品")
     items = [
         x
@@ -340,7 +342,7 @@ def run_backtest(payload):
         items = [x for x in items if x["series_id"] == selected]
     if not items:
         raise ValueError("沒有符合條件的商品")
-    if include_reasons and len(items) != 1:
+    if (capital or include_reasons) and len(items) != 1:
         raise ValueError("原因檢核與本金模擬需以國家及商品唯一識別單一商品")
     csv_text = payload.get("csv_text", "")
     override = None
@@ -382,6 +384,17 @@ def run_backtest(payload):
         )
         if include_reasons:
             result["reasons"] = review_reasons(item, result["normal"]["as_of"])
+        if capital:
+            cutoff_points = [
+                x for x in points if x["observation_date"] <= p["end_date"]
+            ]
+            result["capital"] = simulate_capital(
+                cutoff_points,
+                p,
+                item,
+                capital,
+                lambda index: _signal(cutoff_points, index, p, item),
+            )
         results.append(result)
     results.sort(
         key=lambda r: (r["status"] == "ok", r["pnl_basis"] == "dv01_bp", r["net_bp"]),
