@@ -758,8 +758,7 @@ export function BacktestView() {
       <div>
         <h2 className="text-xl font-semibold">回測與機會</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          使用商品反應全部數據：公債、IRS／OIS、Swap
-          Spread、股市、匯率、Credit，並保留跨國利差與 Curve。
+          設定範圍與策略，從正常水準偏離、交易訊號及歷史績效觀察商品。
         </p>
       </div>
       <form
@@ -810,172 +809,198 @@ export function BacktestView() {
               </Button>
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Field label="商品類別">
-              <select
-                name="kind"
-                aria-label="商品類別"
-                className={control}
-                value={kind}
-                onChange={(e) => {
-                  setKind(e.target.value);
-                  setSeries('all');
-                }}
-              >
-                <option value="all">全部類別</option>
-                <option value="yield">單一利率</option>
-                <option value="cross_country">跨國利差</option>
-                <option value="curve">Curve（長端 − 短端）</option>
-                <option value="swap_spread">Swap Spread</option>
-                <option value="equity">股市</option>
-                <option value="fx">匯率</option>
-                <option value="credit">Credit（OAS／CDS／總報酬）</option>
-              </select>
-            </Field>
-            <Field label="國家">
-              <select
-                name="country"
-                aria-label="國家"
-                className={control}
-                value={country}
-                onChange={(e) => {
-                  setCountry(e.target.value);
-                  setSeries('all');
-                }}
-              >
-                <option value="all">全部國家</option>
-                {['US', 'UK', 'EA', 'DE', 'FR', 'IT', 'ES'].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="商品">
-              <select
-                name="series_id"
-                aria-label="商品"
-                className={control}
-                value={series}
-                onChange={(e) => setSeries(e.target.value)}
-              >
-                <option value="all">全部商品（掃描機會）</option>
-                {available.map((i) => (
-                  <option
-                    key={`${i.country}:${i.series_id}`}
-                    value={i.series_id}
+          <div className="space-y-5">
+            <div>
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                01 · 掃描範圍
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <Field label="商品類別">
+                  <select
+                    name="kind"
+                    aria-label="商品類別"
+                    className={control}
+                    value={kind}
+                    onChange={(e) => {
+                      setKind(e.target.value);
+                      setSeries('all');
+                    }}
                   >
-                    {i.country} · {i.name} · {kindLabel(i)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Normal Level 樣本筆數">
-              <Input
-                name="normal_lookback"
-                type="number"
-                min="2"
-                max="2520"
-                step="1"
-                defaultValue="60"
-                required
-              />
-            </Field>
-            <Field label="策略">
-              <select name="strategy" aria-label="策略" className={control}>
-                <option value="momentum">利率動能</option>
-                <option value="mean_reversion">利率均值回歸</option>
-              </select>
-            </Field>
-            <Field label="回看筆數">
-              <Input
-                name="lookback"
-                type="number"
-                min="2"
-                max="252"
-                step="1"
-                defaultValue="20"
-                required
-              />
-            </Field>
-            <Field label="開始日期">
-              <Input
-                name="start_date"
-                type="date"
-                defaultValue={defaultStart.toISOString().slice(0, 10)}
-                required
-              />
-            </Field>
-            <Field label="結束日期">
-              <Input
-                name="end_date"
-                type="date"
-                defaultValue={today}
-                required
-              />
-            </Field>
-            <Field label="持有筆數">
-              <Input
-                name="holding_period"
-                type="number"
-                min="1"
-                max="252"
-                step="1"
-                defaultValue="5"
-                required
-              />
-            </Field>
-            <Field label="觸發門檻（bp）">
-              <Input
-                name="threshold_bp"
-                type="number"
-                min="0.01"
-                max="1000"
-                step="0.01"
-                defaultValue="5"
-                required
-              />
-            </Field>
-            <Field label="來回成本（bp）">
-              <Input
-                name="cost_bp"
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                defaultValue="1"
-                required
-              />
-            </Field>
-            <Field label="股匯／總報酬門檻（%）">
-              <Input
-                name="threshold_pct"
-                type="number"
-                min="0.0001"
-                max="1000"
-                step="0.0001"
-                defaultValue="1"
-                required
-              />
-            </Field>
-            <Field label="股匯／總報酬來回成本（報酬 bp）">
-              <Input
-                name="return_cost_bp"
-                type="number"
-                min="0"
-                max="1000"
-                step="0.01"
-                defaultValue="5"
-                required
-              />
-            </Field>
+                    <option value="all">全部類別</option>
+                    <option value="yield">單一利率</option>
+                    <option value="cross_country">跨國利差</option>
+                    <option value="curve">Curve（長端 − 短端）</option>
+                    <option value="swap_spread">Swap Spread</option>
+                    <option value="equity">股市</option>
+                    <option value="fx">匯率</option>
+                    <option value="credit">Credit（OAS／CDS／總報酬）</option>
+                  </select>
+                </Field>
+                <Field label="國家">
+                  <select
+                    name="country"
+                    aria-label="國家"
+                    className={control}
+                    value={country}
+                    onChange={(e) => {
+                      setCountry(e.target.value);
+                      setSeries('all');
+                    }}
+                  >
+                    <option value="all">全部國家</option>
+                    {['US', 'UK', 'EA', 'DE', 'FR', 'IT', 'ES'].map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="商品">
+                  <select
+                    name="series_id"
+                    aria-label="商品"
+                    className={control}
+                    value={series}
+                    onChange={(e) => setSeries(e.target.value)}
+                  >
+                    <option value="all">全部商品（掃描機會）</option>
+                    {available.map((i) => (
+                      <option
+                        key={`${i.country}:${i.series_id}`}
+                        value={i.series_id}
+                      >
+                        {i.country} · {i.name} · {kindLabel(i)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+            </div>
+            <div className="border-t pt-4">
+              <h3 className="mb-3 text-xs font-semibold tracking-wider text-slate-500">
+                02 · 策略與期間
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <Field label="策略">
+                  <select name="strategy" aria-label="策略" className={control}>
+                    <option value="momentum">利率動能</option>
+                    <option value="mean_reversion">利率均值回歸</option>
+                  </select>
+                </Field>
+                <Field label="開始日期">
+                  <Input
+                    name="start_date"
+                    type="date"
+                    defaultValue={defaultStart.toISOString().slice(0, 10)}
+                    required
+                  />
+                </Field>
+                <Field label="結束日期">
+                  <Input
+                    name="end_date"
+                    type="date"
+                    defaultValue={today}
+                    required
+                  />
+                </Field>
+                <Field label="回看筆數">
+                  <Input
+                    name="lookback"
+                    type="number"
+                    min="2"
+                    max="252"
+                    step="1"
+                    defaultValue="20"
+                    required
+                  />
+                </Field>
+                <Field label="持有筆數">
+                  <Input
+                    name="holding_period"
+                    type="number"
+                    min="1"
+                    max="252"
+                    step="1"
+                    defaultValue="5"
+                    required
+                  />
+                </Field>
+              </div>
+            </div>
+            <details className="rounded-xl border bg-white p-3 sm:p-4">
+              <summary className="cursor-pointer text-sm font-medium">
+                進階設定 · 正常水準、門檻與成本
+              </summary>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <Field label="Normal Level 樣本筆數">
+                  <Input
+                    name="normal_lookback"
+                    type="number"
+                    min="2"
+                    max="2520"
+                    step="1"
+                    defaultValue="60"
+                    required
+                  />
+                </Field>
+                <Field label="觸發門檻（bp）">
+                  <Input
+                    name="threshold_bp"
+                    type="number"
+                    min="0.01"
+                    max="1000"
+                    step="0.01"
+                    defaultValue="5"
+                    required
+                  />
+                </Field>
+                <Field label="來回成本（bp）">
+                  <Input
+                    name="cost_bp"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    defaultValue="1"
+                    required
+                  />
+                </Field>
+                <Field label="股匯／總報酬門檻（%）">
+                  <Input
+                    name="threshold_pct"
+                    type="number"
+                    min="0.0001"
+                    max="1000"
+                    step="0.0001"
+                    defaultValue="1"
+                    required
+                  />
+                </Field>
+                <Field label="股匯／總報酬來回成本（報酬 bp）">
+                  <Input
+                    name="return_cost_bp"
+                    type="number"
+                    min="0"
+                    max="1000"
+                    step="0.01"
+                    defaultValue="5"
+                    required
+                  />
+                </Field>
+              </div>
+            </details>
           </div>
           <p className="text-xs text-muted-foreground">
             {selected
               ? `已儲存行情 ${selected.points} 筆 · ${selected.first_date ?? '—'} ～ ${selected.last_date ?? '—'}`
-              : `可掃描 ${available.length} 個商品，其中 ${available.filter((i) => i.points > 0).length} 個已有歷史行情。`}{' '}
-            與商品反應共用完整商品目錄及有擷取紀錄的 Bloomberg
-            行情；回測使用完整已儲存歷史，不限商品反應畫面的 210
-            天。保留無行情商品；國家篩選包含共用歐元商品與所屬信用市場，雙腿取共同日期、不補值。
+              : `可掃描 ${available.length} 個商品，其中 ${available.filter((i) => i.points > 0).length} 個已有歷史行情。`}
           </p>
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer">行情覆蓋與資料來源</summary>
+            <p className="mt-2 leading-relaxed">
+              與商品反應共用完整商品目錄及有擷取紀錄的 Bloomberg
+              行情；回測使用完整已儲存歷史，不限商品反應畫面的 210 天。
+              保留無行情商品；國家篩選包含共用歐元商品與所屬信用市場，雙腿取共同日期、不補值。
+            </p>
+          </details>
           <Button
             type="submit"
             disabled={
