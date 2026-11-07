@@ -1,6 +1,12 @@
-import { apiRequest } from '@/shared/api-client';
+import { apiRequest, createMutationClient } from '@/shared/api-client';
 import { textValue } from '@/shared/dashboard-helpers';
-import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type SyntheticEvent,
+} from 'react';
 import { button, input, Panel, Source } from '../../shared/workspace-helpers';
 import { Today } from '../workspace/today-updates';
 import type {
@@ -278,6 +284,7 @@ export function ManualWorkspace({
           ['退出與風險條件', recordFields.trades.slice(8)],
         ]
       : [['', recordFields[view]]];
+  const mutate = useMemo(() => createMutationClient(api), [api]);
   const [rows, setRows] = useState<RecordData[]>([]);
   const [linkedPositions, setLinkedPositions] = useState<RecordData[]>([]);
   const [editorOpen, setEditorOpen] = useState(view !== 'positions');
@@ -408,8 +415,7 @@ export function ManualWorkspace({
           : view === 'trades'
             ? '/trade-sheets'
             : '/daily-reviews';
-      await apiRequest(
-        api,
+      await mutate(
         view === 'positions' && form.id
           ? `/positions/${encodeURIComponent(form.id)}`
           : target,
@@ -434,7 +440,7 @@ export function ManualWorkspace({
   const checkin = async (action: string) => {
     setBusy(true);
     try {
-      await apiRequest(api, '/daily-reviews', {
+      await mutate('/daily-reviews', {
         review_date:
           form.review_date ||
           new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }),
@@ -451,8 +457,7 @@ export function ManualWorkspace({
   const close = async (r: RecordData) => {
     setBusy(true);
     try {
-      await apiRequest(
-        api,
+      await mutate(
         `/positions/${encodeURIComponent(r.id || '')}`,
         { status: 'closed' },
         'PATCH',
@@ -468,12 +473,12 @@ export function ManualWorkspace({
   const importCsv = async (commit = false) => {
     setBusy(true);
     try {
-      const r = await apiRequest<{
+      const r = await mutate<{
         items?: RecordData[];
         errors?: string[];
         valid_count?: number;
         committed?: boolean;
-      }>(api, '/positions/import', {
+      }>('/positions/import', {
         csv_text: csv,
         commit,
       });
@@ -493,8 +498,7 @@ export function ManualWorkspace({
     if (!executionTrade) return;
     setBusy(true);
     try {
-      const result = await apiRequest<{ items: RecordData[] }>(
-        api,
+      const result = await mutate<{ items: RecordData[] }>(
         `/trade-sheets/${encodeURIComponent(executionTrade.id || '')}/positions`,
         {
           execution_legs: executionLegs,

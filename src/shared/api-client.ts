@@ -163,6 +163,43 @@ export async function apiRequest<T = RecordData>(
   );
 }
 
+// Keep a key until the outcome is known. Editing a payload starts a new operation.
+export function createMutationClient(api: string) {
+  const pending = new Map<string, { body: string; key: string }>();
+  return async function mutate<T = RecordData>(
+    path: string,
+    body: RecordData,
+    method = 'POST',
+  ) {
+    const slot = `${method}:${path}`;
+    const serialized = JSON.stringify(body);
+    const previous = pending.get(slot);
+    const operation =
+      previous?.body === serialized
+        ? previous
+        : { body: serialized, key: crypto.randomUUID() };
+    pending.set(slot, operation);
+    try {
+      const result = await apiRequest<T>(api, path, body, method, {
+        idempotencyKey: operation.key,
+      });
+      pending.delete(slot);
+      return result;
+    } catch (error) {
+      // Validation failed before the mutation; an uncertain server/network result keeps its key.
+      if (
+        error instanceof ApiError &&
+        error.status &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.status !== 429
+      )
+        pending.delete(slot);
+      throw error;
+    }
+  };
+}
+
 export async function awaitCrawlerResult(
   response: Response,
   onProgress?: (data: CrawlerResult) => void,

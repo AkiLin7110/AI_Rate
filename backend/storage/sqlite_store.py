@@ -5,6 +5,7 @@ import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Optional
@@ -28,8 +29,29 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:16]}"
 
 
+_transaction: ContextVar[tuple[Path, sqlite3.Connection] | None] = ContextVar(
+    "rates_transaction", default=None
+)
+
+
+@contextmanager
+def atomic_connection(path: Path) -> Iterator[sqlite3.Connection]:
+    """Share one transaction with nested storage helpers in this request only."""
+    with connect(path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        token = _transaction.set((path.resolve(), conn))
+        try:
+            yield conn
+        finally:
+            _transaction.reset(token)
+
+
 @contextmanager
 def connect(path: Path) -> Iterator[sqlite3.Connection]:
+    active = _transaction.get()
+    if active is not None and active[0] == path.resolve():
+        yield active[1]
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), timeout=15.0)
     conn.row_factory = sqlite3.Row
@@ -214,6 +236,12 @@ def init_databases() -> None:
         ]
         for statement in statements:
             conn.execute(statement)
+        if "request_hash" not in {
+            r["name"] for r in conn.execute("PRAGMA table_info(idempotency_keys)")
+        }:
+            conn.execute(
+                "ALTER TABLE idempotency_keys ADD COLUMN request_hash TEXT NOT NULL DEFAULT ''"
+            )
         report_columns = {
             row["name"] for row in conn.execute("PRAGMA table_info(reports)").fetchall()
         }

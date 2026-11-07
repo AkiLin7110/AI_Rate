@@ -37,6 +37,7 @@ from backend.storage.sqlite_store import (
     DATA_DIR,
     ROOT,
     SHARED_DB,
+    atomic_connection,
     connect,
     decode_row,
     get_position,
@@ -2796,9 +2797,23 @@ class ApiHandler(BaseHTTPRequestHandler):
         self.send_header("Vary", "Origin")
         self.end_headers()
 
-    def _send(self, payload: Any, status: int = 200) -> None:
-        if getattr(self, "command", "GET") in {"POST", "PATCH", "DELETE"}:
-            persist_runtime_documents()
+    def _send(self, payload: Any, status: int = 200, *, persist: bool = True) -> None:
+        if (
+            persist
+            and status < 400
+            and getattr(self, "command", "GET") in {"POST", "PATCH", "DELETE"}
+        ):
+            try:
+                persist_runtime_documents()
+            except Exception as exc:
+                # The SQLite action may already have committed. A same-key retry
+                # replays that action's result and retries document durability.
+                payload = {
+                    "error": f"文件儲存失敗：{exc}；操作可能已保存，請以原操作重試以確認結果。",
+                    "code": "storage_failed",
+                    "retryable": True,
+                }
+                status = 500
         body = _json(payload).encode("utf-8")
         self._headers(status)
         self.wfile.write(body)
@@ -2840,23 +2855,49 @@ class ApiHandler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode("utf-8")
         return json.loads(raw) if raw else {}
 
-    def _idempotent(self, action) -> None:
+    def _idempotent(self, action, after_commit=None) -> None:
         key = self.headers.get("X-Idempotency-Key")
-        if key:
-            with connect(SHARED_DB) as conn:
-                row = conn.execute(
-                    "SELECT response_json FROM idempotency_keys WHERE key=?", (key,)
-                ).fetchone()
-                if row:
-                    self._send(json.loads(row["response_json"]))
-                    return
-        response, status = action()
-        if key and status < 400:
-            with connect(SHARED_DB) as conn:
-                conn.execute(
-                    "INSERT OR IGNORE INTO idempotency_keys(key,response_json,created_at) VALUES(?,?,?)",
-                    (key, _json(response), utc_now()),
-                )
+        if not key:
+            response, status = action()
+            if status < 400 and after_commit:
+                after_commit(response)
+            self._send(response, status)
+            return
+        fingerprint = hashlib.sha256(
+            json.dumps(
+                {
+                    "path": self.path,
+                    "method": self.command,
+                    "payload": getattr(self, "_request_payload", {}),
+                },
+                sort_keys=True,
+                ensure_ascii=False,
+            ).encode()
+        ).hexdigest()
+        # The mutation and replay record commit together, including nested helpers.
+        fresh = False
+        with atomic_connection(SHARED_DB) as conn:
+            row = conn.execute(
+                "SELECT response_json,request_hash FROM idempotency_keys WHERE key=?",
+                (key,),
+            ).fetchone()
+            if row:
+                if row["request_hash"] and row["request_hash"] != fingerprint:
+                    response, status = {
+                        "error": "此操作識別碼已用於不同內容，請建立新操作。"
+                    }, 409
+                else:
+                    response, status = json.loads(row["response_json"]), 200
+            else:
+                response, status = action()
+                fresh = status < 400
+                if status < 400:
+                    conn.execute(
+                        "INSERT INTO idempotency_keys(key,response_json,created_at,request_hash) VALUES(?,?,?,?)",
+                        (key, _json(response), utc_now(), fingerprint),
+                    )
+        if fresh and after_commit:
+            after_commit(response)
         self._send(response, status)
 
     def _serve_static(self, rel_path: str) -> bool:
@@ -3276,6 +3317,10 @@ class ApiHandler(BaseHTTPRequestHandler):
         path = parsed.path.rstrip("/")
         try:
             payload = self._body()
+            self._request_payload = json.loads(_json(payload))
+            if not isinstance(payload, dict):
+                self._send({"error": "JSON 內容必須是物件"}, 400)
+                return
             if path in {"/api/trade-sheets", "/api/daily-reviews"}:
                 from backend.workspace.workspace_projection import validate_references
 
@@ -3305,20 +3350,24 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif path == "/api/positions/import":
                 from backend.workspace.workspace_projection import manual_record
 
-                preview = parse_positions_csv(payload.get("csv_text", ""))
-                if payload.get("commit") and not preview["errors"]:
-                    with connect(SHARED_DB) as conn:
-                        preview["items"] = [
-                            manual_record(
-                                "positions", insert_position(conn, row, source="csv")
-                            )
-                            for row in preview["valid_rows"]
-                        ]
-                    preview["committed"] = True
-                else:
-                    preview["committed"] = False
-                preview.pop("valid_rows", None)
-                self._send(preview, 201 if preview["committed"] else 200)
+                def import_action():
+                    preview = parse_positions_csv(payload.get("csv_text", ""))
+                    if payload.get("commit") and not preview["errors"]:
+                        with connect(SHARED_DB) as conn:
+                            preview["items"] = [
+                                manual_record(
+                                    "positions",
+                                    insert_position(conn, row, source="csv"),
+                                )
+                                for row in preview["valid_rows"]
+                            ]
+                        preview["committed"] = True
+                    else:
+                        preview["committed"] = False
+                    preview.pop("valid_rows", None)
+                    return preview, 201 if preview["committed"] else 200
+
+                self._idempotent(import_action)
             elif re.fullmatch(r"/api/trade-sheets/[^/]+/positions", path):
                 from backend.workspace.workspace_projection import manual_record
 
@@ -3542,13 +3591,20 @@ class ApiHandler(BaseHTTPRequestHandler):
                         422,
                     )
                     return
-                job_id = create_job("products")
-                threading.Thread(
-                    target=run_refresh,
-                    args=(job_id, {"dataset": "products", "retry_failed": True}),
-                    daemon=True,
-                ).start()
-                self._send({"job_id": job_id}, 202)
+
+                def start_products(response):
+                    threading.Thread(
+                        target=run_refresh,
+                        args=(
+                            response["job_id"],
+                            {"dataset": "products", "retry_failed": True},
+                        ),
+                        daemon=True,
+                    ).start()
+
+                self._idempotent(
+                    lambda: ({"job_id": create_job("products")}, 202), start_products
+                )
             elif path == "/api/refresh":
                 if not payload.get("confirm"):
                     self._send(
@@ -3562,27 +3618,36 @@ class ApiHandler(BaseHTTPRequestHandler):
                     execute_refresh,
                 )
 
-                if not LOCK.acquire(blocking=False):
-                    self._send({"error": "每日刷新執行中，請等候完成。"}, 409)
-                    return
-                try:
+                acquired = False
+
+                def create_refresh():
+                    nonlocal acquired
+                    if not LOCK.acquire(blocking=False):
+                        return {"error": "每日刷新執行中，請等候完成。"}, 409
+                    acquired = True
                     job_id = create_job(payload.get("mode", "incremental"))
                     begin_run(job_id)
+                    return {"job_id": job_id, "status": "queued"}, 202
+
+                def start_refresh(response):
+                    threading.Thread(
+                        target=execute_refresh,
+                        args=(
+                            response["job_id"],
+                            payload,
+                            run_refresh,
+                            build_data_quality_report,
+                            lambda: run_daily_crawler_batch(response["job_id"]),
+                        ),
+                        daemon=True,
+                    ).start()
+
+                try:
+                    self._idempotent(create_refresh, start_refresh)
                 except Exception:
-                    LOCK.release()
+                    if acquired:
+                        LOCK.release()
                     raise
-                threading.Thread(
-                    target=execute_refresh,
-                    args=(
-                        job_id,
-                        payload,
-                        run_refresh,
-                        build_data_quality_report,
-                        lambda: run_daily_crawler_batch(job_id),
-                    ),
-                    daemon=True,
-                ).start()
-                self._send({"job_id": job_id, "status": "queued"}, 202)
             else:
                 self._send({"error": "not found"}, 404)
         except json.JSONDecodeError:

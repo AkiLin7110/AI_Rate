@@ -39,6 +39,7 @@ import {
 } from 'react';
 import {
   API,
+  createMutationClient,
   awaitCrawlerResult,
   pollCrawlerJob,
   request,
@@ -81,6 +82,7 @@ export function ReportsView({
   reloadAfter: (t: string) => Promise<void>;
   onImportThemes: (themes: SovereignTradingTheme[]) => void;
 }) {
+  const mutate = useMemo(() => createMutationClient(API), []);
   const [saving, setSaving] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -785,11 +787,7 @@ export function ReportsView({
         body.pdf_filename = encoded.name;
         body.pdf_base64 = encoded.base64;
       }
-      await request('/reports', {
-        method: 'POST',
-        body: JSON.stringify(body),
-        headers: { 'X-Idempotency-Key': crypto.randomUUID() },
-      });
+      await mutate('/reports', body);
       await reloadAfter('報告與 PDF 已保存');
       form.reset();
       setPdfPayload(null);

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { apiRequest } from '@/shared/api-client';
+import { useEffect, useMemo, useState } from 'react';
+import { apiRequest, createMutationClient } from '@/shared/api-client';
 import { button, countryNames, Panel } from '@/shared/workspace-helpers';
 import {
   productPeriods,
@@ -289,6 +289,7 @@ export function CreditMarkets({
 }
 
 export function ProductReactions({ api }: { api: string }) {
+  const mutate = useMemo(() => createMutationClient(api), [api]);
   const [data, setData] = useState<ProductData | null>(null);
   const [country, setCountry] = useState('US');
   const [asset, setAsset] = useState('all');
@@ -353,8 +354,7 @@ export function ProductReactions({ api }: { api: string }) {
     setStarting(true);
     setError('');
     try {
-      const created = await apiRequest<{ job_id: string }>(
-        api,
+      const created = await mutate<{ job_id: string }>(
         '/products/refresh',
         { confirm: true },
       );
