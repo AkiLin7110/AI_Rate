@@ -75,7 +75,9 @@ def main():
 
                 page.route("**/api/**", route_api)
                 page.goto(base, wait_until="domcontentloaded")
-                page.get_by_role("button", name="回測與機會", exact=True).first.click()
+                page.get_by_role("button", name="回測與機會", exact=True).filter(
+                    visible=True
+                ).first.click()
                 run = page.get_by_role("button", name="執行回測與機會掃描", exact=True)
                 expect(run).to_be_enabled()
                 expect(page.get_by_label("歷史利率 CSV", exact=True)).to_have_count(0)
@@ -83,7 +85,15 @@ def main():
                 page.get_by_label("結束日期", exact=True).fill("2026-01-31")
                 page.get_by_label("回看筆數", exact=True).fill("2")
                 page.get_by_label("持有筆數", exact=True).fill("2")
+                advanced = page.get_by_text(
+                    "進階設定 · 正常水準、門檻與成本", exact=True
+                )
+                expect(
+                    page.get_by_label("觸發門檻（bp）", exact=True)
+                ).not_to_be_visible()
+                advanced.click()
                 page.get_by_label("觸發門檻（bp）", exact=True).fill("1")
+                advanced.click()
                 run.click()
                 expect(page.get_by_text("歷史資料不足", exact=True)).to_be_visible()
                 expect(page.get_by_text("0 個商品可回測", exact=False)).to_be_visible()
@@ -97,9 +107,14 @@ def main():
                     for i in range(1, 31)
                 )
                 run.click()
+                expect(page.get_by_role("tabpanel")).to_have_count(1)
+                page.get_by_role("tab", name="績效排行").click()
                 expect(page.get_by_text("商品績效排行", exact=True)).to_be_visible()
+                page.get_by_role("tab", name="機會觀察").click()
                 expect(
-                    page.get_by_text("做空存續期間（利率上升）", exact=True).first
+                    page.get_by_text("做空存續期間（利率上升）", exact=True)
+                    .filter(visible=True)
+                    .first
                 ).to_be_visible()
                 expect(page.get_by_text("來源：Bloomberg", exact=False)).to_be_visible()
                 expect(page.get_by_label("累積損益曲線")).to_be_visible()
@@ -113,8 +128,11 @@ def main():
                 expect(
                     page.get_by_text("本次結果 · 利率均值回歸", exact=True)
                 ).to_be_visible()
+                page.get_by_role("tab", name="機會觀察").click()
                 expect(
-                    page.get_by_text("做多存續期間（利率下跌）", exact=True).first
+                    page.get_by_text("做多存續期間（利率下跌）", exact=True)
+                    .filter(visible=True)
+                    .first
                 ).to_be_visible()
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.get_by_label("累積損益曲線")).to_be_visible()
@@ -213,8 +231,90 @@ def main():
                     }
                 )
                 page.reload(wait_until="domcontentloaded")
-                page.get_by_role("button", name="回測與機會", exact=True).first.click()
+                page.get_by_role("button", name="回測與機會", exact=True).filter(
+                    visible=True
+                ).first.click()
                 expect(run).to_be_enabled()
+                page.get_by_text("進階設定 · 正常水準、門檻與成本", exact=True).click()
+                page.get_by_label("開始日期", exact=True).fill("2026-01-01")
+                page.get_by_label("結束日期", exact=True).fill("2026-01-31")
+                page.get_by_label("回看筆數", exact=True).fill("2")
+                page.get_by_label("Normal Level 樣本筆數", exact=True).fill("2")
+                page.get_by_label("觸發門檻（bp）", exact=True).fill("1")
+                run.click()
+                scan_tab = page.get_by_role("tab", name="偏離掃描")
+                expect(scan_tab).to_have_attribute("aria-selected", "true")
+                expect(page.get_by_role("tabpanel")).to_have_count(1)
+                sort = page.get_by_label("結果排序方式", exact=True)
+                sort.select_option("name")
+                names = page.get_by_role("tabpanel").locator("tbody tr td:first-child")
+                ascending = names.all_text_contents()
+                assert len(ascending) > 4, ascending
+                page.get_by_role("button", name="改為降冪排序", exact=True).click()
+                expect(names.first).to_have_text(ascending[-1])
+                assert names.all_text_contents() == list(reversed(ascending))
+                scan_tab.focus()
+                scan_tab.press("ArrowRight")
+                expect(page.get_by_role("tab", name="機會觀察")).to_be_focused()
+                expect(sort).to_have_value("net_bp")
+                page.get_by_role("tab", name="機會觀察").press("ArrowRight")
+                expect(page.get_by_role("tab", name="績效排行")).to_be_focused()
+                expect(sort).to_have_value("net_bp")
+                rows = page.get_by_role("tabpanel").locator("tbody tr").all()
+                groups = []
+                values = {}
+                for row in rows:
+                    cells = row.locator("td").all_text_contents()
+                    if cells[4] == "—":
+                        continue
+                    basis = cells[3]
+                    groups.append(basis)
+                    values.setdefault(basis, []).append(float(cells[4].split()[0]))
+                assert len(set(groups)) == 2, groups
+                assert (
+                    len(
+                        [
+                            i
+                            for i, group in enumerate(groups)
+                            if not i or group != groups[i - 1]
+                        ]
+                    )
+                    == 2
+                )
+                for series_values in values.values():
+                    assert series_values == sorted(series_values, reverse=True)
+                page.get_by_role("tab", name="績效排行").press("Home")
+                expect(scan_tab).to_be_focused()
+                expect(sort).to_have_value("name")
+                expect(
+                    page.get_by_role("button", name="改為升冪排序", exact=True)
+                ).to_be_visible()
+                search = page.get_by_label("搜尋回測結果", exact=True)
+                search.fill("Test 10Y Yield")
+                expect(names).to_have_count(1)
+                names.get_by_role("button").click()
+                expect(
+                    page.get_by_role(
+                        "heading", name="Test 10Y Yield · 回測明細", exact=True
+                    )
+                ).to_be_in_viewport()
+                search.fill("no-matching-instrument")
+                expect(names).to_have_count(0)
+                expect(
+                    page.get_by_text("沒有符合搜尋條件的商品。", exact=False)
+                ).to_be_visible()
+                page.get_by_role("button", name="清除搜尋", exact=True).click()
+                expect(names).to_have_count(len(ascending))
+                page.set_viewport_size({"width": 390, "height": 844})
+                for label in ["偏離掃描", "機會觀察", "績效排行"]:
+                    page.get_by_role("tab", name=label).click()
+                    assert page.evaluate(
+                        "document.documentElement.scrollWidth <= window.innerWidth"
+                    ), label
+                page.set_viewport_size({"width": 1600, "height": 1100})
+                scan_tab.click()
+                page.get_by_role("tablist").scroll_into_view_if_needed()
+                page.screenshot(path=str(ROOT / "tmp" / "backtest-sorting-desktop.png"))
                 page.get_by_label("國家", exact=True).select_option("US")
                 page.get_by_label("商品類別", exact=True).select_option("cross_country")
                 spread = next(x for x in baskets if x["kind"] == "cross_country")
@@ -227,14 +327,20 @@ def main():
                 page.get_by_label("觸發門檻（bp）", exact=True).fill("1")
                 run.click()
                 expect(
-                    page.get_by_text("利差收窄（多 A／空 B）", exact=True).first
+                    page.get_by_text("利差收窄（多 A／空 B）", exact=True)
+                    .filter(visible=True)
+                    .first
                 ).to_be_visible()
                 expect(
                     page.get_by_role(
                         "heading", name="Normal Level 與偏離原因", exact=True
                     )
                 ).to_be_visible()
-                expect(page.get_by_text("-230.00 bp", exact=True).first).to_be_visible()
+                expect(
+                    page.get_by_text("-230.00 bp", exact=True)
+                    .filter(visible=True)
+                    .first
+                ).to_be_visible()
                 expect(
                     page.get_by_role("heading", name="可驗證的數值分解", exact=True)
                 ).to_be_visible()
@@ -246,9 +352,13 @@ def main():
                 expect(page.get_by_label("商品", exact=True)).to_have_value("all")
                 run.click()
                 expect(
-                    page.get_by_text("Curve 趨陡（空長端／多短端）", exact=True).first
+                    page.get_by_text("Curve 趨陡（空長端／多短端）", exact=True)
+                    .filter(visible=True)
+                    .first
                 ).to_be_visible()
-                expect(page.get_by_text("130.00 bp", exact=True).first).to_be_visible()
+                expect(
+                    page.get_by_text("130.00 bp", exact=True).filter(visible=True).first
+                ).to_be_visible()
                 expect(
                     page.get_by_text("Normal Level（歷史平均）", exact=True)
                 ).to_be_visible()
@@ -292,9 +402,13 @@ def main():
                     page.get_by_label("商品", exact=True).select_option(series)
                     page.get_by_label("股匯／總報酬門檻（%）", exact=True).fill("0.1")
                     run.click()
-                    expect(page.get_by_text(level, exact=True).first).to_be_visible()
                     expect(
-                        page.get_by_text(direction, exact=True).first
+                        page.get_by_text(level, exact=True).filter(visible=True).first
+                    ).to_be_visible()
+                    expect(
+                        page.get_by_text(direction, exact=True)
+                        .filter(visible=True)
+                        .first
                     ).to_be_visible()
                     expect(
                         page.get_by_role(
