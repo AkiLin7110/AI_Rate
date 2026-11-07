@@ -29,6 +29,7 @@ from backend.crawlers.crawler_jobs import (
 from backend.market.bloomberg_client import (
     connection_status,
     create_job,
+    request_reconnect,
     run_refresh,
 )
 from backend.research.pdf_validation import report_pdf_available, report_pdf_matches
@@ -3328,7 +3329,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if reference_errors:
                     self._send({"errors": reference_errors}, 422)
                     return
-            if path == "/api/backtests/run":
+            if path == "/api/connection/reconnect":
+                self._send({"connection": request_reconnect()}, 202, persist=False)
+            elif path == "/api/backtests/run":
                 from backend.market.backtesting import run_backtest
 
                 self._send(run_backtest(payload))

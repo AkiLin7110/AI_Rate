@@ -29,6 +29,7 @@ _worker_lock = threading.Lock()
 _status_lock = threading.Lock()
 _status_cache: tuple[tuple[str, str], float, dict] | None = None
 _probe_key: tuple[str, str] | None = None
+_status_generation = 0
 
 
 def configuration() -> dict[str, str]:
@@ -141,20 +142,21 @@ def _probe_status(config: dict) -> dict:
     return result
 
 
-def _refresh_status(config: dict, key: tuple[str, str]) -> None:
+def _refresh_status(config: dict, key: tuple[str, str], generation: int) -> None:
     global _status_cache, _probe_key
     try:
         result = _probe_status(config)
         with _status_lock:
-            _status_cache = (key, time.monotonic(), result)
+            if generation == _status_generation:
+                _status_cache = (key, time.monotonic(), result)
     finally:
         with _status_lock:
-            if _probe_key == key:
+            if _probe_key == key and generation == _status_generation:
                 _probe_key = None
 
 
 def connection_status(*, force: bool = False) -> dict:
-    global _status_cache, _probe_key
+    global _status_cache, _probe_key, _status_generation
     pending = {
         "supported": True,
         "connected": False,
@@ -177,10 +179,17 @@ def connection_status(*, force: bool = False) -> dict:
         return dict(pending, message=str(exc), errors=[str(exc)])
     key = (config["vm"], config["dll_path"])
     if force:
-        # Explicit refresh / diagnostics may wait; ordinary page loads never do.
+        # Explicit probes invalidate older background results.
+        with _status_lock:
+            _status_generation += 1
+            generation = _status_generation
+            _probe_key = key
+            _status_cache = None
         result = _probe_status(config)
         with _status_lock:
-            _status_cache = (key, time.monotonic(), result)
+            if generation == _status_generation:
+                _status_cache = (key, time.monotonic(), result)
+                _probe_key = None
         return copy.deepcopy(result)
     with _status_lock:
         if (
@@ -190,9 +199,12 @@ def connection_status(*, force: bool = False) -> dict:
         ):
             return copy.deepcopy(_status_cache[2])
         if _probe_key != key:
+            _status_generation += 1
             _probe_key = key
             threading.Thread(
-                target=_refresh_status, args=(config, key), daemon=True
+                target=_refresh_status,
+                args=(config, key, _status_generation),
+                daemon=True,
             ).start()
     return dict(
         pending,

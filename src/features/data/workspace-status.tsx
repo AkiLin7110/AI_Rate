@@ -1,24 +1,49 @@
 import { apiRequest } from '@/shared/api-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { Panel, button } from '../../shared/workspace-helpers';
+import type { Overview } from '../../shared/types/dashboard-types';
 import type { RecordData } from '../workspace/workspace-types';
 
-export function WorkspaceDataStatus({ api }: { api: string }) {
+export function WorkspaceDataStatus({
+  api,
+  connection,
+  onConnectionChange,
+}: {
+  api: string;
+  connection?: Overview['connection'] | null;
+  onConnectionChange?: (connection: Overview['connection']) => void;
+}) {
+  const controller = useRef<AbortController | null>(null);
+  const [loading, setLoading] = useState(false);
   const [health, setHealth] = useState<{
     status: string;
-    connection?: { connected: boolean; message: string };
+    connection?: Overview['connection'];
   } | null>(null);
   const [jobs, setJobs] = useState<RecordData[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const load = useCallback(async () => {
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    setLoading(true);
     const r = await Promise.allSettled([
       apiRequest<{
         status: string;
-        connection?: { connected: boolean; message: string };
-      }>(api, '/health'),
-      apiRequest<{ items: RecordData[] }>(api, '/refresh-jobs'),
+        connection?: Overview['connection'];
+      }>(api, '/health', undefined, 'GET', { signal: abort.signal }),
+      apiRequest<{ items: RecordData[] }>(
+        api,
+        '/refresh-jobs',
+        undefined,
+        'GET',
+        { signal: abort.signal },
+      ),
     ]);
+    if (abort.signal.aborted) return;
+    setLoading(false);
     setHealth(r[0].status === 'fulfilled' ? r[0].value : null);
+    if (r[0].status === 'fulfilled' && r[0].value.connection)
+      onConnectionChange?.(r[0].value.connection);
     setJobs(r[1].status === 'fulfilled' ? r[1].value.items : []);
     setErrors(
       r.flatMap((x, i) =>
@@ -27,15 +52,17 @@ export function WorkspaceDataStatus({ api }: { api: string }) {
           : [],
       ),
     );
-  }, [api]);
+  }, [api, onConnectionChange]);
   useEffect(() => {
     queueMicrotask(() => {
       void load();
     });
+    return () => controller.current?.abort();
   }, [load]);
+  const currentConnection = connection ?? health?.connection;
   return (
     <Panel title="來源連線與更新工作">
-      <button className={button} onClick={() => void load()}>
+      <button disabled={loading} className={button} onClick={() => void load()}>
         重載服務與工作狀態
       </button>
       {errors.map((e) => (
@@ -43,13 +70,15 @@ export function WorkspaceDataStatus({ api }: { api: string }) {
           {e}
         </p>
       ))}
-      {health && (
+      {(health || connection) && (
         <p className="my-3 text-sm">
-          本機 API：{health.status} · 行情連線：
-          {health.connection?.connected
+          本機 API：{health?.status ?? '狀態載入中'} · 行情連線：
+          {currentConnection?.connected
             ? '已連線（仍須逐筆核實）'
-            : '未連線'} ·{' '}
-          {health.connection?.message}
+            : currentConnection?.checking
+              ? '檢查中'
+              : '未連線'}{' '}
+          · {currentConnection?.message}
         </p>
       )}
       <div className="mt-3 max-h-80 overflow-y-auto">

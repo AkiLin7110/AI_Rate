@@ -26,6 +26,7 @@ export type Overview = {
     connected: boolean;
     message: string;
     checked_at: string;
+    errors?: string[];
     transport?: 'windows' | 'parallels';
     vm?: string;
     checking?: boolean;

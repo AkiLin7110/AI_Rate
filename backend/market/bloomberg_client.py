@@ -7,6 +7,7 @@ import os
 import socket
 import sys
 import threading
+import time
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Tuple
 
@@ -20,9 +21,80 @@ from backend.storage.sqlite_store import (
 )
 
 _refresh_lock = threading.Lock()
+_connection_lock = threading.Lock()
+_reconnect_status: dict | None = None
+_reconnect_time = 0.0
+_connection_generation = 0
+
+
+def _begin_probe() -> tuple[int, dict]:
+    global _reconnect_status, _reconnect_time, _connection_generation
+    _connection_generation += 1
+    _reconnect_status = {
+        "supported": True,
+        "connected": False,
+        "checking": True,
+        "message": "正在重新連接 Bloomberg",
+        "errors": [],
+        "checked_at": utc_now(),
+    }
+    _reconnect_time = time.monotonic()
+    return _connection_generation, dict(_reconnect_status)
+
+
+def request_reconnect() -> dict:
+    """Start one explicit probe without making an HTTP request wait for the VM."""
+    with _connection_lock:
+        if (
+            _reconnect_status
+            and _reconnect_status.get("checking")
+            and time.monotonic() - _reconnect_time < 90
+        ):
+            return dict(_reconnect_status)
+        generation, pending = _begin_probe()
+    threading.Thread(target=_finish_reconnect, args=(generation,), daemon=True).start()
+    return pending
+
+
+def _finish_reconnect(
+    generation: int | None = None, host: str = "127.0.0.1", port: int = 8194
+) -> dict:
+    global _reconnect_status, _reconnect_time
+    if generation is None:
+        with _connection_lock:
+            generation, _ = _begin_probe()
+    try:
+        result = _probe_connection_status(host, port, force=True)
+    except Exception as exc:
+        result = {
+            "connected": False,
+            "message": str(exc),
+            "errors": [str(exc)],
+            "checked_at": utc_now(),
+        }
+    with _connection_lock:
+        if generation == _connection_generation:
+            _reconnect_status = dict(result, checking=False)
+            _reconnect_time = time.monotonic()
+    return result
 
 
 def connection_status(
+    host: str = "127.0.0.1", port: int = 8194, *, force: bool = False
+) -> Dict[str, Any]:
+    if force:
+        with _connection_lock:
+            generation, _ = _begin_probe()
+        return _finish_reconnect(generation, host, port)
+    with _connection_lock:
+        if _reconnect_status and (
+            _reconnect_status.get("checking") or time.monotonic() - _reconnect_time < 30
+        ):
+            return json.loads(json.dumps(_reconnect_status))
+    return _probe_connection_status(host, port)
+
+
+def _probe_connection_status(
     host: str = "127.0.0.1", port: int = 8194, *, force: bool = False
 ) -> Dict[str, Any]:
     if sys.platform == "darwin":

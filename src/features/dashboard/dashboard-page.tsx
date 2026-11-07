@@ -7,8 +7,13 @@ import type {
 } from '@/features/workspace/workspace-types';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert-control';
 import { CheckCircle2, XCircle } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { API, request, runDailyRefresh } from '../../shared/api-client';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import {
+  API,
+  errorMessage,
+  request,
+  runDailyRefresh,
+} from '../../shared/api-client';
 import { navItems } from '../../shared/dashboard-helpers';
 import type {
   DailyRefreshScope,
@@ -33,7 +38,11 @@ export function RatesDashboard() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [sectionErrors, setSectionErrors] = useState<string[]>([]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [overview, setOverview] = useState<Overview | null>(null);
+  const [connection, setConnection] = useState<Overview['connection'] | null>(
+    null,
+  );
+  const [reconnecting, setReconnecting] = useState(false);
+  const reconnectingRef = useRef(false);
   const [reports, setReports] = useState<Record<string, unknown>[]>([]);
   const [dataQuality, setDataQuality] = useState<DataQualityReport | null>(
     null,
@@ -58,9 +67,9 @@ export function RatesDashboard() {
     ).then(
       ({ items }) => {
         setReports(items);
-        return true;
+        return null;
       },
-      () => false,
+      (error) => errorMessage(error),
     );
     try {
       let w: Workspace;
@@ -78,24 +87,42 @@ export function RatesDashboard() {
       }
       setWorkspace(w);
       const [overviewResult, reportsOk] = await Promise.all([
-        request<Overview>('/overview').catch(() => null),
+        request<Overview>('/overview').then(
+          (data) => ({ data, error: null }),
+          (error) => ({ data: null, error: errorMessage(error) }),
+        ),
         reportsLoaded,
       ]);
-      setOverview(overviewResult);
+      if (overviewResult.data) {
+        const nextConnection = overviewResult.data.connection;
+        setConnection((current) =>
+          reconnectingRef.current ? current : nextConnection,
+        );
+      }
       setQualityRevision((revision) => revision + 1);
 
       setSectionErrors(
-        [overviewResult ? '' : '連線摘要', reportsOk ? '' : '券報'].filter(
-          Boolean,
-        ),
+        [
+          overviewResult.error ? `連線摘要：${overviewResult.error}` : '',
+          reportsOk ? `券報：${reportsOk}` : '',
+        ].filter(Boolean),
       );
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '本機 API 尚未啟動');
+      const reason = errorMessage(err);
+      setError(reason);
+      setConnection({
+        connected: false,
+        checking: false,
+        checked_at: new Date().toISOString(),
+        message: `本機服務無法讀取，Bloomberg 狀態尚未確認：${reason}`,
+      });
+      reconnectingRef.current = false;
+      setReconnecting(false);
       setWorkspace(null);
-      setOverview(null);
       setDataQuality(null);
-      setSectionErrors((await reportsLoaded) ? [] : ['券報']);
+      const reportsError = await reportsLoaded;
+      setSectionErrors(reportsError ? [`券報：${reportsError}`] : []);
     } finally {
       setLoading(false);
     }
@@ -103,68 +130,80 @@ export function RatesDashboard() {
   useEffect(() => {
     queueMicrotask(() => void load());
   }, [load]);
+  const updateConnection = useCallback((next: Overview['connection']) => {
+    if (!reconnectingRef.current) setConnection(next);
+  }, []);
+  const reconnect = async () => {
+    if (reconnectingRef.current) return;
+    reconnectingRef.current = true;
+    setReconnecting(true);
+    try {
+      const result = await request<{ connection: Overview['connection'] }>(
+        '/connection/reconnect',
+        { method: 'POST', body: '{}' },
+      );
+      setConnection(result.connection);
+      if (!result.connection.checking) {
+        reconnectingRef.current = false;
+        setReconnecting(false);
+      }
+    } catch (error) {
+      setConnection({
+        connected: false,
+        checking: false,
+        message: errorMessage(error),
+        checked_at: new Date().toISOString(),
+      });
+      reconnectingRef.current = false;
+      setReconnecting(false);
+    }
+  };
   useEffect(() => {
-    if (!overview?.connection.checking) return;
-    let active = true;
-    let attempts = 0;
-    let timer: ReturnType<typeof setTimeout>;
+    if (!connection?.checking) return;
     const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let attempts = 0;
     const poll = async () => {
       try {
         const result = await request<{ connection: Overview['connection'] }>(
           '/health',
-          {
-            signal: AbortSignal.any([
-              controller.signal,
-              AbortSignal.timeout(5000),
-            ]),
-          },
+          { signal: controller.signal, timeoutMs: 5000 },
         );
-        if (!active) return;
+        if (controller.signal.aborted) return;
         if (result.connection.checking && ++attempts < 45) {
           timer = setTimeout(() => void poll(), 2000);
           return;
         }
-        setOverview((current) =>
-          current
+        setConnection(
+          result.connection.checking
             ? {
-                ...current,
-                connection: result.connection.checking
-                  ? {
-                      ...result.connection,
-                      checking: false,
-                      connected: false,
-                      message:
-                        '連線檢查逾時；請確認 Windows 與 Bloomberg 後刷新',
-                    }
-                  : result.connection,
+                ...result.connection,
+                checking: false,
+                connected: false,
+                message:
+                  '連線檢查逾時，請確認 Windows 與 Bloomberg 後再次重連。',
               }
-            : current,
+            : result.connection,
         );
-      } catch {
-        if (active)
-          setOverview((current) =>
-            current
-              ? {
-                  ...current,
-                  connection: {
-                    ...current.connection,
-                    checking: false,
-                    connected: false,
-                    message: '無法取得連線狀態，請重新載入',
-                  },
-                }
-              : current,
-          );
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setConnection((current) => ({
+          ...current,
+          checking: false,
+          connected: false,
+          checked_at: new Date().toISOString(),
+          message: errorMessage(error),
+        }));
       }
+      reconnectingRef.current = false;
+      setReconnecting(false);
     };
-    timer = setTimeout(() => void poll(), 2000);
+    timer = setTimeout(() => void poll(), 1000);
     return () => {
-      active = false;
-      clearTimeout(timer);
       controller.abort();
+      clearTimeout(timer);
     };
-  }, [overview?.connection.checking]);
+  }, [connection?.checking]);
   useEffect(() => {
     if (view !== 'data' || !workspace) return;
     let active = true;
@@ -179,14 +218,15 @@ export function RatesDashboard() {
           if (active) {
             setDataQuality(report);
             setSectionErrors((current) =>
-              current.filter((item) => item !== '完整品質清單'),
+              current.filter((item) => !item.startsWith('完整品質清單')),
             );
           }
         })
-        .catch(() => {
+        .catch((error) => {
           if (active)
             setSectionErrors((current) => [
-              ...new Set([...current, '完整品質清單']),
+              ...current.filter((item) => !item.startsWith('完整品質清單')),
+              `完整品質清單：${errorMessage(error)}`,
             ]);
         })
         .finally(() => {
@@ -234,10 +274,10 @@ export function RatesDashboard() {
         <Sidebar
           view={view}
           setView={navigate}
-          connected={Boolean(overview?.connection.connected)}
-          connectionMessage={overview?.connection.message}
-          connectionTransport={overview?.connection.transport}
-          connectionChecking={overview?.connection.checking}
+          connected={Boolean(connection?.connected)}
+          connectionMessage={connection?.message}
+          connectionTransport={connection?.transport}
+          connectionChecking={connection?.checking}
           collapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         />
@@ -251,6 +291,28 @@ export function RatesDashboard() {
           />
           <MobileNav view={view} setView={navigate} />
           <div className="space-y-5 p-4 md:p-7">
+            <div
+              className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-3 text-sm"
+              aria-label="連線控制"
+            >
+              <button
+                disabled={loading}
+                onClick={() => void load()}
+                className="rounded border px-3 py-2 disabled:opacity-50"
+              >
+                {loading ? '正在讀取服務…' : '重新連線本機服務'}
+              </button>
+              <button
+                disabled={reconnecting || Boolean(connection?.checking)}
+                onClick={() => void reconnect()}
+                className="rounded border px-3 py-2 disabled:opacity-50"
+              >
+                {reconnecting || connection?.checking
+                  ? 'Bloomberg 重新連線中…'
+                  : '重新連線 Bloomberg'}
+              </button>
+              <output>{connection?.message}</output>
+            </div>
             {error && (
               <Alert variant="destructive">
                 <XCircle />
@@ -265,7 +327,10 @@ export function RatesDashboard() {
               <Alert variant="destructive">
                 <AlertTitle>部分資料介面無法使用</AlertTitle>
                 <AlertDescription>
-                  {sectionErrors.join('、')} 讀取失敗；其他已核實內容仍可使用。
+                  {sectionErrors.map((reason) => (
+                    <p key={reason}>{reason}</p>
+                  ))}
+                  其他已核實內容仍可使用。
                 </AlertDescription>
               </Alert>
             )}
@@ -307,7 +372,11 @@ export function RatesDashboard() {
             )}
             {view === 'data' && (
               <>
-                <WorkspaceDataStatus api={API} />
+                <WorkspaceDataStatus
+                  api={API}
+                  connection={connection}
+                  onConnectionChange={updateConnection}
+                />
                 {qualityLoading && (
                   <output className="block rounded-xl border bg-white p-4 text-sm">
                     正在載入完整查核清單…
