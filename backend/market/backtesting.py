@@ -9,6 +9,7 @@ import statistics
 from datetime import date
 
 from backend.market.backtest_metrics import is_return, pnl_move, signal_move
+from backend.market.deviation_reasons import review_reasons
 from backend.market.product_reactions import (
     load_product_histories,
     product_instruments,
@@ -325,6 +326,9 @@ def simulate(points, p, item=None):
 
 def run_backtest(payload):
     p = parameters(payload)
+    include_reasons = payload.get("review_reasons") is True
+    if include_reasons and payload.get("series_id", "all") == "all":
+        raise ValueError("原因檢核與本金模擬請選擇單一商品")
     items = [
         x
         for x in catalog()
@@ -336,6 +340,8 @@ def run_backtest(payload):
         items = [x for x in items if x["series_id"] == selected]
     if not items:
         raise ValueError("沒有符合條件的商品")
+    if include_reasons and len(items) != 1:
+        raise ValueError("原因檢核與本金模擬需以國家及商品唯一識別單一商品")
     csv_text = payload.get("csv_text", "")
     override = None
     if csv_text:
@@ -366,16 +372,17 @@ def run_backtest(payload):
         reaction_points = [
             {"received_at": "", "source_run_id": "", **x} for x in reaction_points
         ]
-        results.append(
-            dict(
-                instrument=item,
-                normal=normal_profile(points, item, p),
-                market_reaction=summarize(
-                    reaction_item, reaction_points, date.fromisoformat(p["end_date"])
-                ),
-                **simulate(points, p, item),
-            )
+        result = dict(
+            instrument=item,
+            normal=normal_profile(points, item, p),
+            market_reaction=summarize(
+                reaction_item, reaction_points, date.fromisoformat(p["end_date"])
+            ),
+            **simulate(points, p, item),
         )
+        if include_reasons:
+            result["reasons"] = review_reasons(item, result["normal"]["as_of"])
+        results.append(result)
     results.sort(
         key=lambda r: (r["status"] == "ok", r["pnl_basis"] == "dv01_bp", r["net_bp"]),
         reverse=True,
