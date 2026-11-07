@@ -7,6 +7,8 @@ import {
   BacktestResults,
 } from '../../../src/features/backtest/backtest-page.tsx';
 
+import { sortResults } from '../../../src/features/backtest/result-order.ts';
+
 const render = (component, props = {}) =>
   renderToStaticMarkup(createElement(component, props));
 const instrument = {
@@ -459,4 +461,175 @@ test('all four product-reaction periods show changes, baseline dates and trends 
     '歷史回測不引用未來行情',
   ])
     assert.ok(html.includes(label), label);
+});
+
+test('deviation order uses absolute Z-scores and keeps unavailable values last in both directions', () => {
+  const rows = [
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'missing' },
+      normal: undefined,
+    },
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'negative' },
+      normal: { ...normal, z_score: -3 },
+    },
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'zero' },
+      normal: { ...normal, z_score: 0 },
+    },
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'flat' },
+      normal: { ...normal, z_score: null },
+    },
+  ];
+  const ids = (direction) =>
+    sortResults(rows, { key: 'z_score', direction }).map(
+      (r) => r.instrument.series_id,
+    );
+  assert.deepEqual(ids('desc'), ['negative', 'zero', 'flat', 'missing']);
+  assert.deepEqual(ids('asc'), ['zero', 'negative', 'flat', 'missing']);
+  assert.equal(
+    rows[0].instrument.series_id,
+    'missing',
+    'API order must remain untouched',
+  );
+});
+
+test('profit and drawdown ordering never interleave incompatible units or treat missing data as zero', () => {
+  const rows = [
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'index-low', unit: 'index' },
+      net_bp: 100,
+      max_drawdown_bp: 5,
+    },
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'missing' },
+      status: 'insufficient_data',
+      net_bp: 0,
+      max_drawdown_bp: 0,
+    },
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'yield-low' },
+      net_bp: -10,
+      max_drawdown_bp: 4,
+    },
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'index-high', unit: 'index' },
+      net_bp: 900,
+      max_drawdown_bp: 10,
+    },
+    {
+      ...result,
+      instrument: { ...instrument, series_id: 'yield-high' },
+      net_bp: 20,
+      max_drawdown_bp: 2,
+    },
+  ];
+  for (const [key, direction, expected] of [
+    [
+      'net_bp',
+      'desc',
+      ['yield-high', 'yield-low', 'index-high', 'index-low', 'missing'],
+    ],
+    [
+      'net_bp',
+      'asc',
+      ['yield-low', 'yield-high', 'index-low', 'index-high', 'missing'],
+    ],
+    [
+      'max_drawdown_bp',
+      'asc',
+      ['yield-high', 'yield-low', 'index-low', 'index-high', 'missing'],
+    ],
+    [
+      'max_drawdown_bp',
+      'desc',
+      ['yield-low', 'yield-high', 'index-high', 'index-low', 'missing'],
+    ],
+  ]) {
+    assert.deepEqual(
+      sortResults(rows, { key, direction }).map((r) => r.instrument.series_id),
+      expected,
+    );
+  }
+});
+
+test('win rate, trade count, date and text orders follow the chosen direction with stable ties', () => {
+  const rows = [
+    {
+      ...result,
+      instrument: {
+        ...instrument,
+        series_id: 'B',
+        name: 'Bond 10',
+        country: 'US',
+        kind: 'yield',
+      },
+      win_rate: null,
+      closed_count: 0,
+      last_date: null,
+    },
+    {
+      ...result,
+      instrument: {
+        ...instrument,
+        series_id: 'A',
+        name: 'Bond 2',
+        country: 'DE',
+        kind: 'curve',
+      },
+      win_rate: 0,
+      closed_count: 2,
+      last_date: '2026-01-02',
+    },
+    {
+      ...result,
+      instrument: {
+        ...instrument,
+        series_id: 'C',
+        name: 'Bond 3',
+        country: 'UK',
+        kind: 'fx',
+      },
+      win_rate: 1,
+      closed_count: 5,
+      last_date: '2026-01-03',
+    },
+  ];
+  for (const [key, expected] of [
+    ['name', ['A', 'C', 'B']],
+    ['country', ['A', 'C', 'B']],
+    ['kind', ['A', 'C', 'B']],
+    ['win_rate', ['A', 'C', 'B']],
+    ['latest', ['A', 'C', 'B']],
+    ['closed_count', ['B', 'A', 'C']],
+  ])
+    assert.deepEqual(
+      sortResults(rows, { key, direction: 'asc' }).map(
+        (r) => r.instrument.series_id,
+      ),
+      expected,
+      key,
+    );
+  assert.deepEqual(
+    sortResults(rows, { key: 'win_rate', direction: 'desc' }).map(
+      (r) => r.instrument.series_id,
+    ),
+    ['C', 'A', 'B'],
+  );
+  const tied = rows.map((r) => ({ ...r, net_bp: 10 }));
+  assert.deepEqual(
+    sortResults(tied, { key: 'net_bp', direction: 'asc' }).map(
+      (r) => r.instrument.series_id,
+    ),
+    ['A', 'C', 'B'],
+  );
 });
