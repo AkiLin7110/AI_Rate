@@ -88,6 +88,77 @@ class LauncherReadinessTests(unittest.TestCase):
             self.assertEqual(events, ["visible", "open"])
             browser.assert_called_once_with("http://localhost:7110/")
 
+    def test_html_ready_but_page_not_rendered_does_not_open_browser(self):
+        with (
+            patch.object(launch, "listener_owned", return_value=True),
+            patch.object(launch, "ready", return_value=True),
+            patch.object(
+                launch,
+                "wait_for_page",
+                side_effect=RuntimeError("工作台畫面尚未就緒"),
+            ),
+            patch.object(launch.webbrowser, "open") as browser,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "畫面尚未就緒"):
+                launch.start_dashboard(self.project)
+            browser.assert_not_called()
+
+    def test_page_probe_uses_project_python_same_url_and_remaining_budget(self):
+        logs = self.project / ".runtime/logs"
+        logs.mkdir()
+        python = self.project / ".runtime/python/bin/python3"
+        with (
+            patch.object(launch.time, "monotonic", return_value=12),
+            patch.object(
+                launch.subprocess, "run", return_value=SimpleNamespace(returncode=0)
+            ) as run,
+        ):
+            launch.wait_for_page(self.project, python, 15)
+        args = run.call_args.args[0]
+        options = run.call_args.kwargs
+        self.assertEqual(args[0], str(python))
+        self.assertEqual(
+            args[4], str(self.project / "scripts/development/check_dashboard_page.py")
+        )
+        self.assertEqual(args[5:], ["http://localhost:7110/", "3"])
+        self.assertEqual(options["timeout"], 3)
+        self.assertEqual(options["cwd"], self.project)
+        self.assertEqual(options["env"]["TMPDIR"], str(self.project / ".runtime/tmp"))
+
+    def test_page_probe_failure_reports_render_log(self):
+        (self.project / ".runtime/logs").mkdir()
+
+        def failed(*args, **kwargs):
+            kwargs["stdout"].write(b"main.tsx failed to load\n")
+            kwargs["stdout"].flush()
+            return SimpleNamespace(returncode=1)
+
+        with patch.object(launch.subprocess, "run", side_effect=failed):
+            with self.assertRaisesRegex(
+                RuntimeError, "(?s)畫面尚未就緒.*page.log.*main.tsx failed"
+            ):
+                launch.wait_for_page(
+                    self.project, Path("python"), launch.time.monotonic() + 10
+                )
+
+    def test_page_probe_timeout_reports_failure(self):
+        (self.project / ".runtime/logs").mkdir()
+        with patch.object(
+            launch.subprocess,
+            "run",
+            side_effect=subprocess.TimeoutExpired("probe", 1),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "畫面檢查逾時"):
+                launch.wait_for_page(
+                    self.project, Path("python"), launch.time.monotonic() + 1
+                )
+
+    def test_expired_startup_budget_does_not_spawn_page_probe(self):
+        with patch.object(launch.subprocess, "run") as run:
+            with self.assertRaisesRegex(RuntimeError, "已超過啟動等待時間"):
+                launch.wait_for_page(self.project, Path("python"), 0)
+            run.assert_not_called()
+
     def test_ready_rejects_unrelated_html_and_malformed_health(self):
         for path, body in (
             ("/api/ready", b"not JSON"),
