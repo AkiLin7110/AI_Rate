@@ -11,7 +11,7 @@ export type ProductRow = {
   series_id: string;
   country: string;
   markets: string[];
-  asset_class: 'cash' | 'irs' | 'equity' | 'fx' | 'credit';
+  asset_class: 'cash' | 'irs' | 'swap_spread' | 'equity' | 'fx' | 'credit';
   credit_group?: 'oas' | 'cds' | 'total_return';
   name: string;
   ticker: string;
@@ -19,7 +19,21 @@ export type ProductRow = {
   tenor: string;
   unit: string;
   quote?: string;
-  latest: (TrendPoint & { received_at: string; source_run_id: string }) | null;
+  latest:
+    | (TrendPoint & {
+        received_at: string;
+        source_run_id: string;
+        components?: Array<
+          TrendPoint & {
+            name: string;
+            ticker: string;
+            field: string;
+            received_at: string;
+            source_run_id: string;
+          }
+        >;
+      })
+    | null;
   status: 'missing' | 'stale' | 'available';
   age_days: number | null;
   changes: Record<

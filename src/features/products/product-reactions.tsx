@@ -13,6 +13,7 @@ const cell = 'px-3 py-3 text-right align-top whitespace-nowrap';
 const assetNames = {
   cash: '公債殖利率',
   irs: 'IRS／OIS 交換利率',
+  swap_spread: 'Swap Spread 交換利差',
   equity: '股市指數',
   fx: '匯市',
   credit: 'Credit 信用市場',
@@ -123,19 +124,38 @@ export function ProductTable({ items }: { items: ProductRow[] }) {
                   <p className="mt-1">
                     {item.ticker} · {item.field}
                   </p>
-                  {item.latest && (
-                    <>
-                      <p>
-                        擷取{' '}
-                        {new Date(item.latest.received_at).toLocaleString(
-                          'zh-TW',
-                        )}
-                      </p>
-                      <p className="max-w-64 break-all">
-                        版本 {item.latest.source_run_id}
-                      </p>
-                    </>
-                  )}
+                  {item.latest?.components
+                    ? item.latest.components.map((leg) => (
+                        <div
+                          className="mt-2 max-w-64 break-words"
+                          key={leg.ticker}
+                        >
+                          <p>
+                            {leg.name} · {number(leg.value, 3)}% · {leg.date}
+                          </p>
+                          <p>
+                            {leg.ticker} · {leg.field}
+                          </p>
+                          <p>
+                            擷取{' '}
+                            {new Date(leg.received_at).toLocaleString('zh-TW')}
+                          </p>
+                          <p className="break-all">版本 {leg.source_run_id}</p>
+                        </div>
+                      ))
+                    : item.latest && (
+                        <>
+                          <p>
+                            擷取{' '}
+                            {new Date(item.latest.received_at).toLocaleString(
+                              'zh-TW',
+                            )}
+                          </p>
+                          <p className="max-w-64 break-all">
+                            版本 {item.latest.source_run_id}
+                          </p>
+                        </>
+                      )}
                 </details>
               </th>
               <td className={`${cell} font-mono tabular-nums`}>
@@ -357,7 +377,7 @@ export function ProductReactions({ api }: { api: string }) {
           (country === 'all' || item.markets.includes(country)) &&
           (asset === 'all' ||
             (asset === 'rates'
-              ? ['cash', 'irs'].includes(item.asset_class)
+              ? ['cash', 'irs', 'swap_spread'].includes(item.asset_class)
               : item.asset_class === asset)),
     ) ?? [];
   const failures =
@@ -370,7 +390,7 @@ export function ProductReactions({ api }: { api: string }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm text-slate-600">
-              七個市場 · 公債與 IRS／OIS 各 tenor · 股市 · 匯市
+              七個市場 · 公債、IRS／OIS 與 Swap Spread 各 tenor · 股市 · 匯市
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Bloomberg 日頻行情 · 依各市場收盤時間更新 · 紅升綠跌
@@ -467,7 +487,7 @@ export function ProductReactions({ api }: { api: string }) {
             <details className="mt-3 text-xs text-slate-500">
               <summary className="cursor-pointer">期間與計算方式</summary>
               <p className="mt-2 max-w-4xl leading-relaxed">
-                {data.methodology} 歐元區以 EUR IRS 表示利率；公債列出
+                {data.methodology} 公債與 Swap Spread 列出
                 1、2、3、5、7、10、20、30Y，未獲授權或無該 tenor
                 時保留缺值。趨勢圖各自縮放，線的斜率不可跨商品比較。
               </p>
@@ -487,6 +507,13 @@ export function ProductReactions({ api }: { api: string }) {
               const items = matching.filter((item) => item.asset_class === key);
               return items.length > 0 ? (
                 <Panel key={key} title={name}>
+                  {key === 'swap_spread' && (
+                    <p className="mb-3 text-xs leading-relaxed text-slate-500">
+                      同日同天期 IRS／OIS − 公債殖利率，水準與變動皆以 bp 表示。
+                      正值代表交換利率較高；上升代表利差擴大，下降代表利差收斂。
+                      歐元區使用德國公債基準，其餘使用各國公債；缺少共同報價日則保留缺值。
+                    </p>
+                  )}
                   <ProductTable items={items} />
                 </Panel>
               ) : null;

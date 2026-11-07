@@ -191,8 +191,7 @@ def months_before(day: date, months: int) -> date:
     return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
 
 
-def summarize(item, rows, today=None):
-    today = today or date.today()
+def observation_history(item, rows, today):
     points = {}
     for row in rows:
         try:
@@ -207,10 +206,20 @@ def summarize(item, rows, today=None):
                 value=value,
                 received_at=row["received_at"],
                 source_run_id=row["source_run_id"],
+                **(
+                    {"components": row["components"]}
+                    if "components" in row.keys()
+                    else {}
+                ),
             )
         except (TypeError, ValueError):
             continue
-    history = [points[day] for day in sorted(points)]
+    return [points[day] for day in sorted(points)]
+
+
+def summarize(item, rows, today=None):
+    today = today or date.today()
+    history = observation_history(item, rows, today)
     latest = history[-1] if history else None
     changes = {}
     trends = {}
@@ -269,6 +278,65 @@ def summarize(item, rows, today=None):
     )
 
 
+def swap_spread_reactions(instruments, rows_by_id, today):
+    """Join same-tenor daily observations; derived series are never fetched."""
+    by_id = {item["series_id"]: item for item in instruments}
+    histories = {
+        item["series_id"]: {
+            point["date"]: point
+            for point in observation_history(
+                item, rows_by_id.get(item["series_id"], []), today
+            )
+        }
+        for item in instruments
+        if item["asset_class"] in ("cash", "irs")
+    }
+    spreads = []
+    for bond in instruments:
+        if bond["asset_class"] != "cash":
+            continue
+        country, tenor = bond["country"], bond["tenor"]
+        currency = {"US": "USD", "UK": "GBP"}.get(country, "EUR")
+        swap = by_id[f"PRODUCT_{currency}_IRS_{tenor}"]
+        item = dict(
+            series_id=f"PRODUCT_{country}_SWAP_SPREAD_{tenor}",
+            country=country,
+            markets=["EA", "DE"] if country == "DE" else [country],
+            asset_class="swap_spread",
+            name=f"{country} Swap Spread {tenor}",
+            ticker=f"{swap['ticker']} − {bond['ticker']}",
+            field=f"{swap['field']} − {bond['field']}",
+            tenor=tenor,
+            unit="bp",
+            quote=f"{swap['name']} − {bond['name']}；同日同天期相減 × 100，正值代表交換利率較高"
+            + ("；歐元區以德國公債為基準" if country == "DE" else ""),
+        )
+        swap_points = histories[swap["series_id"]]
+        bond_points = histories[bond["series_id"]]
+        rows = []
+        for day in sorted(swap_points.keys() & bond_points.keys()):
+            legs = [swap_points[day], bond_points[day]]
+            rows.append(
+                dict(
+                    observation_date=day,
+                    value=(legs[0]["value"] - legs[1]["value"]) * 100,
+                    received_at=max(leg["received_at"] for leg in legs),
+                    source_run_id=" / ".join(leg["source_run_id"] for leg in legs),
+                    components=[
+                        dict(
+                            name=source["name"],
+                            ticker=source["ticker"],
+                            field=source["field"],
+                            **leg,
+                        )
+                        for source, leg in zip((swap, bond), legs)
+                    ],
+                )
+            )
+        spreads.append(summarize(item, rows, today))
+    return spreads
+
+
 def product_reactions(today=None):
     today = today or date.today()
     instruments = product_instruments()
@@ -299,9 +367,10 @@ def product_reactions(today=None):
         frequency="daily",
         periods=list(PERIODS),
         job=job,
-        methodology="Daily 比前一交易日；Weekly 比一週前；Monthly／3M 比一／三個曆月前。非交易日取之前最近觀測，最多容許七日缺口。利率為殖利率／交換利率差（bp），股匯為報價變動（%），股市不含股息。各列依自己的最新觀測日計算；歐元區國家共用 EUR IRS 與歐元匯率。",
+        methodology="Daily 比前一交易日；Weekly 比一週前；Monthly／3M 比一／三個曆月前。非交易日取之前最近觀測，最多容許七日缺口。利率變動以 bp 表示；Swap Spread =（同日同天期 IRS／OIS − 公債殖利率）× 100，水準與變動皆為 bp，不補齊任一邊缺值。歐元區 Swap Spread 以德國公債為基準，其餘國家使用各國公債。股匯為報價變動（%），股市不含股息。各列依自己的最新觀測日計算；歐元區國家共用 EUR IRS 與歐元匯率。",
         items=[
             summarize(item, rows_by_id.get(item["series_id"], []), today)
             for item in instruments
-        ],
+        ]
+        + swap_spread_reactions(instruments, rows_by_id, today),
     )
