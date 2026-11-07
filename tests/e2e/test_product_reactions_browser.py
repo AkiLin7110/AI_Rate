@@ -81,7 +81,9 @@ def main():
                 categories = page.get_by_role("navigation", name="商品分類")
                 markets.get_by_role("button", name="美國", exact=True).click()
                 categories.get_by_role("button", name="利率", exact=True).click()
-                rate_tabs = page.get_by_role("tablist", name="利率商品")
+                rate_tabs = seven.locator(".desk-panel").get_by_role(
+                    "tablist", name="利率商品"
+                )
                 labels = ("公債殖利率", "IRS／OIS 交換利率", "Swap Spread 交換利差")
                 expect(
                     rate_tabs.get_by_role("tab", name=labels[0], exact=True)
