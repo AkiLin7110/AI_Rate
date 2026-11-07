@@ -39,7 +39,7 @@ Mac 使用 `./run.sh <指令>`，Windows 使用 `.\run.ps1 <指令>`。
 | `verify` | lint、型別檢查、前後端測試、建置與格式檢查 |
 | `lint`、`lint:python`、`typecheck`、`test`、`test:frontend`、`test:backend`、`build`、`format:check` | 單項檢查 |
 | `format`、`format:python` | 直接格式化專案來源 |
-| `test:e2e` | 前端啟動後執行瀏覽器操作測試 |
+| `test:e2e` | 前端啟動後依序執行 dashboard、回測、商品、交易四組瀏覽器測試 |
 | `test:relocation` | `build` 後驗證搬移到新路徑的冷啟動 |
 | `env:check` | 檢查執行環境都在專案內；加 `--bloomberg` 檢查原生 Windows SDK 或 Mac／Parallels 的 Bloomberg 連線 |
 | `research:extract` | 列出尚未萃取摘要的研報並補萃取；加 `--check` 只列出不寫入 |
