@@ -95,8 +95,19 @@ class SourceProvenanceTests(unittest.TestCase):
             )
 
     def test_official_value_conflict_is_not_marked_verified(self):
+        row = max(
+            (
+                item
+                for item in build_data_quality_report()["observation_inventory"]
+                if item["series_id"] == "CPIH_UK" and item["status"] == "verified"
+            ),
+            key=lambda item: (item["period"], item["release_vintage"]),
+        )
         checks = dict(OFFICIAL_OBSERVATION_CHECKS)
-        key = ("UK", "CPIH_UK", "2026-08", "2026-09-16")
+        key = tuple(
+            row[field]
+            for field in ("country", "series_id", "period", "release_vintage")
+        )
         expected, unit, url = checks[key]
         checks[key] = (expected + 1, unit, url)
         with patch("backend.validation.data_audit.OFFICIAL_OBSERVATION_CHECKS", checks):
@@ -104,9 +115,11 @@ class SourceProvenanceTests(unittest.TestCase):
         item = next(
             item
             for item in report["observation_inventory"]
-            if item["country"] == "UK"
-            and item["series_id"] == "CPIH_UK"
-            and item["period"] == "2026-08"
+            if tuple(
+                item[field]
+                for field in ("country", "series_id", "period", "release_vintage")
+            )
+            == key
         )
         self.assertEqual(item["status"], "mismatch")
         self.assertTrue(

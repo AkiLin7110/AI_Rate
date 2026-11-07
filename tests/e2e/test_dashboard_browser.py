@@ -144,8 +144,20 @@ def main():
                 ).click()
                 checks.append("macro integration guide")
                 page.get_by_role("button", name="指標資料", exact=True).click()
-                card = page.locator('[data-observation-id^="UK:CPIH_UK:"]').first
-                assert "3.3" in card.inner_text() and "2026-08" in card.inner_text()
+                from backend.validation.data_audit import verified_checks_snapshot
+
+                key, proof = max(
+                    (
+                        (key, value)
+                        for key, value in verified_checks_snapshot().items()
+                        if key[:2] == ("UK", "CPIH_UK")
+                    ),
+                    key=lambda pair: pair[0][2:],
+                )
+                card = page.locator(f'[data-observation-id="{":".join(key)}"]')
+                assert (
+                    f"{proof[0]:g}" in card.inner_text() and key[2] in card.inner_text()
+                )
                 checks.append(
                     "verified observation retains value, period and provenance"
                 )

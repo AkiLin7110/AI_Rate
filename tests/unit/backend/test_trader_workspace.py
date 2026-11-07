@@ -27,11 +27,28 @@ class WorkspaceProjectionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.audit = build_data_quality_report()
 
+    def latest_verified_cpih(self):
+        return max(
+            (
+                row
+                for row in self.audit["observation_inventory"]
+                if row["series_id"] == "CPIH_UK" and row["status"] == "verified"
+            ),
+            key=lambda row: (row["period"], row["release_vintage"]),
+        )
+
     def test_refresh_reads_stable_official_check_snapshot(self):
         from concurrent.futures import ThreadPoolExecutor
 
         from backend.market.daily_refresh import snapshot
         from backend.validation.data_audit import verified_checks_snapshot
+
+        row = self.latest_verified_cpih()
+        expected_key = tuple(
+            row[field]
+            for field in ("country", "series_id", "period", "release_vintage")
+        )
+        receipt_key = (row["country"], f"macro:{row['series_id']}:{row['period']}")
 
         # An audit rebuild and refresh snapshot can overlap across browser tabs.
         with ThreadPoolExecutor(max_workers=6) as workers:
@@ -42,19 +59,19 @@ class WorkspaceProjectionTests(unittest.TestCase):
                 )
             )
         self.assertTrue(all(results))
-        self.assertTrue(
-            all(("UK", "macro:CPIH_UK:2026-08") in r for r in results[1::2])
-        )
+        self.assertTrue(all(receipt_key in r for r in results[1::2]))
         isolated = verified_checks_snapshot()
         isolated.clear()
-        self.assertIn(
-            ("UK", "CPIH_UK", "2026-08", "2026-09-16"), verified_checks_snapshot()
-        )
+        self.assertIn(expected_key, verified_checks_snapshot())
 
     def test_missing_primary_artifact_cannot_be_verified_or_daily_update(self):
         import backend.validation.data_audit as quality
 
-        key = ("UK", "CPIH_UK", "2026-08", "2026-09-16")
+        row = self.latest_verified_cpih()
+        key = tuple(
+            row[field]
+            for field in ("country", "series_id", "period", "release_vintage")
+        )
         proofs = dict(quality.OBSERVATION_PROOF_PATHS)
         proofs.pop(key)
         with (
@@ -107,8 +124,10 @@ class WorkspaceProjectionTests(unittest.TestCase):
         r = project(self.audit, EMPTY_UPDATES)
         s = next(s for s in r["series"] if s["series_id"] == "CPIH_UK")
         self.assertEqual(s["latest"], s["history"][-1])
-        self.assertEqual(s["latest"]["value"], 3.3)
-        self.assertEqual(s["latest"]["period"], "2026-08")
+        expected = self.latest_verified_cpih()
+        self.assertEqual(s["latest"]["value"], expected["value"])
+        self.assertEqual(s["latest"]["period"], expected["period"])
+        self.assertEqual(s["latest"]["release_vintage"], expected["release_vintage"])
 
     def test_euro_area_hicp_breadth_is_available_in_active_workspace(self):
         breadth = project(self.audit, EMPTY_UPDATES)["hicp_breadth"]
@@ -206,13 +225,8 @@ class WorkspaceProjectionTests(unittest.TestCase):
 
     def test_newer_unverified_vintage_does_not_replace_verified(self):
         audit = copy.deepcopy(self.audit)
-        row = copy.deepcopy(
-            next(
-                r
-                for r in audit["observation_inventory"]
-                if r["series_id"] == "CPIH_UK" and r["period"] == "2026-08"
-            )
-        )
+        expected = self.latest_verified_cpih()
+        row = copy.deepcopy(expected)
         row.update(status="unverified", release_vintage="2099-01-01", value=999)
         audit["observation_inventory"].append(row)
         s = next(
@@ -220,19 +234,16 @@ class WorkspaceProjectionTests(unittest.TestCase):
             for s in project(audit, EMPTY_UPDATES)["series"]
             if s["series_id"] == row["series_id"]
         )
-        self.assertEqual(s["latest"]["value"], 3.3)
+        self.assertEqual(s["latest"]["value"], expected["value"])
+        self.assertEqual(s["latest"]["release_vintage"], expected["release_vintage"])
 
     def test_refresh_badge_uses_exact_country_series_period(self):
-        row = next(
-            r
-            for r in self.audit["observation_inventory"]
-            if r["series_id"] == "CPIH_UK" and r["period"] == "2026-08"
-        )
+        row = self.latest_verified_cpih()
         updates = copy.deepcopy(EMPTY_UPDATES)
         updates["items"] = [
             dict(
                 country="UK",
-                entity_key="macro:CPIH_UK:2026-08",
+                entity_key=f"macro:CPIH_UK:{row['period']}",
                 display=f"{row['value']:g} {row['unit']}",
                 source_url=row["source_url"],
                 change_type="changed",
@@ -247,13 +258,14 @@ class WorkspaceProjectionTests(unittest.TestCase):
         self.assertEqual(highlighted[0]["series_id"], "CPIH_UK")
 
     def test_changed_receipt_cannot_highlight_different_value(self):
+        row = self.latest_verified_cpih()
         updates = copy.deepcopy(EMPTY_UPDATES)
         updates["items"] = [
             dict(
                 country="UK",
-                entity_key="macro:CPIH_UK:2026-08",
+                entity_key=f"macro:CPIH_UK:{row['period']}",
                 display="999 % y/y",
-                source_url="wrong",
+                source_url=row["source_url"],
                 change_type="changed",
             )
         ]
