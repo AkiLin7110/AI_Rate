@@ -278,19 +278,10 @@ def summarize(item, rows, today=None):
     )
 
 
-def swap_spread_reactions(instruments, rows_by_id, today):
-    """Join same-tenor daily observations; derived series are never fetched."""
+def swap_spread_instruments(instruments=None):
+    """Shared catalog and legs; synthetic quotes are never fetched."""
+    instruments = product_instruments() if instruments is None else instruments
     by_id = {item["series_id"]: item for item in instruments}
-    histories = {
-        item["series_id"]: {
-            point["date"]: point
-            for point in observation_history(
-                item, rows_by_id.get(item["series_id"], []), today
-            )
-        }
-        for item in instruments
-        if item["asset_class"] in ("cash", "irs")
-    }
     spreads = []
     for bond in instruments:
         if bond["asset_class"] != "cash":
@@ -308,9 +299,36 @@ def swap_spread_reactions(instruments, rows_by_id, today):
             field=f"{swap['field']} − {bond['field']}",
             tenor=tenor,
             unit="bp",
+            legs=[
+                {
+                    key: leg[key]
+                    for key in ("series_id", "country", "name", "ticker", "tenor")
+                }
+                for leg in (swap, bond)
+            ],
             quote=f"{swap['name']} − {bond['name']}；同日同天期相減 × 100，正值代表交換利率較高"
             + ("；歐元區以德國公債為基準" if country == "DE" else ""),
         )
+        spreads.append(item)
+    return spreads
+
+
+def swap_spread_reactions(instruments, rows_by_id, today):
+    """Join same-tenor daily observations; derived series are never fetched."""
+    histories = {
+        item["series_id"]: {
+            point["date"]: point
+            for point in observation_history(
+                item, rows_by_id.get(item["series_id"], []), today
+            )
+        }
+        for item in instruments
+        if item["asset_class"] in ("cash", "irs")
+    }
+    by_id = {item["series_id"]: item for item in instruments}
+    spreads = []
+    for item in swap_spread_instruments(instruments):
+        swap, bond = [by_id[leg["series_id"]] for leg in item["legs"]]
         swap_points = histories[swap["series_id"]]
         bond_points = histories[bond["series_id"]]
         rows = []
