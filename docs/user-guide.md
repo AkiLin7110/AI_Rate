@@ -4,15 +4,17 @@
 
 ## 啟動
 
-| 平台 | 啟動 | 關閉 |
-| --- | --- | --- |
-| Windows（Bloomberg Terminal 已登入） | `.\launch_dashboard.ps1` | `.\stop_dashboard.ps1` |
-| macOS（Bloomberg 透過 Parallels） | `./launch_dashboard.sh` | `./stop_dashboard.sh` |
+| 平台 | 啟動 | 關閉 | 更新程式碼後重啟 |
+| --- | --- | --- | --- |
+| Windows（Bloomberg Terminal 已登入） | `.\launch_dashboard.ps1` | `.\stop_dashboard.ps1` | `.\relaunch_dashboard.ps1` |
+| macOS（Bloomberg 透過 Parallels） | `./launch_dashboard.sh` | `./stop_dashboard.sh` | `./relaunch_dashboard.sh` |
 
 Dashboard：`http://localhost:7110/`  
 本機 API：`http://127.0.0.1:8765/api/health`
 
 關閉瀏覽器分頁不會停止背景服務，請使用上表的關閉指令。
+
+更新程式碼後，執行 `relaunch` 會先停止前端與 API，等待連接埠釋放後再使用現有 `launch` 腳本啟動並開啟工作台；停止失敗則中止。服務尚未啟動時也可使用。請先完成程式碼更新與必要的依賴安裝，`relaunch` 不會代為下載或安裝。
 
 ## 國家市場地圖
 

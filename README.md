@@ -9,6 +9,8 @@ React／TypeScript 前端與 Python API，提供七國經濟數據、央行研�
 
 工作台位於 <http://localhost:7110/>，API 位於 <http://127.0.0.1:8765/api/health>。執行環境的準備方式見 [執行環境說明](docs/environment/local-environment.md)。
 
+更新程式碼後，macOS 執行 `./relaunch_dashboard.sh`，Windows 執行 `.\relaunch_dashboard.ps1`，即可先停止背景服務再重新啟動，載入最新程式碼並開啟工作台。停止失敗時會中止重啟；服務尚未啟動時也可直接使用。此指令不會下載程式碼或安裝依賴。
+
 ## 專案結構
 
 ```text
