@@ -11,6 +11,7 @@ from datetime import date
 from backend.market.relative_value import (
     basket_history,
     derived_instruments,
+    normal_profile,
 )
 from backend.storage.sqlite_store import COUNTRIES, COUNTRY_DIR, connect
 
@@ -115,6 +116,7 @@ def parameters(payload):
         country=country,
         strategy=strategy,
         kind=kind,
+        normal_lookback=_number(payload, "normal_lookback", 60, 2, 2520, True),
         lookback=_number(payload, "lookback", 20, 2, 252, True),
         holding_period=_number(payload, "holding_period", 5, 1, 252, True),
         threshold_bp=_number(payload, "threshold_bp", 5, 0.01, 1000),
@@ -298,6 +300,12 @@ def run_backtest(payload):
 
     for item in items:
         points = override if override is not None else basket_history(item, history)
-        results.append(dict(instrument=item, **simulate(points, p)))
+        results.append(
+            dict(
+                instrument=item,
+                normal=normal_profile(points, item, p),
+                **simulate(points, p),
+            )
+        )
     results.sort(key=lambda r: (r["status"] == "ok", r["net_bp"]), reverse=True)
     return dict(parameters=p, results=results)

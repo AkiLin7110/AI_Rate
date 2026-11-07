@@ -5,6 +5,8 @@ attribution convert differences to bp only at the presentation boundary.
 """
 
 import itertools
+import statistics
+from datetime import date
 
 CURVES = ((2, 5), (2, 10), (5, 10), (5, 30), (10, 30))
 
@@ -85,3 +87,77 @@ def derived_instruments(items, history):
             )
         )
     return derived
+
+
+def normal_profile(points, item, parameters):
+    rows = [x for x in points if x["observation_date"] <= parameters["end_date"]]
+    window = parameters.get("normal_lookback", 60)
+    reference = rows[-window - 1 : -1]
+    current = rows[-1] if rows else None
+    available = (
+        current is not None and current["observation_date"] >= parameters["start_date"]
+    )
+    profile = dict(
+        status="ok" if available and len(reference) == window else "insufficient_data",
+        required_count=window,
+        sample_count=len(reference),
+        as_of=current["observation_date"] if available else None,
+        age_days=(
+            (
+                date.fromisoformat(parameters["end_date"])
+                - date.fromisoformat(current["observation_date"])
+            ).days
+            if available
+            else None
+        ),
+        first_date=reference[0]["observation_date"] if reference else None,
+        last_date=reference[-1]["observation_date"] if reference else None,
+        current_value=current["value"] if available else None,
+        mean=None,
+        lower=None,
+        upper=None,
+        deviation_bp=None,
+        z_score=None,
+        percentile=None,
+        contributions=[],
+        history=[],
+    )
+    if profile["status"] != "ok":
+        return profile
+    values = [x["value"] for x in reference]
+    mean = statistics.fmean(values)
+    std = statistics.stdev(values)
+    deviation = current["value"] - mean
+    profile.update(
+        mean=mean,
+        lower=mean - std,
+        upper=mean + std,
+        deviation_bp=deviation * 100,
+        z_score=deviation / std if std > 1e-12 else None,
+        percentile=100 * sum(x <= current["value"] for x in values) / len(values),
+        history=[
+            dict(date=x["observation_date"], value=x["value"])
+            for x in [*reference, current]
+        ],
+    )
+    legs = item.get("legs") or [item]
+    for index, leg in enumerate(legs):
+        weight = 1 if index == 0 else -1
+        leg_values = [
+            x["leg_values"][index] if item.get("legs") else x["value"]
+            for x in reference
+        ]
+        leg_mean = statistics.fmean(leg_values)
+        leg_current = (
+            current["leg_values"][index] if item.get("legs") else current["value"]
+        )
+        profile["contributions"].append(
+            dict(
+                name=leg.get("name", leg["series_id"]),
+                weight=weight,
+                current_pct=leg_current,
+                mean_pct=leg_mean,
+                contribution_bp=weight * (leg_current - leg_mean) * 100,
+            )
+        )
+    return profile
