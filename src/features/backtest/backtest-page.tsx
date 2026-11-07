@@ -48,6 +48,7 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
     results[0];
   const candidates = results.filter((r) => r.status === 'ok' && r.signal);
   const valid = results.filter((r) => r.status === 'ok');
+  const missingNormalCount = results.filter((r) => !r.normal).length;
   return (
     <div className="space-y-5">
       <div className="rounded-xl border bg-slate-50 p-4 text-sm">
@@ -73,6 +74,18 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
       </div>
       <section className="rounded-xl border bg-white p-4">
         <h2 className="font-semibold">各商品 Normal Level 與偏離掃描</h2>
+        {missingNormalCount > 0 && (
+          <div
+            role="alert"
+            className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+          >
+            <p className="font-semibold">回測服務尚未載入新版</p>
+            <p>
+              目前服務未回傳 {missingNormalCount} 個商品的 Normal Level
+              資料，已有行情不代表樣本不足。請重新啟動本機工作台後再執行回測。
+            </p>
+          </div>
+        )}
         <p className="mt-1 text-xs text-muted-foreground">
           涵蓋商品反應全部類別與未觸發交易訊號的商品，依絕對 Z-score
           排序。正常水準獨立於策略回看筆數；點選商品查看基準區間、數值分解及市場原因檢核。
@@ -122,7 +135,9 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
                       </button>
                     </td>
                     <td className={cell}>
-                      {r.normal?.as_of ?? '—'}
+                      {r.normal
+                        ? (r.normal.as_of ?? '—')
+                        : (r.last_date ?? '—')}
                       {r.normal?.age_days != null && r.normal.age_days > 7 && (
                         <span className="ml-2 text-amber-700">
                           行情偏舊 · {r.normal.age_days} 天
@@ -136,9 +151,11 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
                       )}
                     </td>
                     <td className={cell}>
-                      {r.normal?.status === 'ok'
-                        ? levelLabel(r.instrument, r.normal.mean)
-                        : `資料不足（${r.normal?.sample_count ?? 0}/${r.normal?.required_count ?? data.parameters.normal_lookback ?? 60}）`}
+                      {!r.normal
+                        ? '服務未提供正常水準'
+                        : r.normal.status === 'ok'
+                          ? levelLabel(r.instrument, r.normal.mean)
+                          : `資料不足（${r.normal.sample_count}/${r.normal.required_count}）`}
                     </td>
                     <td className={cell}>
                       {r.normal?.deviation_bp == null

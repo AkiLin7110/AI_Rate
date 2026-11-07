@@ -68,6 +68,7 @@ export function directionLabel(direction: number, item: BacktestInstrument) {
 }
 
 export function deviationDriver(result: BacktestResult) {
+  if (!result.normal) return '請重新啟動本機工作台後重跑';
   const contributions = result.normal?.contributions ?? [];
   const driver = [...contributions].sort(
     (a, b) => Math.abs(b.contribution_bp) - Math.abs(a.contribution_bp),
