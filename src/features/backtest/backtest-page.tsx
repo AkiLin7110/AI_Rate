@@ -28,6 +28,7 @@ import {
   pnlLabel,
 } from './normal-level-panel';
 import { MarketReactionPanel } from './market-reaction-panel';
+import { ReasonCapitalPanel } from './reason-capital-panel';
 import {
   resultId,
   resultSortOptions,
@@ -557,13 +558,21 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
         </section>
       </div>
       <div ref={detail} className="scroll-mt-6">
-        {active && <BacktestDetail result={active} />}
+        {active && (
+          <BacktestDetail result={active} parameters={data.parameters} />
+        )}
       </div>
     </div>
   );
 }
 
-function BacktestDetail({ result: r }: { result: BacktestResult }) {
+function BacktestDetail({
+  result: r,
+  parameters,
+}: {
+  result: BacktestResult;
+  parameters: BacktestResponse['parameters'];
+}) {
   return (
     <section className="space-y-5 rounded-2xl border bg-white p-4 sm:p-5">
       <div>
@@ -580,6 +589,11 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
         </p>
       </div>
       <NormalLevelPanel result={r} />
+      <ReasonCapitalPanel
+        key={resultId(r)}
+        result={r}
+        parameters={parameters}
+      />
       <MarketReactionPanel result={r} />
       {r.status === 'insufficient_data' ? (
         <Empty

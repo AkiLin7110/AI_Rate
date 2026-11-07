@@ -100,6 +100,8 @@ export type BacktestResult = {
   normal?: NormalProfile;
   pnl_basis?: 'dv01_bp' | 'return_bp';
   market_reaction?: ProductRow;
+  reasons?: DeviationReasons;
+  capital?: CapitalResult;
 };
 export type BacktestResponse = {
   parameters: {
@@ -116,4 +118,72 @@ export type BacktestResponse = {
     return_cost_bp?: number;
   };
   results: BacktestResult[];
+};
+
+export type DeviationReasons = {
+  status: 'research_hypotheses' | 'insufficient_evidence' | 'unavailable';
+  as_of: string | null;
+  persistence: 'unresolved';
+  report_count?: number;
+  evidence: {
+    report_id: string;
+    report_title: string;
+    source_name: string;
+    source_url: string;
+    published_date: string;
+    market: string;
+    factors: string[];
+    quote: string;
+    page: number;
+    duration_quotes: string[];
+  }[];
+};
+export type CapitalResult = {
+  status: 'ok' | 'needs_sensitivity';
+  message?: string;
+  parameters: {
+    initial_capital: number;
+    stop_loss_pct: number;
+    max_multiple: number;
+    add_profit_pct: number;
+    confirmed_on: string;
+    valid_until: string;
+    persistence: 'continuing' | 'fading';
+  };
+  net_pnl?: number;
+  realized_pnl?: number;
+  max_drawdown?: number;
+  stop_count?: number;
+  add_count?: number;
+  equity?: { date: string; net_pnl: number }[];
+  trades?: {
+    signal_date: string;
+    entry_date: string;
+    mark_date: string;
+    direction: number;
+    status: 'closed' | 'open';
+    exit_reason:
+      | 'stop_loss'
+      | 'thesis_expired'
+      | 'holding_period'
+      | 'end_of_data';
+    invested_capital: number;
+    net_pnl: number;
+    return_pct: number;
+    cost: number;
+    stop_budget: number;
+    tranches: {
+      date: string;
+      signal_date: string;
+      value: number;
+      capital: number;
+    }[];
+  }[];
+  recommendation?: null | {
+    action: 'add';
+    signal_date: string;
+    capital: number;
+    total_after: number;
+    status: 'manual_confirmation_required';
+  };
 };
