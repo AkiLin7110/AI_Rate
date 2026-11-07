@@ -108,6 +108,17 @@ test('results show signal age, small sample, open position and CSV provenance', 
   assert.match(html, /100\.0%/);
 });
 
+test('an old service response with existing history is not mislabeled as zero normal samples', () => {
+  const html = render(BacktestResults, {
+    data: { parameters, results: [result] },
+  });
+  assert.match(html, /回測服務尚未載入新版/);
+  assert.match(html, /未回傳 1 個商品的 Normal Level 資料/);
+  assert.match(html, /服務未提供正常水準/);
+  assert.match(html, /2026-01-31/);
+  assert.doesNotMatch(html, /資料不足（0\/60）|待補足正常水準樣本/);
+});
+
 test('missing history never renders zero performance as a tested strategy', () => {
   const missing = {
     ...result,
