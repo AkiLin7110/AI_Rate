@@ -1,4 +1,4 @@
-"""Exercise the dashboard research flow with isolated history and transient CSV."""
+"""Exercise the dashboard research flow with isolated saved history."""
 
 from tests.support.database_sandbox import ensure_test_database
 
@@ -29,6 +29,7 @@ def main():
             last_date=None,
         )
     ]
+    history = []
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -37,7 +38,7 @@ def main():
     try:
         with (
             patch("backend.market.backtesting.catalog", return_value=items),
-            patch("backend.market.backtesting._history", return_value=[]),
+            patch("backend.market.backtesting._history", return_value=history),
             sync_playwright() as playwright,
         ):
             browser = playwright.chromium.launch(
@@ -60,6 +61,7 @@ def main():
                 page.get_by_role("button", name="回測與機會", exact=True).first.click()
                 run = page.get_by_role("button", name="執行回測與機會掃描", exact=True)
                 expect(run).to_be_enabled()
+                expect(page.get_by_label("歷史利率 CSV", exact=True)).to_have_count(0)
                 page.get_by_label("開始日期", exact=True).fill("2026-01-01")
                 page.get_by_label("結束日期", exact=True).fill("2026-01-31")
                 page.get_by_label("回看筆數", exact=True).fill("2")
@@ -69,22 +71,22 @@ def main():
                 expect(page.get_by_text("歷史資料不足", exact=True)).to_be_visible()
                 expect(page.get_by_text("0 個商品可回測", exact=False)).to_be_visible()
                 page.get_by_label("利率商品", exact=True).select_option("US_TEST")
-                page.get_by_text("貼入歷史利率 CSV（選填）", exact=True).click()
-                csv = "date,value\n" + "\n".join(
-                    f"2026-01-{i:02d},{4 + i * .01:.2f}" for i in range(1, 31)
+                history.extend(
+                    dict(
+                        observation_date=f"2026-01-{i:02d}",
+                        value=4 + i * 0.01,
+                        source="bloomberg",
+                    )
+                    for i in range(1, 31)
                 )
-                page.get_by_label("歷史利率 CSV", exact=True).fill(csv)
                 run.click()
                 expect(page.get_by_text("商品績效排行", exact=True)).to_be_visible()
                 expect(
                     page.get_by_text("做空存續期間（利率上升）", exact=True)
                 ).to_be_visible()
-                expect(
-                    page.get_by_text("使用者 CSV（未核實）", exact=False)
-                ).to_be_visible()
+                expect(page.get_by_text("來源：Bloomberg", exact=False)).to_be_visible()
                 expect(page.get_by_label("累積損益曲線")).to_be_visible()
                 expect(page.locator("svg.recharts-surface")).to_be_visible()
-                page.get_by_text("貼入歷史利率 CSV（選填）", exact=True).click()
                 page.evaluate("window.scrollTo(0, 0)")
                 page.screenshot(
                     path=str(ROOT / "tmp" / "backtest-desktop.png"), full_page=True
@@ -106,15 +108,6 @@ def main():
                 page.screenshot(
                     path=str(ROOT / "tmp" / "backtest-mobile.png"), full_page=True
                 )
-                page.get_by_text("貼入歷史利率 CSV（選填）", exact=True).click()
-                page.get_by_label("歷史利率 CSV", exact=True).fill(
-                    "date,value\n2026-01-01,NaN"
-                )
-                run.click()
-                expect(
-                    page.get_by_role("alert").filter(has_text="CSV 第 2 行")
-                ).to_be_visible()
-                expect(page.get_by_text("商品績效排行", exact=True)).to_have_count(0)
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(
                     page.get_by_role("heading", name="回測與機會", exact=True).last
@@ -124,7 +117,7 @@ def main():
                 ), "Mobile page overflows horizontally"
                 assert not errors, errors
                 print(
-                    "Backtest browser flow passed: empty history, CSV, strategies, chart, validation, mobile."
+                    "Backtest browser flow passed: empty and saved history, strategies, chart, mobile; CSV input absent."
                 )
             finally:
                 browser.close()

@@ -12,7 +12,6 @@ import { request } from '@/shared/api-client';
 import { Empty, Field, signed } from '@/shared/dashboard-helpers';
 import { Button } from '@/shared/ui/button-control';
 import { Input } from '@/shared/ui/input-control';
-import { Textarea } from '@/shared/ui/textarea-control';
 import type {
   BacktestInstrument,
   BacktestResponse,
@@ -202,7 +201,7 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
       {r.status === 'insufficient_data' ? (
         <Empty
           title="歷史資料不足"
-          description="請補齊回看期及進場後行情；可使用已儲存的 Bloomberg／官方行情，或貼入單一商品的 CSV。"
+          description="請先更新 Bloomberg 行情，補齊回看期及進場後行情，再使用已儲存的 Bloomberg／官方行情回測。"
         />
       ) : (
         <>
@@ -515,27 +514,6 @@ export function BacktestView() {
               : `可掃描 ${available.length} 個利率商品，其中 ${available.filter((i) => i.points > 0).length} 個已有歷史行情。`}{' '}
             僅納入百分比利率序列，排除價格型期貨與示範行情。
           </p>
-          <details className="rounded-lg border p-3">
-            <summary className="cursor-pointer text-sm font-medium">
-              貼入歷史利率 CSV（選填）
-            </summary>
-            <div className="mt-3 space-y-2">
-              <p className="text-xs text-muted-foreground">
-                先選單一商品，再貼入 date,value 標頭與每日行情；value
-                為百分比利率，例如
-                4.25。暖身行情可早於開始日期。此資料只用於本次回測，不寫入資料庫。
-              </p>
-              <Field label="歷史利率 CSV">
-                <Textarea
-                  name="csv_text"
-                  className="max-h-48 overflow-y-auto"
-                  rows={6}
-                  maxLength={2000000}
-                  placeholder={'date,value\n2026-01-02,4.25\n2026-01-05,4.20'}
-                />
-              </Field>
-            </div>
-          </details>
           <Button
             type="submit"
             disabled={

@@ -63,21 +63,20 @@ const result = {
   ],
 };
 
-test('backtesting form exposes strategy, costs, CSV and model assumptions', () => {
+test('backtesting form exposes strategy, costs and model assumptions without CSV input', () => {
   const html = render(BacktestView);
   for (const label of [
     '回測與機會',
     '利率動能',
     '利率均值回歸',
     '來回成本',
-    '歷史利率 CSV',
     '下一筆行情進場',
-    '不寫入資料庫',
     '未參與調參',
   ])
     assert.ok(html.includes(label), label);
   assert.match(html, /name="start_date"/);
   assert.match(html, /name="threshold_bp"/);
+  assert.doesNotMatch(html, /歷史利率 CSV|name="csv_text"/);
 });
 
 test('results show signal age, small sample, open position and CSV provenance', () => {
