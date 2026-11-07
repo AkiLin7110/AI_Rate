@@ -12,6 +12,10 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 from backend.api.http_server import ApiHandler
+from backend.market.product_reactions import (
+    product_instruments,
+    swap_spread_instruments,
+)
 from backend.market.relative_value import derived_instruments
 from backend.runtime import browser_launch_options
 from backend.settings import ROOT
@@ -76,7 +80,7 @@ def main():
                 run.click()
                 expect(page.get_by_text("歷史資料不足", exact=True)).to_be_visible()
                 expect(page.get_by_text("0 個商品可回測", exact=False)).to_be_visible()
-                page.get_by_label("利率商品", exact=True).select_option("US_TEST")
+                page.get_by_label("商品", exact=True).select_option("US_TEST")
                 history.extend(
                     dict(
                         observation_date=f"2026-01-{i:02d}",
@@ -107,6 +111,9 @@ def main():
                 ).to_be_visible()
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.get_by_label("累積損益曲線")).to_be_visible()
+                page.wait_for_function(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                )
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth"
                 ), "Mobile results overflow horizontally"
@@ -147,15 +154,65 @@ def main():
                     ]
                 baskets = derived_instruments(bases, saved_history)
                 items.extend([*bases, *baskets])
+                extra_ids = [
+                    "PRODUCT_US_EQUITY",
+                    "PRODUCT_GBPUSD",
+                    "PRODUCT_CREDIT_USD_IG_OAS",
+                    "PRODUCT_CREDIT_USD_IG_TOTAL_RETURN",
+                    "PRODUCT_USD_IRS_10Y",
+                ]
+                for source in product_instruments():
+                    if source["series_id"] not in extra_ids:
+                        continue
+                    kind = {"cash": "yield", "irs": "yield"}.get(
+                        source["asset_class"], source["asset_class"]
+                    )
+                    items.append(
+                        {
+                            **source,
+                            "kind": kind,
+                            "display_unit": source["unit"],
+                            "countries": [source["country"]],
+                            "points": len(history),
+                        }
+                    )
+                    values = (
+                        [r["value"] * 1000 for r in history]
+                        if source["unit"] == "index"
+                        else (
+                            [100 + i for i in range(1, len(history) + 1)]
+                            if source["unit"] == "bp"
+                            else (
+                                [1 + i * 0.01 for i in range(1, len(history) + 1)]
+                                if source["unit"] == "fx"
+                                else [4] * len(history)
+                            )
+                        )
+                    )
+                    histories[source["series_id"]] = [
+                        {**row, "value": value} for row, value in zip(history, values)
+                    ]
+                swap = next(
+                    x
+                    for x in swap_spread_instruments()
+                    if x["series_id"] == "PRODUCT_US_SWAP_SPREAD_10Y"
+                )
+                items.append(
+                    {
+                        **swap,
+                        "kind": "swap_spread",
+                        "display_unit": "bp",
+                        "countries": ["US"],
+                    }
+                )
                 page.reload(wait_until="domcontentloaded")
                 page.get_by_role("button", name="回測與機會", exact=True).first.click()
                 expect(run).to_be_enabled()
+                page.get_by_label("國家", exact=True).select_option("US")
                 page.get_by_label("商品類別", exact=True).select_option("cross_country")
                 spread = next(x for x in baskets if x["kind"] == "cross_country")
                 # US is the second leg; the US country filter must still include it.
-                page.get_by_label("利率商品", exact=True).select_option(
-                    spread["series_id"]
-                )
+                page.get_by_label("商品", exact=True).select_option(spread["series_id"])
                 page.get_by_label("開始日期", exact=True).fill("2026-01-01")
                 page.get_by_label("結束日期", exact=True).fill("2026-01-31")
                 page.get_by_label("Normal Level 樣本筆數", exact=True).fill("2")
@@ -179,7 +236,7 @@ def main():
                 ).to_be_visible()
                 expect(page.get_by_label("商品水準與 Normal Level")).to_be_visible()
                 page.get_by_label("商品類別", exact=True).select_option("curve")
-                expect(page.get_by_label("利率商品", exact=True)).to_have_value("all")
+                expect(page.get_by_label("商品", exact=True)).to_have_value("all")
                 run.click()
                 expect(
                     page.get_by_text("Curve 趨陡（空長端／多短端）", exact=True).first
@@ -201,8 +258,62 @@ def main():
                     full_page=True,
                 )
                 assert not errors, errors
+                for kind, series, level, direction in [
+                    ("equity", "PRODUCT_US_EQUITY", "4300.00 點", "做多（報價上升）"),
+                    (
+                        "credit",
+                        "PRODUCT_CREDIT_USD_IG_OAS",
+                        "130.00 bp",
+                        "利差擴大曝險",
+                    ),
+                    (
+                        "credit",
+                        "PRODUCT_CREDIT_USD_IG_TOTAL_RETURN",
+                        "4300.00 點",
+                        "做多（報價上升）",
+                    ),
+                    ("fx", "PRODUCT_GBPUSD", "1.3000", "做多（報價上升）"),
+                    (
+                        "swap_spread",
+                        swap["series_id"],
+                        "-30.00 bp",
+                        "Swap Spread 下降（多 IRS／空公債久期）",
+                    ),
+                ]:
+                    page.get_by_label("國家", exact=True).select_option("all")
+                    page.get_by_label("商品類別", exact=True).select_option(kind)
+                    page.get_by_label("商品", exact=True).select_option(series)
+                    page.get_by_label("股匯／總報酬門檻（%）", exact=True).fill("0.1")
+                    run.click()
+                    expect(page.get_by_text(level, exact=True).first).to_be_visible()
+                    expect(
+                        page.get_by_text(direction, exact=True).first
+                    ).to_be_visible()
+                    expect(
+                        page.get_by_role(
+                            "heading",
+                            name="商品反應 · Daily／Weekly／Monthly／3M",
+                            exact=True,
+                        )
+                    ).to_be_visible()
+                    expect(page.get_by_label("商品水準與 Normal Level")).to_be_visible()
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    page.wait_for_function(
+                        "document.documentElement.scrollWidth <= window.innerWidth",
+                        timeout=5000,
+                    )
+                    assert page.evaluate(
+                        "document.documentElement.scrollWidth <= window.innerWidth"
+                    ), f"{kind} mobile results overflow"
+                    if kind == "equity":
+                        page.screenshot(
+                            path=str(ROOT / "tmp" / "backtest-all-products-mobile.png"),
+                            full_page=True,
+                        )
+                    page.set_viewport_size({"width": 1600, "height": 1100})
+                assert not errors, errors
                 print(
-                    "Backtest browser flow passed: outright, cross-country, curve, Normal Level, attribution, charts, country filter and mobile."
+                    "Backtest browser flow passed: yields, cross-country, curve, swap spreads, equities, FX, credit OAS/total return, shared periods, Normal Level and mobile."
                 )
             finally:
                 browser.close()
