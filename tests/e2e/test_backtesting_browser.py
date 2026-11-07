@@ -45,6 +45,7 @@ def main():
     thread.start()
     base = f"http://127.0.0.1:{server.server_port}"
     errors = []
+    legacy_response = False
     try:
         with (
             patch("backend.market.backtesting.catalog", return_value=items),
@@ -64,7 +65,13 @@ def main():
                         route.fulfill(status=503, json={"error": "Isolated workspace"})
                         return
                     response = route.fetch(url=base + parsed.path)
-                    route.fulfill(response=response)
+                    if legacy_response and parsed.path == "/api/backtests/run":
+                        body = response.json()
+                        for row in body["results"]:
+                            row.pop("normal", None)
+                        route.fulfill(status=200, json=body)
+                    else:
+                        route.fulfill(response=response)
 
                 page.route("**/api/**", route_api)
                 page.goto(base, wait_until="domcontentloaded")
@@ -312,6 +319,17 @@ def main():
                         )
                     page.set_viewport_size({"width": 1600, "height": 1100})
                 assert not errors, errors
+                legacy_response = True
+                run.click()
+                expect(
+                    page.get_by_text("回測服務尚未載入新版", exact=True)
+                ).to_be_visible()
+                expect(
+                    page.get_by_text("服務未提供正常水準", exact=True)
+                ).to_be_visible()
+                expect(page.get_by_text("資料不足（0/60）", exact=True)).to_have_count(
+                    0
+                )
                 print(
                     "Backtest browser flow passed: yields, cross-country, curve, swap spreads, equities, FX, credit OAS/total return, shared periods, Normal Level and mobile."
                 )
