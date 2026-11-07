@@ -79,6 +79,38 @@ def main():
                     ).to_have_attribute("aria-pressed", "true")
                     assert seven.locator("tbody tr").count() >= 10
                 categories = page.get_by_role("navigation", name="商品分類")
+                markets.get_by_role("button", name="美國", exact=True).click()
+                categories.get_by_role("button", name="利率", exact=True).click()
+                rate_tabs = page.get_by_role("tablist", name="利率商品")
+                labels = ("公債殖利率", "IRS／OIS 交換利率", "Swap Spread 交換利差")
+                expect(
+                    rate_tabs.get_by_role("tab", name=labels[0], exact=True)
+                ).to_have_attribute("aria-selected", "true")
+                for label in labels:
+                    rate_tabs.get_by_role("tab", name=label, exact=True).click()
+                    expect(
+                        page.get_by_role("tabpanel", name=label, exact=True)
+                    ).to_be_visible()
+                    expect(seven.locator("table")).to_have_count(1)
+                    expect(seven.locator("tbody tr")).to_have_count(8)
+                    expect(
+                        seven.get_by_role("heading", name=label, exact=True)
+                    ).to_be_visible()
+                    for other in labels:
+                        if other != label:
+                            expect(
+                                seven.get_by_role("heading", name=other, exact=True)
+                            ).to_have_count(0)
+                rate_tabs.get_by_role("tab", name=labels[2], exact=True).press(
+                    "ArrowRight"
+                )
+                expect(
+                    rate_tabs.get_by_role("tab", name=labels[0], exact=True)
+                ).to_be_focused()
+                rate_tabs.get_by_role("tab", name=labels[0], exact=True).press("End")
+                expect(
+                    rate_tabs.get_by_role("tab", name=labels[2], exact=True)
+                ).to_have_attribute("aria-selected", "true")
                 for market, source in (
                     ("美國", "USD SOFR OIS"),
                     ("英國", "GBP SONIA OIS"),
@@ -88,14 +120,24 @@ def main():
                     markets.get_by_role("button", name=market, exact=True).click()
                     categories.get_by_role("button", name="利率", exact=True).click()
                     expect(
+                        rate_tabs.get_by_role("tab", name=labels[2], exact=True)
+                    ).to_have_attribute("aria-selected", "true")
+                    expect(
                         seven.get_by_role(
                             "heading", name="Swap Spread 交換利差", exact=True
                         )
                     ).to_be_visible()
+                    expect(seven.locator("table")).to_have_count(1)
                     spreads = seven.locator("table").last
                     expect(spreads.locator("tbody tr")).to_have_count(8)
                     expect(spreads.locator("tbody")).to_contain_text(source)
                 page.set_viewport_size({"width": 390, "height": 844})
+                rate_tabs.get_by_role("tab", name=labels[1], exact=True).click()
+                expect(seven.locator("table")).to_have_count(1)
+                rate_tabs.get_by_role("tab", name=labels[2], exact=True).click()
+                page.screenshot(
+                    path=str(output / "rates-tabs-mobile.png"), full_page=False
+                )
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth"
                 )
@@ -107,6 +149,7 @@ def main():
                         "heading", name="Swap Spread 交換利差", exact=True
                     )
                 ).to_have_count(0)
+                expect(rate_tabs).to_have_count(0)
                 expect(
                     page.get_by_role("rowheader", name="DAX", exact=False)
                 ).to_be_visible()
@@ -116,6 +159,20 @@ def main():
                     page.get_by_text("1 EUR = USD；上升代表歐元對美元升值", exact=True)
                 ).to_be_visible()
                 assert seven.locator("tbody tr").count() == 2
+
+                categories.get_by_role("button", name="利率", exact=True).click()
+                expect(
+                    rate_tabs.get_by_role("tab", name=labels[2], exact=True)
+                ).to_have_attribute("aria-selected", "true")
+                markets.get_by_role("button", name="歐元區", exact=True).click()
+                rate_tabs.get_by_role("tab", name=labels[0], exact=True).click()
+                expect(seven.locator("table")).to_have_count(0)
+                expect(
+                    seven.get_by_text(
+                        "此市場尚無此類商品，請切換利率分頁或市場。", exact=True
+                    )
+                ).to_be_visible()
+                categories.get_by_role("button", name="匯市", exact=True).click()
 
                 with patch(
                     "backend.market.bloomberg_client.connection_status",
