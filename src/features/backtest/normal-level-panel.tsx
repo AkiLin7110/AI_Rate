@@ -12,20 +12,50 @@ import { signed } from '@/shared/dashboard-helpers';
 import type { BacktestInstrument, BacktestResult } from './backtest-types';
 
 export const kindLabel = (item: BacktestInstrument) =>
-  item.kind === 'curve'
-    ? 'Curve'
-    : item.kind === 'cross_country'
-      ? '跨國利差'
-      : '單一利率';
+  ({
+    curve: 'Curve',
+    cross_country: '跨國利差',
+    yield: '單一利率',
+    swap_spread: 'Swap Spread',
+    equity: '股市',
+    fx: '匯率',
+    credit:
+      item.credit_group === 'total_return'
+        ? 'Credit 總報酬'
+        : item.credit_group === 'cds'
+          ? 'Credit CDS'
+          : 'Credit OAS',
+  })[item.kind ?? 'yield'];
+
+export const isReturn = (item: BacktestInstrument) =>
+  !['pct', 'bp'].includes(item.unit ?? 'pct');
+export const levelValue = (item: BacktestInstrument, value: number) =>
+  item.display_unit === 'bp' && (item.unit ?? 'pct') === 'pct'
+    ? value * 100
+    : value;
+export const pnlLabel = (item: BacktestInstrument, value: number, digits = 2) =>
+  `${signed(isReturn(item) ? value / 100 : value, digits)} ${isReturn(item) ? '%' : 'bp'}`;
 
 export const levelLabel = (item: BacktestInstrument, value: number | null) =>
   value === null
     ? '—'
-    : item.display_unit === 'bp'
-      ? `${(value * 100).toFixed(2)} bp`
-      : `${value.toFixed(3)}%`;
+    : item.display_unit === 'bp' || item.unit === 'bp'
+      ? `${levelValue(item, value).toFixed(2)} bp`
+      : (item.unit ?? 'pct') === 'pct'
+        ? `${value.toFixed(3)}%`
+        : item.unit === 'fx'
+          ? value.toFixed(4)
+          : `${value.toFixed(2)} 點`;
 
 export function directionLabel(direction: number, item: BacktestInstrument) {
+  if (isReturn(item))
+    return direction > 0 ? '做多（報價上升）' : '做空（報價下跌）';
+  if (item.kind === 'swap_spread')
+    return direction > 0
+      ? 'Swap Spread 下降（多 IRS／空公債久期）'
+      : 'Swap Spread 上升（空 IRS／多公債久期）';
+  if (item.unit === 'bp')
+    return direction > 0 ? '利差收窄曝險' : '利差擴大曝險';
   if (item.kind === 'curve')
     return direction > 0
       ? 'Curve 趨平（多長端／空短端）'
@@ -43,7 +73,7 @@ export function deviationDriver(result: BacktestResult) {
     (a, b) => Math.abs(b.contribution_bp) - Math.abs(a.contribution_bp),
   )[0];
   return driver
-    ? `${driver.name} 貢獻 ${signed(driver.contribution_bp, 2)} bp`
+    ? `${driver.name} 貢獻 ${pnlLabel(result.instrument, driver.contribution_bp)}`
     : '待補足正常水準樣本';
 }
 
@@ -59,6 +89,9 @@ export function NormalLevelPanel({ result: r }: { result: BacktestResult }) {
           ? '；A 為第一腿、B 為第二腿，交易方向指存續期間。'
           : ''}
       </p>
+      {r.instrument.quote && (
+        <p className="text-xs text-muted-foreground">{r.instrument.quote}</p>
+      )}
       {n.age_days != null && (
         <p
           className={`text-xs ${n.age_days > 7 ? 'font-medium text-amber-700' : 'text-muted-foreground'}`}
@@ -81,7 +114,7 @@ export function NormalLevelPanel({ result: r }: { result: BacktestResult }) {
             {[
               ['目前水準', levelLabel(r.instrument, n.current_value)],
               ['Normal Level（歷史平均）', levelLabel(r.instrument, n.mean)],
-              ['偏離 Normal', `${signed(n.deviation_bp!, 2)} bp`],
+              ['偏離 Normal', pnlLabel(r.instrument, n.deviation_bp!)],
               [
                 'Z-score / 歷史百分位',
                 `${n.z_score === null ? '—（歷史零波動）' : `${signed(n.z_score, 2)}σ`} / ${n.percentile!.toFixed(1)}%`,
@@ -110,10 +143,7 @@ export function NormalLevelPanel({ result: r }: { result: BacktestResult }) {
               <LineChart
                 data={n.history.map((x) => ({
                   ...x,
-                  value:
-                    r.instrument.display_unit === 'bp'
-                      ? x.value * 100
-                      : x.value,
+                  value: levelValue(r.instrument, x.value),
                 }))}
               >
                 <CartesianGrid strokeDasharray="3 3" />
@@ -121,7 +151,14 @@ export function NormalLevelPanel({ result: r }: { result: BacktestResult }) {
                 <YAxis
                   domain={['auto', 'auto']}
                   tick={{ fontSize: 11 }}
-                  unit={r.instrument.display_unit === 'bp' ? ' bp' : '%'}
+                  unit={
+                    r.instrument.display_unit === 'bp' ||
+                    r.instrument.unit === 'bp'
+                      ? ' bp'
+                      : isReturn(r.instrument)
+                        ? ''
+                        : '%'
+                  }
                 />
                 <Tooltip
                   formatter={(value) => [Number(value).toFixed(3), '商品水準']}
@@ -129,7 +166,7 @@ export function NormalLevelPanel({ result: r }: { result: BacktestResult }) {
                 {[n.mean!, n.lower!, n.upper!].map((value, index) => (
                   <ReferenceLine
                     key={index}
-                    y={r.instrument.display_unit === 'bp' ? value * 100 : value}
+                    y={levelValue(r.instrument, value)}
                     stroke={index === 0 ? '#0891b2' : '#94a3b8'}
                     strokeDasharray="4 4"
                   />
@@ -158,7 +195,7 @@ export function NormalLevelPanel({ result: r }: { result: BacktestResult }) {
                 <tr>
                   {[
                     '商品腿／公式權重',
-                    '目前利率',
+                    '目前水準',
                     '同日期樣本平均',
                     '偏離貢獻',
                   ].map((label) => (
@@ -174,10 +211,28 @@ export function NormalLevelPanel({ result: r }: { result: BacktestResult }) {
                     <td className="px-2 py-2">
                       {c.name}（{c.weight > 0 ? '+' : '−'}1）
                     </td>
-                    <td className="px-2 py-2">{c.current_pct.toFixed(3)}%</td>
-                    <td className="px-2 py-2">{c.mean_pct.toFixed(3)}%</td>
+                    <td className="px-2 py-2">
+                      {levelLabel(
+                        {
+                          ...r.instrument,
+                          unit: c.unit ?? 'pct',
+                          display_unit: c.unit ?? 'pct',
+                        },
+                        c.current_value ?? c.current_pct,
+                      )}
+                    </td>
+                    <td className="px-2 py-2">
+                      {levelLabel(
+                        {
+                          ...r.instrument,
+                          unit: c.unit ?? 'pct',
+                          display_unit: c.unit ?? 'pct',
+                        },
+                        c.mean_value ?? c.mean_pct,
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-2 py-2">
-                      {signed(c.contribution_bp, 2)} bp
+                      {pnlLabel(r.instrument, c.contribution_bp)}
                     </td>
                   </tr>
                 ))}
@@ -187,11 +242,19 @@ export function NormalLevelPanel({ result: r }: { result: BacktestResult }) {
           <div className="space-y-1 rounded-lg border bg-white p-3 text-xs">
             <h4 className="font-semibold">市場原因待驗證</h4>
             <p>
-              {r.instrument.kind === 'curve'
-                ? '對照短端央行路徑與長端通膨／期限溢酬、公債供給及資金流，判斷斜率偏離是政策重估還是長端風險補償。'
-                : r.instrument.kind === 'cross_country'
-                  ? '對照兩國央行路徑、成長與通膨差、主權信用與供給、匯率避險成本，判斷利差偏離是否有結構性理由。'
-                  : '對照央行路徑、成長與通膨、期限／信用溢酬、發債供給及資金流，判斷利率中樞是否已改變。'}
+              {r.instrument.kind === 'equity'
+                ? '對照獲利預期、成長、折現率與風險偏好，檢查股市指數偏離；價格指數不含股息。'
+                : r.instrument.kind === 'fx'
+                  ? '對照報價方向、相對利率、國際收支與風險情緒；此處衡量報價變動，未含外匯利差或遠期點。'
+                  : r.instrument.kind === 'credit'
+                    ? '對照違約與評級風險、流動性、信用供給及風險偏好；總報酬另受利率與票息影響，CDS generic 含換券影響。'
+                    : r.instrument.kind === 'swap_spread'
+                      ? '對照交換市場、融資、抵押品稀缺性與公債供給，判斷 IRS／OIS 與公債利率相對變動。'
+                      : r.instrument.kind === 'curve'
+                        ? '對照短端央行路徑與長端通膨／期限溢酬、公債供給及資金流，判斷斜率偏離是政策重估還是長端風險補償。'
+                        : r.instrument.kind === 'cross_country'
+                          ? '對照兩國央行路徑、成長與通膨差、主權信用與供給、匯率避險成本，判斷利差偏離是否有結構性理由。'
+                          : '對照央行路徑、成長與通膨、期限／信用溢酬、發債供給及資金流，判斷利率中樞是否已改變。'}
             </p>
             <p>
               這些是研究檢核項，尚未連結當時事件證據，不能視為已證實成因。統計偏離本身不等於進場訊號；請搭配行情日期、交易成本、回測及風險限額判斷。

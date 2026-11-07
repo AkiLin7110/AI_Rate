@@ -1,3 +1,5 @@
+import type { ProductRow } from '../products/product-types';
+
 export type BacktestInstrument = {
   series_id: string;
   country: string;
@@ -7,8 +9,19 @@ export type BacktestInstrument = {
   points: number;
   first_date: string | null;
   last_date: string | null;
-  kind?: 'yield' | 'cross_country' | 'curve';
-  display_unit?: 'pct' | 'bp';
+  kind?:
+    | 'yield'
+    | 'cross_country'
+    | 'curve'
+    | 'swap_spread'
+    | 'equity'
+    | 'fx'
+    | 'credit';
+  unit?: string;
+  display_unit?: string;
+  credit_group?: string;
+  quote?: string;
+  field?: string;
   countries?: string[];
   formula?: string;
   legs?: {
@@ -32,6 +45,8 @@ export type NormalProfile = {
   lower: number | null;
   upper: number | null;
   deviation_bp: number | null;
+  deviation_value?: number | null;
+  deviation_unit?: string;
   z_score: number | null;
   percentile: number | null;
   contributions: {
@@ -40,6 +55,9 @@ export type NormalProfile = {
     current_pct: number;
     mean_pct: number;
     contribution_bp: number;
+    unit?: string;
+    current_value?: number;
+    mean_value?: number;
   }[];
   history: { date: string; value: number }[];
 };
@@ -80,6 +98,8 @@ export type BacktestResult = {
   trades: BacktestTrade[];
   equity: { date: string; net_bp: number }[];
   normal?: NormalProfile;
+  pnl_basis?: 'dv01_bp' | 'return_bp';
+  market_reaction?: ProductRow;
 };
 export type BacktestResponse = {
   parameters: {
@@ -92,6 +112,8 @@ export type BacktestResponse = {
     cost_bp: number;
     normal_lookback?: number;
     kind?: string;
+    threshold_pct?: number;
+    return_cost_bp?: number;
   };
   results: BacktestResult[];
 };

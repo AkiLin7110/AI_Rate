@@ -23,7 +23,10 @@ import {
   directionLabel,
   kindLabel,
   levelLabel,
+  isReturn,
+  pnlLabel,
 } from './normal-level-panel';
+import { MarketReactionPanel } from './market-reaction-panel';
 
 const control = 'h-9 rounded-lg border border-input bg-white px-2 text-sm';
 const cell = 'px-3 py-2 text-left whitespace-nowrap';
@@ -59,6 +62,9 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
           {data.parameters.lookback} 筆 · 持有 {data.parameters.holding_period}{' '}
           筆 · 門檻 {data.parameters.threshold_bp} bp · 來回成本{' '}
           {data.parameters.cost_bp} bp
+          {' · 股匯／總報酬門檻 '}
+          {data.parameters.threshold_pct ?? 1}% · 來回成本{' '}
+          {data.parameters.return_cost_bp ?? 5} 報酬 bp
         </p>
         <p className="mt-1">
           {valid.length} 個商品可回測 · {results.length - valid.length}{' '}
@@ -68,7 +74,7 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
       <section className="rounded-xl border bg-white p-4">
         <h2 className="font-semibold">各商品 Normal Level 與偏離掃描</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          涵蓋未觸發交易訊號的商品，依絕對偏離 bp
+          涵蓋商品反應全部類別與未觸發交易訊號的商品，依絕對 Z-score
           排序。正常水準獨立於策略回看筆數；點選商品查看基準區間、數值分解及市場原因檢核。
         </p>
         <div className="mt-3 max-h-96 overflow-auto">
@@ -80,7 +86,7 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
                   '觀察日',
                   '目前水準',
                   'Normal Level',
-                  '偏離 bp',
+                  '偏離／單位',
                   'Z-score',
                   '主要偏離貢獻',
                 ].map((label) => (
@@ -94,8 +100,8 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
               {[...results]
                 .sort(
                   (a, b) =>
-                    Math.abs(b.normal?.deviation_bp ?? 0) -
-                    Math.abs(a.normal?.deviation_bp ?? 0),
+                    Math.abs(b.normal?.z_score ?? 0) -
+                    Math.abs(a.normal?.z_score ?? 0),
                 )
                 .map((r) => (
                   <tr
@@ -137,7 +143,7 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
                     <td className={cell}>
                       {r.normal?.deviation_bp == null
                         ? '—'
-                        : signed(r.normal.deviation_bp, 2)}
+                        : pnlLabel(r.instrument, r.normal.deviation_bp)}
                     </td>
                     <td className={cell}>
                       {r.normal?.z_score == null
@@ -180,12 +186,12 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
                   <p className="mt-1 text-xs">
                     訊號 {signal.date} · 水準{' '}
                     {levelLabel(r.instrument, signal.yield_pct)} · 策略偏移{' '}
-                    {signed(signal.signal_bp)} bp
+                    {pnlLabel(r.instrument, signal.signal_bp)}
                   </p>
                   {r.normal?.status === 'ok' && (
                     <p className="mt-1 text-xs">
                       Normal {levelLabel(r.instrument, r.normal.mean)} · 偏離{' '}
-                      {signed(r.normal.deviation_bp!, 2)} bp ·{' '}
+                      {pnlLabel(r.instrument, r.normal.deviation_bp!)} ·{' '}
                       {deviationDriver(r)}
                     </p>
                   )}
@@ -212,7 +218,7 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
         <h2 className="font-semibold">商品績效排行</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           各商品獨立回測；bp 為每單位 DV01 的損益（雙腿各配一單位
-          DV01），非投資報酬率。資料期間不同時，排行不宜直接比較。
+          DV01），非投資報酬率。股匯／總報酬指數為固定進場名目本金報酬（%）。兩種口徑分組排列，不以數值混排；資料期間不同時不宜直接比較。
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
@@ -222,8 +228,9 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
                   '商品／查看明細',
                   '資料筆數',
                   '期間',
-                  '淨損益 bp',
-                  '最大回撤 bp',
+                  '損益口徑',
+                  '淨損益',
+                  '最大回撤',
                   '已平倉／持倉',
                   '勝率',
                 ].map((x) => (
@@ -262,10 +269,17 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
                       : '無行情'}
                   </td>
                   <td className={cell}>
-                    {r.status === 'ok' ? signed(r.net_bp, 2) : '—'}
+                    {isReturn(r.instrument)
+                      ? '名目本金報酬 %'
+                      : '每單位 DV01 bp'}
                   </td>
                   <td className={cell}>
-                    {r.status === 'ok' ? r.max_drawdown_bp.toFixed(2) : '—'}
+                    {r.status === 'ok' ? pnlLabel(r.instrument, r.net_bp) : '—'}
+                  </td>
+                  <td className={cell}>
+                    {r.status === 'ok'
+                      ? pnlLabel(r.instrument, r.max_drawdown_bp)
+                      : '—'}
                   </td>
                   <td className={cell}>
                     {r.closed_count}／{r.open_count}
@@ -298,6 +312,7 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
         </p>
       </div>
       <NormalLevelPanel result={r} />
+      <MarketReactionPanel result={r} />
       {r.status === 'insufficient_data' ? (
         <Empty
           title="歷史資料不足"
@@ -307,14 +322,14 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {[
-              ['含持倉淨損益', `${signed(r.net_bp, 2)} bp`],
-              ['已實現損益', `${signed(r.realized_bp, 2)} bp`],
-              ['逐日最大回撤', `${r.max_drawdown_bp.toFixed(2)} bp`],
+              ['含持倉淨損益', pnlLabel(r.instrument, r.net_bp)],
+              ['已實現損益', pnlLabel(r.instrument, r.realized_bp)],
+              ['逐日最大回撤', pnlLabel(r.instrument, r.max_drawdown_bp)],
               [
                 '每筆已平倉平均',
                 r.average_trade_bp === null
                   ? '—'
-                  : `${signed(r.average_trade_bp, 2)} bp`,
+                  : pnlLabel(r.instrument, r.average_trade_bp),
               ],
             ].map(([label, value]) => (
               <div className="rounded-lg bg-slate-50 p-3" key={label}>
@@ -331,13 +346,21 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
               minWidth={0}
               initialDimension={{ width: 600, height: 256 }}
             >
-              <LineChart data={r.equity}>
+              <LineChart
+                data={r.equity.map((x) => ({
+                  ...x,
+                  net_bp: isReturn(r.instrument) ? x.net_bp / 100 : x.net_bp,
+                }))}
+              >
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" minTickGap={40} tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} unit=" bp" />
+                <YAxis
+                  tick={{ fontSize: 11 }}
+                  unit={isReturn(r.instrument) ? '%' : ' bp'}
+                />
                 <Tooltip
                   formatter={(value) => [
-                    `${Number(value).toFixed(2)} bp`,
+                    `${Number(value).toFixed(2)} ${isReturn(r.instrument) ? '%' : 'bp'}`,
                     '累積淨損益',
                   ]}
                 />
@@ -364,10 +387,10 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
                       '進場日',
                       '出場／評價日',
                       '方向',
-                      `進場水準 ${r.instrument.display_unit === 'bp' ? 'bp' : '%'}`,
-                      `出場／評價 ${r.instrument.display_unit === 'bp' ? 'bp' : '%'}`,
-                      '成本 bp',
-                      '淨損益 bp',
+                      '進場水準',
+                      '出場／評價水準',
+                      '成本',
+                      '淨損益',
                       '狀態',
                     ].map((x) => (
                       <th className={cell} key={x}>
@@ -391,8 +414,12 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
                       <td className={cell}>
                         {levelLabel(r.instrument, t.mark_yield)}
                       </td>
-                      <td className={cell}>{t.cost_bp.toFixed(2)}</td>
-                      <td className={cell}>{signed(t.net_bp, 2)}</td>
+                      <td className={cell}>
+                        {pnlLabel(r.instrument, t.cost_bp)}
+                      </td>
+                      <td className={cell}>
+                        {pnlLabel(r.instrument, t.net_bp)}
+                      </td>
                       <td className={cell}>
                         {t.status === 'closed' ? '已平倉' : '持倉評價'}
                       </td>
@@ -422,7 +449,7 @@ export function BacktestView() {
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [revision, setRevision] = useState(0);
-  const [country, setCountry] = useState('US');
+  const [country, setCountry] = useState('all');
   const [kind, setKind] = useState('all');
   const [series, setSeries] = useState('all');
   const [data, setData] = useState<BacktestResponse | null>(null);
@@ -460,7 +487,8 @@ export function BacktestView() {
       <div>
         <h2 className="text-xl font-semibold">回測與機會</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          比較單一利率、跨國利差與 Curve 的正常水準、偏離來源及歷史策略表現。
+          使用商品反應全部數據：公債、IRS／OIS、Swap
+          Spread、股市、匯率、Credit，並保留跨國利差與 Curve。
         </p>
       </div>
       <form
@@ -527,6 +555,10 @@ export function BacktestView() {
                 <option value="yield">單一利率</option>
                 <option value="cross_country">跨國利差</option>
                 <option value="curve">Curve（長端 − 短端）</option>
+                <option value="swap_spread">Swap Spread</option>
+                <option value="equity">股市</option>
+                <option value="fx">匯率</option>
+                <option value="credit">Credit（OAS／CDS／總報酬）</option>
               </select>
             </Field>
             <Field label="國家">
@@ -546,10 +578,10 @@ export function BacktestView() {
                 ))}
               </select>
             </Field>
-            <Field label="利率商品">
+            <Field label="商品">
               <select
                 name="series_id"
-                aria-label="利率商品"
+                aria-label="商品"
                 className={control}
                 value={series}
                 onChange={(e) => setSeries(e.target.value)}
@@ -642,13 +674,36 @@ export function BacktestView() {
                 required
               />
             </Field>
+            <Field label="股匯／總報酬門檻（%）">
+              <Input
+                name="threshold_pct"
+                type="number"
+                min="0.0001"
+                max="1000"
+                step="0.0001"
+                defaultValue="1"
+                required
+              />
+            </Field>
+            <Field label="股匯／總報酬來回成本（報酬 bp）">
+              <Input
+                name="return_cost_bp"
+                type="number"
+                min="0"
+                max="1000"
+                step="0.01"
+                defaultValue="5"
+                required
+              />
+            </Field>
           </div>
           <p className="text-xs text-muted-foreground">
             {selected
               ? `已儲存行情 ${selected.points} 筆 · ${selected.first_date ?? '—'} ～ ${selected.last_date ?? '—'}`
               : `可掃描 ${available.length} 個商品，其中 ${available.filter((i) => i.points > 0).length} 個已有歷史行情。`}{' '}
-            僅納入百分比利率序列，排除價格型期貨與示範行情。國家篩選包含任一腿；雙腿取共同日期、不補值，利差／Curve
-            顯示為 bp。
+            與商品反應共用完整商品目錄及有擷取紀錄的 Bloomberg
+            行情；回測使用完整已儲存歷史，不限商品反應畫面的 210
+            天。保留無行情商品；國家篩選包含共用歐元商品與所屬信用市場，雙腿取共同日期、不補值。
           </p>
           <Button
             type="submit"
@@ -676,11 +731,15 @@ export function BacktestView() {
           <p>
             動能策略比較目前與回看筆數前的利率，順著利率走勢交易；均值回歸比較目前利率與前
             N
-            筆平均，反向交易。訊號達到門檻後，於下一筆行情進場，同商品不重疊持倉，按設定筆數持有後出場。
+            筆平均，反向交易。股匯與總報酬指數改以相對報價變動判斷動能／回歸。訊號達到各自門檻後，於下一筆行情進場，同商品不重疊持倉，按設定筆數持有後出場。
           </p>
           <p>
             損益 = 存續期間方向 ×（進場利率 − 出場利率）× 100 −
             成本。每次進出各扣一半來回成本。未平倉以最後行情評價，只扣進場成本。勝率與平均交易只計已平倉；回撤依逐筆行情的累積損益計算，包含未實現損益。
+            OAS／CDS 已為 bp，不再乘 100。股匯／總報酬損益 = 方向
+            ×（評價／進場報價 − 1）−
+            成本，固定每筆進場名目本金，逐日評價不複利。報酬成本 100 bp =
+            1%。Normal 偏離對利率／利差顯示 bp，對股匯／總報酬顯示相對平均的 %。
           </p>
           <p>
             使用目前資料庫中的歷史值，沒有當時資料版本保證；跨國同日收盤未必同時。不含債息、融資、匯率及避險成本、凸性及實際成交限制，不代表完整投資報酬。缺少行情不補值，持有筆數為可用觀察筆數，並非日曆天數。反覆調參後的歷史結果可能偏樂觀，請另選未參與調參的期間驗證。
