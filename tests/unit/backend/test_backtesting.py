@@ -204,7 +204,11 @@ class BacktestTests(unittest.TestCase):
                             ("old", "US", "Old", "O", "10Y", "irs", "pct", 0),
                         ],
                     )
-                self.assertEqual([x["series_id"] for x in catalog()], ["yield"])
+                ids = {x["series_id"] for x in catalog()}
+                self.assertIn("yield", ids)
+                self.assertNotIn("price", ids)
+                self.assertNotIn("old", ids)
+                self.assertIn("PRODUCT_US_EQUITY", ids)
 
     def test_http_catalog_csv_execution_and_invalid_parameters(self):
         from backend.api.http_server import ApiHandler
