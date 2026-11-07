@@ -98,7 +98,8 @@ def connection_status(
         "message": (
             "Bloomberg Desktop API ready"
             if connected and all(installed.values())
-            else "Using local cache"
+            else "Bloomberg 未連線："
+            + ("；".join(errors) or "請啟動 Windows 並登入 Bloomberg 後重新連線")
         ),
         "errors": errors,
         "checked_at": utc_now(),
@@ -276,7 +277,7 @@ def _request_allowed(
     today = date.today().isoformat()
     with connect(SHARED_DB) as conn:
         row = conn.execute(
-            "SELECT status,attempt_date FROM fetch_ledger WHERE fingerprint=?",
+            "SELECT status,attempt_date,error FROM fetch_ledger WHERE fingerprint=?",
             (fingerprint,),
         ).fetchone()
     if not row:
@@ -325,7 +326,19 @@ def fetch_batch(
     }
     allowed, reason = _request_allowed(request, retry_failed, refresh_cached)
     if not allowed:
-        return {"status": reason, "rows": 0, "country": country}
+        result = {"status": reason, "rows": 0, "country": country}
+        if reason == "blocked_after_failure":
+            with connect(SHARED_DB) as conn:
+                previous = conn.execute(
+                    "SELECT error FROM fetch_ledger WHERE fingerprint=?",
+                    (_fingerprint(request),),
+                ).fetchone()
+            result.update(
+                message=(previous["error"] if previous else None) or "上次擷取失敗",
+                retryable=True,
+                action="請手動重試失敗批次",
+            )
+        return result
     try:
         history_args = (
             [i["ticker"] for i in items],
@@ -449,7 +462,12 @@ def run_refresh(job_id: str, payload: Dict[str, Any]) -> None:
                 job_id,
                 "offline",
                 0,
-                "Bloomberg disconnected; cache left untouched",
+                "Bloomberg 未連線："
+                + (
+                    "；".join(status.get("errors", []))
+                    or status.get("message")
+                    or "請啟動並登入 Bloomberg 後重新連線"
+                ),
                 {"connection": status},
             )
             return

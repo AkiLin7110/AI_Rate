@@ -40,6 +40,9 @@ import {
 import {
   API,
   createMutationClient,
+  errorMessage,
+  fetchWithTimeout,
+  readJson,
   awaitCrawlerResult,
   pollCrawlerJob,
   request,
@@ -177,39 +180,48 @@ export function ReportsView({
     setActiveSubTab('database');
   };
   const [syncingBrokers, setSyncingBrokers] = useState(false);
+  const [dailyCrawlerNotice, setDailyCrawlerNotice] = useState<string | null>(
+    null,
+  );
+  const [crawlerStatusRevision, setCrawlerStatusRevision] = useState(0);
   const [dailyCrawlerRunning, setDailyCrawlerRunning] = useState(false);
   const [crawlerOutcome, setCrawlerOutcome] = useState<CrawlerResult | null>(
     null,
   );
   useEffect(() => {
     let cancelled = false;
-    void fetch(`${API}/crawler/status`)
+    const controller = new AbortController();
+    void fetchWithTimeout(`${API}/crawler/status`, {
+      signal: controller.signal,
+    })
       .then(async (response) => {
-        if (!response.ok) return;
-        const status = (await response.json()) as CrawlerStatus;
+        const status = await readJson<CrawlerStatus>(response);
         if (!status.last_job || cancelled) return;
         setCrawlerOutcome(status.last_job);
         if (status.last_job.state === 'running') {
           setDailyCrawlerRunning(true);
-          await pollCrawlerJob(status.last_job, (progress) => {
-            if (!cancelled) setCrawlerOutcome(progress);
-          });
+          await pollCrawlerJob(
+            status.last_job,
+            (progress) => {
+              if (!cancelled) setCrawlerOutcome(progress);
+            },
+            { signal: controller.signal },
+          );
         }
       })
-      .catch(() => {
-        /* The normal API error banner handles an unavailable service. */
+      .catch((error) => {
+        if (!cancelled) setDailyCrawlerNotice(errorMessage(error));
       })
       .finally(() => {
         if (!cancelled) setDailyCrawlerRunning(false);
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, []);
-  const [dailyCrawlerNotice, setDailyCrawlerNotice] = useState<string | null>(
-    null,
-  );
+  }, [crawlerStatusRevision]);
   const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
+  const [themesError, setThemesError] = useState('');
   const [allThemes, setAllThemes] = useState<SovereignTradingTheme[]>([]);
   const [themesCountryFilter, setThemesCountryFilter] = useState<string>('ALL');
   const [selectedThemeMap, setSelectedThemeMap] = useState<
@@ -254,15 +266,16 @@ export function ReportsView({
 
   const loadThemes = async () => {
     try {
-      const res = await fetch(`${API}/trading-themes`);
-      if (res.ok) {
-        const data = (await res.json()) as { items?: SovereignTradingTheme[] };
+      const res = await fetchWithTimeout(`${API}/trading-themes`);
+      {
+        const data = await readJson<{ items?: SovereignTradingTheme[] }>(res);
+        setThemesError('');
         if (Array.isArray(data.items)) {
           setAllThemes(data.items);
         }
       }
-    } catch {
-      // ignore
+    } catch (error) {
+      setThemesError(errorMessage(error));
     }
   };
 
@@ -275,7 +288,7 @@ export function ReportsView({
       setLoadingHeatmap(true);
       setHeatmapError(null);
       try {
-        const res = await fetch(
+        const res = await fetchWithTimeout(
           `${API}/reports/heatmap?timeframe=${targetTf}`,
           {
             signal: AbortSignal.any([
@@ -284,9 +297,9 @@ export function ReportsView({
             ]),
           },
         );
-        const data = (await res.json()) as ReportHeatmapData & {
-          error?: string;
-        };
+        const data = await readJson<ReportHeatmapData & { error?: string }>(
+          res,
+        );
         if (!res.ok)
           throw new Error(
             data.error || `HeatMap 請求失敗（HTTP ${res.status}）`,
@@ -321,16 +334,21 @@ export function ReportsView({
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`${API}/trading-themes`, { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return res.json() as Promise<{ items?: SovereignTradingTheme[] }>;
-      })
+    void fetchWithTimeout(`${API}/trading-themes`, {
+      signal: controller.signal,
+    })
+      .then((res) => readJson<{ items?: SovereignTradingTheme[] }>(res))
       .then((data) => {
-        if (Array.isArray(data?.items)) setAllThemes(data.items);
+        if (Array.isArray(data?.items)) {
+          setAllThemes(data.items);
+          setThemesError('');
+        }
       })
-      .catch(() => {
-        // Ignore API unavailability; the report list remains usable.
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setAllThemes([]);
+          setThemesError(errorMessage(error));
+        }
       });
     return () => controller.abort();
   }, [reports]);
@@ -363,12 +381,12 @@ export function ReportsView({
     setDeletingBatch(true);
     setUploadError(null);
     try {
-      const res = await fetch(`${API}/reports/clear`, {
+      const res = await fetchWithTimeout(`${API}/reports/clear`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ report_ids: Array.from(selectedReportIds) }),
       });
-      if (!res.ok) throw new Error('批次清除失敗');
+      await readJson(res);
       if (selectedReportId && selectedReportIds.has(selectedReportId)) {
         setSelectedReportId(null);
       }
@@ -393,11 +411,11 @@ export function ReportsView({
     setClearingReports(true);
     setUploadError(null);
     try {
-      const res = await fetch(`${API}/reports/clear`, {
+      const res = await fetchWithTimeout(`${API}/reports/clear`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
-      if (!res.ok) throw new Error('清除失敗');
+      await readJson(res);
       setSelectedReportId(null);
       await reloadAfter('已成功清除所有研報與各國交易主題');
       await Promise.all([loadThemes(), loadHeatmap()]);
@@ -418,10 +436,10 @@ export function ReportsView({
     }
     setUploadError(null);
     try {
-      const res = await fetch(`${API}/reports/${id}`, {
+      const res = await fetchWithTimeout(`${API}/reports/${id}`, {
         method: 'DELETE',
       });
-      if (!res.ok) throw new Error('刪除失敗');
+      await readJson(res);
       if (selectedReportId === id) setSelectedReportId(null);
       await reloadAfter('已成功刪除研報');
       await Promise.all([loadThemes(), loadHeatmap()]);
@@ -437,16 +455,19 @@ export function ReportsView({
     setDownloadingPdfId(id);
     setUploadError(null);
     try {
-      const res = await fetch(`${API}/reports/download-barclays-pdf`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ report_id: id }),
-      });
-      const data = (await res.json()) as {
+      const res = await fetchWithTimeout(
+        `${API}/reports/download-barclays-pdf`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ report_id: id }),
+        },
+      );
+      const data = await readJson<{
         status?: string;
         message?: string;
         path?: string;
-      };
+      }>(res);
       if (!res.ok || data.status === 'error') {
         throw new Error(data.message || '下載/同步 PDF 失敗');
       }
@@ -468,7 +489,7 @@ export function ReportsView({
     setUploadError(null);
     try {
       const targetId = brokerKey.toLowerCase();
-      const res = await fetch(`${API}/brokers/sync`, {
+      const res = await fetchWithTimeout(`${API}/brokers/sync`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ broker_id: targetId, force: true }),
@@ -477,7 +498,7 @@ export function ReportsView({
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error || `${brokerKey} 研報同步失敗`);
       }
-      const data = await awaitCrawlerResult(res);
+      const data = await awaitCrawlerResult(res, setCrawlerOutcome);
       setCrawlerOutcome(data);
       await reloadAfter(crawlerMessage(data));
       await Promise.all([loadThemes(), loadHeatmap()]);
@@ -498,7 +519,7 @@ export function ReportsView({
     setDailyCrawlerNotice(null);
     setUploadError(null);
     try {
-      const res = await fetch(`${API}/crawler/run`, {
+      const res = await fetchWithTimeout(`${API}/crawler/run`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -517,7 +538,7 @@ export function ReportsView({
           body.error || body.message || `每日更新失敗（HTTP ${res.status}）`,
         );
       }
-      const result = await awaitCrawlerResult(res);
+      const result = await awaitCrawlerResult(res, setCrawlerOutcome);
       setCrawlerOutcome(result);
       const message = crawlerMessage(result);
       setDailyCrawlerNotice(message);
@@ -537,7 +558,7 @@ export function ReportsView({
     setDailyCrawlerRunning(true);
     setUploadError(null);
     try {
-      const response = await fetch(`${API}/crawler/run`, {
+      const response = await fetchWithTimeout(`${API}/crawler/run`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ broker_id: broker, mode }),
@@ -807,6 +828,43 @@ export function ReportsView({
   };
   return (
     <div className="space-y-4">
+      {themesError && (
+        <div role="alert" className="text-sm text-red-700">
+          報告交易主題：{themesError}
+          <Button variant="outline" onClick={() => void loadThemes()}>
+            重新讀取主題
+          </Button>
+        </div>
+      )}
+      <Button
+        variant="outline"
+        disabled={dailyCrawlerRunning}
+        onClick={() => setCrawlerStatusRevision((value) => value + 1)}
+      >
+        重新讀取爬蟲狀態
+      </Button>
+      {crawlerOutcome?.state === 'running' && !dailyCrawlerRunning && (
+        <Button
+          onClick={() => {
+            setDailyCrawlerRunning(true);
+            void pollCrawlerJob(crawlerOutcome, setCrawlerOutcome)
+              .then(async (result) => {
+                const message = crawlerMessage(result);
+                setDailyCrawlerNotice(message);
+                setUploadError(null);
+                await reloadAfter(message);
+                await Promise.all([
+                  loadThemes(),
+                  loadHeatmap(heatmapTimeframe),
+                ]);
+              })
+              .catch((error) => setDailyCrawlerNotice(errorMessage(error)))
+              .finally(() => setDailyCrawlerRunning(false));
+          }}
+        >
+          重新取得爬蟲進度
+        </Button>
+      )}
       {/* 頂部子分頁導覽列 (Sub-navigation tabs) */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">

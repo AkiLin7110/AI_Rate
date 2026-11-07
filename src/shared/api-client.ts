@@ -200,6 +200,58 @@ export function createMutationClient(api: string) {
   };
 }
 
+export class JobPollingError extends Error {
+  constructor(
+    public jobId: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'JobPollingError';
+  }
+}
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function pollCrawlerJob(
+  initial: CrawlerResult,
+  onProgress?: (data: CrawlerResult) => void,
+  options: {
+    signal?: AbortSignal;
+    timeoutMs?: number;
+    intervalMs?: number;
+  } = {},
+) {
+  let data = initial;
+  const end = Date.now() + (options.timeoutMs ?? 2 * 60 * 60 * 1000);
+  let failures = 0;
+  while (data.job_id && data.state === 'running') {
+    const jobId = data.job_id;
+    onProgress?.(data);
+    if (options.signal?.aborted)
+      throw new ApiError('已取消進度查詢；背景工作仍會繼續。', 'cancelled');
+    if (Date.now() >= end)
+      throw new JobPollingError(
+        data.job_id,
+        '爬蟲進度查詢逾時；可重新讀取狀態接回原工作。',
+      );
+    await wait(options.intervalMs ?? 1500);
+    try {
+      data = await request<CrawlerResult>(`/crawler/jobs/${data.job_id}`, {
+        signal: options.signal,
+        timeoutMs: Math.max(1, Math.min(15000, end - Date.now())),
+      });
+      failures = 0;
+    } catch (error) {
+      if (error instanceof ApiError && error.retryable && ++failures < 3)
+        continue;
+      throw new JobPollingError(
+        jobId,
+        `${errorMessage(error)}；進度查詢中斷，請重新讀取狀態接回工作 ${data.job_id}。`,
+      );
+    }
+  }
+  onProgress?.(data);
+  return data;
+}
 export async function awaitCrawlerResult(
   response: Response,
   onProgress?: (data: CrawlerResult) => void,
@@ -207,36 +259,30 @@ export async function awaitCrawlerResult(
   return pollCrawlerJob(await readJson<CrawlerResult>(response), onProgress);
 }
 
-export async function pollCrawlerJob(
-  initial: CrawlerResult,
-  onProgress?: (data: CrawlerResult) => void,
-) {
-  let data = initial;
-  while (data.job_id && data.state === 'running') {
-    onProgress?.(data);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    const poll = await fetchWithTimeout(`${API}/crawler/jobs/${data.job_id}`);
-    data = await readJson<CrawlerResult>(poll);
+const refreshStorageKey = (scope: DailyRefreshScope) =>
+  `${getApiBase()}:refresh:${scope}`;
+function savedRefresh(
+  scope: DailyRefreshScope,
+  jobId?: string | null,
+): string | null {
+  try {
+    if (jobId === null) sessionStorage.removeItem(refreshStorageKey(scope));
+    else if (jobId) sessionStorage.setItem(refreshStorageKey(scope), jobId);
+    return sessionStorage.getItem(refreshStorageKey(scope));
+  } catch {
+    return null;
   }
-  onProgress?.(data);
-  return data;
 }
-
-export async function runDailyRefresh(
-  mode: 'incremental' | 'backfill' = 'incremental',
+export async function pollRefreshJob(
+  jobId: string,
   onProgress?: (job: RefreshJobState) => void,
-  scope: DailyRefreshScope = 'data',
+  options: {
+    api?: string;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+    intervalMs?: number;
+  } = {},
 ) {
-  const created = await request<{ job_id: string }>('/refresh', {
-    method: 'POST',
-    body: JSON.stringify({
-      mode,
-      confirm: true,
-      include_data: scope === 'data',
-      include_macro: scope === 'data',
-      include_brokers: scope === 'reports',
-    }),
-  });
   const terminal = new Set([
     'success',
     'partial',
@@ -244,13 +290,76 @@ export async function runDailyRefresh(
     'failed',
     'blocked',
   ]);
-  for (let attempt = 0; attempt < 3600; attempt += 1) {
-    const job = await request<RefreshJobState>(`/refresh/${created.job_id}`);
-    onProgress?.(job);
-    if (terminal.has(job.status)) return job;
-    await new Promise((resolve) => window.setTimeout(resolve, 2000));
+  const end = Date.now() + (options.timeoutMs ?? 2 * 60 * 60 * 1000);
+  let failures = 0;
+  while (Date.now() < end) {
+    try {
+      const job = await apiRequest<RefreshJobState>(
+        options.api ?? getApiBase(),
+        `/refresh/${encodeURIComponent(jobId)}`,
+        undefined,
+        'GET',
+        {
+          signal: options.signal,
+          timeoutMs: Math.max(1, Math.min(15000, end - Date.now())),
+        },
+      );
+      failures = 0;
+      onProgress?.(job);
+      if (terminal.has(job.status)) return job;
+      if (!['queued', 'running'].includes(job.status))
+        throw new ApiError('服務回傳未知的工作狀態。', 'invalid_response');
+    } catch (error) {
+      if (!(error instanceof ApiError && error.retryable && ++failures < 3))
+        throw new JobPollingError(
+          jobId,
+          `${errorMessage(error)}；進度查詢中斷，再按更新可接回原工作 ${jobId}。`,
+        );
+    }
+    await wait(options.intervalMs ?? 2000);
   }
-  throw new Error('刷新工作逾時；可在資料管理頁查看背景工作狀態');
+  throw new JobPollingError(
+    jobId,
+    `進度查詢逾時；再按更新可接回原工作 ${jobId}。`,
+  );
+}
+const refreshMutations = new Map<
+  string,
+  ReturnType<typeof createMutationClient>
+>();
+export async function runDailyRefresh(
+  mode: 'incremental' | 'backfill' = 'incremental',
+  onProgress?: (job: RefreshJobState) => void,
+  scope: DailyRefreshScope = 'data',
+) {
+  let jobId = savedRefresh(scope);
+  if (!jobId) {
+    const slot = `${getApiBase()}:${scope}`;
+    let mutate = refreshMutations.get(slot);
+    if (!mutate) {
+      mutate = createMutationClient(getApiBase());
+      refreshMutations.set(slot, mutate);
+    }
+    const created = await mutate<{ job_id: string }>('/refresh', {
+      mode,
+      confirm: true,
+      retry_failed: true,
+      include_data: scope === 'data',
+      include_macro: scope === 'data',
+      include_brokers: scope === 'reports',
+    });
+    jobId = created.job_id;
+    savedRefresh(scope, jobId);
+  }
+  try {
+    const result = await pollRefreshJob(jobId, onProgress);
+    savedRefresh(scope, null);
+    return result;
+  } catch (error) {
+    if (error instanceof JobPollingError && error.message.includes('HTTP 404'))
+      savedRefresh(scope, null);
+    throw error;
+  }
 }
 
 type CrawlerReport = {

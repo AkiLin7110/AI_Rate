@@ -1,3 +1,4 @@
+import { fetchWithTimeout, readJson } from '@/shared/api-client';
 import { CrawlerResults } from './crawler-results';
 import { Badge } from '@/shared/ui/badge-control';
 import { Button } from '@/shared/ui/button-control';
@@ -353,20 +354,25 @@ export function ReportThemesHeatmapCard({
 
   const loadCrawlerStatus = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/crawler/status`);
-      if (res.ok) {
-        const d = await res.json();
+      const res = await fetchWithTimeout(`${API}/crawler/status`);
+      {
+        const d = await readJson<CrawlerStatus>(res);
         setCrawlerStatus(d);
         if (d.last_job) setCrawlerResult(d.last_job);
       }
     } catch (e) {
-      console.error('Failed to load crawler status:', e);
+      setCrawlerLogs((previous) => [
+        ...previous,
+        `狀態讀取失敗：${e instanceof Error ? e.message : '未知錯誤'}`,
+      ]);
     }
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`${API}/crawler/status`, { signal: controller.signal })
+    void fetchWithTimeout(`${API}/crawler/status`, {
+      signal: controller.signal,
+    })
       .then(async (res) => {
         if (res.ok) {
           const state = (await res.json()) as CrawlerStatus;
@@ -376,9 +382,13 @@ export function ReportThemesHeatmapCard({
             if (state.last_job.state === 'running') {
               setCrawlerRunning(true);
               try {
-                await pollCrawlerJob(state.last_job, (progress) => {
-                  if (!controller.signal.aborted) setCrawlerResult(progress);
-                });
+                await pollCrawlerJob(
+                  state.last_job,
+                  (progress) => {
+                    if (!controller.signal.aborted) setCrawlerResult(progress);
+                  },
+                  { signal: controller.signal },
+                );
               } finally {
                 if (!controller.signal.aborted) setCrawlerRunning(false);
               }
@@ -387,7 +397,10 @@ export function ReportThemesHeatmapCard({
         }
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) console.error(error);
+        if (!controller.signal.aborted)
+          setCrawlerLogs([
+            error instanceof Error ? error.message : '無法讀取爬蟲狀態',
+          ]);
       });
     return () => controller.abort();
   }, []);
@@ -405,7 +418,7 @@ export function ReportThemesHeatmapCard({
       `[${new Date().toLocaleTimeString()}] [INFO] 嚴格執行真實爬蟲腳本（No Generator Architecture 零虛構模式）...`,
     ]);
     try {
-      const res = await fetch(`${API}/crawler/run`, {
+      const res = await fetchWithTimeout(`${API}/crawler/run`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -415,23 +428,14 @@ export function ReportThemesHeatmapCard({
           target_date: crawlerDate,
         }),
       });
-      if (res.ok) {
-        const data = await awaitCrawlerResult(res, (progress) => {
-          setCrawlerLogs(progress.logs || []);
-          setCrawlerResult(progress);
-        });
-        setCrawlerResult(data);
-        if (data.logs && Array.isArray(data.logs)) {
-          setCrawlerLogs(data.logs);
-        }
-        await loadCrawlerStatus();
-        if (onRefresh) await onRefresh();
-      } else {
-        setCrawlerLogs((prev) => [
-          ...prev,
-          `[${new Date().toLocaleTimeString()}] [ERROR] 爬蟲請求異常，HTTP ${res.status}`,
-        ]);
-      }
+      const data = await awaitCrawlerResult(res, (progress) => {
+        setCrawlerLogs(progress.logs || []);
+        setCrawlerResult(progress);
+      });
+      setCrawlerResult(data);
+      if (data.logs && Array.isArray(data.logs)) setCrawlerLogs(data.logs);
+      await loadCrawlerStatus();
+      if (onRefresh) await onRefresh();
     } catch (err) {
       setCrawlerLogs((prev) => [
         ...prev,
@@ -2035,16 +2039,19 @@ export function ReportThemesHeatmapCard({
                             onClick={async () => {
                               setSyncingCardBrokerId(b.id);
                               try {
-                                const res = await fetch(`${API}/brokers/sync`, {
-                                  method: 'POST',
-                                  headers: {
-                                    'Content-Type': 'application/json',
+                                const res = await fetchWithTimeout(
+                                  `${API}/brokers/sync`,
+                                  {
+                                    method: 'POST',
+                                    headers: {
+                                      'Content-Type': 'application/json',
+                                    },
+                                    body: JSON.stringify({
+                                      broker_id: b.id,
+                                      force: true,
+                                    }),
                                   },
-                                  body: JSON.stringify({
-                                    broker_id: b.id,
-                                    force: true,
-                                  }),
-                                });
+                                );
                                 if (res.ok) {
                                   const syncData =
                                     await awaitCrawlerResult(res);

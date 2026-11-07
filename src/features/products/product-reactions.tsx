@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { apiRequest, createMutationClient } from '@/shared/api-client';
+import {
+  apiRequest,
+  createMutationClient,
+  pollRefreshJob,
+} from '@/shared/api-client';
 import { button, countryNames, Panel } from '@/shared/workspace-helpers';
 import {
   productPeriods,
@@ -324,40 +328,46 @@ export function ProductReactions({ api }: { api: string }) {
     };
   }, [api, reload]);
 
+  const activeJobId =
+    job && ['queued', 'running'].includes(job.status) ? job.id : null;
   useEffect(() => {
-    if (!job || !['queued', 'running'].includes(job.status)) return;
-    let active = true;
-    const timer = window.setTimeout(() => {
-      void apiRequest<ProductJob>(api, `/refresh/${job.id}`)
-        .then(async (next) => {
-          if (!active) return;
-          setJob(next);
-          if (!['queued', 'running'].includes(next.status)) {
-            const snapshot = await apiRequest<ProductData>(api, '/products');
-            if (active) setData(snapshot);
-          }
-        })
-        .catch((reason: Error) => {
-          if (active) {
-            setError(reason.message);
-            setJob(null);
-          }
-        });
-    }, 1500);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [api, job]);
+    if (!activeJobId) return;
+    const controller = new AbortController();
+    void pollRefreshJob(
+      activeJobId,
+      (progress) => {
+        if (
+          !controller.signal.aborted &&
+          ['queued', 'running'].includes(progress.status)
+        )
+          setJob(progress as ProductJob);
+      },
+      { api, signal: controller.signal, intervalMs: 1500 },
+    )
+      .then(async (terminal) => {
+        const snapshot = await apiRequest<ProductData>(api, '/products');
+        if (!controller.signal.aborted) {
+          setData(snapshot);
+          setJob(terminal as ProductJob);
+          setError('');
+        }
+      })
+      .catch((reason: Error) => {
+        if (!controller.signal.aborted) {
+          setError(reason.message);
+          setJob(null);
+        }
+      });
+    return () => controller.abort();
+  }, [api, activeJobId]);
 
   const refresh = async () => {
     setStarting(true);
     setError('');
     try {
-      const created = await mutate<{ job_id: string }>(
-        '/products/refresh',
-        { confirm: true },
-      );
+      const created = await mutate<{ job_id: string }>('/products/refresh', {
+        confirm: true,
+      });
       setJob({
         id: created.job_id,
         status: 'queued',
@@ -466,7 +476,7 @@ export function ProductReactions({ api }: { api: string }) {
                 : job.status === 'partial'
                   ? '部分行情未取得；已保存可用商品，缺值可重試。'
                   : job.status === 'offline'
-                    ? 'Bloomberg 尚未連線；目前顯示已保存的行情。'
+                    ? `Bloomberg 尚未連線；目前顯示已保存的行情。${job.message}`
                     : `行情未完成：${job.message}`}
           </output>
         )}

@@ -30,12 +30,18 @@ function RegionReferenceMap({
   const [geometry, setGeometry] = useState<ReferenceGeometry | null>(null);
   const [selected, setSelected] = useState('');
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     const abort = new AbortController();
     async function load() {
       try {
-        const response = await fetchWithTimeout(map.asset, { signal: abort.signal });
-        if (!response.ok) throw new Error(`區域地圖暫時無法載入（HTTP ${response.status}）。`);
+        setError('');
+        setGeometry(null);
+        const response = await fetchWithTimeout(map.asset, {
+          signal: abort.signal,
+        });
+        if (!response.ok)
+          throw new Error(`區域地圖暫時無法載入（HTTP ${response.status}）。`);
         const raw = await response.arrayBuffer();
         const fingerprint = Array.from(
           new Uint8Array(await crypto.subtle.digest('SHA-256', raw)),
@@ -57,7 +63,7 @@ function RegionReferenceMap({
     }
     void load();
     return () => abort.abort();
-  }, [country, map.asset, map.asset_sha256, map.unit_count]);
+  }, [country, map.asset, map.asset_sha256, map.unit_count, retry]);
   const active = geometry?.regions.find((region) => region.id === selected);
   return (
     <Panel title={map.title}>
@@ -71,7 +77,15 @@ function RegionReferenceMap({
           </span>
         </div>
         {error ? (
-          <Missing reason={error} />
+          <div>
+            <Missing reason={error} />
+            <button
+              className={button}
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              重新讀取地圖
+            </button>
+          </div>
         ) : !geometry ? (
           <output className="block py-10 text-center text-sm text-slate-500">
             正在載入區域地圖…
@@ -343,6 +357,7 @@ function RegionalSnapshotHeatmap({
   const [selected, setSelected] = useState('');
   const [selectedDetail, setSelectedDetail] = useState('');
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const demographics = snapshot.demographics;
   const demographicRows = demographics?.regions ?? [];
   const details = (snapshot.administration?.regions ?? []).filter(
@@ -354,8 +369,11 @@ function RegionalSnapshotHeatmap({
     async function load() {
       try {
         setError('');
-        const response = await fetchWithTimeout(map.asset, { signal: abort.signal });
-        if (!response.ok) throw new Error(`區域地圖暫時無法載入（HTTP ${response.status}）。`);
+        const response = await fetchWithTimeout(map.asset, {
+          signal: abort.signal,
+        });
+        if (!response.ok)
+          throw new Error(`區域地圖暫時無法載入（HTTP ${response.status}）。`);
         const raw = await response.arrayBuffer();
         const fingerprint = Array.from(
           new Uint8Array(await crypto.subtle.digest('SHA-256', raw)),
@@ -377,7 +395,7 @@ function RegionalSnapshotHeatmap({
     }
     void load();
     return () => abort.abort();
-  }, [country, map.asset, map.asset_sha256, map.unit_count]);
+  }, [country, map.asset, map.asset_sha256, map.unit_count, retry]);
 
   const demographicByRegion = new Map<string, RegionalDemographicRow>();
   demographicRows.forEach((row) =>
@@ -512,7 +530,15 @@ function RegionalSnapshotHeatmap({
       </div>
       {error ? (
         <div className="mt-4">
-          <Missing reason={error} />
+          <div>
+            <Missing reason={error} />
+            <button
+              className={button}
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              重新讀取地圖
+            </button>
+          </div>
         </div>
       ) : !geometry ? (
         <output className="block py-12 text-center text-sm text-slate-500">

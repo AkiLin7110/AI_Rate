@@ -122,6 +122,7 @@ for (const scope of ['data', 'reports']) {
     assert.deepEqual(JSON.parse(calls[0].options.body), {
       mode: 'incremental',
       confirm: true,
+      retry_failed: true,
       include_data: scope === 'data',
       include_macro: scope === 'data',
       include_brokers: scope === 'reports',

@@ -56,6 +56,13 @@ def recover_interrupted_runs():
                 "SELECT job_id FROM daily_refresh_runs WHERE state='running'"
             )
         ]
+        interrupted.extend(
+            row[0]
+            for row in conn.execute(
+                "SELECT id FROM refresh_jobs WHERE status IN ('queued','running')"
+            )
+            if row[0] not in interrupted
+        )
         for job_id in interrupted:
             message = "本機 API 重啟中斷刷新；此批次未完成，請重新刷新。"
             conn.execute(
@@ -489,14 +496,19 @@ def execute_refresh(job_id, payload, refresh, quality, brokers=None):
                         )
                     )
         market_status = "skipped"
+        market_message = ""
         if include_data:
             update_run_message(job_id, "正在更新 Bloomberg 市場資料")
             refresh(job_id, payload)
             with connect(SHARED_DB) as conn:
                 market_row = conn.execute(
-                    "SELECT status,result_json FROM refresh_jobs WHERE id=?", (job_id,)
+                    "SELECT status,message,result_json FROM refresh_jobs WHERE id=?",
+                    (job_id,),
                 ).fetchone()
             market_status = market_row["status"] if market_row else "failed"
+            market_message = (
+                market_row["message"] if market_row else "找不到市場更新工作"
+            )
         broker_summary = None
         if include_brokers and brokers:
             update_run_message(job_id, "正在更新券商日報與週報")
@@ -575,6 +587,49 @@ def execute_refresh(job_id, payload, refresh, quality, brokers=None):
                 message = f"數據更新完成；新增或變更 {count} 筆"
             else:
                 message = f"券報更新完成；新增 {broker_summary['added'] if broker_summary else 0} 篇、更新 {broker_summary['updated'] if broker_summary else 0} 篇"
+            problems = []
+            if include_data:
+                problems.extend(
+                    f"{item['source']}：{item['reason']}"
+                    for item in official_results
+                    if item["status"] == "error"
+                )
+                problems.extend(
+                    f"{','.join(item.get('tickers', [])) or item.get('country', 'Bloomberg')}：{item.get('message') or item['status']}"
+                    for item in result.get("batches", [])
+                    if item["status"] in {"failed", "blocked_after_failure"}
+                )
+                if market_status in {"failed", "blocked"}:
+                    problems.append("Bloomberg：" + (market_message or market_status))
+                if market_status == "offline":
+                    connection = result.get("connection", {})
+                    problems.append(
+                        "Bloomberg："
+                        + (
+                            "；".join(connection.get("errors", []))
+                            or connection.get("message")
+                            or "尚未連線，請重新連線後重試"
+                        )
+                    )
+            if broker_summary and broker_summary["status"] not in {
+                "success",
+                "no_results",
+            }:
+                broker_problems = [
+                    f"{item.get('broker_id', '券商')}：{item.get('message') or item['status']}"
+                    for item in broker_summary["results"]
+                    if item["status"] not in {"success", "no_results"}
+                ]
+                problems.extend(
+                    broker_problems
+                    or [broker_summary.get("message") or "券商更新未完成"]
+                )
+            if final_status != "success":
+                message = (
+                    f"更新未全部完成（{final_status}）；已保留新增或變更 {count} 筆。"
+                    + "；".join(problems)
+                )
+            result["issues"] = problems
             if include_data and broker_summary:
                 message += f"；券商新增 {broker_summary['added']} 篇、更新 {broker_summary['updated']} 篇"
             conn.execute(
