@@ -1,4 +1,4 @@
-"""Read-only yield strategy research, normalized to one unit of DV01 (bp P&L)."""
+"""Read-only strategy research using the complete product-reaction universe."""
 
 from __future__ import annotations
 
@@ -8,6 +8,13 @@ import math
 import statistics
 from datetime import date
 
+from backend.market.backtest_metrics import is_return, pnl_move, signal_move
+from backend.market.product_reactions import (
+    load_product_histories,
+    product_instruments,
+    summarize,
+    swap_spread_instruments,
+)
 from backend.market.relative_value import (
     basket_history,
     derived_instruments,
@@ -22,7 +29,7 @@ def _valid_points(rows):
         try:
             day = date.fromisoformat(row["observation_date"]).isoformat()
             value = float(row["value"])
-            if math.isfinite(value) and -100 <= value <= 1000:
+            if math.isfinite(value):
                 points[day] = {**dict(row), "observation_date": day, "value": value}
         except (ValueError, TypeError, KeyError):
             continue
@@ -30,6 +37,12 @@ def _valid_points(rows):
 
 
 def _history(country, series_id):
+    if series_id.startswith("PRODUCT_"):
+        return _valid_points(
+            load_product_histories(country=country, series_id=series_id).get(
+                series_id, []
+            )
+        )
     with connect(COUNTRY_DIR / f"market_{country.lower()}.sqlite3") as conn:
         rows = conn.execute(
             """SELECT observation_date,value,source FROM observations
@@ -52,27 +65,43 @@ def catalog():
             histories[key] = _history(country, series_id)
         return histories[key]
 
+    bases = [x for x in product_instruments() if x["country"] in COUNTRIES]
     for country in COUNTRIES:
         with connect(COUNTRY_DIR / f"market_{country.lower()}.sqlite3") as conn:
             rows = conn.execute(
                 """SELECT series_id,country,name,ticker,tenor,asset_class,unit
                    FROM instruments WHERE active=1 AND unit='pct'
+                   AND series_id NOT LIKE 'PRODUCT_%'
                    AND asset_class IN ('cash','bond','irs') ORDER BY name"""
             ).fetchall()
-        for row in rows:
-            points = history(country, row["series_id"])
-            items.append(
-                dict(
-                    **dict(row),
-                    kind="yield",
-                    display_unit="pct",
-                    countries=[country],
-                    points=len(points),
-                    first_date=points[0]["observation_date"] if points else None,
-                    last_date=points[-1]["observation_date"] if points else None,
-                )
+        items.extend(dict(row) for row in rows)
+    for item in [
+        *items,
+        *bases,
+        *[x for x in swap_spread_instruments() if x["country"] in COUNTRIES],
+    ]:
+        item["kind"] = {"cash": "yield", "bond": "yield", "irs": "yield"}.get(
+            item["asset_class"], item["asset_class"]
+        )
+        item["display_unit"] = item["unit"]
+        item["countries"] = item.get("markets", [item["country"]])
+        if item["asset_class"] == "credit":
+            item["countries"] = (
+                ["EA", "DE", "FR", "IT", "ES"]
+                if item["country"] == "EA"
+                else [item["country"]]
             )
-    return [*items, *derived_instruments(items, history)]
+        if item.get("legs"):
+            item["formula"] = " − ".join(x["name"] for x in item["legs"])
+        points = basket_history(item, history)
+        item.update(
+            points=len(points),
+            first_date=points[0]["observation_date"] if points else None,
+            last_date=points[-1]["observation_date"] if points else None,
+        )
+        if item not in items:
+            items.append(item)
+    return [*items, *derived_instruments(bases, history)]
 
 
 def _number(payload, name, default, low, high, integer=False):
@@ -108,7 +137,16 @@ def parameters(payload):
     if country not in (*COUNTRIES, "all"):
         raise ValueError("不支援的國家")
     kind = payload.get("kind", "yield")
-    if kind not in ("yield", "cross_country", "curve", "all"):
+    if kind not in (
+        "yield",
+        "cross_country",
+        "curve",
+        "swap_spread",
+        "equity",
+        "fx",
+        "credit",
+        "all",
+    ):
         raise ValueError("不支援的商品類別")
     return dict(
         start_date=start.isoformat(),
@@ -121,6 +159,8 @@ def parameters(payload):
         holding_period=_number(payload, "holding_period", 5, 1, 252, True),
         threshold_bp=_number(payload, "threshold_bp", 5, 0.01, 1000),
         cost_bp=_number(payload, "cost_bp", 1, 0, 100),
+        threshold_pct=_number(payload, "threshold_pct", 1, 0.0001, 1000),
+        return_cost_bp=_number(payload, "return_cost_bp", 5, 0, 1000),
     )
 
 
@@ -156,26 +196,36 @@ def csv_history(text):
     return _valid_points(rows)
 
 
-def _signal(points, index, p):
+def _signal(points, index, p, item=None):
+    item = item or {}
     if index < p["lookback"]:
         return 0, 0.0
     value = points[index]["value"]
     if p["strategy"] == "momentum":
-        delta = (value - points[index - p["lookback"]]["value"]) * 100
-        direction = -1 if delta > 0 else 1
+        delta = signal_move(points[index - p["lookback"]]["value"], value, item)
+        direction = (
+            (1 if delta > 0 else -1) if is_return(item) else (-1 if delta > 0 else 1)
+        )
     else:
         mean = statistics.fmean(
             row["value"] for row in points[index - p["lookback"] : index]
         )
-        delta = (value - mean) * 100
-        direction = 1 if delta > 0 else -1
-    triggered = abs(delta) >= p["threshold_bp"] or math.isclose(
-        abs(delta), p["threshold_bp"], rel_tol=1e-10, abs_tol=1e-10
+        delta = signal_move(mean, value, item)
+        direction = (
+            (-1 if delta > 0 else 1) if is_return(item) else (1 if delta > 0 else -1)
+        )
+    threshold = (
+        p.get("threshold_pct", 1) * 100 if is_return(item) else p["threshold_bp"]
+    )
+    triggered = abs(delta) >= threshold or math.isclose(
+        abs(delta), threshold, rel_tol=1e-10, abs_tol=1e-10
     )
     return (direction if triggered else 0), delta
 
 
-def simulate(points, p):
+def simulate(points, p, item=None):
+    item = item or {}
+    roundtrip_cost = p.get("return_cost_bp", 5) if is_return(item) else p["cost_bp"]
     points = [x for x in points if x["observation_date"] <= p["end_date"]]
     in_range = [
         i for i, x in enumerate(points) if x["observation_date"] >= p["start_date"]
@@ -184,7 +234,7 @@ def simulate(points, p):
     trades = []
     i = max(p["lookback"], in_range[0] if in_range else len(points))
     while i < len(points) - 1:
-        direction, delta = _signal(points, i, p)
+        direction, delta = _signal(points, i, p, item)
         if not direction:
             i += 1
             continue
@@ -192,13 +242,17 @@ def simulate(points, p):
         target = entry + p["holding_period"]
         mark = min(target, len(points) - 1)
         closed = target < len(points)
-        gross = direction * (points[entry]["value"] - points[mark]["value"]) * 100
-        cost = p["cost_bp"] if closed else p["cost_bp"] / 2
-        daily[entry] -= p["cost_bp"] / 2
+        entry_value = points[entry]["value"]
+        gross = direction * pnl_move(entry_value, points[mark]["value"], item)
+        cost = roundtrip_cost if closed else roundtrip_cost / 2
+        daily[entry] -= roundtrip_cost / 2
         for j in range(entry + 1, mark + 1):
-            daily[j] += direction * (points[j - 1]["value"] - points[j]["value"]) * 100
+            daily[j] += direction * (
+                pnl_move(entry_value, points[j]["value"], item)
+                - pnl_move(entry_value, points[j - 1]["value"], item)
+            )
         if closed:
-            daily[mark] -= p["cost_bp"] / 2
+            daily[mark] -= roundtrip_cost / 2
         trades.append(
             dict(
                 signal_date=points[i]["observation_date"],
@@ -227,7 +281,7 @@ def simulate(points, p):
     closed_trades = [t for t in trades if t["status"] == "closed"]
     signal = None
     if points and in_range and len(points) > p["lookback"]:
-        direction, delta = _signal(points, len(points) - 1, p)
+        direction, delta = _signal(points, len(points) - 1, p, item)
         if direction:
             signal = dict(
                 date=points[-1]["observation_date"],
@@ -241,6 +295,7 @@ def simulate(points, p):
             )
     enough = bool(in_range) and len(points) - 1 > max(p["lookback"], in_range[0])
     return dict(
+        pnl_basis="return_bp" if is_return(item) else "dv01_bp",
         status="ok" if enough else "insufficient_data",
         observation_count=len(in_range),
         warmup_count=len(points) - len(in_range),
@@ -288,6 +343,8 @@ def run_backtest(payload):
             raise ValueError("貼入 CSV 時請先選擇單一商品")
         if items[0].get("legs"):
             raise ValueError("利差與 Curve 必須使用兩腿已儲存行情，不支援 CSV 覆寫")
+        if items[0].get("unit", "pct") != "pct":
+            raise ValueError("CSV 覆寫僅支援百分比利率商品")
         override = csv_history(csv_text)
     results = []
     histories = {}
@@ -300,12 +357,27 @@ def run_backtest(payload):
 
     for item in items:
         points = override if override is not None else basket_history(item, history)
+        # Reuse all four product-reaction periods at the selected historical end.
+        reaction_item = {"unit": "pct", **item}
+        reaction_points = points
+        if item.get("display_unit") == "bp" and item.get("unit", "pct") == "pct":
+            reaction_item = {**item, "unit": "bp"}
+            reaction_points = [{**x, "value": x["value"] * 100} for x in points]
+        reaction_points = [
+            {"received_at": "", "source_run_id": "", **x} for x in reaction_points
+        ]
         results.append(
             dict(
                 instrument=item,
                 normal=normal_profile(points, item, p),
-                **simulate(points, p),
+                market_reaction=summarize(
+                    reaction_item, reaction_points, date.fromisoformat(p["end_date"])
+                ),
+                **simulate(points, p, item),
             )
         )
-    results.sort(key=lambda r: (r["status"] == "ok", r["net_bp"]), reverse=True)
+    results.sort(
+        key=lambda r: (r["status"] == "ok", r["pnl_basis"] == "dv01_bp", r["net_bp"]),
+        reverse=True,
+    )
     return dict(parameters=p, results=results)
