@@ -14,6 +14,7 @@ from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
 
 SERVICES = (("API", 8765, "api", "/api/ready"), ("前端", 7110, "dev", "/"))
+DASHBOARD_URL = "http://localhost:7110/"
 
 
 def listener_owned(project: Path, port: int) -> bool | None:
@@ -97,6 +98,43 @@ def ready(port: int, path: str) -> bool:
         return False
 
 
+def wait_for_page(project: Path, python: Path, deadline: float) -> None:
+    """Bound the isolated render probe by the remaining startup time."""
+    remaining = deadline - time.monotonic()
+    log = project / ".runtime/logs/page.log"
+    if remaining <= 0:
+        raise RuntimeError("工作台畫面尚未就緒：已超過啟動等待時間。")
+    temporary = project / ".runtime/tmp"
+    temporary.mkdir(parents=True, exist_ok=True)
+    environment = dict(os.environ)
+    environment.update({name: str(temporary) for name in ("TMPDIR", "TEMP", "TMP")})
+    with log.open("wb") as output:
+        try:
+            result = subprocess.run(
+                [
+                    str(python),
+                    "-B",
+                    "-X",
+                    "utf8",
+                    str(project / "scripts/development/check_dashboard_page.py"),
+                    DASHBOARD_URL,
+                    str(remaining),
+                ],
+                cwd=project,
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                timeout=remaining,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(
+                startup_error("工作台畫面", 7110, log, "畫面檢查逾時")
+            ) from exc
+    if result.returncode:
+        raise RuntimeError(startup_error("工作台畫面", 7110, log, "畫面尚未就緒"))
+
+
 def start_dashboard(project: Path, timeout: float = 45) -> None:
     project = project.resolve()
     runtime = project / ".runtime"
@@ -163,6 +201,8 @@ def start_dashboard(project: Path, timeout: float = 45) -> None:
                 label, port, logs / f"{task}.log", f"等待 {timeout:g} 秒仍未就緒"
             )
         )
+    print("正在確認工作台畫面與樣式可顯示（不等待行情連線）…", flush=True)
+    wait_for_page(project, python, deadline)
     print(
         "Dashboard: http://localhost:7110/\nAPI: http://127.0.0.1:8765/api/health",
         flush=True,
@@ -171,7 +211,7 @@ def start_dashboard(project: Path, timeout: float = 45) -> None:
         f"啟動紀錄：{logs}\n關閉工作台：stop_dashboard.sh／stop_dashboard.ps1",
         flush=True,
     )
-    webbrowser.open("http://localhost:7110/")
+    webbrowser.open(DASHBOARD_URL)
 
 
 def startup_error(label: str, port: int, log: Path, reason: str) -> str:

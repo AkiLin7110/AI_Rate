@@ -64,16 +64,28 @@ class LauncherReadinessTests(unittest.TestCase):
             spawn.assert_not_called()
 
     def test_both_owned_services_must_be_ready_before_browser_opens(self):
+        events = []
         with (
             patch.object(launch, "listener_owned", return_value=True),
             patch.object(launch.subprocess, "Popen") as spawn,
             patch.object(launch, "ready", side_effect=[False, True, True]) as ready,
             patch.object(launch.time, "sleep"),
-            patch.object(launch.webbrowser, "open") as browser,
+            patch.object(
+                launch,
+                "wait_for_page",
+                side_effect=lambda *args: events.append("visible"),
+            ) as page,
+            patch.object(
+                launch.webbrowser,
+                "open",
+                side_effect=lambda *args: events.append("open"),
+            ) as browser,
         ):
             launch.start_dashboard(self.project)
             self.assertEqual(ready.call_count, 3)
             spawn.assert_not_called()
+            page.assert_called_once()
+            self.assertEqual(events, ["visible", "open"])
             browser.assert_called_once_with("http://localhost:7110/")
 
     def test_ready_rejects_unrelated_html_and_malformed_health(self):
