@@ -43,12 +43,14 @@ def parse(content, local_id):
 
 def capture(cached=False):
     rows=[]
+    raw_sources=[]
     for local_id,(code,_) in SERIES.items():
         if cached:content=(ROOT/f'data/official_sources/ons_{code.lower()}_20260927.csv').read_bytes()
         else:
             response=requests.get('https://www.ons.gov.uk/generator',params={'format':'csv','uri':f'/economy/inflationandpriceindices/timeseries/{code.lower()}/mm23'},timeout=25)
             response.raise_for_status();content=response.content
         rows.extend(parse(content,local_id))
+        raw_sources.append((ROOT/f'data/official_sources/ons_{code.lower()}_{hashlib.sha256(content).hexdigest()}.csv',content))
     config=json.loads(MACRO_DETAIL_PATH.read_text());count=0
     for market in config.get('markets',[]):
         for dimension in market.get('dimensions',{}).values():
@@ -59,6 +61,9 @@ def capture(cached=False):
                 indicator.update(display=f"{latest['value']:g}% y/y",period=latest['period'],source=latest['source'],source_url=latest['source_url'],
                     history_12m=[dict(period=r['period'],value=r['value'],source_url=r['source_url']) for r in selected]);count+=1
     if count!=4:raise ValueError('Expected four configured ONS indicators')
+    # Retain each exact response before publishing observations that cite it.
+    for path,content in raw_sources:
+        path.write_bytes(content)
     with connect(COUNTRY_DIR/'market_uk.sqlite3') as conn:
         prior=[dict(r) for r in conn.execute('SELECT * FROM macro_release_vintages WHERE series_id IN (?,?,?,?)',tuple(SERIES))]
         archive=ROOT/'data/audits/replaced_uk_inflation_20260927.json'
