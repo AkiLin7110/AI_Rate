@@ -24,6 +24,7 @@ const number = (value: number, digits = 2) =>
     maximumFractionDigits: digits,
   });
 const signed = (value: number) => `${value > 0 ? '+' : ''}${number(value)}`;
+const rateAssets = ['cash', 'irs', 'swap_spread'] as const;
 
 export const creditRegions = [
   { key: 'credit-us', country: 'US', label: '美國 Credit' },
@@ -291,6 +292,8 @@ export function ProductReactions({ api }: { api: string }) {
   const [data, setData] = useState<ProductData | null>(null);
   const [country, setCountry] = useState('US');
   const [asset, setAsset] = useState('all');
+  const [rateAsset, setRateAsset] =
+    useState<(typeof rateAssets)[number]>('cash');
   const [error, setError] = useState('');
   const [job, setJob] = useState<ProductJob | null>(null);
   const [starting, setStarting] = useState(false);
@@ -377,7 +380,7 @@ export function ProductReactions({ api }: { api: string }) {
           (country === 'all' || item.markets.includes(country)) &&
           (asset === 'all' ||
             (asset === 'rates'
-              ? ['cash', 'irs', 'swap_spread'].includes(item.asset_class)
+              ? item.asset_class === rateAsset
               : item.asset_class === asset)),
     ) ?? [];
   const failures =
@@ -479,6 +482,47 @@ export function ProductReactions({ api }: { api: string }) {
                 </button>
               ))}
             </nav>
+            {asset === 'rates' && (
+              <div
+                role="tablist"
+                aria-label="利率商品"
+                className="mt-3 flex flex-wrap gap-2"
+              >
+                {rateAssets.map((key, index) => (
+                  <button
+                    key={key}
+                    id={`rates-tab-${key}`}
+                    role="tab"
+                    aria-selected={rateAsset === key}
+                    aria-controls="rates-products-panel"
+                    tabIndex={rateAsset === key ? 0 : -1}
+                    className={`${button} ${rateAsset === key ? 'bg-cyan-100' : ''}`}
+                    onClick={() => setRateAsset(key)}
+                    onKeyDown={(event) => {
+                      const next =
+                        event.key === 'ArrowRight'
+                          ? (index + 1) % rateAssets.length
+                          : event.key === 'ArrowLeft'
+                            ? (index + rateAssets.length - 1) %
+                              rateAssets.length
+                            : event.key === 'Home'
+                              ? 0
+                              : event.key === 'End'
+                                ? rateAssets.length - 1
+                                : null;
+                      if (next === null) return;
+                      event.preventDefault();
+                      setRateAsset(rateAssets[next]);
+                      document
+                        .getElementById(`rates-tab-${rateAssets[next]}`)
+                        ?.focus();
+                    }}
+                  >
+                    {assetNames[key]}
+                  </button>
+                ))}
+              </div>
+            )}
             <p className="mt-3 text-xs text-slate-500">
               目前 {matching.length} 個商品 ·{' '}
               {matching.filter((item) => item.latest).length} 個有行情 ·
@@ -502,22 +546,42 @@ export function ProductReactions({ api }: { api: string }) {
       )}
       {asset !== 'credit' && (
         <section aria-label="七市場商品表現" className="space-y-5">
-          {data &&
-            Object.entries(assetNames).map(([key, name]) => {
-              const items = matching.filter((item) => item.asset_class === key);
-              return items.length > 0 ? (
-                <Panel key={key} title={name}>
-                  {key === 'swap_spread' && (
-                    <p className="mb-3 text-xs leading-relaxed text-slate-500">
-                      同日同天期 IRS／OIS − 公債殖利率，水準與變動皆以 bp 表示。
-                      正值代表交換利率較高；上升代表利差擴大，下降代表利差收斂。
-                      歐元區使用德國公債基準，其餘使用各國公債；缺少共同報價日則保留缺值。
-                    </p>
-                  )}
-                  <ProductTable items={items} />
-                </Panel>
-              ) : null;
-            })}
+          <div
+            id={asset === 'rates' ? 'rates-products-panel' : undefined}
+            role={asset === 'rates' ? 'tabpanel' : undefined}
+            aria-labelledby={
+              asset === 'rates' ? `rates-tab-${rateAsset}` : undefined
+            }
+            tabIndex={asset === 'rates' ? 0 : undefined}
+            className="space-y-5"
+          >
+            {data && asset === 'rates' && matching.length === 0 && (
+              <Panel title={assetNames[rateAsset]}>
+                <p className="text-sm text-slate-500">
+                  此市場尚無此類商品，請切換利率分頁或市場。
+                </p>
+              </Panel>
+            )}
+            {data &&
+              Object.entries(assetNames).map(([key, name]) => {
+                const items = matching.filter(
+                  (item) => item.asset_class === key,
+                );
+                return items.length > 0 ? (
+                  <Panel key={key} title={name}>
+                    {key === 'swap_spread' && (
+                      <p className="mb-3 text-xs leading-relaxed text-slate-500">
+                        同日同天期 IRS／OIS − 公債殖利率，水準與變動皆以 bp
+                        表示。
+                        正值代表交換利率較高；上升代表利差擴大，下降代表利差收斂。
+                        歐元區使用德國公債基準，其餘使用各國公債；缺少共同報價日則保留缺值。
+                      </p>
+                    )}
+                    <ProductTable items={items} />
+                  </Panel>
+                ) : null;
+              })}
+          </div>
         </section>
       )}
       {data &&
