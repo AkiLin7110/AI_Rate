@@ -17,11 +17,16 @@ import type {
   BacktestResponse,
   BacktestResult,
 } from './backtest-types';
+import {
+  NormalLevelPanel,
+  deviationDriver,
+  directionLabel,
+  kindLabel,
+  levelLabel,
+} from './normal-level-panel';
 
 const control = 'h-9 rounded-lg border border-input bg-white px-2 text-sm';
 const cell = 'px-3 py-2 text-left whitespace-nowrap';
-const directionLabel = (direction: number) =>
-  direction > 0 ? '做多存續期間（利率下跌）' : '做空存續期間（利率上升）';
 const sourceLabel = (source: string) =>
   ({
     bloomberg: 'Bloomberg',
@@ -61,6 +66,92 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
         </p>
       </div>
       <section className="rounded-xl border bg-white p-4">
+        <h2 className="font-semibold">各商品 Normal Level 與偏離掃描</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          涵蓋未觸發交易訊號的商品，依絕對偏離 bp
+          排序。正常水準獨立於策略回看筆數；點選商品查看基準區間、數值分解及市場原因檢核。
+        </p>
+        <div className="mt-3 max-h-96 overflow-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-slate-50">
+                {[
+                  '商品／類別',
+                  '觀察日',
+                  '目前水準',
+                  'Normal Level',
+                  '偏離 bp',
+                  'Z-score',
+                  '主要偏離貢獻',
+                ].map((label) => (
+                  <th className={cell} key={label}>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[...results]
+                .sort(
+                  (a, b) =>
+                    Math.abs(b.normal?.deviation_bp ?? 0) -
+                    Math.abs(a.normal?.deviation_bp ?? 0),
+                )
+                .map((r) => (
+                  <tr
+                    className="border-b"
+                    key={`${r.instrument.country}:${r.instrument.series_id}`}
+                  >
+                    <td className={cell}>
+                      <button
+                        type="button"
+                        className="text-cyan-800 underline"
+                        onClick={() =>
+                          setSelected(
+                            `${r.instrument.country}:${r.instrument.series_id}`,
+                          )
+                        }
+                      >
+                        {r.instrument.name} · {kindLabel(r.instrument)}
+                      </button>
+                    </td>
+                    <td className={cell}>
+                      {r.normal?.as_of ?? '—'}
+                      {r.normal?.age_days != null && r.normal.age_days > 7 && (
+                        <span className="ml-2 text-amber-700">
+                          行情偏舊 · {r.normal.age_days} 天
+                        </span>
+                      )}
+                    </td>
+                    <td className={cell}>
+                      {levelLabel(
+                        r.instrument,
+                        r.normal?.current_value ?? null,
+                      )}
+                    </td>
+                    <td className={cell}>
+                      {r.normal?.status === 'ok'
+                        ? levelLabel(r.instrument, r.normal.mean)
+                        : `資料不足（${r.normal?.sample_count ?? 0}/${r.normal?.required_count ?? data.parameters.normal_lookback ?? 60}）`}
+                    </td>
+                    <td className={cell}>
+                      {r.normal?.deviation_bp == null
+                        ? '—'
+                        : signed(r.normal.deviation_bp, 2)}
+                    </td>
+                    <td className={cell}>
+                      {r.normal?.z_score == null
+                        ? '—'
+                        : `${signed(r.normal.z_score, 2)}σ`}
+                    </td>
+                    <td className={cell}>{deviationDriver(r)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="rounded-xl border bg-white p-4">
         <h2 className="font-semibold">機會觀察清單</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           依本次期間內最後一筆行情判斷，待下一筆行情才可能進場。歷史結束日的訊號屬當時觀察，不是即時報價；結果依歷史淨損益排序。
@@ -84,12 +175,20 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
                     {r.instrument.country} · {r.instrument.name}
                   </p>
                   <p className="mt-1 text-sm text-cyan-800">
-                    {directionLabel(signal.direction)}
+                    {directionLabel(signal.direction, r.instrument)}
                   </p>
                   <p className="mt-1 text-xs">
-                    訊號 {signal.date} · 利率 {signal.yield_pct.toFixed(3)}% ·
-                    偏移 {signed(signal.signal_bp)} bp
+                    訊號 {signal.date} · 水準{' '}
+                    {levelLabel(r.instrument, signal.yield_pct)} · 策略偏移{' '}
+                    {signed(signal.signal_bp)} bp
                   </p>
+                  {r.normal?.status === 'ok' && (
+                    <p className="mt-1 text-xs">
+                      Normal {levelLabel(r.instrument, r.normal.mean)} · 偏離{' '}
+                      {signed(r.normal.deviation_bp!, 2)} bp ·{' '}
+                      {deviationDriver(r)}
+                    </p>
+                  )}
                   <p
                     className={`mt-1 text-xs ${signal.age_days > 7 ? 'text-amber-700' : 'text-muted-foreground'}`}
                   >
@@ -112,8 +211,8 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
       <section className="rounded-xl border bg-white p-4">
         <h2 className="font-semibold">商品績效排行</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          各商品獨立回測；bp 為每單位 DV01
-          的損益，非投資報酬率。資料期間不同時，排行不宜直接比較。
+          各商品獨立回測；bp 為每單位 DV01 的損益（雙腿各配一單位
+          DV01），非投資報酬率。資料期間不同時，排行不宜直接比較。
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
@@ -198,6 +297,7 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
           {r.warmup_count} 筆
         </p>
       </div>
+      <NormalLevelPanel result={r} />
       {r.status === 'insufficient_data' ? (
         <Empty
           title="歷史資料不足"
@@ -264,8 +364,8 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
                       '進場日',
                       '出場／評價日',
                       '方向',
-                      '進場利率 %',
-                      '出場／評價 %',
+                      `進場水準 ${r.instrument.display_unit === 'bp' ? 'bp' : '%'}`,
+                      `出場／評價 ${r.instrument.display_unit === 'bp' ? 'bp' : '%'}`,
                       '成本 bp',
                       '淨損益 bp',
                       '狀態',
@@ -283,10 +383,14 @@ function BacktestDetail({ result: r }: { result: BacktestResult }) {
                       <td className={cell}>{t.entry_date}</td>
                       <td className={cell}>{t.mark_date}</td>
                       <td className={cell}>
-                        {t.direction > 0 ? '多存續期間' : '空存續期間'}
+                        {directionLabel(t.direction, r.instrument)}
                       </td>
-                      <td className={cell}>{t.entry_yield.toFixed(3)}</td>
-                      <td className={cell}>{t.mark_yield.toFixed(3)}</td>
+                      <td className={cell}>
+                        {levelLabel(r.instrument, t.entry_yield)}
+                      </td>
+                      <td className={cell}>
+                        {levelLabel(r.instrument, t.mark_yield)}
+                      </td>
                       <td className={cell}>{t.cost_bp.toFixed(2)}</td>
                       <td className={cell}>{signed(t.net_bp, 2)}</td>
                       <td className={cell}>
@@ -319,6 +423,7 @@ export function BacktestView() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [country, setCountry] = useState('US');
+  const [kind, setKind] = useState('all');
   const [series, setSeries] = useState('all');
   const [data, setData] = useState<BacktestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -345,7 +450,9 @@ export function BacktestView() {
     return () => abort.abort();
   }, [revision]);
   const available = instruments.filter(
-    (i) => country === 'all' || i.country === country,
+    (i) =>
+      (country === 'all' || (i.countries ?? [i.country]).includes(country)) &&
+      (kind === 'all' || (i.kind ?? 'yield') === kind),
   );
   const selected = available.find((i) => i.series_id === series);
   return (
@@ -353,7 +460,7 @@ export function BacktestView() {
       <div>
         <h2 className="text-xl font-semibold">回測與機會</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          檢驗利率策略，找出值得追蹤的商品與進出場條件。
+          比較單一利率、跨國利差與 Curve 的正常水準、偏離來源及歷史策略表現。
         </p>
       </div>
       <form
@@ -405,6 +512,23 @@ export function BacktestView() {
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Field label="商品類別">
+              <select
+                name="kind"
+                aria-label="商品類別"
+                className={control}
+                value={kind}
+                onChange={(e) => {
+                  setKind(e.target.value);
+                  setSeries('all');
+                }}
+              >
+                <option value="all">全部類別</option>
+                <option value="yield">單一利率</option>
+                <option value="cross_country">跨國利差</option>
+                <option value="curve">Curve（長端 − 短端）</option>
+              </select>
+            </Field>
             <Field label="國家">
               <select
                 name="country"
@@ -436,10 +560,21 @@ export function BacktestView() {
                     key={`${i.country}:${i.series_id}`}
                     value={i.series_id}
                   >
-                    {i.country} · {i.name}
+                    {i.country} · {i.name} · {kindLabel(i)}
                   </option>
                 ))}
               </select>
+            </Field>
+            <Field label="Normal Level 樣本筆數">
+              <Input
+                name="normal_lookback"
+                type="number"
+                min="2"
+                max="2520"
+                step="1"
+                defaultValue="60"
+                required
+              />
             </Field>
             <Field label="策略">
               <select name="strategy" aria-label="策略" className={control}>
@@ -511,8 +646,9 @@ export function BacktestView() {
           <p className="text-xs text-muted-foreground">
             {selected
               ? `已儲存行情 ${selected.points} 筆 · ${selected.first_date ?? '—'} ～ ${selected.last_date ?? '—'}`
-              : `可掃描 ${available.length} 個利率商品，其中 ${available.filter((i) => i.points > 0).length} 個已有歷史行情。`}{' '}
-            僅納入百分比利率序列，排除價格型期貨與示範行情。
+              : `可掃描 ${available.length} 個商品，其中 ${available.filter((i) => i.points > 0).length} 個已有歷史行情。`}{' '}
+            僅納入百分比利率序列，排除價格型期貨與示範行情。國家篩選包含任一腿；雙腿取共同日期、不補值，利差／Curve
+            顯示為 bp。
           </p>
           <Button
             type="submit"
@@ -533,6 +669,11 @@ export function BacktestView() {
         </summary>
         <div className="mt-3 space-y-2 text-muted-foreground">
           <p>
+            Normal Level 使用觀察日前 N 筆平均，正常區間為 ±1
+            樣本標準差，與策略回看筆數分開設定。腿貢獻使用相同對齊日期；沒有足夠樣本時不計算基準。跨國利差為
+            A−B，Curve 為長端−短端；每腿等 DV01，來回成本為整組交易總成本。
+          </p>
+          <p>
             動能策略比較目前與回看筆數前的利率，順著利率走勢交易；均值回歸比較目前利率與前
             N
             筆平均，反向交易。訊號達到門檻後，於下一筆行情進場，同商品不重疊持倉，按設定筆數持有後出場。
@@ -542,7 +683,7 @@ export function BacktestView() {
             成本。每次進出各扣一半來回成本。未平倉以最後行情評價，只扣進場成本。勝率與平均交易只計已平倉；回撤依逐筆行情的累積損益計算，包含未實現損益。
           </p>
           <p>
-            使用目前資料庫中的歷史值，沒有當時資料版本保證；不含債息、融資、凸性及實際成交限制，不代表完整投資報酬。缺少行情不補值，持有筆數為可用觀察筆數，並非日曆天數。反覆調參後的歷史結果可能偏樂觀，請另選未參與調參的期間驗證。
+            使用目前資料庫中的歷史值，沒有當時資料版本保證；跨國同日收盤未必同時。不含債息、融資、匯率及避險成本、凸性及實際成交限制，不代表完整投資報酬。缺少行情不補值，持有筆數為可用觀察筆數，並非日曆天數。反覆調參後的歷史結果可能偏樂觀，請另選未參與調參的期間驗證。
           </p>
         </div>
       </details>

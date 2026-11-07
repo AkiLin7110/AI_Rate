@@ -7,6 +7,41 @@ export type BacktestInstrument = {
   points: number;
   first_date: string | null;
   last_date: string | null;
+  kind?: 'yield' | 'cross_country' | 'curve';
+  display_unit?: 'pct' | 'bp';
+  countries?: string[];
+  formula?: string;
+  legs?: {
+    country: string;
+    series_id: string;
+    name: string;
+    ticker: string;
+    tenor: string;
+  }[];
+};
+export type NormalProfile = {
+  status: 'ok' | 'insufficient_data';
+  required_count: number;
+  sample_count: number;
+  as_of: string | null;
+  age_days: number | null;
+  first_date: string | null;
+  last_date: string | null;
+  current_value: number | null;
+  mean: number | null;
+  lower: number | null;
+  upper: number | null;
+  deviation_bp: number | null;
+  z_score: number | null;
+  percentile: number | null;
+  contributions: {
+    name: string;
+    weight: number;
+    current_pct: number;
+    mean_pct: number;
+    contribution_bp: number;
+  }[];
+  history: { date: string; value: number }[];
 };
 export type BacktestTrade = {
   signal_date: string;
@@ -44,6 +79,7 @@ export type BacktestResult = {
   } | null;
   trades: BacktestTrade[];
   equity: { date: string; net_bp: number }[];
+  normal?: NormalProfile;
 };
 export type BacktestResponse = {
   parameters: {
@@ -54,6 +90,8 @@ export type BacktestResponse = {
     holding_period: number;
     threshold_bp: number;
     cost_bp: number;
+    normal_lookback?: number;
+    kind?: string;
   };
   results: BacktestResult[];
 };
