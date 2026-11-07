@@ -76,6 +76,11 @@ test('backtesting form exposes strategy, costs and model assumptions without CSV
     '跨國利差',
     'Curve（長端',
     'Normal Level 樣本筆數',
+    'Swap Spread',
+    '股市',
+    '匯率',
+    'Credit（OAS／CDS／總報酬）',
+    '股匯／總報酬門檻（%）',
   ])
     assert.ok(html.includes(label), label);
   assert.match(html, /name="start_date"/);
@@ -262,4 +267,185 @@ test('normal zero variance and short sample never pretend to be zero deviation',
   assert.match(missing, /資料不足（4\/20）/);
   assert.match(missing, /需最新觀察之前 20 筆，已有 4 筆/);
   assert.doesNotMatch(missing, /Normal 0\.000%/);
+});
+
+test('equity and total-return results use index levels, percentage P&L and long-price direction', () => {
+  for (const asset of ['equity', 'credit']) {
+    const html = render(BacktestResults, {
+      data: {
+        parameters,
+        results: [
+          {
+            ...result,
+            instrument: {
+              ...instrument,
+              kind: asset,
+              unit: 'index',
+              display_unit: 'index',
+              credit_group: 'total_return',
+            },
+            pnl_basis: 'return_bp',
+            net_bp: 250,
+            realized_bp: 250,
+            normal: {
+              ...normal,
+              current_value: 5000,
+              mean: 4000,
+              lower: 3900,
+              upper: 4100,
+              deviation_bp: 2500,
+              contributions: [
+                {
+                  name: 'Index',
+                  weight: 1,
+                  current_pct: 5000,
+                  mean_pct: 4000,
+                  current_value: 5000,
+                  mean_value: 4000,
+                  unit: 'index',
+                  contribution_bp: 2500,
+                },
+              ],
+            },
+            signal: {
+              ...result.signal,
+              direction: 1,
+              yield_pct: 5000,
+              signal_bp: 150,
+            },
+            trades: [],
+          },
+        ],
+      },
+    });
+    for (const label of [
+      '5000.00 點',
+      '4000.00 點',
+      '+25.00 %',
+      '+2.50 %',
+      '名目本金報酬 %',
+      '做多（報價上升）',
+    ])
+      assert.ok(html.includes(label), label);
+    assert.doesNotMatch(html, /5000\.000%|做多存續期間|500000\.00 bp/);
+  }
+});
+
+test('native credit spreads and FX quotes preserve levels and the correct deviation unit', () => {
+  const credit = render(BacktestResults, {
+    data: {
+      parameters,
+      results: [
+        {
+          ...result,
+          instrument: {
+            ...instrument,
+            kind: 'credit',
+            credit_group: 'oas',
+            unit: 'bp',
+            display_unit: 'bp',
+          },
+          normal: {
+            ...normal,
+            current_value: 230,
+            mean: 200,
+            deviation_bp: 30,
+            contributions: [
+              {
+                name: 'OAS',
+                weight: 1,
+                current_pct: 230,
+                mean_pct: 200,
+                unit: 'bp',
+                contribution_bp: 30,
+              },
+            ],
+          },
+          signal: { ...result.signal, yield_pct: 230 },
+          trades: [],
+        },
+      ],
+    },
+  });
+  assert.match(credit, /230\.00 bp/);
+  assert.match(credit, /Credit OAS/);
+  assert.match(credit, /利差收窄曝險/);
+  assert.doesNotMatch(credit, /23000\.00 bp|230\.000%/);
+  const fx = render(BacktestResults, {
+    data: {
+      parameters,
+      results: [
+        {
+          ...result,
+          instrument: {
+            ...instrument,
+            kind: 'fx',
+            unit: 'fx',
+            display_unit: 'fx',
+          },
+          normal: {
+            ...normal,
+            current_value: 1.23456,
+            mean: 1.2,
+            deviation_bp: 288,
+            contributions: [],
+          },
+          trades: [],
+          signal: null,
+        },
+      ],
+    },
+  });
+  assert.match(fx, /1\.2346/);
+  assert.match(fx, /\+2\.88 %/);
+});
+
+test('all four product-reaction periods show changes, baseline dates and trends in backtest detail', () => {
+  const changes = Object.fromEntries(
+    ['daily', 'weekly', 'monthly', '3m'].map((key, index) => [
+      key,
+      {
+        value: index === 3 ? null : index + 1,
+        unit: '%',
+        baseline_date: index === 3 ? null : '2026-01-01',
+        target_date: '2026-01-01',
+      },
+    ]),
+  );
+  const trends = Object.fromEntries(
+    ['daily', 'weekly', 'monthly', '3m'].map((key) => [
+      key,
+      [
+        { date: '2026-01-01', value: 100 },
+        { date: '2026-01-31', value: 110 },
+      ],
+    ]),
+  );
+  const html = render(BacktestResults, {
+    data: {
+      parameters,
+      results: [
+        {
+          ...result,
+          market_reaction: {
+            changes,
+            trends,
+            latest: { date: '2026-01-31', value: 110 },
+          },
+        },
+      ],
+    },
+  });
+  for (const label of [
+    'Daily／Weekly／Monthly／3M',
+    'Weekly',
+    'Monthly',
+    '3M',
+    '+1.00 %',
+    '+3.00 %',
+    '基準 2026-01-01',
+    '比較資料不足',
+    '歷史回測不引用未來行情',
+  ])
+    assert.ok(html.includes(label), label);
 });
