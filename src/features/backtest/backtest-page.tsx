@@ -789,6 +789,7 @@ export function BacktestView() {
           controller.current = abort;
           try {
             const result = await request<BacktestResponse>('/backtests/run', {
+              timeoutMs: 180000,
               method: 'POST',
               signal: abort.signal,
               body: JSON.stringify(Object.fromEntries(form.entries())),

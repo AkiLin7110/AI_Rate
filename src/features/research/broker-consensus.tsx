@@ -1,3 +1,4 @@
+import { fetchWithTimeout, readJson } from '@/shared/api-client';
 import { ConsensusWind } from '@/features/research/consensus-gauge';
 import { RegionalConsensus } from '@/features/research/regional-broker-consensus';
 import {
@@ -94,11 +95,11 @@ export function ResearchConsensus({
         setData(null);
       }
     });
-    void fetch(`${api}/reports/consensus?window=${windowDays}`, {
+    void fetchWithTimeout(`${api}/reports/consensus?window=${windowDays}`, {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]),
     })
       .then(async (response) => {
-        const body = (await response.json()) as Consensus & { error?: string };
+        const body = await readJson<Consensus & { error?: string }>(response);
         if (!response.ok)
           throw new Error(body.error || `HTTP ${response.status}`);
         if (!controller.signal.aborted) setData(body);

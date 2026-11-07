@@ -4,14 +4,170 @@ import type {
   RefreshJobState,
 } from './types/dashboard-types';
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public status?: number,
+    public retryable = false,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export const errorMessage = (
+  error: unknown,
+  fallback = '請求失敗，請稍後重試。',
+) => (error instanceof Error ? error.message : fallback);
+
+export const getApiBase = (
+  configuredUrl = import.meta.env?.VITE_RATES_API_URL,
+): string => {
+  if (configuredUrl) return configuredUrl;
+  if (typeof window !== 'undefined' && window.location?.hostname)
+    return `${window.location.protocol}//${window.location.hostname}:8765/api`;
+  return 'http://127.0.0.1:8765/api';
+};
+export const API = getApiBase();
+export type ApiOptions = RequestInit & { timeoutMs?: number };
+
+type TransportContext = {
+  signal: AbortSignal;
+  callerSignal?: AbortSignal | null;
+  location: string;
+  timeoutMs: number;
+};
+const transports = new WeakMap<Response, TransportContext>();
+function transportError(error: unknown, context?: TransportContext): ApiError {
+  if (
+    context?.callerSignal?.aborted &&
+    context.callerSignal.reason?.name !== 'TimeoutError'
+  )
+    return new ApiError('已取消請求。', 'cancelled');
+  if (
+    context?.signal.aborted ||
+    (error instanceof Error &&
+      ['TimeoutError', 'AbortError'].includes(error.name))
+  )
+    return new ApiError(
+      `請求逾時：${context?.location ?? '服務回應'}；請確認服務後重試。`,
+      'timeout',
+      undefined,
+      true,
+    );
+  return new ApiError(
+    `無法連線至 ${context?.location ?? '服務'}；請確認服務與網路後重試。${error instanceof Error ? `（${error.message}）` : ''}`,
+    'network',
+    undefined,
+    true,
+  );
+}
+
+export async function fetchWithTimeout(
+  url: RequestInfo | URL,
+  options: ApiOptions = {},
+) {
+  const { timeoutMs = 30000, signal: callerSignal, ...init } = options;
+  const location =
+    typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const signal = callerSignal
+    ? AbortSignal.any([callerSignal, deadline])
+    : deadline;
+  const context = { signal, callerSignal, location, timeoutMs };
+  try {
+    const response = await fetch(url, { ...init, signal });
+    transports.set(response, context);
+    return response;
+  } catch (error) {
+    throw transportError(error, context);
+  }
+}
+
+export async function readJson<T>(response: Response): Promise<T> {
+  let data: Record<string, unknown>;
+  try {
+    data = await response.json();
+  } catch (error) {
+    const context = transports.get(response);
+    if (
+      context?.signal.aborted ||
+      (error instanceof Error &&
+        ['TimeoutError', 'AbortError', 'TypeError'].includes(error.name))
+    )
+      throw transportError(error, context);
+    const status = `HTTP ${response.status}`;
+    throw new ApiError(
+      response.ok
+        ? `${status}：服務回傳的資料不是有效 JSON，請重新讀取。`
+        : `${status}：服務回傳空內容或非 JSON 錯誤，請確認服務後重試。`,
+      response.ok ? 'invalid_response' : 'http',
+      response.status,
+      !response.ok && response.status >= 500,
+    );
+  }
+  if (!response.ok) {
+    const reason =
+      typeof data?.error === 'string'
+        ? data.error
+        : Array.isArray(data?.errors)
+          ? data.errors.join('；')
+          : typeof data?.message === 'string'
+            ? data.message
+            : '服務無法完成請求';
+    throw new ApiError(
+      `${reason}（HTTP ${response.status}）`,
+      typeof data?.code === 'string' ? data.code : 'http',
+      response.status,
+      data?.retryable === true ||
+        response.status >= 500 ||
+        response.status === 429,
+    );
+  }
+  return data as T;
+}
+
+export async function request<T>(
+  path: string,
+  options?: ApiOptions,
+): Promise<T> {
+  const headers = new Headers(options?.headers);
+  if (options?.body && !headers.has('Content-Type'))
+    headers.set('Content-Type', 'application/json');
+  return readJson<T>(
+    await fetchWithTimeout(`${getApiBase()}${path}`, { ...options, headers }),
+  );
+}
+
+export async function apiRequest<T = RecordData>(
+  api: string,
+  path: string,
+  body?: RecordData,
+  method = 'POST',
+  options: ApiOptions & { idempotencyKey?: string } = {},
+) {
+  const { idempotencyKey, ...init } = options;
+  const headers = new Headers(init.headers);
+  if (body) {
+    headers.set('Content-Type', 'application/json');
+    headers.set('X-Idempotency-Key', idempotencyKey || crypto.randomUUID());
+  }
+  return readJson<T>(
+    await fetchWithTimeout(api + path, {
+      ...init,
+      method: body ? method : 'GET',
+      headers,
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }),
+  );
+}
+
 export async function awaitCrawlerResult(
   response: Response,
   onProgress?: (data: CrawlerResult) => void,
 ) {
-  const data = (await response.json()) as CrawlerResult;
-  if (!response.ok)
-    throw new Error(data.message || data.error || `HTTP ${response.status}`);
-  return pollCrawlerJob(data, onProgress);
+  return pollCrawlerJob(await readJson<CrawlerResult>(response), onProgress);
 }
 
 export async function pollCrawlerJob(
@@ -22,49 +178,11 @@ export async function pollCrawlerJob(
   while (data.job_id && data.state === 'running') {
     onProgress?.(data);
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    const poll = await fetch(`${API}/crawler/jobs/${data.job_id}`);
-    if (!poll.ok) throw new Error('無法查詢爬蟲進度；請重新載入狀態。');
-    data = await poll.json();
+    const poll = await fetchWithTimeout(`${API}/crawler/jobs/${data.job_id}`);
+    data = await readJson<CrawlerResult>(poll);
   }
   onProgress?.(data);
   return data;
-}
-
-export const getApiBase = (
-  configuredUrl = import.meta.env?.VITE_RATES_API_URL,
-): string => {
-  if (configuredUrl) {
-    return configuredUrl;
-  }
-  if (typeof window !== 'undefined' && window.location?.hostname) {
-    return `${window.location.protocol}//${window.location.hostname}:8765/api`;
-  }
-  return 'http://127.0.0.1:8765/api';
-};
-
-export const API = getApiBase();
-
-export async function request<T>(
-  path: string,
-  options?: RequestInit,
-): Promise<T> {
-  const headers = new Headers(options?.headers);
-  if (options?.body && !headers.has('Content-Type'))
-    headers.set('Content-Type', 'application/json');
-  const base = getApiBase();
-  const response = await fetch(`${base}${path}`, {
-    ...options,
-    headers,
-  });
-  const data = (await response.json()) as T & {
-    error?: string;
-    errors?: string[];
-  };
-  if (!response.ok)
-    throw new Error(
-      data.error ?? data.errors?.join(', ') ?? `HTTP ${response.status}`,
-    );
-  return data as T;
 }
 
 export async function runDailyRefresh(
@@ -96,30 +214,6 @@ export async function runDailyRefresh(
     await new Promise((resolve) => window.setTimeout(resolve, 2000));
   }
   throw new Error('刷新工作逾時；可在資料管理頁查看背景工作狀態');
-}
-
-export async function apiRequest<T = RecordData>(
-  api: string,
-  path: string,
-  body?: RecordData,
-  method = 'POST',
-) {
-  const r = await fetch(
-    api + path,
-    body
-      ? {
-          method,
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Idempotency-Key': crypto.randomUUID(),
-          },
-          body: JSON.stringify(body),
-        }
-      : undefined,
-  );
-  const d = (await r.json()) as T & { error?: string; errors?: string[] };
-  if (!r.ok) throw Error(d.error || d.errors?.join('；') || `HTTP ${r.status}`);
-  return d;
 }
 
 type CrawlerReport = {

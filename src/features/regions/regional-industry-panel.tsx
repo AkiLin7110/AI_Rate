@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '@/shared/api-client';
 import { useEffect, useState } from 'react';
 import {
   Missing,
@@ -33,8 +34,8 @@ function RegionReferenceMap({
     const abort = new AbortController();
     async function load() {
       try {
-        const response = await fetch(map.asset, { signal: abort.signal });
-        if (!response.ok) throw new Error('區域地圖暫時無法載入。');
+        const response = await fetchWithTimeout(map.asset, { signal: abort.signal });
+        if (!response.ok) throw new Error(`區域地圖暫時無法載入（HTTP ${response.status}）。`);
         const raw = await response.arrayBuffer();
         const fingerprint = Array.from(
           new Uint8Array(await crypto.subtle.digest('SHA-256', raw)),
@@ -353,8 +354,8 @@ function RegionalSnapshotHeatmap({
     async function load() {
       try {
         setError('');
-        const response = await fetch(map.asset, { signal: abort.signal });
-        if (!response.ok) throw new Error('區域地圖暫時無法載入。');
+        const response = await fetchWithTimeout(map.asset, { signal: abort.signal });
+        if (!response.ok) throw new Error(`區域地圖暫時無法載入（HTTP ${response.status}）。`);
         const raw = await response.arrayBuffer();
         const fingerprint = Array.from(
           new Uint8Array(await crypto.subtle.digest('SHA-256', raw)),

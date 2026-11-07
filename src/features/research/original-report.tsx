@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '@/shared/api-client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
@@ -49,7 +50,7 @@ export function isNumericText(text: string) {
 export async function fetchOriginalPdf(
   url: string,
   signal: AbortSignal,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = fetchWithTimeout,
 ): Promise<Blob> {
   const response = await fetcher(url, { signal });
   if (!response.ok) {

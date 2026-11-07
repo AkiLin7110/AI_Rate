@@ -39,6 +39,7 @@ export function ReasonCapitalPanel({
   const asOf = result.normal?.as_of ?? result.last_date ?? parameters.end_date;
   const run = async (extra: Record<string, unknown>) => {
     const response = await request<BacktestResponse>('/backtests/run', {
+      timeoutMs: 180000,
       method: 'POST',
       body: JSON.stringify({
         ...parameters,

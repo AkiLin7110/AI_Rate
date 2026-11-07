@@ -33,8 +33,8 @@ test('manual saves keep explicit methods and unique idempotency keys', async (t)
   assert.equal(calls[0].options.method, 'PATCH');
   assert.deepEqual(JSON.parse(calls[0].options.body), { quantity: 10 });
   assert.notEqual(
-    calls[0].options.headers['X-Idempotency-Key'],
-    calls[1].options.headers['X-Idempotency-Key'],
+    calls[0].options.headers.get('X-Idempotency-Key'),
+    calls[1].options.headers.get('X-Idempotency-Key'),
   );
 });
 
@@ -52,7 +52,8 @@ test('manual reads use GET and surface server validation errors', async (t) => {
     apiRequest('http://localhost/api', '/daily-reviews'),
     /missing date；invalid reference/,
   );
-  assert.equal(fetch.mock.calls[0].arguments[1], undefined);
+  assert.equal(fetch.mock.calls[0].arguments[1].method, 'GET');
+  assert.ok(fetch.mock.calls[0].arguments[1].signal);
 });
 
 test('API location follows configuration, LAN host and local fallback', (t) => {
@@ -96,7 +97,7 @@ test('manual records send JSON and preserve API validation messages', async (t) 
         { status: 400 },
       ),
   );
-  await assert.rejects(request('/reports'), /missing title, invalid PDF/);
+  await assert.rejects(request('/reports'), /missing title；invalid PDF/);
 });
 
 for (const scope of ['data', 'reports']) {

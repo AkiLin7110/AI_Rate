@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '@/shared/api-client';
 import {
   getPoliticalRiskRegion,
   monitoringLevels,
@@ -96,8 +97,13 @@ export function PoliticalRiskMap({
     if (!asset) return () => abort.abort();
     async function load() {
       try {
-        const response = await fetch(asset!, { signal: abort.signal });
-        if (!response.ok) throw new Error('政治風險地圖暫時無法載入。');
+        const response = await fetchWithTimeout(asset!, {
+          signal: abort.signal,
+        });
+        if (!response.ok)
+          throw new Error(
+            `政治風險地圖暫時無法載入（HTTP ${response.status}）。`,
+          );
         const raw = await response.arrayBuffer();
         const digest = await crypto.subtle.digest('SHA-256', raw);
         const fingerprint = Array.from(new Uint8Array(digest))
