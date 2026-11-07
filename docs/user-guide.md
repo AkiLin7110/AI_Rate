@@ -53,6 +53,8 @@ Dashboard：`http://localhost:7110/`
 
 公債涵蓋 1、2、3、5、7、10、20、30Y，交換利率提供 USD SOFR OIS、GBP SONIA OIS 與 EUR IRS；歐元區及其成員國共用 EUR IRS 和歐元匯率。股市使用各市場主要指數，匯市列出報價方向。
 
+選擇「利率」後，可在「公債殖利率」、「IRS／OIS 交換利率」與「Swap Spread 交換利差」三個分頁切換，每次只顯示一類表格；預設為公債殖利率，切換市場或返回利率時保留所選分頁。歐元區沒有獨立公債曲線，公債分頁會顯示無此類商品，可切至 IRS／OIS 或 Swap Spread。
+
 「利率」下的 Swap Spread 交換利差使用同日、同天期的 IRS／OIS 減公債殖利率，再乘 100，水準與 Daily／Weekly／Monthly／3M 變動皆為 bp。美國採 USD SOFR OIS、英國採 GBP SONIA OIS，歐洲採 EUR IRS；各國配對本國公債，歐元區以德國公債為基準。只計算兩邊都有行情的日期，不補值；來源明細保留兩邊的 ticker、數值、資料日、擷取時間與版本。按「更新 Bloomberg 行情」更新原始兩邊後會自動重算利差。
 
 按「更新 Bloomberg 行情」補齊最近約六個月日頻資料，Mac 與 Windows 使用相同計算及本機保存方式。離開頁面不影響背景更新，返回可繼續查看進度。來源未提供或未獲授權的商品保留缺值，其他商品繼續更新。
