@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 from backend.api.http_server import ApiHandler
+from backend.market.relative_value import derived_instruments
 from backend.runtime import browser_launch_options
 from backend.settings import ROOT
 
@@ -30,6 +31,11 @@ def main():
         )
     ]
     history = []
+    histories = {"US_TEST": history}
+
+    def saved_history(country, series_id):
+        return histories.get(series_id, [])
+
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -38,7 +44,7 @@ def main():
     try:
         with (
             patch("backend.market.backtesting.catalog", return_value=items),
-            patch("backend.market.backtesting._history", return_value=history),
+            patch("backend.market.backtesting._history", side_effect=saved_history),
             sync_playwright() as playwright,
         ):
             browser = playwright.chromium.launch(
@@ -82,7 +88,7 @@ def main():
                 run.click()
                 expect(page.get_by_text("商品績效排行", exact=True)).to_be_visible()
                 expect(
-                    page.get_by_text("做空存續期間（利率上升）", exact=True)
+                    page.get_by_text("做空存續期間（利率上升）", exact=True).first
                 ).to_be_visible()
                 expect(page.get_by_text("來源：Bloomberg", exact=False)).to_be_visible()
                 expect(page.get_by_label("累積損益曲線")).to_be_visible()
@@ -97,7 +103,7 @@ def main():
                     page.get_by_text("本次結果 · 利率均值回歸", exact=True)
                 ).to_be_visible()
                 expect(
-                    page.get_by_text("做多存續期間（利率下跌）", exact=True)
+                    page.get_by_text("做多存續期間（利率下跌）", exact=True).first
                 ).to_be_visible()
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.get_by_label("累積損益曲線")).to_be_visible()
@@ -115,9 +121,88 @@ def main():
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth"
                 ), "Mobile page overflows horizontally"
+
+                bases = []
+                for country, tenor, values in [
+                    ("US", "10Y", [r["value"] for r in history]),
+                    ("US", "2Y", [3] * len(history)),
+                    ("DE", "10Y", [2] * len(history)),
+                ]:
+                    key = f"PRODUCT_{country}_GOVT_{tenor}"
+                    bases.append(
+                        dict(
+                            series_id=key,
+                            country=country,
+                            tenor=tenor,
+                            asset_class="cash",
+                            name=f"{country} 公債 {tenor}",
+                            ticker=key,
+                            points=len(history),
+                            first_date="2026-01-01",
+                            last_date="2026-01-30",
+                        )
+                    )
+                    histories[key] = [
+                        {**row, "value": value} for row, value in zip(history, values)
+                    ]
+                baskets = derived_instruments(bases, saved_history)
+                items.extend([*bases, *baskets])
+                page.reload(wait_until="domcontentloaded")
+                page.get_by_role("button", name="回測與機會", exact=True).first.click()
+                expect(run).to_be_enabled()
+                page.get_by_label("商品類別", exact=True).select_option("cross_country")
+                spread = next(x for x in baskets if x["kind"] == "cross_country")
+                # US is the second leg; the US country filter must still include it.
+                page.get_by_label("利率商品", exact=True).select_option(
+                    spread["series_id"]
+                )
+                page.get_by_label("開始日期", exact=True).fill("2026-01-01")
+                page.get_by_label("結束日期", exact=True).fill("2026-01-31")
+                page.get_by_label("Normal Level 樣本筆數", exact=True).fill("2")
+                page.get_by_label("回看筆數", exact=True).fill("2")
+                page.get_by_label("觸發門檻（bp）", exact=True).fill("1")
+                run.click()
+                expect(
+                    page.get_by_text("利差收窄（多 A／空 B）", exact=True).first
+                ).to_be_visible()
+                expect(
+                    page.get_by_role(
+                        "heading", name="Normal Level 與偏離原因", exact=True
+                    )
+                ).to_be_visible()
+                expect(page.get_by_text("-230.00 bp", exact=True).first).to_be_visible()
+                expect(
+                    page.get_by_role("heading", name="可驗證的數值分解", exact=True)
+                ).to_be_visible()
+                expect(
+                    page.get_by_role("heading", name="市場原因待驗證", exact=True)
+                ).to_be_visible()
+                expect(page.get_by_label("商品水準與 Normal Level")).to_be_visible()
+                page.get_by_label("商品類別", exact=True).select_option("curve")
+                expect(page.get_by_label("利率商品", exact=True)).to_have_value("all")
+                run.click()
+                expect(
+                    page.get_by_text("Curve 趨陡（空長端／多短端）", exact=True).first
+                ).to_be_visible()
+                expect(page.get_by_text("130.00 bp", exact=True).first).to_be_visible()
+                expect(
+                    page.get_by_text("Normal Level（歷史平均）", exact=True)
+                ).to_be_visible()
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                ), "Relative value mobile results overflow"
+                page.screenshot(
+                    path=str(ROOT / "tmp" / "backtest-relative-value-mobile.png"),
+                    full_page=True,
+                )
+                page.set_viewport_size({"width": 1600, "height": 1100})
+                page.screenshot(
+                    path=str(ROOT / "tmp" / "backtest-relative-value-desktop.png"),
+                    full_page=True,
+                )
                 assert not errors, errors
                 print(
-                    "Backtest browser flow passed: empty and saved history, strategies, chart, mobile; CSV input absent."
+                    "Backtest browser flow passed: outright, cross-country, curve, Normal Level, attribution, charts, country filter and mobile."
                 )
             finally:
                 browser.close()
