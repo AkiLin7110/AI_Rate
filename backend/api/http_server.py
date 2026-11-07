@@ -2942,7 +2942,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             if not path.startswith("/api"):
                 if self._serve_static(parsed.path):
                     return
-            if path == "/api/health":
+            if path == "/api/ready":
+                self._send({"status": "ok", "service": "rates-desk"})
+            elif path == "/api/health":
                 self._send(
                     {
                         "status": "ok",
