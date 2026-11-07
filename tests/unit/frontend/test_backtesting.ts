@@ -140,7 +140,7 @@ test('missing history never renders zero performance as a tested strategy', () =
   const html = render(BacktestResults, {
     data: { parameters, results: [missing] },
   });
-  assert.match(html, /0 個商品可回測/);
+  assert.match(html.replace(/<[^>]*>/g, ''), /0 個商品可回測/);
   assert.match(html, /歷史資料不足/);
   assert.match(html, /沒有符合門檻的訊號/);
   assert.doesNotMatch(html, /含持倉淨損益/);
