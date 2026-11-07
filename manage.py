@@ -162,7 +162,7 @@ PYTHON_TASKS = {
     "api": ["-m", "backend.api.http_server"],
     "python": [],
     "test:backend": ["-m", "tests.run_unit_tests"],
-    "test:e2e": ["-m", "tests.e2e.test_dashboard_browser"],
+    "test:e2e": ["-m", "tests.run_browser_tests"],
     "test:relocation": ["-m", "scripts.verification.check_project_relocation"],
     "env:check": ["-m", "scripts.development.check_environment"],
     "research:extract": ["-m", "backend.research.theme_analysis"],

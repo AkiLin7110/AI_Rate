@@ -1,17 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   getPoliticalRiskRegion,
   politicalRiskLevel,
   usElectionVotes,
 } from '../../../src/features/politics/risk-model.ts';
 
+const localMaps = new URL(
+  '../../../config/reference_region_maps.json',
+  import.meta.url,
+);
+const workspaceMaps = process.env.RATES_WORKSPACE
+  ? `${process.env.RATES_WORKSPACE}/config/reference_region_maps.json`
+  : new URL(
+      '../../../.runtime/workspace/config/reference_region_maps.json',
+      import.meta.url,
+    );
 const maps = JSON.parse(
-  readFileSync(
-    new URL('../../../config/reference_region_maps.json', import.meta.url),
-    'utf8',
-  ),
+  readFileSync(existsSync(localMaps) ? localMaps : workspaceMaps, 'utf8'),
 ).markets;
 
 test('every displayed boundary has a risk profile and dated source evidence', () => {

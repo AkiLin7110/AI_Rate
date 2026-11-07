@@ -19,6 +19,7 @@ from backend.storage.sqlite_store import connect, init_databases
 
 
 def main():
+    # Apply the same schema migrations as normal API startup to the isolated copy.
     init_databases()
     with connect(SHARED_DB) as conn:
         conn.execute("DELETE FROM refresh_jobs WHERE mode='products'")
@@ -178,16 +179,45 @@ def main():
 
                 with patch(
                     "backend.market.bloomberg_client.connection_status",
-                    return_value={"connected": False},
+                    return_value={
+                        "connected": False,
+                        "message": "Test Terminal disconnected",
+                        "errors": ["Test Terminal disconnected"],
+                    },
                 ):
                     page.get_by_role(
                         "button", name="更新 Bloomberg 行情", exact=True
                     ).click()
                     expect(
                         page.get_by_text(
-                            "Bloomberg 尚未連線；目前顯示已保存的行情。", exact=True
+                            "Bloomberg 尚未連線；目前顯示已保存的行情。", exact=False
                         )
                     ).to_be_visible(timeout=15000)
+                    expect(
+                        page.get_by_role(
+                            "button", name="更新 Bloomberg 行情", exact=True
+                        )
+                    ).to_be_enabled()
+                expect(
+                    page.get_by_text(
+                        "Bloomberg 尚未連線；目前顯示已保存的行情。", exact=False
+                    )
+                ).to_contain_text("Test Terminal disconnected")
+
+                def recovered(job_id, payload):
+                    from backend.market.bloomberg_client import update_job
+
+                    update_job(job_id, "success", 1, "Test recovered", {})
+
+                with patch(
+                    "backend.api.http_server.run_refresh", side_effect=recovered
+                ):
+                    page.get_by_role(
+                        "button", name="更新 Bloomberg 行情", exact=True
+                    ).click()
+                    expect(page.get_by_text("行情更新完成", exact=True)).to_be_visible(
+                        timeout=15000
+                    )
                     expect(
                         page.get_by_role(
                             "button", name="更新 Bloomberg 行情", exact=True
@@ -286,6 +316,8 @@ def main():
                     encoding="utf-8",
                 )
             finally:
+                if "page" in locals() and not page.is_closed():
+                    page.unroute_all(behavior="wait")
                 browser.close()
     finally:
         server.shutdown()

@@ -22,6 +22,10 @@ from backend.settings import ROOT
 
 
 def main():
+    # Apply the same schema migrations as normal API startup to the isolated copy.
+    from backend.storage.sqlite_store import init_databases
+
+    init_databases()
     items = [
         dict(
             series_id="US_TEST",
@@ -567,6 +571,8 @@ def main():
                     "Backtest browser flow passed: yields, cross-country, curve, swap spreads, equities, FX, credit OAS/total return, shared periods, Normal Level and mobile."
                 )
             finally:
+                if "page" in locals() and not page.is_closed():
+                    page.unroute_all(behavior="wait")
                 browser.close()
     finally:
         server.shutdown()

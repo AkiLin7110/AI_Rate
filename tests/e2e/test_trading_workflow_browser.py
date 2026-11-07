@@ -16,6 +16,10 @@ from backend.settings import ROOT
 
 
 def main():
+    # Apply the same schema migrations as normal API startup to the isolated copy.
+    from backend.storage.sqlite_store import init_databases
+
+    init_databases()
     output = ROOT / "docs" / "qa" / "trading-workflow"
     output.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
@@ -152,6 +156,8 @@ def main():
                     "PASS: holdings entry, plan/fill separation, conversion, source navigation, edit/close, filters and mobile layout"
                 )
             finally:
+                if "page" in locals() and not page.is_closed():
+                    page.unroute_all(behavior="wait")
                 browser.close()
     finally:
         server.shutdown()

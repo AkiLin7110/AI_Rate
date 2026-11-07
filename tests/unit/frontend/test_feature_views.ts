@@ -129,3 +129,19 @@ test('sidebar distinguishes Parallels from native Bloomberg and shows offline re
   assert.match(offline, /請啟動 Windows 並登入 Bloomberg/);
   assert.doesNotMatch(offline, /127\.0\.0\.1:8194/);
 });
+
+test('data management uses the same connection snapshot as global reconnect controls', async () => {
+  const { WorkspaceDataStatus } =
+    await import('../../../src/features/data/workspace-status.tsx');
+  const html = render(WorkspaceDataStatus, {
+    api: 'http://localhost/api',
+    connection: {
+      connected: true,
+      message: '重連已完成',
+      checked_at: '2026-11-08',
+    },
+  });
+  assert.match(html, /已連線（仍須逐筆核實）/);
+  assert.match(html, /重連已完成/);
+  assert.doesNotMatch(html, /未連線/);
+});

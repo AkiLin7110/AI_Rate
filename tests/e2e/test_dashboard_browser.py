@@ -18,6 +18,10 @@ from backend.settings import ROOT
 
 
 def main():
+    # Apply the same schema migrations as normal API startup to the isolated copy.
+    from backend.storage.sqlite_store import init_databases
+
+    init_databases()
     output = ROOT / "docs" / "qa" / "project-cleanup"
     output.mkdir(parents=True, exist_ok=True)
     checks = []
@@ -27,6 +31,10 @@ def main():
         "reports_failed": False,
         "crawler_result": None,
         "crawler_actions": [],
+        "reconnect_calls": 0,
+        "connection_override": None,
+        "poll_failures": 0,
+        "report_reads": 0,
     }
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -43,8 +51,52 @@ def main():
 
                 def route_api(route):
                     parsed = urlparse(route.request.url)
+                    if parsed.path == "/api/reports":
+                        state["report_reads"] += 1
                     if state["offline"]:
                         route.abort()
+                    elif parsed.path == "/api/crawler/jobs/recovery-job":
+                        if state["poll_failures"]:
+                            state["poll_failures"] -= 1
+                            route.abort()
+                        else:
+                            route.fulfill(
+                                json={
+                                    "job_id": "recovery-job",
+                                    "state": "completed",
+                                    "status": "success",
+                                    "added": 0,
+                                    "message": "原工作已接續完成",
+                                }
+                            )
+                    elif parsed.path == "/api/connection/reconnect":
+                        state["reconnect_calls"] += 1
+                        state["connection_override"] = {
+                            "connected": state["reconnect_calls"] > 1,
+                            "checking": False,
+                            "message": (
+                                "Bloomberg 已重新連線"
+                                if state["reconnect_calls"] > 1
+                                else "Windows 尚未啟動，請啟動後再重連"
+                            ),
+                        }
+                        route.fulfill(
+                            status=202,
+                            json={
+                                "connection": {
+                                    "connected": False,
+                                    "checking": True,
+                                    "message": "正在重新連線",
+                                }
+                            },
+                        )
+                    elif parsed.path == "/api/health" and state["connection_override"]:
+                        route.fulfill(
+                            json={
+                                "status": "ok",
+                                "connection": state["connection_override"],
+                            }
+                        )
                     elif state["reports_failed"] and parsed.path == "/api/reports":
                         route.fulfill(
                             status=503, json={"error": "Isolated broker error"}
@@ -289,8 +341,79 @@ def main():
                 )
                 assert page.locator("[data-observation-id]").count() == 0
                 checks.append("API outage clears stale market values")
+                state["offline"] = False
+                page.get_by_role("button", name="重新連線本機服務", exact=True).click()
+                page.get_by_text("最新已核實經濟數據", exact=True).wait_for(
+                    timeout=60000
+                )
+                assert page.locator("[data-observation-id]").count() > 0
+                assert page.get_by_text("資料介面暫時無法使用", exact=True).count() == 0
+                checks.append(
+                    "manual API reconnect restores data and clears prior error"
+                )
+                page.get_by_role("button", name="資料管理", exact=True).first.click()
+                page.get_by_text("來源連線與更新工作", exact=True).wait_for()
+                reconnect = page.get_by_role(
+                    "button", name="重新連線 Bloomberg", exact=True
+                )
+                reconnect.click()
+                page.locator('[aria-label="連線控制"] output').get_by_text(
+                    "Windows 尚未啟動，請啟動後再重連", exact=True
+                ).wait_for()
+                assert reconnect.is_enabled()
+                reconnect.click()
+                page.locator('[aria-label="連線控制"] output').get_by_text(
+                    "Bloomberg 已重新連線", exact=True
+                ).wait_for()
+                assert (
+                    page.get_by_text(
+                        "本機 API：ok · 行情連線：已連線（仍須逐筆核實） · Bloomberg 已重新連線",
+                        exact=True,
+                    ).count()
+                    == 1
+                )
+                assert state["reconnect_calls"] == 2
+                assert reconnect.is_enabled()
+                checks.append(
+                    "Bloomberg reconnect shows cause, permits another attempt and recovers"
+                )
+                with page.expect_response("**/api/crawler/status"):
+                    page.get_by_role(
+                        "button", name="報告與 Commentary", exact=True
+                    ).first.click()
+                state["crawler_result"] = {
+                    "job_id": "recovery-job",
+                    "state": "running",
+                    "status": "running",
+                }
+                state["poll_failures"] = 3
+                before_actions = len(state["crawler_actions"])
+                page.get_by_role("button", name="每日更新研報", exact=True).click()
+                resume = page.get_by_role("button", name="重新取得爬蟲進度", exact=True)
+                resume.wait_for(timeout=20000)
+                before_reads = state["report_reads"]
+                state["crawler_result"] = {
+                    "job_id": "recovery-job",
+                    "state": "completed",
+                    "status": "success",
+                    "message": "原工作已接續完成",
+                }
+                resume.click()
+                page.get_by_text(
+                    "完成: 原工作已接續完成（新增 0 篇，更新 0 篇）", exact=True
+                ).first.wait_for(timeout=20000)
+                page.wait_for_function(
+                    "() => !Array.from(document.querySelectorAll('button')).some(b => b.textContent === '重新取得爬蟲進度')"
+                )
+                assert len(state["crawler_actions"]) == before_actions + 1
+                assert state["report_reads"] > before_reads
+                checks.append(
+                    "interrupted crawler polling resumes one job and reloads reports"
+                )
                 assert not errors, errors
             finally:
+                if "page" in locals() and not page.is_closed():
+                    page.unroute_all(behavior="wait")
                 browser.close()
     finally:
         server.shutdown()
