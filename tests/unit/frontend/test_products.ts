@@ -92,6 +92,57 @@ test('flat trends are finite and missing data never draws a fake line', () => {
   );
 });
 
+test('swap spread table shows bp values and both dated Bloomberg source legs', () => {
+  const spread = {
+    ...item,
+    series_id: 'PRODUCT_US_SWAP_SPREAD_10Y',
+    asset_class: 'swap_spread',
+    name: 'US Swap Spread 10Y',
+    unit: 'bp',
+    latest: {
+      ...item.latest!,
+      value: -15,
+      components: [
+        {
+          ...item.latest!,
+          value: 4.2,
+          name: 'USD SOFR OIS 10Y',
+          ticker: 'USOSFR10 Curncy',
+          field: 'PX_LAST',
+          source_run_id: 'swap-receipt',
+        },
+        {
+          ...item.latest!,
+          value: 4.35,
+          name: 'US 公債 10Y',
+          ticker: 'USGG10YR Index',
+          field: 'PX_LAST',
+          source_run_id: 'bond-receipt',
+        },
+      ],
+    },
+  } as ProductRow;
+  const html = renderToStaticMarkup(
+    createElement(ProductTable, { items: [spread] }),
+  );
+  assert.match(html, /-15\.00 bp/);
+  assert.match(html, /4\.200%/);
+  assert.match(html, /4\.350%/);
+  for (const source of [
+    'USOSFR10 Curncy',
+    'USGG10YR Index',
+    'swap-receipt',
+    'bond-receipt',
+  ])
+    assert.ok(html.includes(source));
+  assert.doesNotMatch(html, /-15\.000%/);
+  const zero = { ...spread, latest: { ...spread.latest!, value: 0 } };
+  assert.match(
+    renderToStaticMarkup(createElement(ProductTable, { items: [zero] })),
+    /0\.00 bp/,
+  );
+});
+
 test('credit panel distinguishes spread bp from total-return percentages', () => {
   const spread = {
     ...item,

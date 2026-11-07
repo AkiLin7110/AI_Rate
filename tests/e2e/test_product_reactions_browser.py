@@ -79,8 +79,34 @@ def main():
                     ).to_have_attribute("aria-pressed", "true")
                     assert seven.locator("tbody tr").count() >= 10
                 categories = page.get_by_role("navigation", name="商品分類")
+                for market, source in (
+                    ("美國", "USD SOFR OIS"),
+                    ("英國", "GBP SONIA OIS"),
+                    ("歐元區", "DE 公債"),
+                    ("法國", "FR 公債"),
+                ):
+                    markets.get_by_role("button", name=market, exact=True).click()
+                    categories.get_by_role("button", name="利率", exact=True).click()
+                    expect(
+                        seven.get_by_role(
+                            "heading", name="Swap Spread 交換利差", exact=True
+                        )
+                    ).to_be_visible()
+                    spreads = seven.locator("table").last
+                    expect(spreads.locator("tbody tr")).to_have_count(8)
+                    expect(spreads.locator("tbody")).to_contain_text(source)
+                page.set_viewport_size({"width": 390, "height": 844})
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                )
+                page.set_viewport_size({"width": 1512, "height": 1080})
                 markets.get_by_role("button", name="德國", exact=True).click()
                 categories.get_by_role("button", name="股市", exact=True).click()
+                expect(
+                    seven.get_by_role(
+                        "heading", name="Swap Spread 交換利差", exact=True
+                    )
+                ).to_have_count(0)
                 expect(
                     page.get_by_role("rowheader", name="DAX", exact=False)
                 ).to_be_visible()

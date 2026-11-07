@@ -176,6 +176,120 @@ class CalculationTests(unittest.TestCase):
         self.assertEqual(result["changes"]["daily"]["baseline_date"], "2026-11-05")
 
 
+class SwapSpreadTests(unittest.TestCase):
+    def setUp(self):
+        self.instruments = products.product_instruments()
+        self.rows = {
+            "PRODUCT_USD_IRS_10Y": [
+                point("2026-08-06", 4.1),
+                point("2026-10-06", 4.1),
+                point("2026-10-30", 4.1),
+                point("2026-11-05", 4.1),
+                dict(point("2026-11-06", 4.2), source_run_id="swap-receipt"),
+            ],
+            "PRODUCT_US_GOVT_10Y": [
+                point("2026-08-06", 4.6),
+                point("2026-10-06", 4.5),
+                point("2026-10-30", 4.4),
+                point("2026-11-05", 4.3),
+                dict(point("2026-11-06", 4.35), source_run_id="bond-receipt"),
+            ],
+        }
+
+    def spread(self, series="PRODUCT_US_SWAP_SPREAD_10Y"):
+        return next(
+            item
+            for item in products.swap_spread_reactions(
+                self.instruments, self.rows, date(2026, 11, 7)
+            )
+            if item["series_id"] == series
+        )
+
+    def test_same_day_spread_and_period_changes_are_absolute_bp(self):
+        spread = self.spread()
+        self.assertEqual(spread["unit"], "bp")
+        self.assertAlmostEqual(spread["latest"]["value"], -15)
+        for period, expected in (
+            ("daily", 5),
+            ("weekly", 15),
+            ("monthly", 25),
+            ("3m", 35),
+        ):
+            self.assertAlmostEqual(spread["changes"][period]["value"], expected)
+            self.assertEqual(spread["changes"][period]["unit"], "bp")
+        legs = spread["latest"]["components"]
+        self.assertEqual(
+            [leg["source_run_id"] for leg in legs], ["swap-receipt", "bond-receipt"]
+        )
+        self.assertEqual(
+            [leg["ticker"] for leg in legs], ["USOSFR10 Curncy", "USGG10YR Index"]
+        )
+        self.assertTrue(all(leg["date"] == "2026-11-06" for leg in legs))
+
+    def test_unmatched_invalid_and_future_legs_never_fill_history(self):
+        self.rows["PRODUCT_USD_IRS_10Y"].extend(
+            [
+                point("2026-11-07", 99),
+                point("2026-11-08", 99),
+                point("2026-11-04", float("nan")),
+            ]
+        )
+        self.rows["PRODUCT_US_GOVT_10Y"].extend(
+            [
+                point("2026-11-08", 1),
+                point("2026-11-04", 1),
+            ]
+        )
+        spread = self.spread()
+        self.assertEqual(spread["latest"]["date"], "2026-11-06")
+        self.assertAlmostEqual(spread["latest"]["value"], -15)
+        self.assertNotIn(
+            "2026-11-04", [point["date"] for point in spread["trends"]["weekly"]]
+        )
+        self.rows["PRODUCT_US_GOVT_10Y"] = [point("2026-11-03", 4)]
+        self.assertEqual(self.spread()["status"], "missing")
+        self.rows["PRODUCT_US_GOVT_10Y"] = []
+        self.assertIsNone(self.spread()["latest"])
+
+    def test_zero_spread_and_missing_baseline_are_preserved(self):
+        self.rows["PRODUCT_US_GOVT_10Y"] = [point("2026-11-06", 4.2)]
+        spread = self.spread()
+        self.assertEqual(spread["latest"]["value"], 0)
+        self.assertIsNone(spread["changes"]["daily"]["value"])
+
+    def test_all_markets_pair_correct_curves_without_fetching_synthetic_tickers(self):
+        spreads = products.swap_spread_reactions(
+            self.instruments, {}, date(2026, 11, 7)
+        )
+        self.assertEqual(len(spreads), 6 * len(products.TENORS))
+        self.assertFalse(
+            any(
+                item["asset_class"] == "swap_spread"
+                for item in products.product_instruments()
+            )
+        )
+        for country in products.COUNTRIES:
+            matching = [item for item in spreads if country in item["markets"]]
+            self.assertEqual(
+                {item["tenor"] for item in matching},
+                {f"{years}Y" for years in products.TENORS},
+            )
+        for country, prefix in (
+            ("US", "USOSFR"),
+            ("UK", "BPSO"),
+            ("DE", "EUSA"),
+            ("FR", "EUSA"),
+            ("IT", "EUSA"),
+            ("ES", "EUSA"),
+        ):
+            self.assertIn(
+                prefix, self.spread(f"PRODUCT_{country}_SWAP_SPREAD_10Y")["ticker"]
+            )
+        self.assertIn(
+            "歐元區以德國公債為基準", self.spread("PRODUCT_DE_SWAP_SPREAD_10Y")["quote"]
+        )
+
+
 class StorageAndRefreshTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -198,6 +312,29 @@ class StorageAndRefreshTests(unittest.TestCase):
         row = next(item for item in data["items"] if item["series_id"] == series)
         self.assertEqual(row["latest"]["value"], 4)
         self.assertIsNone(row["changes"]["daily"]["value"])
+        # The derived projection must not reintroduce rejected source rows.
+        swap_series = "PRODUCT_USD_IRS_1Y"
+        with connect(products.COUNTRY_DIR / "market_us.sqlite3") as conn:
+            for day in ("2091-01-01", "2091-01-02", "2091-01-03", "2091-01-04"):
+                conn.execute(
+                    "INSERT OR REPLACE INTO observations(series_id,observation_date,value,source,source_run_id,received_at) VALUES(?,?,?,?,?,?)",
+                    (
+                        swap_series,
+                        day,
+                        4.2,
+                        "bloomberg",
+                        "swap-receipt",
+                        "2091-01-05T00:00:00Z",
+                    ),
+                )
+        data = products.product_reactions(date(2091, 1, 5))
+        spread = next(
+            item
+            for item in data["items"]
+            if item["series_id"] == "PRODUCT_US_SWAP_SPREAD_1Y"
+        )
+        self.assertAlmostEqual(spread["latest"]["value"], 20)
+        self.assertIsNone(spread["changes"]["daily"]["value"])
 
     def test_more_than_eight_instruments_are_all_fetched(self):
         items = [
