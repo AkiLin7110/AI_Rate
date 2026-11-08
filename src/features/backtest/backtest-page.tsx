@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpWideNarrow, Search } from 'lucide-react';
 import {
   CartesianGrid,
@@ -739,9 +739,42 @@ export function BacktestView() {
   const [series, setSeries] = useState('all');
   const [data, setData] = useState<BacktestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const running = useRef(false);
+  const [scanMode, setScanMode] = useState<'initial' | 'manual' | null>(null);
+  const [automaticResult, setAutomaticResult] = useState(false);
+  const busy = scanMode !== null;
+  const formRef = useRef<HTMLFormElement>(null);
+  const initialStarted = useRef(false);
   const controller = useRef<AbortController | null>(null);
+  const executeScan = useCallback(
+    async (form: HTMLFormElement, automatic = false) => {
+      const payload = Object.fromEntries(new FormData(form).entries());
+      controller.current?.abort();
+      const abort = new AbortController();
+      controller.current = abort;
+      setScanMode(automatic ? 'initial' : 'manual');
+      setError(null);
+      setData(null);
+      try {
+        const result = await request<BacktestResponse>('/backtests/run', {
+          timeoutMs: 180000,
+          method: 'POST',
+          signal: abort.signal,
+          body: JSON.stringify(payload),
+        });
+        if (!abort.signal.aborted && controller.current === abort) {
+          setData(result);
+          setAutomaticResult(automatic);
+        }
+      } catch (err) {
+        if (!abort.signal.aborted && controller.current === abort)
+          setError(err instanceof Error ? err.message : '回測失敗');
+      } finally {
+        if (!abort.signal.aborted && controller.current === abort)
+          setScanMode(null);
+      }
+    },
+    [],
+  );
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
     const abort = new AbortController();
@@ -761,6 +794,18 @@ export function BacktestView() {
       });
     return () => abort.abort();
   }, [revision]);
+  useEffect(() => {
+    if (
+      catalogLoading ||
+      catalogError ||
+      !instruments.length ||
+      initialStarted.current ||
+      !formRef.current
+    )
+      return;
+    initialStarted.current = true;
+    void executeScan(formRef.current, true);
+  }, [catalogLoading, catalogError, instruments, executeScan]);
   const available = instruments.filter(
     (i) =>
       (country === 'all' || (i.countries ?? [i.country]).includes(country)) &&
@@ -776,32 +821,11 @@ export function BacktestView() {
         </p>
       </div>
       <form
+        ref={formRef}
         className="space-y-4 rounded-xl border bg-white p-4"
-        onSubmit={async (event) => {
+        onSubmit={(event) => {
           event.preventDefault();
-          if (running.current) return;
-          const form = new FormData(event.currentTarget);
-          running.current = true;
-          setBusy(true);
-          setError(null);
-          setData(null);
-          const abort = new AbortController();
-          controller.current = abort;
-          try {
-            const result = await request<BacktestResponse>('/backtests/run', {
-              timeoutMs: 180000,
-              method: 'POST',
-              signal: abort.signal,
-              body: JSON.stringify(Object.fromEntries(form.entries())),
-            });
-            if (!abort.signal.aborted) setData(result);
-          } catch (err) {
-            if (!abort.signal.aborted)
-              setError(err instanceof Error ? err.message : '回測失敗');
-          } finally {
-            running.current = false;
-            if (!abort.signal.aborted) setBusy(false);
-          }
+          if (!busy) void executeScan(event.currentTarget);
         }}
       >
         <fieldset disabled={busy} className="space-y-4">
@@ -1057,7 +1081,13 @@ export function BacktestView() {
           </p>
         </div>
       </details>
-      {busy && <output className="block text-sm">正在使用歷史行情回測…</output>}
+      {busy && (
+        <output className="block text-sm">
+          {scanMode === 'initial'
+            ? '正在使用已儲存行情載入預設分析…'
+            : '正在使用歷史行情回測…'}
+        </output>
+      )}
       {error && (
         <p
           role="alert"
@@ -1067,7 +1097,14 @@ export function BacktestView() {
         </p>
       )}
       {data && (
-        <BacktestResults key={JSON.stringify(data.parameters)} data={data} />
+        <>
+          {automaticResult && (
+            <p className="text-sm text-muted-foreground">
+              已使用既有行情載入預設分析；修改條件後，按「執行回測與機會掃描」更新結果。
+            </p>
+          )}
+          <BacktestResults key={JSON.stringify(data.parameters)} data={data} />
+        </>
       )}
     </div>
   );
