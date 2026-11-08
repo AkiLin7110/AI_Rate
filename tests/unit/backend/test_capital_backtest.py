@@ -254,6 +254,137 @@ class CapitalScenarioTests(unittest.TestCase):
             self.assertEqual(r["results"][0]["instrument"]["country"], "UK")
 
 
+class CapitalBpTests(unittest.TestCase):
+    def scenario(self, values, direction=1, unit="pct", cost_bp=0, **extra):
+        p = scenario_params(cost_bp=cost_bp, return_cost_bp=cost_bp)
+        c = confirmed(
+            p,
+            **{
+                "initial_capital": 1000000,
+                "dv01_per_million": 1000,
+                "add_profit_bp": 2,
+                "stop_loss_bp": 2,
+                **extra,
+            },
+        )
+        return simulate_capital(
+            points(values), p, {"unit": unit}, c, lambda i: (direction, 10)
+        )
+
+    def test_rate_add_waits_for_exact_two_bp_and_executes_on_next_quote(self):
+        r = self.scenario([4, 4, 3.9801, 3.98, 3.98])
+        t = r["trades"][0]
+        self.assertEqual(
+            [x["date"] for x in t["tranches"]], ["2026-01-02", "2026-01-05"]
+        )
+        self.assertEqual(t["tranches"][1]["signal_date"], "2026-01-04")
+        self.assertAlmostEqual(t["move_bp"], 1)
+        self.assertAlmostEqual(t["net_pnl"], 2000)
+
+    def test_rate_stop_waits_for_exact_two_bp_and_includes_closing_cost(self):
+        r = self.scenario([4, 4, 4.0199, 4.02], cost_bp=1)
+        t = r["trades"][0]
+        self.assertEqual(t["mark_date"], "2026-01-04")
+        self.assertEqual(t["exit_reason"], "stop_loss")
+        self.assertAlmostEqual(t["move_bp"], -2)
+        self.assertAlmostEqual(t["net_pnl"], -3000)
+        self.assertAlmostEqual(t["stop_budget"], 2000)
+
+    def test_stop_uses_unequal_tranche_weighted_basis_for_both_directions(self):
+        for direction, values in (
+            (1, [4, 4, 3.98, 3.96, 4.01]),
+            (-1, [4, 4, 4.02, 4.04, 3.99]),
+        ):
+            with self.subTest(direction=direction):
+                r = self.scenario(values, direction=direction, add_fraction=0.5)
+                t = r["trades"][0]
+                self.assertEqual(t["invested_capital"], 1500000)
+                self.assertEqual(t["exit_reason"], "stop_loss")
+                self.assertAlmostEqual(t["move_bp"], -3.5 / 1.5)
+                self.assertAlmostEqual(t["net_pnl"], -3500)
+                self.assertAlmostEqual(t["stop_budget"], 3000)
+
+    def test_pending_add_cannot_dilute_an_existing_two_bp_stop(self):
+        r = self.scenario([4, 4, 3.98, 4.02])
+        self.assertEqual(r["add_count"], 0)
+        self.assertEqual(r["trades"][0]["exit_reason"], "stop_loss")
+        self.assertAlmostEqual(r["trades"][0]["move_bp"], -2)
+
+    def test_pending_add_is_cancelled_when_execution_quote_falls_below_threshold(self):
+        r = self.scenario([4, 4, 3.98, 3.99])
+        self.assertEqual(r["add_count"], 0)
+        self.assertAlmostEqual(r["trades"][0]["move_bp"], 1)
+
+    def test_pending_add_is_cancelled_when_strategy_direction_changes(self):
+        p = scenario_params()
+        c = confirmed(p, dv01_per_million=1000, add_profit_bp=2, stop_loss_bp=2)
+        r = simulate_capital(
+            points([4, 4, 3.98, 3.98]),
+            p,
+            {"unit": "pct"},
+            c,
+            lambda i: (1 if i < 3 else -1, 10),
+        )
+        self.assertEqual(r["add_count"], 0)
+        self.assertAlmostEqual(r["trades"][0]["move_bp"], 2)
+
+    def test_costs_do_not_change_market_move_or_add_trigger(self):
+        r = self.scenario([4, 4, 3.98, 3.98], cost_bp=3)
+        self.assertEqual(r["add_count"], 1)
+        t = r["trades"][0]
+        self.assertAlmostEqual(t["move_bp"], 1)
+        self.assertAlmostEqual(t["cost"], 3000)
+        self.assertAlmostEqual(t["net_pnl"], -1000)
+
+    def test_bp_quoted_spread_is_not_multiplied_by_one_hundred(self):
+        r = self.scenario([100, 100, 98, 96, 101], unit="bp")
+        t = r["trades"][0]
+        self.assertEqual(r["add_count"], 1)
+        self.assertEqual(t["exit_reason"], "stop_loss")
+        self.assertAlmostEqual(t["move_bp"], -3)
+        self.assertAlmostEqual(t["net_pnl"], -6000)
+
+    def test_price_returns_use_bp_and_each_tranches_own_entry_price(self):
+        r = self.scenario([100, 100, 100.0199, 100.02, 100.04, 99.99], unit="index")
+        t = r["trades"][0]
+        expected = ((99.99 / 100 - 1) + (99.99 / 100.04 - 1)) * 10000 / 2
+        self.assertEqual(t["tranches"][1]["date"], "2026-01-05")
+        self.assertEqual(t["exit_reason"], "stop_loss")
+        self.assertAlmostEqual(t["move_bp"], expected)
+        self.assertAlmostEqual(t["net_pnl"], expected * 200)
+
+    def test_thresholds_are_configurable_and_default_to_two_bp(self):
+        p = scenario_params()
+        raw = confirmed(p)
+        del raw["add_profit_bp"], raw["stop_loss_bp"]
+        defaults = capital_parameters(raw, p)
+        self.assertEqual(defaults["add_profit_bp"], 2)
+        self.assertEqual(defaults["stop_loss_bp"], 2)
+        r = self.scenario([4, 4, 3.98, 3.98], add_profit_bp=3)
+        self.assertEqual(r["add_count"], 0)
+        r = self.scenario([4, 4, 4.02], stop_loss_bp=3)
+        self.assertEqual(r["stop_count"], 0)
+
+    def test_stale_quotes_do_not_execute_entries_or_adds(self):
+        p = scenario_params()
+        c = confirmed(p, dv01_per_million=1000, add_profit_bp=2, stop_loss_bp=2)
+        for values, dates in (
+            ([4, 4], ["2026-01-01", "2026-01-09"]),
+            (
+                [4, 4, 3.98, 3.98],
+                ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-11"],
+            ),
+        ):
+            rows = [
+                dict(row, observation_date=day)
+                for row, day in zip(points(values), dates)
+            ]
+            r = simulate_capital(rows, p, {"unit": "pct"}, c, lambda i: (1, 10))
+            self.assertEqual(r["add_count"], 0)
+            if len(values) == 2:
+                self.assertEqual(r["trades"], [])
+
+
 class ReasonEvidenceTests(unittest.TestCase):
     def row(self, **extra):
         quote = "US Treasury yields rose as inflation remains persistent until the Fed changes policy."

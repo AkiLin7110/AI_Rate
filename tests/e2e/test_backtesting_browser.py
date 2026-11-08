@@ -507,6 +507,16 @@ def main():
                     page.get_by_label("原因確認日", exact=True).fill("2026-01-01")
                     page.get_by_label("判斷有效至", exact=True).fill("2026-01-20")
                     page.get_by_label("初始投入本金", exact=True).fill("100")
+                    add_bp = page.get_by_label(
+                        "加碼最低 bp 變動（獲利方向）", exact=True
+                    )
+                    stop_bp = page.get_by_label(
+                        "單筆含加碼 bp 停損（損失方向）", exact=True
+                    )
+                    expect(add_bp).to_have_value("2")
+                    expect(stop_bp).to_have_value("2")
+                    add_bp.fill("1000")
+                    stop_bp.fill("2000")
                     page.get_by_role(
                         "checkbox", name="我已核對當時的原因", exact=False
                     ).check()
@@ -519,6 +529,15 @@ def main():
                 capital_results = page.get_by_label("本金加碼模擬結果", exact=True)
                 expect(
                     capital_results.get_by_text("bp 停損", exact=True)
+                ).to_be_visible()
+                expect(
+                    capital_results.get_by_text(
+                        "本次門檻：獲利方向 1000 bp 加碼；損失方向 2000 bp 停損。",
+                        exact=False,
+                    )
+                ).to_be_visible()
+                expect(
+                    capital_results.get_by_role("cell", name="-4500.00", exact=True)
                 ).to_be_visible()
                 expect(
                     capital_results.get_by_text("-45.00%", exact=True)

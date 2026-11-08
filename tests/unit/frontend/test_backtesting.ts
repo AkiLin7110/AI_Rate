@@ -8,6 +8,7 @@ import {
 } from '../../../src/features/backtest/backtest-page.tsx';
 
 import { sortResults } from '../../../src/features/backtest/result-order.ts';
+import { ReasonCapitalPanel } from '../../../src/features/backtest/reason-capital-panel.tsx';
 
 const render = (component, props = {}) =>
   renderToStaticMarkup(createElement(component, props));
@@ -88,6 +89,29 @@ test('backtesting form exposes strategy, costs and model assumptions without CSV
   assert.match(html, /name="start_date"/);
   assert.match(html, /name="threshold_bp"/);
   assert.doesNotMatch(html, /歷史利率 CSV|name="csv_text"/);
+});
+
+test('capital thresholds use editable bp inputs and explain each instruments units', () => {
+  const html = render(ReasonCapitalPanel, { result, parameters });
+  assert.match(html, /加碼最低 bp 變動（獲利方向）/);
+  assert.match(html, /單筆含加碼 bp 停損（損失方向）/);
+  for (const name of ['add_profit_bp', 'stop_loss_bp']) {
+    const input = html.match(
+      new RegExp(`<input[^>]*name="${name}"[^>]*>`),
+    )?.[0];
+    assert.ok(input, name);
+    assert.match(input, /value="2"/);
+    assert.doesNotMatch(input, /readonly/i);
+  }
+  assert.match(html, /2 bp = 0.02 個百分點/);
+  assert.match(html, /成本另扣金額損益，不計入 bp 變動/);
+  assert.doesNotMatch(html, /add_profit_pct|stop_loss_pct|−30%/);
+  const priceHtml = render(ReasonCapitalPanel, {
+    result: { ...result, instrument: { ...instrument, unit: 'index' } },
+    parameters,
+  });
+  assert.match(priceHtml, /2 bp = 0.02% 報酬/);
+  assert.doesNotMatch(priceHtml, /name="dv01_per_million"/);
 });
 
 test('results show signal age, small sample, open position and CSV provenance', () => {
