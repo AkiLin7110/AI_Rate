@@ -156,7 +156,7 @@ export type DeviationReasons = {
     duration_quotes: string[];
   }[];
 };
-export type CapitalResult = {
+export type CapitalScenario = {
   status: 'ok' | 'needs_sensitivity';
   message?: string;
   parameters: {
@@ -205,4 +205,7 @@ export type CapitalResult = {
     total_after: number;
     status: 'manual_confirmation_required';
   };
+};
+export type CapitalResult = CapitalScenario & {
+  without_additions?: CapitalScenario;
 };

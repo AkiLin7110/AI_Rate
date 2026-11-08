@@ -425,6 +425,15 @@ def run_backtest(payload):
                 capital,
                 lambda index: _signal(cutoff_points, index, p, item),
             )
+            if result["capital"]["status"] == "ok":
+                # Freeze the same effective assumptions; only prohibit additions.
+                result["capital"]["without_additions"] = simulate_capital(
+                    cutoff_points,
+                    p,
+                    item,
+                    {**result["capital"]["parameters"], "max_multiple": 1},
+                    lambda index: _signal(cutoff_points, index, p, item),
+                )
         results.append(result)
     results.sort(
         key=lambda r: (r["status"] == "ok", r["pnl_basis"] == "dv01_bp", r["net_bp"]),
