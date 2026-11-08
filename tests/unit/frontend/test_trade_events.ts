@@ -110,3 +110,24 @@ test('chart alignment keeps all same-day events, zero values and real dates with
     ['exit', 'signal'],
   );
 });
+
+test('comparison aligns dates, preserves baseline zero and leaves missing or invalid data as gaps', () => {
+  const chart = chartWithEvents(
+    [
+      { date: '2026-01-01', value: 5 },
+      { date: '2026-01-02', value: 10 },
+      { date: '2026-01-03', value: -5 },
+    ],
+    [],
+    [
+      { date: '2026-01-03', value: NaN },
+      { date: '2026-01-01', value: 0 },
+      { date: '2026-01-04', value: 99 },
+    ],
+  );
+  assert.deepEqual(
+    chart.map((point) => point.withoutAdditions),
+    [0, null, null],
+  );
+  assert.equal(chart.length, 3);
+});

@@ -236,6 +236,46 @@ test('capital results also populate lower backtest metrics, money charts and bat
   assert.equal((html.match(/aria-label="本金逐筆交易"/g) ?? []).length, 2);
   assert.match(html, /訊號日與成交日分開標示/);
   assert.doesNotMatch(html, /服務未提供完整行情水準/);
+  assert.match(html, /服務尚未提供無加碼比較/);
+  const withComparison = render(BacktestResults, {
+    data: {
+      parameters,
+      results: [
+        {
+          ...result,
+          capital: {
+            ...capital,
+            without_additions: {
+              ...capital,
+              net_pnl: -40,
+              realized_pnl: -40,
+              max_drawdown: 60,
+              add_count: 0,
+              equity: [
+                { date: '2026-01-02', net_pnl: 0, value: 100 },
+                { date: '2026-01-07', net_pnl: -40, value: 60 },
+              ],
+              trades: [
+                {
+                  ...capital.trades[0],
+                  invested_capital: 100,
+                  net_pnl: -40,
+                  return_pct: -40,
+                  move_bp: -4000,
+                  tranches: [capital.trades[0].tranches[0]],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    },
+  });
+  assert.match(withComparison, /無加碼淨損益（本金幣別）/);
+  assert.match(withComparison, /加碼損益差額（有−無）/);
+  assert.match(withComparison, />-50</);
+  assert.match(withComparison, /最高實際投入本金/);
+  assert.match(withComparison, /虛線：無加碼/);
 });
 
 test('results show signal age, small sample, open position and CSV provenance', () => {

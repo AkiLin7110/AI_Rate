@@ -617,6 +617,31 @@ def main():
                 )
                 expect(capital_mode).to_have_attribute("aria-pressed", "true")
                 expect(lower.get_by_text("-45.00%", exact=True)).to_be_visible()
+                comparison_table = lower.get_by_role(
+                    "table", name="加碼情境比較表", exact=True
+                )
+                expect(
+                    comparison_table.locator("tbody tr").nth(0).locator("td").nth(0)
+                ).to_have_text("-90")
+                expect(
+                    comparison_table.locator("tbody tr").nth(1).locator("td").nth(0)
+                ).to_have_text("-40")
+                expect(lower.get_by_text("-50", exact=True)).to_be_visible()
+                expect(lower.get_by_label("加碼比較圖例", exact=True)).to_be_visible()
+                expect(
+                    lower.get_by_label("本金累積損益曲線", exact=True).locator(
+                        ".without-additions-line path.recharts-curve"
+                    )
+                ).to_have_attribute("stroke-dasharray", "6 4")
+                comparison_curve = lower.get_by_label("本金累積損益曲線", exact=True)
+                comparison_curve.locator('[data-trade-event="stop"]').hover()
+                expect(
+                    comparison_curve.get_by_text("無加碼：-40（本金幣別）", exact=True)
+                ).to_be_visible()
+                expect(
+                    comparison_curve.get_by_text("損益差額（有−無）：-50", exact=True)
+                ).to_be_visible()
+                page.mouse.move(0, 0)
                 expect(
                     lower.get_by_role("cell", name="-4500.00", exact=True)
                 ).to_be_visible()

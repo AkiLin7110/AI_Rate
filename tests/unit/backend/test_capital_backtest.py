@@ -257,6 +257,94 @@ class CapitalScenarioTests(unittest.TestCase):
             self.assertEqual(r["results"][0]["instrument"]["country"], "UK")
 
 
+class CapitalComparisonTests(unittest.TestCase):
+    def compare(self, values, p=None, raw=None, item=None, **extra):
+        p = p or scenario_params()
+        item = item or dict(country="US", series_id="x", unit="index", kind="equity")
+        raw = raw or confirmed(p, **extra)
+        with (
+            patch("backend.market.backtesting.catalog", return_value=[item]),
+            patch("backend.market.backtesting._history", return_value=points(values)),
+        ):
+            return run_backtest({**p, "series_id": "x", "capital": raw})["results"][0][
+                "capital"
+            ]
+
+    def test_winner_comparison_uses_same_principal_and_accounts_for_extra_entry_cost(
+        self,
+    ):
+        p = scenario_params(return_cost_bp=100)
+        r = self.compare([90, 95, 100, 100, 110, 120, 130], p=p)
+        baseline = r["without_additions"]
+        self.assertAlmostEqual(r["net_pnl"], 30 + 100 / 12 - 1)
+        self.assertAlmostEqual(baseline["net_pnl"], 29.5)
+        self.assertAlmostEqual(r["net_pnl"] - baseline["net_pnl"], 100 / 12 - 0.5)
+        self.assertEqual(r["add_count"], 1)
+        self.assertEqual(baseline["add_count"], 0)
+        self.assertEqual(baseline["parameters"], {**r["parameters"], "max_multiple": 1})
+        self.assertNotIn("without_additions", baseline)
+        self.assertEqual(
+            [x["date"] for x in r["equity"]], [x["date"] for x in baseline["equity"]]
+        )
+        self.assertEqual(
+            [x["value"] for x in r["equity"]], [x["value"] for x in baseline["equity"]]
+        )
+
+    def test_reversal_can_make_additions_worse(self):
+        r = self.compare([90, 95, 100, 100, 110, 120, 60])
+        self.assertAlmostEqual(r["net_pnl"], -90)
+        self.assertAlmostEqual(r["without_additions"]["net_pnl"], -40)
+        self.assertAlmostEqual(r["net_pnl"] - r["without_additions"]["net_pnl"], -50)
+
+    def test_no_additions_or_no_trades_produce_identical_pnl(self):
+        for values, extra in (
+            ([90, 95, 100, 100, 110, 120, 130], {"max_multiple": 1}),
+            ([90, 95, 100, 100, 110, 120, 130], {"add_profit_bp": 100000}),
+            ([100] * 7, {}),
+        ):
+            with self.subTest(extra=extra):
+                r = self.compare(values, **extra)
+                baseline = r["without_additions"]
+                self.assertEqual(r["add_count"], 0)
+                for key in (
+                    "net_pnl",
+                    "realized_pnl",
+                    "max_drawdown",
+                    "equity",
+                    "trades",
+                ):
+                    self.assertEqual(r[key], baseline[key])
+
+    def test_scenarios_have_independent_weighted_stops_and_reentry_paths(self):
+        r = self.compare([90, 95, 100, 100, 110, 120, 95, 90, 85], stop_loss_bp=1000)
+        baseline = r["without_additions"]
+        self.assertEqual(r["trades"][0]["mark_date"], "2026-01-07")
+        self.assertEqual(baseline["trades"][0]["mark_date"], "2026-01-08")
+        self.assertEqual(len(r["trades"]), 2)
+        self.assertEqual(len(baseline["trades"]), 1)
+
+    def test_automatic_bp_thresholds_are_frozen_for_both_scenarios(self):
+        p = scenario_params(end_date="2026-01-24")
+        raw = confirmed(p, confirmed_on="2026-01-22", valid_until="2026-01-24")
+        del raw["add_profit_bp"], raw["stop_loss_bp"]
+        r = self.compare(
+            [100 + i % 2 for i in range(21)] + [100, 100, 102], p=p, raw=raw
+        )
+        self.assertGreater(r["parameters"]["add_profit_bp"], 0)
+        self.assertEqual(
+            r["without_additions"]["parameters"], {**r["parameters"], "max_multiple": 1}
+        )
+        self.assertNotIn("add_profit_bp", raw)
+
+    def test_missing_rate_sensitivity_does_not_fabricate_baseline(self):
+        r = self.compare(
+            [4, 4.1, 4.2, 4.3, 4.0],
+            item=dict(country="US", series_id="x", unit="pct", kind="yield"),
+        )
+        self.assertEqual(r["status"], "needs_sensitivity")
+        self.assertNotIn("without_additions", r)
+
+
 class CapitalBpTests(unittest.TestCase):
     def scenario(self, values, direction=1, unit="pct", cost_bp=0, **extra):
         p = scenario_params(cost_bp=cost_bp, return_cost_bp=cost_bp)
