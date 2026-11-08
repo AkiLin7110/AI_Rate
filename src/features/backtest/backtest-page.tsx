@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpWideNarrow, Search } from 'lucide-react';
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { request } from '@/shared/api-client';
 import { Empty, Field, signed } from '@/shared/dashboard-helpers';
 import { Button } from '@/shared/ui/button-control';
@@ -17,6 +8,7 @@ import type {
   BacktestInstrument,
   BacktestResponse,
   BacktestResult,
+  CapitalResult,
 } from './backtest-types';
 import {
   NormalLevelPanel,
@@ -29,6 +21,8 @@ import {
 } from './normal-level-panel';
 import { MarketReactionPanel } from './market-reaction-panel';
 import { ReasonCapitalPanel } from './reason-capital-panel';
+import { CapitalMetrics, CapitalTrades } from './capital-results';
+import { BacktestCharts } from './backtest-charts';
 import {
   resultId,
   resultSortOptions,
@@ -559,7 +553,11 @@ export function BacktestResults({ data }: { data: BacktestResponse }) {
       </div>
       <div ref={detail} className="scroll-mt-6">
         {active && (
-          <BacktestDetail result={active} parameters={data.parameters} />
+          <BacktestDetail
+            key={resultId(active)}
+            result={active}
+            parameters={data.parameters}
+          />
         )}
       </div>
     </div>
@@ -573,6 +571,17 @@ function BacktestDetail({
   result: BacktestResult;
   parameters: BacktestResponse['parameters'];
 }) {
+  const [capital, setCapital] = useState<CapitalResult | null>(
+    r.capital ?? null,
+  );
+  const [mode, setMode] = useState<'fixed' | 'capital'>(
+    r.capital?.status === 'ok' ? 'capital' : 'fixed',
+  );
+  const capitalChanged = useCallback((next: CapitalResult | null) => {
+    setCapital(next);
+    setMode(next?.status === 'ok' ? 'capital' : 'fixed');
+  }, []);
+  const showingCapital = mode === 'capital' && capital?.status === 'ok';
   return (
     <section className="space-y-5 rounded-2xl border bg-white p-4 sm:p-5">
       <div>
@@ -593,6 +602,7 @@ function BacktestDetail({
         key={resultId(r)}
         result={r}
         parameters={parameters}
+        onCapitalChange={capitalChanged}
       />
       <MarketReactionPanel result={r} />
       {r.status === 'insufficient_data' ? (
@@ -602,121 +612,128 @@ function BacktestDetail({
         />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {[
-              ['含持倉淨損益', pnlLabel(r.instrument, r.net_bp)],
-              ['已實現損益', pnlLabel(r.instrument, r.realized_bp)],
-              ['逐日最大回撤', pnlLabel(r.instrument, r.max_drawdown_bp)],
-              [
-                '每筆已平倉平均',
-                r.average_trade_bp === null
-                  ? '—'
-                  : pnlLabel(r.instrument, r.average_trade_bp),
-              ],
-            ].map(([label, value]) => (
-              <div className="rounded-lg bg-slate-50 p-3" key={label}>
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 text-lg font-semibold">{value}</p>
-              </div>
-            ))}
-          </div>
-          <h3 className="text-sm font-semibold">累積損益（含未平倉評價）</h3>
-          <div className="h-64" aria-label="累積損益曲線">
-            <ResponsiveContainer
-              width="100%"
-              height="100%"
-              minWidth={0}
-              initialDimension={{ width: 600, height: 256 }}
+          <fieldset
+            className="min-w-0 flex flex-wrap gap-2"
+            aria-label="回測損益口徑"
+          >
+            <Button
+              type="button"
+              variant={mode === 'fixed' ? 'default' : 'outline'}
+              aria-pressed={mode === 'fixed'}
+              onClick={() => setMode('fixed')}
             >
-              <LineChart
-                data={r.equity.map((x) => ({
-                  ...x,
-                  net_bp: isReturn(r.instrument) ? x.net_bp / 100 : x.net_bp,
-                }))}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" minTickGap={40} tick={{ fontSize: 11 }} />
-                <YAxis
-                  tick={{ fontSize: 11 }}
-                  unit={isReturn(r.instrument) ? '%' : ' bp'}
-                />
-                <Tooltip
-                  formatter={(value) => [
-                    `${Number(value).toFixed(2)} ${isReturn(r.instrument) ? '%' : 'bp'}`,
-                    '累積淨損益',
-                  ]}
-                />
-                <Line
-                  type="linear"
-                  dataKey="net_bp"
-                  stroke="#0891b2"
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <h3 className="text-sm font-semibold">
-            逐筆交易（{r.trades.length} 筆）
-          </h3>
-          {r.trades.length ? (
-            <div className="max-h-96 overflow-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b bg-slate-50">
-                    {[
-                      '訊號日',
-                      '進場日',
-                      '出場／評價日',
-                      '方向',
-                      '進場水準',
-                      '出場／評價水準',
-                      '成本',
-                      '淨損益',
-                      '狀態',
-                    ].map((x) => (
-                      <th
-                        className={`${cell} sticky top-0 z-10 bg-slate-50 text-xs font-medium text-slate-500`}
-                        key={x}
-                      >
-                        {x}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.trades.map((t) => (
-                    <tr className="border-b" key={t.entry_date}>
-                      <td className={cell}>{t.signal_date}</td>
-                      <td className={cell}>{t.entry_date}</td>
-                      <td className={cell}>{t.mark_date}</td>
-                      <td className={cell}>
-                        {directionLabel(t.direction, r.instrument)}
-                      </td>
-                      <td className={cell}>
-                        {levelLabel(r.instrument, t.entry_yield)}
-                      </td>
-                      <td className={cell}>
-                        {levelLabel(r.instrument, t.mark_yield)}
-                      </td>
-                      <td className={cell}>
-                        {pnlLabel(r.instrument, t.cost_bp)}
-                      </td>
-                      <td className={cell}>
-                        {pnlLabel(r.instrument, t.net_bp)}
-                      </td>
-                      <td className={cell}>
-                        {t.status === 'closed' ? '已平倉' : '持倉評價'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+              固定單位回測
+            </Button>
+            <Button
+              type="button"
+              variant={showingCapital ? 'default' : 'outline'}
+              aria-pressed={Boolean(showingCapital)}
+              disabled={capital?.status !== 'ok'}
+              onClick={() => setMode('capital')}
+            >
+              本金模擬（含加碼）
+            </Button>
+          </fieldset>
+          {showingCapital && capital ? (
+            <section
+              className="space-y-4 min-w-0"
+              aria-label="下方本金回測內容"
+            >
+              <h3 className="font-semibold">本金回測結果 · 含初始投入與加碼</h3>
+              <p className="text-xs text-muted-foreground">
+                與上方本金模擬使用同一份結果。損益與回撤採本金幣別；行情標記對應實際模擬執行日。
+              </p>
+              <CapitalMetrics capital={capital} extended />
+              <BacktestCharts result={r} capital={capital} />
+              <h3 className="text-sm font-semibold">
+                本金逐筆交易（{capital.trades?.length ?? 0} 筆）
+              </h3>
+              <CapitalTrades capital={capital} instrument={r.instrument} />
+            </section>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              本期間沒有可執行的交易。
-            </p>
+            <>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {[
+                  ['含持倉淨損益', pnlLabel(r.instrument, r.net_bp)],
+                  ['已實現損益', pnlLabel(r.instrument, r.realized_bp)],
+                  ['逐日最大回撤', pnlLabel(r.instrument, r.max_drawdown_bp)],
+                  [
+                    '每筆已平倉平均',
+                    r.average_trade_bp === null
+                      ? '—'
+                      : pnlLabel(r.instrument, r.average_trade_bp),
+                  ],
+                ].map(([label, value]) => (
+                  <div className="rounded-lg bg-slate-50 p-3" key={label}>
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="mt-1 text-lg font-semibold">{value}</p>
+                  </div>
+                ))}
+              </div>
+              <BacktestCharts result={r} />
+              <h3 className="text-sm font-semibold">
+                逐筆交易（{r.trades.length} 筆）
+              </h3>
+              {r.trades.length ? (
+                <div className="max-h-96 overflow-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b bg-slate-50">
+                        {[
+                          '訊號日',
+                          '進場日',
+                          '出場／評價日',
+                          '方向',
+                          '進場水準',
+                          '出場／評價水準',
+                          '成本',
+                          '淨損益',
+                          '狀態',
+                        ].map((x) => (
+                          <th
+                            className={`${cell} sticky top-0 z-10 bg-slate-50 text-xs font-medium text-slate-500`}
+                            key={x}
+                          >
+                            {x}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.trades.map((t) => (
+                        <tr className="border-b" key={t.entry_date}>
+                          <td className={cell}>{t.signal_date}</td>
+                          <td className={cell}>{t.entry_date}</td>
+                          <td className={cell}>{t.mark_date}</td>
+                          <td className={cell}>
+                            {directionLabel(t.direction, r.instrument)}
+                          </td>
+                          <td className={cell}>
+                            {levelLabel(r.instrument, t.entry_yield)}
+                          </td>
+                          <td className={cell}>
+                            {levelLabel(r.instrument, t.mark_yield)}
+                          </td>
+                          <td className={cell}>
+                            {pnlLabel(r.instrument, t.cost_bp)}
+                          </td>
+                          <td className={cell}>
+                            {pnlLabel(r.instrument, t.net_bp)}
+                          </td>
+                          <td className={cell}>
+                            {t.status === 'closed' ? '已平倉' : '持倉評價'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  本期間沒有可執行的交易。
+                </p>
+              )}
+            </>
           )}
         </>
       )}

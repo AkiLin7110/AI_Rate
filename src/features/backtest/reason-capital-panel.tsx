@@ -11,30 +11,30 @@ import type {
   CapitalResult,
   DeviationReasons,
 } from './backtest-types';
-import { isReturn, levelLabel } from './normal-level-panel';
+import { isReturn } from './normal-level-panel';
+import { CapitalMetrics, CapitalTrades, money } from './capital-results';
 
-const money = (n: number) =>
-  n.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 const suggestedValue = (profile: BpDefaults | null | undefined) =>
   profile?.status === 'ok' && Number.isFinite(profile.suggested_bp)
     ? String(profile.suggested_bp)
     : '';
-const exitLabels = {
-  stop_loss: 'bp 停損',
-  thesis_expired: '原因判斷到期',
-  holding_period: '持有期結束',
-  end_of_data: '期末持倉評價',
-};
-
 export function ReasonCapitalPanel({
   result,
   parameters,
+  onCapitalChange,
 }: {
   result: BacktestResult;
   parameters: BacktestResponse['parameters'];
+  onCapitalChange?: (value: CapitalResult | null) => void;
 }) {
   const [reasons, setReasons] = useState<DeviationReasons | null>(null);
-  const [capital, setCapital] = useState<CapitalResult | null>(null);
+  const [capital, setCapitalState] = useState<CapitalResult | null>(
+    result.capital ?? null,
+  );
+  const setCapital = (value: CapitalResult | null) => {
+    setCapitalState(value);
+    onCapitalChange?.(value);
+  };
   const [busy, setBusy] = useState<'reasons' | 'capital' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState({ url: '', date: '' });
@@ -564,26 +564,14 @@ export function ReasonCapitalPanel({
         ) : (
           <div className="space-y-4" aria-label="本金加碼模擬結果">
             <h4 className="font-semibold">
-              本金模擬結果 · 與上方固定單位回測分開呈現
+              本金模擬結果 · 同步至下方回測圖表與明細
             </h4>
             <p className="text-xs text-muted-foreground">
               本次門檻：獲利方向 {capital.parameters.add_profit_bp} bp
               加碼；損失方向 {capital.parameters.stop_loss_bp} bp
               停損。各批次加權計算，交易成本另扣。
             </p>
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              {[
-                ['淨損益（本金幣別）', money(capital.net_pnl ?? 0)],
-                ['最大回撤（本金幣別）', money(capital.max_drawdown ?? 0)],
-                ['模擬加碼次數', capital.add_count ?? 0],
-                ['bp 停損次數', capital.stop_count ?? 0],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-lg bg-slate-50 p-3">
-                  <p className="text-xs text-muted-foreground">{label}</p>
-                  <p className="mt-1 font-semibold tabular-nums">{value}</p>
-                </div>
-              ))}
-            </div>
+            <CapitalMetrics capital={capital} />
             {capital.recommendation && (
               <div className="space-y-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm">
                 <p>
@@ -605,68 +593,7 @@ export function ReasonCapitalPanel({
                 </Button>
               </div>
             )}
-            {!capital.trades?.length ? (
-              <p className="text-sm text-muted-foreground">
-                原因確認後的有效期間內，沒有可執行的交易。
-              </p>
-            ) : (
-              <div className="max-h-96 overflow-auto">
-                <table className="w-full whitespace-nowrap text-left text-xs">
-                  <thead className="sticky top-0 bg-slate-50">
-                    <tr>
-                      {[
-                        '進場／評價日',
-                        '累計投入本金',
-                        '淨損益',
-                        '本金報酬',
-                        '獲利方向變動（bp）',
-                        '狀態／退出原因',
-                        '分批投入明細',
-                      ].map((label) => (
-                        <th className="p-3" key={label}>
-                          {label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {capital.trades.map((t) => (
-                      <tr key={t.entry_date} className="border-b">
-                        <td className="p-3">
-                          {t.entry_date}
-                          <span className="block text-muted-foreground">
-                            {t.mark_date}
-                          </span>
-                        </td>
-                        <td className="p-3 tabular-nums">
-                          {money(t.invested_capital)}
-                          <span className="block text-muted-foreground">
-                            bp 停損對應損失 {money(t.stop_budget)}（未含成本）
-                          </span>
-                        </td>
-                        <td className="p-3 tabular-nums">{money(t.net_pnl)}</td>
-                        <td className="p-3 tabular-nums">
-                          {t.return_pct.toFixed(2)}%
-                        </td>
-                        <td className="p-3 tabular-nums">
-                          {t.move_bp.toFixed(2)}
-                        </td>
-                        <td className="p-3">{exitLabels[t.exit_reason]}</td>
-                        <td className="p-3">
-                          {t.tranches.map((leg, index) => (
-                            <p key={leg.date}>
-                              {index ? '加碼' : '初始'} {leg.date} ·{' '}
-                              {money(leg.capital)} ·{' '}
-                              {levelLabel(result.instrument, leg.value)}
-                            </p>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <CapitalTrades capital={capital} instrument={result.instrument} />
           </div>
         ))}
     </section>
