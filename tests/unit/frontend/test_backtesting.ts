@@ -136,6 +136,35 @@ test('capital thresholds use editable bp inputs and explain each instruments uni
   assert.doesNotMatch(priceHtml, /name="dv01_per_million"/);
 });
 
+test('missing and zero daily volatility require explicit manual bp thresholds', () => {
+  for (const status of ['insufficient_data', 'zero_volatility']) {
+    const html = render(ReasonCapitalPanel, {
+      result: {
+        ...result,
+        bp_defaults: {
+          status,
+          as_of: result.last_date,
+          required_count: 20,
+          sample_count: 19,
+          first_date: null,
+          last_date: null,
+          unit: 'market_bp',
+          std_bp: null,
+          suggested_bp: null,
+        },
+      },
+      parameters,
+    });
+    for (const name of ['add_profit_bp', 'stop_loss_bp']) {
+      const input = html.match(
+        new RegExp(`<input[^>]*name="${name}"[^>]*>`),
+      )?.[0];
+      assert.match(input, /value=""/);
+    }
+    assert.match(html, /請手動填寫/);
+  }
+});
+
 test('results show signal age, small sample, open position and CSV provenance', () => {
   const html = render(BacktestResults, {
     data: { parameters, results: [result] },

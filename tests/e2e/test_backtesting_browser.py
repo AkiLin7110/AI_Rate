@@ -108,6 +108,12 @@ def main():
                     visible=True
                 ).first.click()
                 run = page.get_by_role("button", name="執行回測與機會掃描", exact=True)
+                expect(
+                    page.get_by_text(
+                        "已使用既有行情載入預設分析；修改條件後，按「執行回測與機會掃描」更新結果。",
+                        exact=True,
+                    )
+                ).to_be_visible()
                 expect(run).to_be_enabled()
                 expect(page.get_by_label("歷史利率 CSV", exact=True)).to_have_count(0)
                 page.get_by_label("開始日期", exact=True).fill("2026-01-01")
@@ -135,6 +141,54 @@ def main():
                     )
                     for i in range(1, 31)
                 )
+                # Entering the page must show saved-data analysis without a scan click.
+                preview = browser.new_page()
+                preview.route("**/api/**", route_api)
+                preview.goto(base, wait_until="domcontentloaded")
+                preview.get_by_role("button", name="回測與機會", exact=True).filter(
+                    visible=True
+                ).first.click()
+                expect(
+                    preview.get_by_text(
+                        "已使用既有行情載入預設分析；修改條件後，按「執行回測與機會掃描」更新結果。",
+                        exact=True,
+                    )
+                ).to_be_visible()
+                expect(
+                    preview.get_by_text("1 個商品可回測", exact=False)
+                ).to_be_visible()
+                preview.close()
+
+                # A failed initial load still permits a normal manual retry.
+                retry_page = browser.new_page()
+                fail_initial = True
+
+                def retry_route(route):
+                    nonlocal fail_initial
+                    if (
+                        fail_initial
+                        and urlparse(route.request.url).path == "/api/backtests/run"
+                    ):
+                        fail_initial = False
+                        route.fulfill(status=503, json={"error": "測試預載失敗"})
+                    else:
+                        route_api(route)
+
+                retry_page.route("**/api/**", retry_route)
+                retry_page.goto(base, wait_until="domcontentloaded")
+                retry_page.get_by_role("button", name="回測與機會", exact=True).filter(
+                    visible=True
+                ).first.click()
+                expect(
+                    retry_page.get_by_role("alert").filter(has_text="測試預載失敗")
+                ).to_be_visible()
+                retry_page.get_by_role(
+                    "button", name="執行回測與機會掃描", exact=True
+                ).click()
+                expect(
+                    retry_page.get_by_text("1 個商品可回測", exact=False)
+                ).to_be_visible()
+                retry_page.close()
                 run.click()
                 expect(page.get_by_role("tabpanel")).to_have_count(1)
                 page.get_by_role("tab", name="績效排行").click()
@@ -574,6 +628,39 @@ def main():
                         "button", name="已確認此模擬建議 · 尚未成交", exact=True
                     )
                 ).to_be_disabled()
+                # Daily volatility prefill, date changes, and manual overrides.
+                histories["PRODUCT_US_EQUITY"] = [
+                    {**row, "value": 100 + (i % 2) * 0.02}
+                    for i, row in enumerate(history)
+                ]
+                page.get_by_label("結束日期", exact=True).fill("2026-01-30")
+                run.click()
+                page.get_by_text("02 · 設定原因判斷與本金模擬", exact=True).click()
+                add_bp = page.get_by_label("加碼最低 bp 變動（獲利方向）", exact=True)
+                stop_bp = page.get_by_label(
+                    "單筆含加碼 bp 停損（損失方向）", exact=True
+                )
+                expect(add_bp).to_have_value("2.06")
+                expect(stop_bp).to_have_value("2.06")
+                add_bp.fill("7")
+                page.get_by_label("原因確認日", exact=True).fill("2026-01-25")
+                defaults = page.get_by_label("20 天正常變動預設", exact=True)
+                expect(defaults.get_by_text("2026-01-24", exact=False)).to_be_visible()
+                expect(add_bp).to_have_value("7")
+                expect(stop_bp).to_have_value("2.06")
+                page.get_by_label("原因確認日", exact=True).fill("2026-01-15")
+                expect(stop_bp).to_have_value("")
+                expect(
+                    defaults.get_by_text("有效日變動不足", exact=False)
+                ).to_be_visible()
+                expect(add_bp).to_have_value("7")
+                page.get_by_label("原因確認日", exact=True).fill("2026-01-30")
+                expect(stop_bp).to_have_value("2.06")
+                expect(add_bp).to_have_value("7")
+                page.get_by_role(
+                    "button", name="重新套用 20 天預設", exact=True
+                ).click()
+                expect(add_bp).to_have_value("2.06")
                 assert not errors, errors
                 legacy_response = True
                 run.click()
