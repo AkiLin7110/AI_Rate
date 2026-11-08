@@ -102,6 +102,24 @@ export type BacktestResult = {
   market_reaction?: ProductRow;
   reasons?: DeviationReasons;
   capital?: CapitalResult;
+  bp_defaults?: BpDefaults;
+};
+
+export type BpDefaults = {
+  status:
+    | 'ok'
+    | 'insufficient_data'
+    | 'zero_volatility'
+    | 'stale_data'
+    | 'out_of_range';
+  as_of: string;
+  required_count: number;
+  sample_count: number;
+  first_date: string | null;
+  last_date: string | null;
+  unit: 'market_bp' | 'return_bp';
+  std_bp: number | null;
+  suggested_bp: number | null;
 };
 export type BacktestResponse = {
   parameters: {

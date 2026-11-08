@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from '@/shared/api-client';
 import { Field } from '@/shared/dashboard-helpers';
 import { Button } from '@/shared/ui/button-control';
@@ -7,6 +7,7 @@ import { Textarea } from '@/shared/ui/textarea-control';
 import type {
   BacktestResponse,
   BacktestResult,
+  BpDefaults,
   CapitalResult,
   DeviationReasons,
 } from './backtest-types';
@@ -14,6 +15,10 @@ import { isReturn, levelLabel } from './normal-level-panel';
 
 const money = (n: number) =>
   n.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+const suggestedValue = (profile: BpDefaults | null | undefined) =>
+  profile?.status === 'ok' && Number.isFinite(profile.suggested_bp)
+    ? String(profile.suggested_bp)
+    : '';
 const exitLabels = {
   stop_loss: 'bp 停損',
   thesis_expired: '原因判斷到期',
@@ -37,6 +42,77 @@ export function ReasonCapitalPanel({
   const [acknowledged, setAcknowledged] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const asOf = result.normal?.as_of ?? result.last_date ?? parameters.end_date;
+  const [confirmedOn, setConfirmedOn] = useState(asOf);
+  const initialProfile =
+    result.bp_defaults?.as_of === asOf ? result.bp_defaults : null;
+  const [profile, setProfile] = useState<BpDefaults | null>(initialProfile);
+  const [defaultsLoading, setDefaultsLoading] = useState(!initialProfile);
+  const defaultsController = useRef<AbortController | null>(null);
+  const [defaultsError, setDefaultsError] = useState<string | null>(null);
+  const [thresholds, setThresholds] = useState({
+    add: suggestedValue(initialProfile),
+    stop: suggestedValue(initialProfile),
+    manualAdd: false,
+    manualStop: false,
+  });
+  const fetchDefaults = useCallback(
+    (day: string) => {
+      defaultsController.current?.abort();
+      const abort = new AbortController();
+      defaultsController.current = abort;
+      void request<BpDefaults>('/backtests/bp-defaults', {
+        method: 'POST',
+        timeoutMs: 180000,
+        signal: abort.signal,
+        body: JSON.stringify({
+          country: result.instrument.country,
+          series_id: result.instrument.series_id,
+          as_of: day,
+        }),
+      })
+        .then((next) => {
+          if (!abort.signal.aborted) {
+            setProfile(next);
+            setThresholds((previous) => ({
+              ...previous,
+              add: previous.manualAdd ? previous.add : suggestedValue(next),
+              stop: previous.manualStop ? previous.stop : suggestedValue(next),
+            }));
+          }
+        })
+        .catch((err) => {
+          if (!abort.signal.aborted)
+            setDefaultsError(
+              err instanceof Error ? err.message : '無法計算 20 天預設',
+            );
+        })
+        .finally(() => {
+          if (!abort.signal.aborted) setDefaultsLoading(false);
+        });
+    },
+    [result.instrument.country, result.instrument.series_id],
+  );
+  useEffect(() => {
+    if (!initialProfile) fetchDefaults(asOf);
+    return () => defaultsController.current?.abort();
+  }, [initialProfile, asOf, fetchDefaults]);
+  const changeConfirmedOn = (day: string) => {
+    defaultsController.current?.abort();
+    setConfirmedOn(day);
+    setDefaultsError(null);
+    setCapital(null);
+    setAcknowledged(false);
+    const next = day === asOf ? initialProfile : null;
+    setProfile(next);
+    setThresholds((previous) => ({
+      ...previous,
+      add: previous.manualAdd ? previous.add : suggestedValue(next),
+      stop: previous.manualStop ? previous.stop : suggestedValue(next),
+    }));
+    const needsFetch = !next && /^\d{4}-\d{2}-\d{2}$/.test(day);
+    setDefaultsLoading(needsFetch);
+    if (needsFetch) fetchDefaults(day);
+  };
   const run = async (extra: Record<string, unknown>) => {
     const response = await request<BacktestResponse>('/backtests/run', {
       timeoutMs: 180000,
@@ -176,7 +252,7 @@ export function ReasonCapitalPanel({
           }}
           onSubmit={async (event) => {
             event.preventDefault();
-            if (busy) return;
+            if (busy || defaultsLoading) return;
             const values = Object.fromEntries(
               new FormData(event.currentTarget).entries(),
             );
@@ -278,7 +354,8 @@ export function ReasonCapitalPanel({
                   name="confirmed_on"
                   type="date"
                   required
-                  defaultValue={asOf}
+                  value={confirmedOn}
+                  onChange={(event) => changeConfirmedOn(event.target.value)}
                   max={parameters.end_date}
                 />
               </Field>
@@ -335,7 +412,14 @@ export function ReasonCapitalPanel({
                   min="0.01"
                   max="100000"
                   step="0.01"
-                  defaultValue="2"
+                  value={thresholds.add}
+                  onChange={(event) =>
+                    setThresholds((previous) => ({
+                      ...previous,
+                      add: event.target.value,
+                      manualAdd: true,
+                    }))
+                  }
                   required
                 />
               </Field>
@@ -359,10 +443,73 @@ export function ReasonCapitalPanel({
                   min="0.01"
                   max="100000"
                   step="0.01"
-                  defaultValue="2"
+                  value={thresholds.stop}
+                  onChange={(event) =>
+                    setThresholds((previous) => ({
+                      ...previous,
+                      stop: event.target.value,
+                      manualStop: true,
+                    }))
+                  }
                   required
                 />
               </Field>
+            </div>
+            <div
+              className="space-y-2 rounded-lg bg-slate-50 p-3 text-xs"
+              aria-label="20 天正常變動預設"
+            >
+              <p>
+                預設採原因確認日之前 20 個交易日的每日 bp 變動之 1
+                個樣本標準差，需 21 筆行情；向上取至 0.01
+                bp。加碼與停損採相同預設，均可手動調整。
+              </p>
+              {defaultsLoading ? (
+                <output>正在計算 20 天正常變動…</output>
+              ) : defaultsError ? (
+                <p role="alert">{defaultsError}；可手動填寫兩個 bp 門檻。</p>
+              ) : profile?.status === 'ok' ? (
+                <p>
+                  {profile.first_date} ～ {profile.last_date} ·{' '}
+                  {profile.sample_count} 筆日變動 · 1σ ={' '}
+                  {profile.std_bp?.toFixed(4)}{' '}
+                  {profile.unit === 'return_bp' ? '報酬 bp' : 'bp'} · 預填{' '}
+                  {profile.suggested_bp} bp。
+                </p>
+              ) : (
+                <p>
+                  {profile?.status === 'zero_volatility'
+                    ? '每日變動為零波動，無法產生正的預設門檻。'
+                    : profile?.status === 'stale_data'
+                      ? '參考行情距確認日超過七天。'
+                      : profile?.status === 'out_of_range'
+                        ? '正常變動超出可設定範圍。'
+                        : `有效日變動不足（${profile?.sample_count ?? 0}/20）；行情間隔超過七天不列入。`}
+                  請手動填寫加碼與停損 bp。
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={defaultsLoading || !suggestedValue(profile)}
+                onClick={() => {
+                  const value = suggestedValue(profile);
+                  setThresholds({
+                    add: value,
+                    stop: value,
+                    manualAdd: false,
+                    manualStop: false,
+                  });
+                  setCapital(null);
+                  setAcknowledged(false);
+                }}
+              >
+                重新套用 20 天預設
+              </Button>
+              <p>
+                修改原因確認日時，自動重算尚未手動修改的欄位；已手動填寫的值會保留。
+              </p>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
               本金與損益採同一幣別。利率／利差採你輸入的線性每 bp
@@ -392,6 +539,7 @@ export function ReasonCapitalPanel({
                 !confirmed ||
                 persistence === 'uncertain' ||
                 busy !== null ||
+                defaultsLoading ||
                 result.status !== 'ok'
               }
             >

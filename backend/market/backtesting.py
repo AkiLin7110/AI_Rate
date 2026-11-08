@@ -9,6 +9,7 @@ import statistics
 from datetime import date
 
 from backend.market.backtest_metrics import is_return, pnl_move, signal_move
+from backend.market.bp_defaults import bp_defaults
 from backend.market.capital_backtest import capital_parameters, simulate_capital
 from backend.market.deviation_reasons import review_reasons
 from backend.market.product_reactions import (
@@ -325,6 +326,26 @@ def simulate(points, p, item=None):
     )
 
 
+def capital_bp_defaults(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("bp 預設參數必須是物件")
+    country = payload.get("country")
+    series_id = payload.get("series_id")
+    try:
+        as_of = date.fromisoformat(payload.get("as_of", "")).isoformat()
+    except (ValueError, TypeError):
+        raise ValueError("請提供有效的原因確認日") from None
+    if country not in COUNTRIES or not series_id or series_id == "all":
+        raise ValueError("bp 預設需以國家及商品識別單一商品")
+    items = [
+        x for x in catalog() if x["country"] == country and x["series_id"] == series_id
+    ]
+    if len(items) != 1:
+        raise ValueError("沒有可唯一識別的商品")
+    item = items[0]
+    return bp_defaults(basket_history(item, _history), item, as_of)
+
+
 def run_backtest(payload):
     p = parameters(payload)
     capital = capital_parameters(payload.get("capital"), p)
@@ -381,6 +402,9 @@ def run_backtest(payload):
                 reaction_item, reaction_points, date.fromisoformat(p["end_date"])
             ),
             **simulate(points, p, item),
+        )
+        result["bp_defaults"] = bp_defaults(
+            points, item, result["normal"]["as_of"] or p["end_date"]
         )
         if include_reasons:
             result["reasons"] = review_reasons(item, result["normal"]["as_of"])

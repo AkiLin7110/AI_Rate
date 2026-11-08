@@ -92,7 +92,21 @@ test('backtesting form exposes strategy, costs and model assumptions without CSV
 });
 
 test('capital thresholds use editable bp inputs and explain each instruments units', () => {
-  const html = render(ReasonCapitalPanel, { result, parameters });
+  const bp_defaults = {
+    status: 'ok',
+    as_of: result.last_date,
+    required_count: 20,
+    sample_count: 20,
+    first_date: '2026-01-10',
+    last_date: '2026-01-30',
+    unit: 'market_bp',
+    std_bp: 3.1415,
+    suggested_bp: 3.15,
+  };
+  const html = render(ReasonCapitalPanel, {
+    result: { ...result, bp_defaults },
+    parameters,
+  });
   assert.match(html, /加碼最低 bp 變動（獲利方向）/);
   assert.match(html, /單筆含加碼 bp 停損（損失方向）/);
   for (const name of ['add_profit_bp', 'stop_loss_bp']) {
@@ -100,11 +114,19 @@ test('capital thresholds use editable bp inputs and explain each instruments uni
       new RegExp(`<input[^>]*name="${name}"[^>]*>`),
     )?.[0];
     assert.ok(input, name);
-    assert.match(input, /value="2"/);
+    assert.match(input, /value="3.15"/);
     assert.doesNotMatch(input, /readonly/i);
   }
   assert.match(html, /2 bp = 0.02 個百分點/);
   assert.match(html, /成本另扣金額損益，不計入 bp 變動/);
+  assert.match(html, /20 個交易日/);
+  assert.match(html, /1 個樣本標準差/);
+  assert.match(html, /2026-01-10/);
+  assert.match(html, /2026-01-30/);
+  assert.match(
+    html.match(/<input[^>]*name="max_multiple"[^>]*>/)?.[0],
+    /value="2"/,
+  );
   assert.doesNotMatch(html, /add_profit_pct|stop_loss_pct|−30%/);
   const priceHtml = render(ReasonCapitalPanel, {
     result: { ...result, instrument: { ...instrument, unit: 'index' } },

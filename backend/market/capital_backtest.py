@@ -5,6 +5,7 @@ from datetime import date
 from urllib.parse import urlparse
 
 from backend.market.backtest_metrics import is_return, pnl_move
+from backend.market.bp_defaults import bp_defaults
 
 
 def capital_parameters(raw, p):
@@ -57,8 +58,16 @@ def capital_parameters(raw, p):
         dv01_per_million=number("dv01_per_million", 0, 0, 1e7),
         add_fraction=number("add_fraction", 1, 0.01, 5),
         max_multiple=number("max_multiple", 2, 1, 5),
-        add_profit_bp=number("add_profit_bp", 2, 0.01, 100000),
-        stop_loss_bp=number("stop_loss_bp", 2, 0.01, 100000),
+        add_profit_bp=(
+            number("add_profit_bp", None, 0.01, 100000)
+            if "add_profit_bp" in raw
+            else None
+        ),
+        stop_loss_bp=(
+            number("stop_loss_bp", None, 0.01, 100000)
+            if "stop_loss_bp" in raw
+            else None
+        ),
         confirmed_on=confirmed_on.isoformat(),
         valid_until=valid_until.isoformat(),
         evidence_date=evidence_date.isoformat(),
@@ -71,6 +80,16 @@ def capital_parameters(raw, p):
 
 
 def simulate_capital(points, p, item, c, signal_at):
+    c = dict(c)
+    if c["add_profit_bp"] is None or c["stop_loss_bp"] is None:
+        profile = bp_defaults(points, item, c["confirmed_on"])
+        if profile["suggested_bp"] is None:
+            raise ValueError(
+                "原因確認日前的 20 天正常變動不足以預填，請手動設定加碼與停損 bp"
+            )
+        for key in ("add_profit_bp", "stop_loss_bp"):
+            if c[key] is None:
+                c[key] = profile["suggested_bp"]
     price_based = is_return(item)
     if not price_based and c["dv01_per_million"] <= 0:
         return dict(

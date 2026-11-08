@@ -513,8 +513,8 @@ def main():
                     stop_bp = page.get_by_label(
                         "單筆含加碼 bp 停損（損失方向）", exact=True
                     )
-                    expect(add_bp).to_have_value("2")
-                    expect(stop_bp).to_have_value("2")
+                    expect(add_bp).to_have_value("")
+                    expect(stop_bp).to_have_value("")
                     add_bp.fill("1000")
                     stop_bp.fill("2000")
                     page.get_by_role(

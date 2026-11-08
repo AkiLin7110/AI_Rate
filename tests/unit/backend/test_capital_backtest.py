@@ -353,13 +353,15 @@ class CapitalBpTests(unittest.TestCase):
         self.assertAlmostEqual(t["move_bp"], expected)
         self.assertAlmostEqual(t["net_pnl"], expected * 200)
 
-    def test_thresholds_are_configurable_and_default_to_two_bp(self):
+    def test_thresholds_are_configurable_and_omitted_values_require_historical_defaults(
+        self,
+    ):
         p = scenario_params()
         raw = confirmed(p)
         del raw["add_profit_bp"], raw["stop_loss_bp"]
         defaults = capital_parameters(raw, p)
-        self.assertEqual(defaults["add_profit_bp"], 2)
-        self.assertEqual(defaults["stop_loss_bp"], 2)
+        self.assertIsNone(defaults["add_profit_bp"])
+        self.assertIsNone(defaults["stop_loss_bp"])
         r = self.scenario([4, 4, 3.98, 3.98], add_profit_bp=3)
         self.assertEqual(r["add_count"], 0)
         r = self.scenario([4, 4, 4.02], stop_loss_bp=3)

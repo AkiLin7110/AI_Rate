@@ -3337,6 +3337,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.backtesting import run_backtest
 
                 self._send(run_backtest(payload))
+            elif path == "/api/backtests/bp-defaults":
+                from backend.market.backtesting import capital_bp_defaults
+
+                self._send(capital_bp_defaults(payload))
             elif path == "/api/positions":
 
                 def action():
