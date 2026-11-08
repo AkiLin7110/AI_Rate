@@ -15,7 +15,7 @@ import { isReturn, levelLabel } from './normal-level-panel';
 const money = (n: number) =>
   n.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 const exitLabels = {
-  stop_loss: '本金停損',
+  stop_loss: 'bp 停損',
   thesis_expired: '原因判斷到期',
   holding_period: '持有期結束',
   end_of_data: '期末持倉評價',
@@ -63,7 +63,7 @@ export function ReasonCapitalPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">偏離原因、持續性與部位規劃</h3>
         <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-medium text-rose-800">
-          同筆交易含加碼 · 本金停損 −30%
+          同筆交易含加碼 · 依獲利／損失方向 bp 觸發
         </span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
@@ -196,6 +196,13 @@ export function ReasonCapitalPanel({
               });
               if (!r?.capital)
                 throw new Error('服務未回傳本金模擬，請重新啟動工作台。');
+              if (
+                !Number.isFinite(r.capital.parameters.add_profit_bp) ||
+                !Number.isFinite(r.capital.parameters.stop_loss_bp)
+              )
+                throw new Error(
+                  '服務尚未支援 bp 加碼與停損，請重新啟動工作台。',
+                );
               setCapital(r.capital);
             } catch (err) {
               setError(err instanceof Error ? err.message : '本金模擬失敗');
@@ -321,14 +328,14 @@ export function ReasonCapitalPanel({
                   required
                 />
               </Field>
-              <Field label="加碼最低獲利（%）">
+              <Field label="加碼最低 bp 變動（獲利方向）">
                 <Input
-                  name="add_profit_pct"
+                  name="add_profit_bp"
                   type="number"
-                  min="0"
-                  max="1000"
+                  min="0.01"
+                  max="100000"
                   step="0.01"
-                  defaultValue="5"
+                  defaultValue="2"
                   required
                 />
               </Field>
@@ -345,8 +352,16 @@ export function ReasonCapitalPanel({
                   />
                 </Field>
               )}
-              <Field label="單筆含加碼本金停損（%）">
-                <Input name="stop_loss_pct" type="number" value="30" readOnly />
+              <Field label="單筆含加碼 bp 停損（損失方向）">
+                <Input
+                  name="stop_loss_bp"
+                  type="number"
+                  min="0.01"
+                  max="100000"
+                  step="0.01"
+                  defaultValue="2"
+                  required
+                />
               </Field>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -354,9 +369,13 @@ export function ReasonCapitalPanel({
               敏感度；雙腿為每腿相同敏感度，本金包含整組交易。股匯／指數以投入本金作固定名目曝險。以上初始規模與加碼數值為可調整的模擬假設。
             </p>
             <p className="rounded-lg bg-white p-3 text-xs leading-relaxed">
-              停損：含成本的預估平倉損益 ÷ 此筆交易所有批次累計投入本金 ≤
-              −30%。先檢查停損，再判斷加碼；只有獲利達門檻且同向訊號持續，才於下一筆行情模擬加碼。每日行情可能跳空，實際模擬虧損可超過
-              30%。
+              以全部批次按本金／敏感度加權的獲利方向變動判斷，正值為獲利方向、負值為損失方向。
+              {isReturn(result.instrument)
+                ? '股匯／指數使用報酬 bp，2 bp = 0.02% 報酬。'
+                : '利率／利差使用行情 bp，2 bp = 0.02 個百分點。'}
+              成本另扣金額損益，不計入 bp 變動。先檢查 bp
+              停損，再判斷加碼；同向訊號與原因仍有效，且下一筆行情仍達加碼門檻才執行。加碼不延長持有期，跳空時損失可能超過停損
+              bp。
             </p>
             <label className="flex items-start gap-2 text-sm">
               <input
@@ -376,7 +395,7 @@ export function ReasonCapitalPanel({
                 result.status !== 'ok'
               }
             >
-              {busy === 'capital' ? '本金模擬中…' : '模擬加碼與本金停損'}
+              {busy === 'capital' ? '本金模擬中…' : '模擬加碼與 bp 停損'}
             </Button>
           </fieldset>
         </form>
@@ -399,12 +418,17 @@ export function ReasonCapitalPanel({
             <h4 className="font-semibold">
               本金模擬結果 · 與上方固定單位回測分開呈現
             </h4>
+            <p className="text-xs text-muted-foreground">
+              本次門檻：獲利方向 {capital.parameters.add_profit_bp} bp
+              加碼；損失方向 {capital.parameters.stop_loss_bp} bp
+              停損。各批次加權計算，交易成本另扣。
+            </p>
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               {[
                 ['淨損益（本金幣別）', money(capital.net_pnl ?? 0)],
                 ['最大回撤（本金幣別）', money(capital.max_drawdown ?? 0)],
                 ['模擬加碼次數', capital.add_count ?? 0],
-                ['本金停損次數', capital.stop_count ?? 0],
+                ['bp 停損次數', capital.stop_count ?? 0],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-slate-50 p-3">
                   <p className="text-xs text-muted-foreground">{label}</p>
@@ -447,6 +471,7 @@ export function ReasonCapitalPanel({
                         '累計投入本金',
                         '淨損益',
                         '本金報酬',
+                        '獲利方向變動（bp）',
                         '狀態／退出原因',
                         '分批投入明細',
                       ].map((label) => (
@@ -468,12 +493,15 @@ export function ReasonCapitalPanel({
                         <td className="p-3 tabular-nums">
                           {money(t.invested_capital)}
                           <span className="block text-muted-foreground">
-                            停損預算 {money(t.stop_budget)}
+                            bp 停損對應損失 {money(t.stop_budget)}（未含成本）
                           </span>
                         </td>
                         <td className="p-3 tabular-nums">{money(t.net_pnl)}</td>
                         <td className="p-3 tabular-nums">
                           {t.return_pct.toFixed(2)}%
+                        </td>
+                        <td className="p-3 tabular-nums">
+                          {t.move_bp.toFixed(2)}
                         </td>
                         <td className="p-3">{exitLabels[t.exit_reason]}</td>
                         <td className="p-3">

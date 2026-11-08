@@ -12,6 +12,8 @@ def capital_parameters(raw, p):
         return None
     if not isinstance(raw, dict) or raw.get("confirmed") is not True:
         raise ValueError("本金模擬需手動確認原因、方向與有效期間")
+    if "add_profit_pct" in raw or "stop_loss_pct" in raw:
+        raise ValueError("加碼與停損已改用 bp，請重新載入工作台並設定 bp 門檻")
 
     def number(key, default, low, high):
         value = raw.get(key, default)
@@ -50,14 +52,13 @@ def capital_parameters(raw, p):
         or not urlparse(source_url).netloc
     ):
         raise ValueError("請提供可核對的 http／https 資料來源")
-    stop = number("stop_loss_pct", 30, 30, 30)
     return dict(
         initial_capital=number("initial_capital", 1000000, 1, 1e12),
         dv01_per_million=number("dv01_per_million", 0, 0, 1e7),
         add_fraction=number("add_fraction", 1, 0.01, 5),
         max_multiple=number("max_multiple", 2, 1, 5),
-        add_profit_pct=number("add_profit_pct", 5, 0, 1000),
-        stop_loss_pct=stop,
+        add_profit_bp=number("add_profit_bp", 2, 0.01, 100000),
+        stop_loss_bp=number("stop_loss_bp", 2, 0.01, 100000),
         confirmed_on=confirmed_on.isoformat(),
         valid_until=valid_until.isoformat(),
         evidence_date=evidence_date.isoformat(),
@@ -96,6 +97,11 @@ def simulate_capital(points, p, item, c, signal_at):
 
     def fresh(a, b):
         return (date.fromisoformat(b) - date.fromisoformat(a)).days <= 7
+
+    def can_add(move_bp):
+        return move_bp >= c["add_profit_bp"] or math.isclose(
+            move_bp, c["add_profit_bp"], rel_tol=1e-10, abs_tol=1e-8
+        )
 
     trades, equity = [], []
     position = None
@@ -140,26 +146,32 @@ def simulate_capital(points, p, item, c, signal_at):
                 )
 
             gross = gross_at_mark()
+            # Gross P&L / aggregate money-per-bp gives the weighted favorable move.
+            # Costs affect monetary P&L, not the observed market move in bp.
+            move_bp = gross / exposure(invested)
             exit_cost = costs / 2 * exposure(invested)
             liquidation = gross - position["entry_cost"] - exit_cost
             reason = (
                 "stop_loss"
-                if liquidation <= -c["stop_loss_pct"] / 100 * invested + 1e-8
+                if move_bp <= -c["stop_loss_bp"]
+                or math.isclose(
+                    move_bp, -c["stop_loss_bp"], rel_tol=1e-10, abs_tol=1e-8
+                )
                 else (
                     "thesis_expired"
                     if not alive(day)
                     else "holding_period" if index >= position["target"] else None
                 )
             )
-            # Existing losses are checked before an add can increase the denominator.
+            # Check the existing position before an add changes the weighted basis.
             if reason is None and pending and pending["action"] == "add":
                 amount = min(base * c["add_fraction"], cap - invested)
-                add_fee = costs * exposure(amount)
+                direction, _ = signal_at(index)
                 if (
                     amount > 1e-8
-                    and liquidation > 0
+                    and can_add(move_bp)
+                    and direction == position["direction"]
                     and fresh(pending["signal_date"], day)
-                    and liquidation - add_fee > -0.3 * (invested + amount)
                 ):
                     tranches.append(
                         dict(
@@ -171,6 +183,7 @@ def simulate_capital(points, p, item, c, signal_at):
                     )
                     position["entry_cost"] += costs / 2 * exposure(amount)
                     invested += amount
+                    move_bp = gross / exposure(invested)
                     exit_cost = costs / 2 * exposure(invested)
                     liquidation = gross - position["entry_cost"] - exit_cost
                 pending = None
@@ -194,8 +207,9 @@ def simulate_capital(points, p, item, c, signal_at):
                         invested_capital=invested,
                         net_pnl=net,
                         return_pct=net / invested * 100,
+                        move_bp=move_bp,
                         cost=position["entry_cost"] + exit_cost,
-                        stop_budget=invested * 0.3,
+                        stop_budget=c["stop_loss_bp"] * exposure(invested),
                     )
                 )
                 realized += net
@@ -209,8 +223,7 @@ def simulate_capital(points, p, item, c, signal_at):
                     and index + 1 < position["target"]
                     and invested < cap - 1e-8
                     and direction == position["direction"]
-                    and liquidation > 0
-                    and liquidation / invested * 100 >= c["add_profit_pct"]
+                    and can_add(move_bp)
                 ):
                     pending = dict(action="add", direction=direction, signal_date=day)
             if row is rows[-1] and position:
@@ -231,8 +244,9 @@ def simulate_capital(points, p, item, c, signal_at):
                         invested_capital=invested,
                         net_pnl=net,
                         return_pct=net / invested * 100,
+                        move_bp=move_bp,
                         cost=position["entry_cost"],
-                        stop_budget=invested * 0.3,
+                        stop_budget=c["stop_loss_bp"] * exposure(invested),
                     )
                 )
                 if (

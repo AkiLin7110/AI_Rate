@@ -42,7 +42,8 @@ def confirmed(p, **extra):
         rationale="已核對當時原文的持續原因",
         invalidation="政策反向或論據撤回",
         source_url="https://example.org/research",
-        add_profit_pct=5,
+        add_profit_bp=500,
+        stop_loss_bp=3000,
         add_fraction=1,
         max_multiple=2,
     )
@@ -76,7 +77,7 @@ class CapitalScenarioTests(unittest.TestCase):
         self.assertEqual(r["add_count"], 1)
         self.assertAlmostEqual(r["equity"][-1]["net_pnl"], r["net_pnl"])
 
-    def test_stop_covers_initial_and_added_tranches_and_gap_can_exceed_30_percent(self):
+    def test_stop_covers_initial_and_added_tranches_and_gap_can_exceed_bp_limit(self):
         r = self.simulate([90, 95, 100, 100, 110, 120, 60])
         t = r["trades"][0]
         self.assertEqual(t["exit_reason"], "stop_loss")
@@ -92,7 +93,7 @@ class CapitalScenarioTests(unittest.TestCase):
         self.assertEqual(t["exit_reason"], "stop_loss")
         self.assertAlmostEqual(t["return_pct"], -40)
 
-    def test_costs_apply_to_each_tranche_and_stops_include_exit_costs(self):
+    def test_costs_apply_to_each_tranche_without_changing_bp_trigger(self):
         p = scenario_params()
         p["return_cost_bp"] = 100
         r = self.simulate([90, 95, 100, 100, 110, 120, 60], p)
@@ -100,8 +101,11 @@ class CapitalScenarioTests(unittest.TestCase):
         self.assertEqual(t["cost"], 2)
         self.assertAlmostEqual(t["net_pnl"], -92)
         r = self.simulate([90, 95, 100, 100, 70.5], p)
+        self.assertEqual(r["trades"][0]["status"], "open")
+        self.assertAlmostEqual(r["trades"][0]["move_bp"], -2950)
+        r = self.simulate([90, 95, 100, 100, 70], p)
         self.assertEqual(r["trades"][0]["exit_reason"], "stop_loss")
-        self.assertAlmostEqual(r["trades"][0]["return_pct"], -30.5)
+        self.assertAlmostEqual(r["trades"][0]["return_pct"], -31)
 
     def test_no_losing_adds_or_adds_on_expired_thesis_and_maximum_is_enforced(self):
         r = self.simulate([90, 95, 100, 100, 99, 98, 97])
@@ -144,7 +148,10 @@ class CapitalScenarioTests(unittest.TestCase):
         self.assertEqual(r["status"], "needs_sensitivity")
         # 1,000,000本金每bp損益=10,000 => 100本金每bp損益=1。
         r = self.simulate(
-            [4, 4.1, 4.2, 4.3, 4.0], item={"unit": "pct"}, dv01_per_million=10000
+            [4, 4.1, 4.2, 4.3, 4.0],
+            item={"unit": "pct"},
+            dv01_per_million=10000,
+            stop_loss_bp=30,
         )
         self.assertEqual(r["trades"][0]["exit_reason"], "stop_loss")
         self.assertAlmostEqual(r["trades"][0]["net_pnl"], -30)
@@ -152,7 +159,7 @@ class CapitalScenarioTests(unittest.TestCase):
     def test_mean_reversion_short_add_and_stop_require_fading_reason(self):
         p = scenario_params(strategy="mean_reversion", lookback=4)
         r = self.simulate(
-            [100, 100, 100, 100, 140, 140, 130, 120, 200], p, persistence="fading"
+            [50, 50, 50, 50, 140, 140, 130, 120, 200], p, persistence="fading"
         )
         t = r["trades"][0]
         self.assertEqual(t["direction"], -1)
@@ -179,6 +186,12 @@ class CapitalScenarioTests(unittest.TestCase):
             {"initial_capital": 0},
             {"max_multiple": float("inf")},
             {"stop_loss_pct": 20},
+            {"add_profit_pct": 5},
+            {"add_profit_bp": 0},
+            {"add_profit_bp": float("nan")},
+            {"stop_loss_bp": -2},
+            {"stop_loss_bp": float("inf")},
+            {"stop_loss_bp": True},
             {"persistence": "uncertain"},
             {"persistence": "fading"},
             {"source_url": "javascript:alert(1)"},

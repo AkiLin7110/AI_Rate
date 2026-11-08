@@ -143,9 +143,9 @@ export type CapitalResult = {
   message?: string;
   parameters: {
     initial_capital: number;
-    stop_loss_pct: number;
+    stop_loss_bp: number;
     max_multiple: number;
-    add_profit_pct: number;
+    add_profit_bp: number;
     confirmed_on: string;
     valid_until: string;
     persistence: 'continuing' | 'fading';
@@ -170,6 +170,7 @@ export type CapitalResult = {
     invested_capital: number;
     net_pnl: number;
     return_pct: number;
+    move_bp: number;
     cost: number;
     stop_budget: number;
     tranches: {

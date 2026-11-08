@@ -492,7 +492,7 @@ def main():
                     page.get_by_role("button", name="帶入判斷來源", exact=True).click()
                     page.get_by_text("02 · 設定原因判斷與本金模擬", exact=True).click()
                     simulate = page.get_by_role(
-                        "button", name="模擬加碼與本金停損", exact=True
+                        "button", name="模擬加碼與 bp 停損", exact=True
                     )
                     expect(simulate).to_be_disabled()
                     page.get_by_label("原因與持續性判斷", exact=True).fill(
@@ -518,7 +518,7 @@ def main():
                 run_capital_scenario()
                 capital_results = page.get_by_label("本金加碼模擬結果", exact=True)
                 expect(
-                    capital_results.get_by_text("本金停損", exact=True)
+                    capital_results.get_by_text("bp 停損", exact=True)
                 ).to_be_visible()
                 expect(
                     capital_results.get_by_text("-45.00%", exact=True)
