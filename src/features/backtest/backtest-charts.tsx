@@ -16,7 +16,7 @@ import {
   levelLabel,
   levelValue,
 } from './normal-level-panel';
-import { money } from './capital-results';
+import { money, moneyDifference } from './capital-results';
 import {
   chartWithEvents,
   tradeEventLabels,
@@ -99,6 +99,7 @@ function EventChart({
   format,
   describe,
   fitData = false,
+  comparison,
 }: {
   points: { date: string; value: number }[];
   events: TradeEvent[];
@@ -107,13 +108,36 @@ function EventChart({
   format: (value: number) => string;
   describe: (event: TradeEvent) => string;
   fitData?: boolean;
+  comparison?: { date: string; value: number }[];
 }) {
-  const data = useMemo(() => chartWithEvents(points, events), [points, events]);
+  const data = useMemo(
+    () => chartWithEvents(points, events, comparison),
+    [points, events, comparison],
+  );
   const [hovered, setHovered] = useState<(typeof data)[number] | null>(null);
   const details = (point: (typeof data)[number]) => (
     <div className="max-w-80 space-y-1 rounded-lg border bg-white p-3 text-xs shadow-sm">
       <p className="font-semibold">{point.date}</p>
-      <p>{format(point.value)}</p>
+      <p>
+        {comparison ? '有加碼設定：' : ''}
+        {format(point.value)}
+      </p>
+      {comparison && (
+        <>
+          <p>
+            無加碼：
+            {point.withoutAdditions === null
+              ? '資料不足'
+              : format(point.withoutAdditions)}
+          </p>
+          {point.withoutAdditions !== null && (
+            <p>
+              損益差額（有−無）：
+              {moneyDifference(point.value - point.withoutAdditions)}
+            </p>
+          )}
+        </>
+      )}
       {point.events.map((event) => (
         <p key={event.id} style={{ color: colors[event.kind] }}>
           {describe(event)}
@@ -161,6 +185,19 @@ function EventChart({
             dot={false}
             isAnimationActive={false}
           />
+          {comparison && (
+            <Line
+              type="linear"
+              dataKey="withoutAdditions"
+              name="無加碼"
+              className="without-additions-line"
+              stroke="#d97706"
+              strokeDasharray="6 4"
+              dot={false}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          )}
           {data.flatMap((point) =>
             point.events.map((event, index) => (
               <ReferenceDot
@@ -221,6 +258,13 @@ export function BacktestCharts({
         date: point.date,
         value: isReturn(instrument) ? point.net_bp / 100 : point.net_bp,
       }));
+  const comparison =
+    capital?.without_additions?.status === 'ok'
+      ? (capital.without_additions.equity ?? []).map((point) => ({
+          date: point.date,
+          value: point.net_pnl,
+        }))
+      : undefined;
   const describe = (event: TradeEvent) =>
     `${tradeEventLabels[event.kind]} · ${directionLabel(event.direction, instrument)}${event.capital !== undefined ? ` · 投入 ${money(event.capital)}` : ''}${event.exitReason ? ` · ${event.exitReason}` : ''}`;
   const marketUnit =
@@ -279,8 +323,16 @@ export function BacktestCharts({
           ? '本金累積損益（本金幣別，含未平倉評價）'
           : '累積損益（含未平倉評價）'}
       </h3>
+      {comparison && (
+        <p className="flex flex-wrap gap-x-4 text-xs" aria-label="加碼比較圖例">
+          <span className="text-cyan-700">實線：有加碼設定</span>
+          <span className="text-amber-700">虛線：無加碼</span>
+          <span>交易標記對應有加碼設定；提示同時列出兩者與差額。</span>
+        </p>
+      )}
       <EventChart
         points={pnl}
+        comparison={comparison}
         events={events}
         label={capital ? '本金累積損益曲線' : '累積損益曲線'}
         unit={capital ? '' : isReturn(instrument) ? '%' : ' bp'}

@@ -88,7 +88,13 @@ export function tradeEvents(
 export function chartWithEvents(
   points: { date: string; value: number }[],
   events: TradeEvent[],
+  comparison: { date: string; value: number }[] = [],
 ) {
+  const baseline = new Map(
+    comparison
+      .filter((point) => Number.isFinite(point.value))
+      .map((point) => [point.date, point.value]),
+  );
   const byDate = new Map<string, TradeEvent[]>();
   for (const event of events) {
     const group = byDate.get(event.date) ?? [];
@@ -99,6 +105,7 @@ export function chartWithEvents(
     .filter((point) => Number.isFinite(point.value))
     .map((point) => ({
       ...point,
+      withoutAdditions: baseline.get(point.date) ?? null,
       events: byDate.get(point.date) ?? [],
     }));
 }

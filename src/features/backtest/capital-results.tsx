@@ -4,6 +4,8 @@ import { capitalExitLabels } from './trade-events';
 
 export const money = (value: number) =>
   value.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+export const moneyDifference = (value: number) =>
+  `${value > 0 ? '+' : ''}${money(value)}`;
 
 export function CapitalMetrics({
   capital,
@@ -12,8 +14,24 @@ export function CapitalMetrics({
   capital: CapitalResult;
   extended?: boolean;
 }) {
+  const baseline =
+    capital.without_additions?.status === 'ok'
+      ? capital.without_additions
+      : null;
   const metrics = [
-    ['淨損益（本金幣別）', money(capital.net_pnl ?? 0)],
+    [
+      baseline ? '有加碼設定淨損益（本金幣別）' : '淨損益（本金幣別）',
+      money(capital.net_pnl ?? 0),
+    ],
+    ...(baseline
+      ? [
+          ['無加碼淨損益（本金幣別）', money(baseline.net_pnl ?? 0)],
+          [
+            '加碼損益差額（有−無）',
+            moneyDifference((capital.net_pnl ?? 0) - (baseline.net_pnl ?? 0)),
+          ],
+        ]
+      : []),
     ['最大回撤（本金幣別）', money(capital.max_drawdown ?? 0)],
     ['模擬加碼次數', capital.add_count ?? 0],
     ['bp 停損次數', capital.stop_count ?? 0],

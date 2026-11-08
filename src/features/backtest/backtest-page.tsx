@@ -23,6 +23,7 @@ import { MarketReactionPanel } from './market-reaction-panel';
 import { ReasonCapitalPanel } from './reason-capital-panel';
 import { CapitalMetrics, CapitalTrades } from './capital-results';
 import { BacktestCharts } from './backtest-charts';
+import { CapitalComparison } from './capital-comparison';
 import {
   resultId,
   resultSortOptions,
@@ -644,6 +645,7 @@ function BacktestDetail({
                 與上方本金模擬使用同一份結果。損益與回撤採本金幣別；行情標記對應實際模擬執行日。
               </p>
               <CapitalMetrics capital={capital} extended />
+              <CapitalComparison capital={capital} />
               <BacktestCharts result={r} capital={capital} />
               <h3 className="text-sm font-semibold">
                 本金逐筆交易（{capital.trades?.length ?? 0} 筆）
