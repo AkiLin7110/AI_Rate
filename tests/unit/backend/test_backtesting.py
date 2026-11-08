@@ -67,6 +67,10 @@ class BacktestTests(unittest.TestCase):
         self.assertAlmostEqual(result["realized_bp"], 19)
         self.assertEqual(result["win_rate"], 1)
         self.assertAlmostEqual(result["equity"][-1]["net_bp"], result["net_bp"])
+        self.assertEqual(
+            [row["value"] for row in result["equity"]],
+            [4, 4.1, 4.2, 4.5, 4.6, 4.7, 4.8],
+        )
 
     def test_drawdown_marks_intratrade_adverse_excursion(self):
         result = simulate(points([4, 4.1, 4.2, 4.3, 4.0, 4.5]), params())
@@ -113,6 +117,7 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["warmup_count"], 3)
         self.assertEqual(result["trades"][0]["entry_date"], "2026-01-05")
         self.assertEqual(result["equity"][0]["date"], "2026-01-04")
+        self.assertEqual(result["equity"][0]["value"], 4.3)
         self.assertEqual(result["equity"][0]["net_bp"], 0)
 
     def test_insufficient_and_no_signal_are_distinct(self):

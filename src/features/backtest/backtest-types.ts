@@ -96,7 +96,7 @@ export type BacktestResult = {
     age_days: number;
   } | null;
   trades: BacktestTrade[];
-  equity: { date: string; net_bp: number }[];
+  equity: { date: string; net_bp: number; value?: number }[];
   normal?: NormalProfile;
   pnl_basis?: 'dv01_bp' | 'return_bp';
   market_reaction?: ProductRow;
@@ -173,7 +173,7 @@ export type CapitalResult = {
   max_drawdown?: number;
   stop_count?: number;
   add_count?: number;
-  equity?: { date: string; net_pnl: number }[];
+  equity?: { date: string; net_pnl: number; value?: number }[];
   trades?: {
     signal_date: string;
     entry_date: string;

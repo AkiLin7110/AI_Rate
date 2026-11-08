@@ -280,7 +280,13 @@ def simulate(points, p, item=None):
         cumulative += pnl
         peak = max(peak, cumulative)
         drawdown = max(drawdown, peak - cumulative)
-        equity.append(dict(date=points[index]["observation_date"], net_bp=cumulative))
+        equity.append(
+            dict(
+                date=points[index]["observation_date"],
+                net_bp=cumulative,
+                value=points[index]["value"],
+            )
+        )
     closed_trades = [t for t in trades if t["status"] == "closed"]
     signal = None
     if points and in_range and len(points) > p["lookback"]:

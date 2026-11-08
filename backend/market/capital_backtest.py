@@ -285,7 +285,7 @@ def simulate_capital(points, p, item, c, signal_at):
         total = realized + net
         peak = max(peak, total)
         drawdown = max(drawdown, peak - total)
-        equity.append(dict(date=day, net_pnl=total))
+        equity.append(dict(date=day, net_pnl=total, value=value))
         if position is None and alive(day):
             direction, _ = signal_at(index)
             if direction and not (

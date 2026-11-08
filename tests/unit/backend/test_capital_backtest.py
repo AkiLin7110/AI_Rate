@@ -76,6 +76,9 @@ class CapitalScenarioTests(unittest.TestCase):
         self.assertEqual(trade["status"], "open")
         self.assertEqual(r["add_count"], 1)
         self.assertAlmostEqual(r["equity"][-1]["net_pnl"], r["net_pnl"])
+        self.assertEqual(
+            [point["value"] for point in r["equity"]], [90, 95, 100, 100, 110, 120, 80]
+        )
 
     def test_stop_covers_initial_and_added_tranches_and_gap_can_exceed_bp_limit(self):
         r = self.simulate([90, 95, 100, 100, 110, 120, 60])
