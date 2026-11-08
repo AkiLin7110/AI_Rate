@@ -165,6 +165,79 @@ test('missing and zero daily volatility require explicit manual bp thresholds', 
   }
 });
 
+test('capital results also populate lower backtest metrics, money charts and batch trades', () => {
+  const capital = {
+    status: 'ok',
+    parameters: {
+      initial_capital: 100,
+      add_profit_bp: 1000,
+      stop_loss_bp: 2000,
+    },
+    net_pnl: -90,
+    realized_pnl: -90,
+    max_drawdown: 110,
+    add_count: 1,
+    stop_count: 1,
+    equity: [
+      { date: '2026-01-02', net_pnl: 0, value: 100 },
+      { date: '2026-01-07', net_pnl: -90, value: 60 },
+    ],
+    trades: [
+      {
+        entry_date: '2026-01-02',
+        signal_date: '2026-01-01',
+        mark_date: '2026-01-07',
+        direction: 1,
+        status: 'closed',
+        exit_reason: 'stop_loss',
+        invested_capital: 200,
+        net_pnl: -90,
+        return_pct: -45,
+        move_bp: -4500,
+        cost: 0,
+        stop_budget: 40,
+        tranches: [
+          {
+            date: '2026-01-02',
+            signal_date: '2026-01-01',
+            value: 100,
+            capital: 100,
+          },
+          {
+            date: '2026-01-06',
+            signal_date: '2026-01-05',
+            value: 120,
+            capital: 100,
+          },
+        ],
+      },
+    ],
+  };
+  const html = render(BacktestResults, {
+    data: {
+      parameters,
+      results: [
+        {
+          ...result,
+          capital,
+          equity: [
+            { date: '2026-01-02', net_bp: 0, value: 100 },
+            { date: '2026-01-07', net_bp: -4000, value: 60 },
+          ],
+        },
+      ],
+    },
+  });
+  assert.match(html, /下方本金回測內容/);
+  assert.match(html, /本金回測結果 · 含初始投入與加碼/);
+  assert.match(html, /本金累積損益（本金幣別，含未平倉評價）/);
+  assert.match(html, /已實現損益（本金幣別）/);
+  assert.equal((html.match(/-45.00%/g) ?? []).length, 2);
+  assert.equal((html.match(/aria-label="本金逐筆交易"/g) ?? []).length, 2);
+  assert.match(html, /訊號日與成交日分開標示/);
+  assert.doesNotMatch(html, /服務未提供完整行情水準/);
+});
+
 test('results show signal age, small sample, open position and CSV provenance', () => {
   const html = render(BacktestResults, {
     data: { parameters, results: [result] },

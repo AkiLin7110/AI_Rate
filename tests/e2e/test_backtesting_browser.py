@@ -201,7 +201,18 @@ def main():
                 ).to_be_visible()
                 expect(page.get_by_text("來源：Bloomberg", exact=False)).to_be_visible()
                 expect(page.get_by_label("累積損益曲線")).to_be_visible()
-                expect(page.locator("svg.recharts-surface")).to_be_visible()
+                expect(
+                    page.get_by_label("累積損益曲線", exact=True).locator(
+                        "svg.recharts-surface"
+                    )
+                ).to_be_visible()
+                fixed_market = page.get_by_label("行情與進出場訊號圖", exact=True)
+                expect(
+                    fixed_market.locator('[data-trade-event="entry"]').first
+                ).to_be_visible()
+                expect(
+                    fixed_market.locator('[data-trade-event="exit"]').first
+                ).to_be_visible()
                 page.evaluate("window.scrollTo(0, 0)")
                 page.screenshot(
                     path=str(ROOT / "tmp" / "backtest-desktop.png"), full_page=True
@@ -599,6 +610,53 @@ def main():
                 expect(
                     capital_results.get_by_text("加碼 2026-01-06", exact=False)
                 ).to_be_visible()
+                lower = page.get_by_label("下方本金回測內容", exact=True)
+                expect(lower).to_be_visible()
+                capital_mode = page.get_by_role(
+                    "button", name="本金模擬（含加碼）", exact=True
+                )
+                expect(capital_mode).to_have_attribute("aria-pressed", "true")
+                expect(lower.get_by_text("-45.00%", exact=True)).to_be_visible()
+                expect(
+                    lower.get_by_role("cell", name="-4500.00", exact=True)
+                ).to_be_visible()
+                market = lower.get_by_label("行情與進出場訊號圖", exact=True)
+                expect(market.locator('[data-trade-event="signal"]')).to_have_count(2)
+                expect(market.locator('[data-trade-event="entry"]')).to_have_count(1)
+                expect(market.locator('[data-trade-event="add"]')).to_have_count(1)
+                expect(market.locator('[data-trade-event="stop"]')).to_have_count(1)
+                expect(market.locator('[data-trade-event="entry"]')).to_have_attribute(
+                    "aria-label", "2026-01-04 · 進場 · 做多（報價上升） · 投入 100"
+                )
+                expect(market.locator('[data-trade-event="add"]')).to_have_attribute(
+                    "aria-label", "2026-01-06 · 加碼 · 做多（報價上升） · 投入 100"
+                )
+                expect(market.locator('[data-trade-event="stop"]')).to_have_attribute(
+                    "aria-label", "2026-01-07 · 停損出場 · 做多（報價上升） · bp 停損"
+                )
+                entry_box = market.locator('[data-trade-event="entry"]').bounding_box()
+                add_box = market.locator('[data-trade-event="add"]').bounding_box()
+                stop_box = market.locator('[data-trade-event="stop"]').bounding_box()
+                assert entry_box["x"] < add_box["x"] < stop_box["x"]
+                assert add_box["y"] < entry_box["y"] < stop_box["y"]
+                market.locator('[data-trade-event="add"]').hover()
+                expect(
+                    market.get_by_text("加碼 · 做多（報價上升） · 投入 100", exact=True)
+                ).to_be_visible()
+                page.mouse.move(0, 0)
+                expect(
+                    lower.get_by_label("本金累積損益曲線", exact=True).locator(
+                        '[data-trade-event="stop"]'
+                    )
+                ).to_have_count(1)
+                page.get_by_role("button", name="固定單位回測", exact=True).click()
+                expect(page.get_by_label("累積損益曲線", exact=True)).to_be_visible()
+                expect(lower).to_have_count(0)
+                capital_mode.click()
+                expect(lower).to_be_visible()
+                lower.screenshot(
+                    path=str(ROOT / "tmp" / "backtest-capital-charts-desktop.png")
+                )
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.wait_for_function(
                     "document.documentElement.scrollWidth <= window.innerWidth"
@@ -609,15 +667,35 @@ def main():
                 capital_results.screenshot(
                     path=str(ROOT / "tmp" / "backtest-capital-mobile.png")
                 )
+                lower.screenshot(
+                    path=str(ROOT / "tmp" / "backtest-capital-charts-mobile.png")
+                )
                 page.set_viewport_size({"width": 1600, "height": 1100})
                 capital_results.screenshot(
                     path=str(ROOT / "tmp" / "backtest-capital-desktop.png")
                 )
                 page.get_by_label("初始投入本金", exact=True).fill("200")
                 expect(capital_results).to_have_count(0)
+                expect(lower).to_have_count(0)
+                expect(capital_mode).to_be_disabled()
+                expect(
+                    page.get_by_role("button", name="固定單位回測", exact=True)
+                ).to_have_attribute("aria-pressed", "true")
                 page.get_by_label("結束日期", exact=True).fill("2026-01-05")
                 run.click()
                 run_capital_scenario()
+                open_market = page.get_by_label(
+                    "下方本金回測內容", exact=True
+                ).get_by_label("行情與進出場訊號圖", exact=True)
+                expect(open_market.locator('[data-trade-event="entry"]')).to_have_count(
+                    1
+                )
+                expect(open_market.locator('[data-trade-event="add"]')).to_have_count(0)
+                expect(
+                    open_market.locator(
+                        '[data-trade-event="exit"], [data-trade-event="stop"]'
+                    )
+                ).to_have_count(0)
                 confirm_add = page.get_by_role(
                     "button", name="手動確認此模擬加碼建議", exact=True
                 )
