@@ -1,6 +1,8 @@
 import type { BacktestResult } from './backtest-types';
+import { attentionRank } from './scan-focus';
 
 export const resultSortOptions = [
+  ['attention', '優先關注｜研究 × 異常行情'],
   ['z_score', '偏離程度｜絕對 Z-score'],
   ['net_bp', '淨損益｜依損益口徑分組'],
   ['win_rate', '勝率'],
@@ -32,6 +34,8 @@ function sortValue(
   key: ResultSortKey,
 ): string | number | null {
   switch (key) {
+    case 'attention':
+      return attentionRank(r);
     case 'name':
       return r.instrument.name;
     case 'country':
@@ -66,6 +70,11 @@ export function sortResults(results: BacktestResult[], order: ResultOrder) {
           ? av - bv
           : String(av).localeCompare(String(bv), 'zh-Hant', { numeric: true });
       if (compared) return order.direction === 'asc' ? compared : -compared;
+    }
+    if (order.key === 'attention') {
+      const z =
+        Math.abs(b.normal?.z_score ?? 0) - Math.abs(a.normal?.z_score ?? 0);
+      if (z) return z;
     }
     return resultId(a).localeCompare(resultId(b));
   });
