@@ -4,6 +4,7 @@ from tests.support.database_sandbox import ensure_test_database
 
 ensure_test_database()
 
+import re
 import threading
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
@@ -213,6 +214,18 @@ def main():
                 expect(
                     fixed_market.locator('[data-trade-event="exit"]').first
                 ).to_be_visible()
+                short_entry = fixed_market.locator('[data-trade-event="entry"]').first
+                expect(short_entry).to_have_attribute("data-trade-side", "short")
+                short_shape = [
+                    float(value)
+                    for value in re.findall(
+                        r"-?\d+(?:\.\d+)?",
+                        short_entry.locator("path").first.get_attribute("d"),
+                    )
+                ]
+                assert (
+                    short_shape[1] > short_shape[3]
+                ), "Short entry must point downward"
                 page.evaluate("window.scrollTo(0, 0)")
                 page.screenshot(
                     path=str(ROOT / "tmp" / "backtest-desktop.png"), full_page=True
@@ -228,6 +241,20 @@ def main():
                     .filter(visible=True)
                     .first
                 ).to_be_visible()
+                long_entry = (
+                    page.get_by_label("行情與進出場訊號圖", exact=True)
+                    .locator('[data-trade-event="entry"]')
+                    .first
+                )
+                expect(long_entry).to_have_attribute("data-trade-side", "long")
+                long_shape = [
+                    float(value)
+                    for value in re.findall(
+                        r"-?\d+(?:\.\d+)?",
+                        long_entry.locator("path").first.get_attribute("d"),
+                    )
+                ]
+                assert long_shape[1] < long_shape[3], "Long entry must point upward"
                 page.set_viewport_size({"width": 390, "height": 844})
                 expect(page.get_by_label("累積損益曲線")).to_be_visible()
                 page.wait_for_function(
@@ -649,6 +676,10 @@ def main():
                 expect(market.locator('[data-trade-event="signal"]')).to_have_count(2)
                 expect(market.locator('[data-trade-event="entry"]')).to_have_count(1)
                 expect(market.locator('[data-trade-event="add"]')).to_have_count(1)
+                expect(market.locator('[data-trade-event="add"]')).to_have_attribute(
+                    "data-trade-side", "long"
+                )
+                expect(market.locator('[data-trade-event="add"] path')).to_have_count(2)
                 expect(market.locator('[data-trade-event="stop"]')).to_have_count(1)
                 expect(market.locator('[data-trade-event="entry"]')).to_have_attribute(
                     "aria-label", "2026-01-04 · 進場 · 做多（報價上升） · 投入 100"
