@@ -23,6 +23,7 @@ from backend.market.relative_value import (
     derived_instruments,
     normal_profile,
 )
+from backend.market.story_scan import story_scan
 from backend.storage.sqlite_store import COUNTRIES, COUNTRY_DIR, connect
 
 
@@ -435,6 +436,8 @@ def run_backtest(payload):
                     lambda index: _signal(cutoff_points, index, p, item),
                 )
         results.append(result)
+    for result, story in zip(results, story_scan(items, p["end_date"])):
+        result["story"] = story
     results.sort(
         key=lambda r: (r["status"] == "ok", r["pnl_basis"] == "dv01_bp", r["net_bp"]),
         reverse=True,

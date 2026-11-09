@@ -103,6 +103,22 @@ export type BacktestResult = {
   reasons?: DeviationReasons;
   capital?: CapitalResult;
   bp_defaults?: BpDefaults;
+  story?: StoryScan;
+};
+
+export type StoryScan = {
+  status: 'leads' | 'no_match' | 'unavailable';
+  as_of: string;
+  verification?: 'original_not_checked';
+  leads: {
+    report_id: string;
+    report_title: string;
+    source_name: string;
+    source_url: string;
+    published_date: string;
+    market: string;
+    factors: string[];
+  }[];
 };
 
 export type BpDefaults = {
