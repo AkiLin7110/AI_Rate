@@ -31,8 +31,12 @@ const colors = {
   exit: '#d97706',
   stop: '#dc2626',
 };
+const eventColor = (event: Pick<TradeEvent, 'kind' | 'direction'>) =>
+  event.kind === 'entry' && event.direction < 0
+    ? '#4f46e5'
+    : colors[event.kind];
 
-function Marker({
+export function TradeMarker({
   cx = 0,
   cy = 0,
   event,
@@ -40,6 +44,7 @@ function Marker({
   description,
   onPointerEnter,
   onPointerLeave,
+  legend = false,
 }: {
   cx?: number;
   cy?: number;
@@ -48,29 +53,41 @@ function Marker({
   description: string;
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
+  legend?: boolean;
 }) {
   const x = cx + offset;
-  const color = colors[event.kind];
+  const color = eventColor(event);
+  const side = event.direction < 0 ? -1 : 1;
   return (
     <g
       aria-label={description}
-      data-trade-event={event.kind}
+      data-trade-event={legend ? undefined : event.kind}
+      data-trade-side={legend ? undefined : side > 0 ? 'long' : 'short'}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
       <title>{description}</title>
       {event.kind === 'entry' ? (
         <path
-          d={`M ${x} ${cy - 6} L ${x - 5} ${cy + 4} L ${x + 5} ${cy + 4} Z`}
+          d={`M ${x} ${cy - 6 * side} L ${x - 5} ${cy + 4 * side} L ${x + 5} ${cy + 4 * side} Z`}
           fill={color}
           stroke="white"
         />
       ) : event.kind === 'add' ? (
-        <path
-          d={`M ${x} ${cy - 6} L ${x - 5} ${cy} L ${x} ${cy + 6} L ${x + 5} ${cy} Z`}
-          fill={color}
-          stroke="white"
-        />
+        <>
+          <path
+            d={`M ${x} ${cy - 6} L ${x - 5} ${cy} L ${x} ${cy + 6} L ${x + 5} ${cy} Z`}
+            fill={color}
+            stroke="white"
+          />
+          <path
+            d={`M ${x - 3} ${cy + 1.5 * side} L ${x} ${cy - 1.5 * side} L ${x + 3} ${cy + 1.5 * side}`}
+            fill="none"
+            stroke="white"
+            strokeWidth={1.4}
+            strokeLinecap="round"
+          />
+        </>
       ) : event.kind === 'stop' ? (
         <path
           d={`M ${x - 5} ${cy - 5} L ${x + 5} ${cy + 5} M ${x + 5} ${cy - 5} L ${x - 5} ${cy + 5}`}
@@ -139,7 +156,7 @@ function EventChart({
         </>
       )}
       {point.events.map((event) => (
-        <p key={event.id} style={{ color: colors[event.kind] }}>
+        <p key={event.id} style={{ color: eventColor(event) }}>
           {describe(event)}
         </p>
       ))}
@@ -207,7 +224,7 @@ function EventChart({
                 r={5}
                 ifOverflow="visible"
                 shape={
-                  <Marker
+                  <TradeMarker
                     event={event}
                     offset={(index - (point.events.length - 1) / 2) * 10}
                     description={`${point.date} · ${describe(event)}`}
@@ -285,23 +302,49 @@ export function BacktestCharts({
         className="flex flex-wrap gap-x-4 gap-y-1 text-xs"
         aria-label="交易標記圖例"
       >
-        {(Object.keys(tradeEventLabels) as TradeEvent['kind'][]).map((kind) => (
-          <span key={kind} style={{ color: colors[kind] }}>
-            {kind === 'entry'
-              ? '▲'
-              : kind === 'add'
-                ? '◆'
-                : kind === 'stop'
-                  ? '×'
-                  : kind === 'signal'
-                    ? '○'
-                    : '●'}{' '}
-            {tradeEventLabels[kind]}
+        {(
+          [
+            ['signal', 1, '訊號'],
+            ['entry', 1, '做多進場'],
+            ['entry', -1, '做空進場'],
+            ['add', 1, '做多加碼'],
+            ['add', -1, '做空加碼'],
+            ['exit', 1, '出場'],
+            ['stop', 1, '停損出場'],
+          ] as const
+        ).map(([kind, direction, description]) => (
+          <span
+            key={description}
+            className="inline-flex items-center gap-1"
+            style={{ color: eventColor({ kind, direction }) }}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="-9 -9 18 18"
+              aria-hidden="true"
+            >
+              <TradeMarker
+                event={{ id: description, date: '', kind, direction }}
+                offset={0}
+                description={description}
+                legend
+              />
+            </svg>
+            {description}
           </span>
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
         訊號日與成交日分開標示；進場與加碼於下一筆行情執行。移到圖上可查看日期、方向及事件；未平倉僅期末評價，不畫出場標記。
+      </p>
+      <p className="text-xs text-muted-foreground">
+        ▲ 做多、▼ 做空；加碼菱形內的箭頭表示相同方向。
+        {isReturn(instrument)
+          ? '多空指報價方向。'
+          : instrument.legs?.length
+            ? '多空指第一腿方向：做多為多 A／空 B，做空為空 A／多 B。'
+            : '多空指存續期間曝險。'}
       </p>
       {market.length ? (
         <EventChart
