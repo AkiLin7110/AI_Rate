@@ -6,6 +6,7 @@ ensure_test_database()
 
 import re
 import threading
+from copy import deepcopy
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 from urllib.parse import urlparse
@@ -51,6 +52,7 @@ def main():
     base = f"http://127.0.0.1:{server.server_port}"
     errors = []
     legacy_response = False
+    large_scan = False
     try:
         with (
             patch("backend.market.backtesting.catalog", return_value=items),
@@ -95,10 +97,54 @@ def main():
                         route.fulfill(status=503, json={"error": "Isolated workspace"})
                         return
                     response = route.fetch(url=base + parsed.path)
-                    if legacy_response and parsed.path == "/api/backtests/run":
+                    if (
+                        legacy_response or large_scan
+                    ) and parsed.path == "/api/backtests/run":
                         body = response.json()
-                        for row in body["results"]:
-                            row.pop("normal", None)
+                        if legacy_response:
+                            for row in body["results"]:
+                                row.pop("normal", None)
+                        if large_scan:
+                            template = body["results"][0]
+                            body["results"] = []
+                            for i in range(30):
+                                row = deepcopy(template)
+                                row["instrument"].update(
+                                    series_id=f"FOCUS_{i:02d}",
+                                    name=f"Focus Product {i:02d}",
+                                )
+                                row["normal"].update(
+                                    status="ok",
+                                    age_days=0,
+                                    z_score=3 if i < 12 else 1,
+                                    mean=4.0,
+                                    lower=3.9,
+                                    upper=4.1,
+                                    deviation_bp=30,
+                                    percentile=95,
+                                )
+                                row["story"] = dict(
+                                    status="leads" if i % 2 == 0 else "no_match",
+                                    as_of="2026-01-31",
+                                    leads=(
+                                        [
+                                            dict(
+                                                report_id=f"lead-{i}",
+                                                report_title="Inflation story",
+                                                source_name="Story Source",
+                                                source_url="https://example.org/story",
+                                                published_date="2026-01-29",
+                                                market="US",
+                                                factors=["通膨／薪資"],
+                                            )
+                                        ]
+                                        if i % 2 == 0
+                                        else []
+                                    ),
+                                )
+                                if i == 0:
+                                    row["signal"] = None
+                                body["results"].append(row)
                         route.fulfill(status=200, json=body)
                     else:
                         route.fulfill(response=response)
@@ -109,6 +155,38 @@ def main():
                     visible=True
                 ).first.click()
                 run = page.get_by_role("button", name="執行回測與機會掃描", exact=True)
+
+                def run_and_expand():
+                    run.click()
+                    summary = page.locator("summary").filter(
+                        has_text="展開完整回測與本金模擬"
+                    )
+                    expect(summary).to_have_count(1)
+                    if summary.locator("..").get_attribute("open") is None:
+                        summary.click()
+
+                def table_contents():
+                    collected = []
+                    while True:
+                        collected.extend(
+                            [
+                                row.locator("td").all_text_contents()
+                                for row in page.get_by_role("tabpanel")
+                                .locator("tbody tr")
+                                .all()
+                            ]
+                        )
+                        next_page = page.get_by_role(
+                            "button", name="下一頁", exact=True
+                        )
+                        if next_page.is_disabled():
+                            break
+                        next_page.click()
+                    previous = page.get_by_role("button", name="上一頁", exact=True)
+                    while previous.is_enabled():
+                        previous.click()
+                    return collected
+
                 expect(
                     page.get_by_text(
                         "已使用既有行情載入預設分析；修改條件後，按「執行回測與機會掃描」更新結果。",
@@ -130,7 +208,7 @@ def main():
                 advanced.click()
                 page.get_by_label("觸發門檻（bp）", exact=True).fill("1")
                 advanced.click()
-                run.click()
+                run_and_expand()
                 expect(page.get_by_text("歷史資料不足", exact=True)).to_be_visible()
                 expect(page.get_by_text("0 個商品可回測", exact=False)).to_be_visible()
                 page.get_by_label("商品", exact=True).select_option("US_TEST")
@@ -190,7 +268,78 @@ def main():
                     retry_page.get_by_text("1 個商品可回測", exact=False)
                 ).to_be_visible()
                 retry_page.close()
+                large_scan = True
                 run.click()
+                expect(page.get_by_role("tabpanel").locator("tbody tr")).to_have_count(
+                    10
+                )
+                expect(
+                    page.get_by_text("Focus Product 00", exact=False)
+                    .filter(visible=True)
+                    .first
+                ).to_be_visible()
+                summary = page.locator("summary").filter(
+                    has_text="展開完整回測與本金模擬"
+                )
+                assert summary.locator("..").get_attribute("open") is None
+                page.get_by_role("button", name="下一頁", exact=True).click()
+                expect(
+                    page.get_by_role("status").filter(has_text="顯示")
+                ).to_contain_text("11–20 / 30")
+                page.get_by_role("button", name="研究 × 異常", exact=True).click()
+                expect(page.get_by_role("tabpanel").locator("tbody tr")).to_have_count(
+                    6
+                )
+                expect(
+                    page.get_by_role("button", name="下一頁", exact=True)
+                ).to_be_disabled()
+                row_button = (
+                    page.get_by_role("tabpanel")
+                    .locator("tbody tr")
+                    .last.get_by_role("button")
+                )
+                row_button.scroll_into_view_if_needed()
+                before_selection = page.evaluate("window.scrollY")
+                row_button.click()
+                assert (
+                    abs(page.evaluate("window.scrollY") - before_selection) < 2
+                ), "Row selection jumped away from scan"
+                brief = page.get_by_role("complementary", name="選取商品重點")
+                expect(brief).to_contain_text("Focus Product 10")
+                expect(brief).to_contain_text("原文待核對")
+                expect(brief).to_contain_text("Story Source · 2026-01-29")
+                expect(
+                    brief.get_by_role("link", name="Inflation story")
+                ).to_have_attribute("href", "https://example.org/story")
+                page.get_by_role("button", name="全部商品", exact=True).click()
+                page.get_by_label("搜尋回測結果", exact=True).fill("Story Source")
+                expect(
+                    page.get_by_role("status").filter(has_text="顯示")
+                ).to_contain_text("1–10 / 15")
+                page.get_by_label("搜尋回測結果", exact=True).fill("")
+                for tab_name in ["偏離掃描", "機會觀察", "績效排行"]:
+                    page.get_by_role("tab", name=tab_name).click()
+                    expect(
+                        page.get_by_role("tabpanel").locator("tbody tr")
+                    ).to_have_count(10)
+                page.get_by_role("tab", name="機會觀察").click()
+                page.get_by_label("市場重點摘要", exact=True).get_by_role(
+                    "button"
+                ).filter(has_text="研究 × 異常行情").click()
+                expect(page.get_by_role("tab", name="偏離掃描")).to_have_attribute(
+                    "aria-selected", "true"
+                )
+                expect(page.get_by_role("tabpanel").locator("tbody tr")).to_have_count(
+                    6
+                )
+                expect(
+                    page.get_by_role("tabpanel").locator("tbody tr").first
+                ).to_contain_text("Focus Product 00")
+                page.get_by_role("button", name="全部商品", exact=True).click()
+                page.get_by_role("tablist").scroll_into_view_if_needed()
+                page.screenshot(path=str(ROOT / "tmp" / "backtest-story-workbench.png"))
+                large_scan = False
+                run_and_expand()
                 expect(page.get_by_role("tabpanel")).to_have_count(1)
                 page.get_by_role("tab", name="績效排行").click()
                 expect(page.get_by_text("商品績效排行", exact=True)).to_be_visible()
@@ -231,7 +380,7 @@ def main():
                     path=str(ROOT / "tmp" / "backtest-desktop.png"), full_page=True
                 )
                 page.get_by_label("策略", exact=True).select_option("mean_reversion")
-                run.click()
+                run_and_expand()
                 expect(
                     page.get_by_text("本次結果 · 利率均值回歸", exact=True)
                 ).to_be_visible()
@@ -362,30 +511,31 @@ def main():
                 page.get_by_label("回看筆數", exact=True).fill("2")
                 page.get_by_label("Normal Level 樣本筆數", exact=True).fill("2")
                 page.get_by_label("觸發門檻（bp）", exact=True).fill("1")
-                run.click()
+                run_and_expand()
                 scan_tab = page.get_by_role("tab", name="偏離掃描")
                 expect(scan_tab).to_have_attribute("aria-selected", "true")
                 expect(page.get_by_role("tabpanel")).to_have_count(1)
                 sort = page.get_by_label("結果排序方式", exact=True)
                 sort.select_option("name")
                 names = page.get_by_role("tabpanel").locator("tbody tr td:first-child")
-                ascending = names.all_text_contents()
+                ascending = [cells[0] for cells in table_contents()]
                 assert len(ascending) > 4, ascending
                 page.get_by_role("button", name="改為降冪排序", exact=True).click()
                 expect(names.first).to_have_text(ascending[-1])
-                assert names.all_text_contents() == list(reversed(ascending))
+                assert [cells[0] for cells in table_contents()] == list(
+                    reversed(ascending)
+                )
                 scan_tab.focus()
                 scan_tab.press("ArrowRight")
                 expect(page.get_by_role("tab", name="機會觀察")).to_be_focused()
-                expect(sort).to_have_value("net_bp")
+                expect(sort).to_have_value("attention")
                 page.get_by_role("tab", name="機會觀察").press("ArrowRight")
                 expect(page.get_by_role("tab", name="績效排行")).to_be_focused()
                 expect(sort).to_have_value("net_bp")
-                rows = page.get_by_role("tabpanel").locator("tbody tr").all()
+                rows = table_contents()
                 groups = []
                 values = {}
-                for row in rows:
-                    cells = row.locator("td").all_text_contents()
+                for cells in rows:
                     if cells[4] == "—":
                         continue
                     basis = cells[3]
@@ -415,17 +565,29 @@ def main():
                 expect(names).to_have_count(1)
                 names.get_by_role("button").click()
                 expect(
+                    page.get_by_role("complementary", name="選取商品重點")
+                ).to_contain_text("Test 10Y Yield")
+                summary = page.locator("summary").filter(
+                    has_text="展開完整回測與本金模擬"
+                )
+                assert (
+                    summary.locator("..").get_attribute("open") is None
+                ), "Selecting a row must not expand or jump into full detail"
+                page.get_by_role(
+                    "button", name="查看完整回測與本金模擬", exact=True
+                ).click()
+                expect(
                     page.get_by_role(
                         "heading", name="Test 10Y Yield · 回測明細", exact=True
                     )
-                ).to_be_in_viewport()
+                ).to_be_visible()
                 search.fill("no-matching-instrument")
                 expect(names).to_have_count(0)
                 expect(
                     page.get_by_text("沒有符合搜尋條件的商品。", exact=False)
                 ).to_be_visible()
                 page.get_by_role("button", name="清除搜尋", exact=True).click()
-                expect(names).to_have_count(len(ascending))
+                expect(names).to_have_count(min(10, len(ascending)))
                 page.set_viewport_size({"width": 390, "height": 844})
                 for label in ["偏離掃描", "機會觀察", "績效排行"]:
                     page.get_by_role("tab", name=label).click()
@@ -446,7 +608,7 @@ def main():
                 page.get_by_label("Normal Level 樣本筆數", exact=True).fill("2")
                 page.get_by_label("回看筆數", exact=True).fill("2")
                 page.get_by_label("觸發門檻（bp）", exact=True).fill("1")
-                run.click()
+                run_and_expand()
                 expect(
                     page.get_by_text("利差收窄（多 A／空 B）", exact=True)
                     .filter(visible=True)
@@ -471,7 +633,7 @@ def main():
                 expect(page.get_by_label("商品水準與 Normal Level")).to_be_visible()
                 page.get_by_label("商品類別", exact=True).select_option("curve")
                 expect(page.get_by_label("商品", exact=True)).to_have_value("all")
-                run.click()
+                run_and_expand()
                 expect(
                     page.get_by_text("Curve 趨陡（空長端／多短端）", exact=True)
                     .filter(visible=True)
@@ -522,7 +684,7 @@ def main():
                     page.get_by_label("商品類別", exact=True).select_option(kind)
                     page.get_by_label("商品", exact=True).select_option(series)
                     page.get_by_label("股匯／總報酬門檻（%）", exact=True).fill("0.1")
-                    run.click()
+                    run_and_expand()
                     expect(
                         page.get_by_text(level, exact=True).filter(visible=True).first
                     ).to_be_visible()
@@ -570,7 +732,7 @@ def main():
                 page.get_by_label("股匯／總報酬來回成本（報酬 bp）", exact=True).fill(
                     "0"
                 )
-                run.click()
+                run_and_expand()
 
                 def run_capital_scenario():
                     page.get_by_role(
@@ -738,7 +900,7 @@ def main():
                     page.get_by_role("button", name="固定單位回測", exact=True)
                 ).to_have_attribute("aria-pressed", "true")
                 page.get_by_label("結束日期", exact=True).fill("2026-01-05")
-                run.click()
+                run_and_expand()
                 run_capital_scenario()
                 open_market = page.get_by_label(
                     "下方本金回測內容", exact=True
@@ -768,7 +930,7 @@ def main():
                     for i, row in enumerate(history)
                 ]
                 page.get_by_label("結束日期", exact=True).fill("2026-01-30")
-                run.click()
+                run_and_expand()
                 page.get_by_text("02 · 設定原因判斷與本金模擬", exact=True).click()
                 add_bp = page.get_by_label("加碼最低 bp 變動（獲利方向）", exact=True)
                 stop_bp = page.get_by_label(
@@ -797,7 +959,7 @@ def main():
                 expect(add_bp).to_have_value("2.06")
                 assert not errors, errors
                 legacy_response = True
-                run.click()
+                run_and_expand()
                 expect(
                     page.get_by_text("回測服務尚未載入新版", exact=True)
                 ).to_be_visible()
