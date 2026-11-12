@@ -22,23 +22,31 @@ export type PnlEntry = Record<PnlComponent, number> & {
   source: 'manual' | 'csv';
 };
 export type PnlGroup = PnlTotals & { label: string };
+export type PnlPeriod = 'day' | 'week' | 'month' | 'year';
+export type PnlView = 'daily' | 'weekly' | 'monthly' | 'yearly' | 'composition';
 export type PnlDimension = 'ticker' | 'country' | 'asset_class' | 'book';
 export type PositionPnlData = {
   as_of: string;
   week_start: string;
+  month_start: string;
+  year_start: string;
   history_start: string;
   currency: string;
   currencies: string[];
   missing_active_count: number;
   day: PnlTotals;
   week: PnlTotals;
+  month: PnlTotals;
+  year: PnlTotals;
   daily: (PnlTotals & { date: string })[];
   weekly: (PnlTotals & {
     start_date: string;
     end_date: string;
     recorded_days: number;
   })[];
-  composition: Record<'day' | 'week', Record<PnlDimension, PnlGroup[]>>;
+  monthly: (PnlTotals & { date: string })[];
+  yearly: (PnlTotals & { date: string })[];
+  composition: Record<PnlPeriod, Record<PnlDimension, PnlGroup[]>>;
   entries: PnlEntry[];
 };
 export type PnlImportPreview = {

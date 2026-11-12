@@ -12,6 +12,8 @@ import {
   pnlMoney,
   taipeiDate,
   type PnlTotals,
+  type PnlPeriod,
+  type PnlView,
   type PnlDimension,
   type PnlGroup,
 } from './position-pnl-types';
@@ -21,15 +23,21 @@ type Job = { id: string; status: string; message: string; progress: number };
 type BbgData = {
   as_of: string;
   week_start: string;
+  month_start: string;
+  year_start: string;
   currency: string;
   currencies: string[];
   day: BbgTotals;
   week: BbgTotals;
+  month: BbgTotals;
+  year: BbgTotals;
   missing_count: number;
   daily: (BbgTotals & { date: string })[];
   weekly: (BbgTotals & { date: string })[];
+  monthly: (BbgTotals & { date: string })[];
+  yearly: (BbgTotals & { date: string })[];
   composition: Record<
-    'day' | 'week',
+    PnlPeriod,
     Record<PnlDimension, Omit<PnlGroup, 'components'>[]>
   >;
   last_job?: Job | null;
@@ -40,6 +48,8 @@ type BbgData = {
     model?: string;
     daily: number | null;
     weekly: number | null;
+    monthly: number | null;
+    yearly: number | null;
     last_date: string | null;
     source_time: string | null;
     message: string;
@@ -96,9 +106,9 @@ function BloombergPositionPnl({
   const [pollRevision, setPollRevision] = useState(0);
   const [starting, setStarting] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
-  const [view, setView] = useState<'daily' | 'weekly' | 'composition'>('daily');
+  const [view, setView] = useState<PnlView>('daily');
   const [dimension, setDimension] = useState<PnlDimension>('ticker');
-  const [period, setPeriod] = useState<'day' | 'week'>('week');
+  const [period, setPeriod] = useState<PnlPeriod>('week');
   const mutate = useMemo(() => createMutationClient(api), [api]);
   const generation = useRef(0);
   const load = useCallback(
@@ -255,8 +265,10 @@ function BloombergPositionPnl({
         </div>
       </div>
       <p className="mt-3 text-xs leading-relaxed text-slate-500">
-        Daily 為所選日行情變動；Weekly
-        為週一至所選日的估算合計。依所設定規模起日回放，不重建歷史加減碼；未含票息、應計、融資、交易成本與已平倉實現損益。幣別分開計算，報價與敏感度幣別須與部位一致。當日報價可能尚未收盤。
+        Daily 為所選日行情變動；Weekly 為週一至所選日，Monthly
+        為月初至所選日，Yearly 為當年 1 月 1
+        日至所選日的可用估算合計；資料未齊時為部分小計，請更新 BBG
+        行情。依所設定規模起日回放，不重建歷史加減碼；未含票息、應計、融資、交易成本與已平倉實現損益。幣別分開計算，報價與敏感度幣別須與部位一致。當日報價可能尚未收盤。
       </p>
       {job && (
         <output className="mt-3 block rounded-lg border bg-white p-2 text-xs">
@@ -281,7 +293,7 @@ function BloombergPositionPnl({
       )}
       {data && (
         <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {(
               [
                 ['Daily 損益估算', data.day, data.as_of],
@@ -289,6 +301,16 @@ function BloombergPositionPnl({
                   'Weekly 損益估算',
                   data.week,
                   `${data.week_start} ～ ${data.as_of}`,
+                ],
+                [
+                  'Monthly 損益估算',
+                  data.month,
+                  `${data.month_start} ～ ${data.as_of}`,
+                ],
+                [
+                  'Yearly 損益估算',
+                  data.year,
+                  `${data.year_start} ～ ${data.as_of}`,
                 ],
               ] as const
             ).map(([label, total, range]) => (
@@ -306,7 +328,7 @@ function BloombergPositionPnl({
                 </p>
               </div>
             ))}
-            <div className="rounded-xl border bg-white p-3">
+            <div className="col-span-full rounded-xl border bg-white p-3">
               <p className="text-xs text-slate-500">資料覆蓋</p>
               <p className="mt-2 text-xl font-semibold">
                 {data.missing_count} 筆待補資料
@@ -321,6 +343,8 @@ function BloombergPositionPnl({
               [
                 ['daily', '每日 BBG 損益'],
                 ['weekly', '每週 BBG 損益'],
+                ['monthly', '每月 BBG 損益'],
+                ['yearly', '每年 BBG 損益'],
                 ['composition', 'BBG 損益組成'],
               ] as const
             ).map(([key, label]) => (
@@ -351,6 +375,8 @@ function BloombergPositionPnl({
                     >
                       <option value="day">所選日</option>
                       <option value="week">本週至當日</option>
+                      <option value="month">本月至當日</option>
+                      <option value="year">本年至當日</option>
                     </select>
                   </label>
                   <label className="text-xs">
@@ -382,13 +408,25 @@ function BloombergPositionPnl({
                 </p>
               </>
             ) : (
-              <ContributionBars
-                missingLabel="待取得估值"
-                rows={data[view].map((row) => ({
-                  label: row.date,
-                  value: row.net_pnl,
-                }))}
-              />
+              <div>
+                {(view === 'monthly' || view === 'yearly') && (
+                  <p className="mb-2 text-xs text-slate-500">
+                    所選年度的逐月估算／年度累計；切換統計日期可查看其他年份，缺報價不補零。
+                  </p>
+                )}
+                <ContributionBars
+                  missingLabel="待取得估值"
+                  rows={data[view].map((row) => ({
+                    label:
+                      view === 'monthly'
+                        ? row.date.slice(0, 7)
+                        : view === 'yearly'
+                          ? `${row.date.slice(0, 4)} 年至 ${data.as_of}`
+                          : row.date,
+                    value: row.net_pnl,
+                  }))}
+                />
+              </div>
             )}
           </div>
           <details
@@ -406,9 +444,19 @@ function BloombergPositionPnl({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong>{row.ticker}</strong>
-                    <span>
-                      Daily {row.daily == null ? '—' : pnlMoney(row.daily)} ·
-                      Weekly {row.weekly == null ? '—' : pnlMoney(row.weekly)}
+                    <span className="flex flex-wrap gap-x-2">
+                      {(
+                        [
+                          ['Daily', row.daily],
+                          ['Weekly', row.weekly],
+                          ['Monthly', row.monthly],
+                          ['Yearly', row.yearly],
+                        ] as const
+                      ).map(([label, value]) => (
+                        <span key={label}>
+                          {label} {value == null ? '—' : pnlMoney(value)}
+                        </span>
+                      ))}
                     </span>
                     <button
                       type="button"

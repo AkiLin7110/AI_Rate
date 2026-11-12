@@ -19,6 +19,8 @@ import {
   pnlMoney,
   taipeiDate,
   type PnlComponent,
+  type PnlPeriod,
+  type PnlView,
   type PnlDimension,
   type PnlImportPreview,
   type PositionPnlData,
@@ -40,8 +42,8 @@ export function PositionPnlPanel({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [view, setView] = useState<'daily' | 'weekly' | 'composition'>('daily');
-  const [period, setPeriod] = useState<'day' | 'week'>('week');
+  const [view, setView] = useState<PnlView>('daily');
+  const [period, setPeriod] = useState<PnlPeriod>('week');
   const [dimension, setDimension] = useState<'components' | PnlDimension>(
     'components',
   );
@@ -166,8 +168,9 @@ export function PositionPnlPanel({
         </div>
       </div>
       <p className="mt-3 text-xs leading-relaxed text-slate-500">
-        Daily 為所選日期的損益；Weekly
-        為當週週一至所選日的已登錄合計。不同幣別分開統計，不套用預設匯率。下方持倉狀態篩選不會排除期間內已平倉損益。
+        Daily 為所選日期的損益；Weekly 為當週週一至所選日，Monthly
+        為月初至所選日，Yearly 為當年 1 月 1
+        日至所選日的已登錄合計。不同幣別分開統計，不套用預設匯率。下方持倉狀態篩選不會排除期間內已平倉損益。
       </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-700">
@@ -181,7 +184,7 @@ export function PositionPnlPanel({
       )}
       {data && (
         <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metric
               label="Daily 損益"
               value={data.day.net_pnl}
@@ -194,7 +197,19 @@ export function PositionPnlPanel({
               currency={data.currency}
               detail={`${data.week_start} ～ ${data.as_of} · ${data.week.count} 筆日紀錄`}
             />
-            <div className="rounded-xl border bg-white p-3">
+            <Metric
+              label="Monthly 損益"
+              value={data.month.net_pnl}
+              currency={data.currency}
+              detail={`${data.month_start} ～ ${data.as_of} · ${data.month.count} 筆日紀錄`}
+            />
+            <Metric
+              label="Yearly 損益"
+              value={data.year.net_pnl}
+              currency={data.currency}
+              detail={`${data.year_start} ～ ${data.as_of} · ${data.year.count} 筆日紀錄`}
+            />
+            <div className="col-span-full rounded-xl border bg-white p-3">
               <p className="text-xs text-slate-500">當日登錄狀態</p>
               <p className="mt-2 text-xl font-semibold">
                 {data.missing_active_count
@@ -205,7 +220,7 @@ export function PositionPnlPanel({
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 缺漏不視為
-                0；日／週金額僅為已登錄小計。待登錄筆數參照目前仍持有部位，歷史日覆蓋無法重建。
+                0；日／週／月／年金額僅為已登錄小計。待登錄筆數參照目前仍持有部位，歷史日覆蓋無法重建。
               </p>
             </div>
           </div>
@@ -214,6 +229,8 @@ export function PositionPnlPanel({
               [
                 ['daily', '每日損益'],
                 ['weekly', '每週損益'],
+                ['monthly', '每月損益'],
+                ['yearly', '每年損益'],
                 ['composition', '損益組成'],
               ] as const
             ).map(([key, label]) => (
@@ -233,7 +250,9 @@ export function PositionPnlPanel({
               <p className="mb-2 text-xs text-slate-500">
                 {view === 'daily'
                   ? '近 12 週及本週的已登錄日期；其餘日期不代表零損益。'
-                  : '依週一分週，顯示有紀錄的週與所選週；未齊資料為已登錄小計。'}{' '}
+                  : view === 'weekly'
+                    ? '依週一分週，顯示有紀錄的週與所選週；未齊資料為已登錄小計。'
+                    : '顯示所選年度的逐月紀錄／年度累計；切換統計日期可查看其他年份，缺紀錄不補零。'}{' '}
                 · {data.currency}
               </p>
               <ContributionBars
@@ -243,10 +262,18 @@ export function PositionPnlPanel({
                         label: `${r.date} · ${r.position_count} 筆部位`,
                         value: r.net_pnl,
                       }))
-                    : data.weekly.map((r) => ({
-                        label: `${r.start_date} ～ ${r.end_date} · ${r.recorded_days} 個登錄日`,
-                        value: r.net_pnl,
-                      }))
+                    : view === 'weekly'
+                      ? data.weekly.map((r) => ({
+                          label: `${r.start_date} ～ ${r.end_date} · ${r.recorded_days} 個登錄日`,
+                          value: r.net_pnl,
+                        }))
+                      : data[view].map((r) => ({
+                          label:
+                            view === 'monthly'
+                              ? r.date.slice(0, 7)
+                              : `${r.date.slice(0, 4)} 年至 ${data.as_of}`,
+                          value: r.net_pnl,
+                        }))
                 }
               />
             </div>
@@ -259,12 +286,12 @@ export function PositionPnlPanel({
                     aria-label="損益組成期間"
                     className={input}
                     value={period}
-                    onChange={(e) =>
-                      setPeriod(e.target.value as 'day' | 'week')
-                    }
+                    onChange={(e) => setPeriod(e.target.value as PnlPeriod)}
                   >
                     <option value="day">所選日</option>
                     <option value="week">所選週至當日</option>
+                    <option value="month">所選月至當日</option>
+                    <option value="year">所選年至當日</option>
                   </select>
                 </label>
                 <label className="text-xs">
