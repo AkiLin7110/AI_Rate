@@ -17,6 +17,7 @@ import type {
 } from '../workspace/workspace-types';
 import { PositionList } from './position-list';
 import { ExecutionConfirmation } from './execution-confirmation';
+import { PositionPnlPanel } from './position-pnl-panel';
 
 const recordFields: Record<string, Array<[string, string]>> = {
   positions: [
@@ -561,6 +562,12 @@ export function ManualWorkspace({
         )}
         {view === 'positions' && (
           <>
+            <PositionPnlPanel
+              key={sourceId ?? 'all'}
+              api={api}
+              positions={rows}
+              sourceId={sourceId}
+            />
             <PositionList
               rows={rows}
               status={positionStatus}
