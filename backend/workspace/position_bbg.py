@@ -27,7 +27,9 @@ from backend.storage.sqlite_store import (
 from backend.workspace.position_pnl import (
     CurrencyUnavailable,
     groups,
+    history_start,
     parse_day,
+    period_starts,
     today_taipei,
     totals,
 )
@@ -184,7 +186,9 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
     as_of = as_of or today_taipei().isoformat()
     day = parse_day(as_of)
     monday = (day - timedelta(days=day.weekday())).isoformat()
-    start = (day - timedelta(days=day.weekday(), weeks=12)).isoformat()
+    recent_start = (day - timedelta(days=day.weekday(), weeks=12)).isoformat()
+    start = history_start(day).isoformat()
+    starts = period_starts(day)
     positions = [
         p
         for p in list_positions(None)
@@ -233,6 +237,8 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
                 message="",
                 daily=None,
                 weekly=None,
+                monthly=None,
+                yearly=None,
                 last_date=None,
                 source_time=None,
             )
@@ -291,6 +297,24 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
                 detail.update(
                     daily=math.fsum(daily) if daily else None,
                     weekly=math.fsum(weekly) if weekly else None,
+                    monthly=(
+                        math.fsum(
+                            r["price_pnl"]
+                            for r in current
+                            if r["pnl_date"] >= starts["month"]
+                        )
+                        if any(r["pnl_date"] >= starts["month"] for r in current)
+                        else None
+                    ),
+                    yearly=(
+                        math.fsum(
+                            r["price_pnl"]
+                            for r in current
+                            if r["pnl_date"] >= starts["year"]
+                        )
+                        if any(r["pnl_date"] >= starts["year"] for r in current)
+                        else None
+                    ),
                     status="ok" if daily else "missing",
                     message=(
                         "BBG 行情變動估算"
@@ -307,8 +331,18 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
             details.append(detail)
     day_rows = [r for r in rows if r["pnl_date"] == as_of]
     week_rows = [r for r in rows if r["pnl_date"] >= monday]
+    period_rows = {
+        key: [r for r in rows if r["pnl_date"] >= stamp]
+        for key, stamp in starts.items()
+    }
+    monthly = defaultdict(list)
+    for row in period_rows["year"]:
+        monthly[row["pnl_date"][:7] + "-01"].append(row)
+    monthly.setdefault(starts["month"], [])
     daily, weekly = defaultdict(list), defaultdict(list)
     for row in rows:
+        if row["pnl_date"] < recent_start:
+            continue
         daily[row["pnl_date"]].append(row)
         stamp = date.fromisoformat(row["pnl_date"])
         weekly[(stamp - timedelta(days=stamp.weekday())).isoformat()].append(row)
@@ -322,12 +356,16 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
     return dict(
         as_of=as_of,
         week_start=monday,
+        month_start=starts["month"],
+        year_start=starts["year"],
         currency=currency,
         currencies=currencies,
         source="bloomberg",
         last_job=last_job,
         day=total(day_rows),
         week=total(week_rows),
+        month=total(period_rows["month"]),
+        year=total(period_rows["year"]),
         positions=details,
         missing_count=sum(d["daily"] is None for d in details),
         daily=[
@@ -338,6 +376,11 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
             dict(date=d, **total(items))
             for d, items in sorted(weekly.items(), reverse=True)
         ],
+        monthly=[
+            dict(date=d, **total(items))
+            for d, items in sorted(monthly.items(), reverse=True)
+        ],
+        yearly=[dict(date=starts["year"], **total(period_rows["year"]))],
         composition={
             period: {
                 field: [
@@ -346,7 +389,7 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
                 ]
                 for field in ("ticker", "country", "asset_class", "book")
             }
-            for period, items in (("day", day_rows), ("week", week_rows))
+            for period, items in period_rows.items()
         },
     )
 
@@ -391,9 +434,7 @@ def run_refresh(job_id, payload):
                 dict(connection=connection, issues=issues),
             )
             return
-        start = (
-            day - timedelta(days=day.weekday(), weeks=12) - timedelta(days=14)
-        ).isoformat()
+        start = (history_start(day) - timedelta(days=14)).isoformat()
         batches = defaultdict(list)
         for spec in specs:
             batches[spec["field"]].append(spec)

@@ -289,6 +289,94 @@ class PositionBloombergTests(unittest.TestCase):
         self.assertNotIn("market_price", projected)
         self.assertFalse(projected["valuation_available"])
 
+    def test_year_refresh_starts_before_january_and_totals_do_not_truncate_to_12_weeks(
+        self,
+    ):
+        self.position = self.position | dict(
+            trade_date="2026-01-01",
+            details={
+                "bbg_valuation": dict(
+                    model="price_per_100",
+                    ticker="TESTBOND Govt",
+                    field="PX_LAST",
+                    effective_from="2026-01-01",
+                )
+            },
+        )
+        self.positions = [self.position]
+        quotes = [
+            dict(ticker="TESTBOND Govt", date=d, value=v)
+            for d, v in [
+                ("2026-01-01", 100),
+                ("2026-01-02", 101),
+                ("2026-01-05", 103),
+                ("2026-10-30", 99),
+                ("2026-11-02", 100),
+                ("2026-11-03", 101),
+                ("2026-11-06", 100.5),
+            ]
+        ]
+        with (
+            patch.object(bbg, "connection_status", return_value={"connected": True}),
+            patch.object(bbg, "_historical_rows", return_value=quotes) as history,
+        ):
+            job = bbg.start_refresh(dict(as_of="2026-11-06"))
+            bbg.run_refresh(job, dict(as_of="2026-11-06"))
+        self.assertLess(history.call_args.args[2], "2026-01-01")
+        summary = bbg.summary("2026-11-06")
+        self.assertEqual(summary["month"]["net_pnl"], 15000)
+        self.assertEqual(summary["year"]["net_pnl"], 55000)
+        self.assertEqual(summary["positions"][0]["monthly"], 15000)
+        self.assertEqual(summary["positions"][0]["yearly"], 55000)
+        self.assertEqual(summary["monthly"][0]["net_pnl"], 15000)
+        self.assertEqual(summary["yearly"][0]["net_pnl"], 55000)
+        self.assertNotIn("2026-01-01", [row["date"] for row in summary["daily"]])
+        for period in ("month", "year"):
+            for dimension in ("ticker", "country", "asset_class", "book"):
+                self.assertEqual(
+                    sum(
+                        row["net_pnl"]
+                        for row in summary["composition"][period][dimension]
+                    ),
+                    summary[period]["net_pnl"],
+                )
+        self.assertIsNone(bbg.summary("2026-02-01")["month"]["net_pnl"])
+
+    def test_bbg_january_totals_use_december_only_as_quote_baseline(self):
+        self.position = self.position | dict(
+            trade_date="2025-01-01",
+            details={
+                "bbg_valuation": dict(
+                    model="price_per_100",
+                    ticker="TESTBOND Govt",
+                    field="PX_LAST",
+                    effective_from="2025-01-01",
+                )
+            },
+        )
+        self.positions = [self.position]
+        quotes = [
+            dict(ticker="TESTBOND Govt", date=d, value=v)
+            for d, v in [
+                ("2025-12-30", 99),
+                ("2025-12-31", 100),
+                ("2026-01-01", 100),
+                ("2026-01-02", 99.5),
+                ("2026-01-05", 150),
+            ]
+        ]
+        with (
+            patch.object(bbg, "connection_status", return_value={"connected": True}),
+            patch.object(bbg, "_historical_rows", return_value=quotes),
+        ):
+            job = bbg.start_refresh(dict(as_of="2026-01-02"))
+            bbg.run_refresh(job, dict(as_of="2026-01-02"))
+        summary = bbg.summary("2026-01-02")
+        self.assertEqual(summary["week"]["net_pnl"], 5000)
+        self.assertEqual(summary["month"]["net_pnl"], -5000)
+        self.assertEqual(summary["year"]["net_pnl"], -5000)
+        self.assertEqual(bbg.summary("2026-01-01")["year"]["net_pnl"], 0)
+
     def test_malformed_legacy_settings_do_not_break_portfolio_summary(self):
         for details in (["legacy"], {"bbg_valuation": ["bad"]}):
             position = self.position | {"details": details}
