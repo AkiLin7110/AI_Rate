@@ -120,6 +120,23 @@ def init_databases() -> None:
                 FOREIGN KEY(position_id) REFERENCES positions(id),
                 UNIQUE(position_id, valuation_date)
             )""",
+            """CREATE TABLE IF NOT EXISTS position_pnl_entries (
+                position_id TEXT NOT NULL REFERENCES positions(id),
+                pnl_date TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                realized REAL NOT NULL,
+                unrealized_change REAL NOT NULL,
+                carry REAL NOT NULL,
+                fees REAL NOT NULL CHECK(fees >= 0),
+                other REAL NOT NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL CHECK(source IN ('manual','csv')),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY(position_id, pnl_date)
+            )""",
+            """CREATE INDEX IF NOT EXISTS idx_position_pnl_date
+               ON position_pnl_entries(pnl_date, currency)""",
             """CREATE TABLE IF NOT EXISTS risk_limits (
                 id TEXT PRIMARY KEY,
                 scope_type TEXT NOT NULL,

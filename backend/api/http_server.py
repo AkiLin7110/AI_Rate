@@ -2979,6 +2979,26 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.workspace.workspace_projection import trader_workspace
 
                 self._send(trader_workspace())
+            elif path == "/api/positions/pnl":
+                from backend.workspace.position_pnl import (
+                    CurrencyUnavailable,
+                    pnl_summary,
+                )
+
+                try:
+                    self._send(
+                        pnl_summary(
+                            query.get("as_of", [None])[0],
+                            query.get("currency", [None])[0],
+                            query.get("trade_sheet_id", [None])[0],
+                        )
+                    )
+                except CurrencyUnavailable as exc:
+                    self._send(
+                        {"error": str(exc), "code": "pnl_currency_unavailable"}, 422
+                    )
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
             elif path == "/api/positions":
                 from backend.workspace.workspace_projection import manual_record
 
@@ -3341,6 +3361,20 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.backtesting import capital_bp_defaults
 
                 self._send(capital_bp_defaults(payload))
+            elif path in {"/api/positions/pnl", "/api/positions/pnl/import"}:
+                from backend.workspace.position_pnl import import_pnl, record_pnl
+
+                def pnl_action():
+                    result = (
+                        import_pnl(payload)
+                        if path.endswith("/import")
+                        else record_pnl(payload)
+                    )
+                    return result, (
+                        201 if result.get("committed") or "item" in result else 200
+                    )
+
+                self._idempotent(pnl_action)
             elif path == "/api/positions":
 
                 def action():
