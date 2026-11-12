@@ -229,10 +229,28 @@ def groups(rows, field):
     )
 
 
+def period_starts(day):
+    return dict(
+        day=day.isoformat(),
+        week=(day - timedelta(days=day.weekday())).isoformat(),
+        month=day.replace(day=1).isoformat(),
+        year=day.replace(month=1, day=1).isoformat(),
+    )
+
+
+def history_start(day):
+    """Read enough for YTD totals and the existing 12-week charts."""
+    return min(
+        day.replace(month=1, day=1), day - timedelta(days=day.weekday(), weeks=12)
+    )
+
+
 def summarize(entries, positions, as_of, currency=None, trade_sheet_id=None):
     day = parse_day(as_of)
     monday = day - timedelta(days=day.weekday())
-    start = monday - timedelta(weeks=12)
+    recent_start = monday - timedelta(weeks=12)
+    start = history_start(day)
+    starts = period_starts(day)
     selected = [
         p
         for p in positions
@@ -259,8 +277,18 @@ def summarize(entries, positions, as_of, currency=None, trade_sheet_id=None):
     if currency and currency not in currencies:
         raise CurrencyUnavailable("此範圍沒有所選幣別")
     rows = [r for r in scoped if r["currency"] == currency]
+    period_rows = {
+        key: [r for r in rows if r["pnl_date"] >= stamp]
+        for key, stamp in starts.items()
+    }
+    monthly_rows = defaultdict(list)
+    for row in period_rows["year"]:
+        monthly_rows[row["pnl_date"][:7] + "-01"].append(row)
+    monthly_rows.setdefault(starts["month"], [])
     daily_rows, weekly_rows = defaultdict(list), defaultdict(list)
     for row in rows:
+        if row["pnl_date"] < recent_start.isoformat():
+            continue
         daily_rows[row["pnl_date"]].append(row)
         stamp = date.fromisoformat(row["pnl_date"])
         weekly_rows[(stamp - timedelta(days=stamp.weekday())).isoformat()].append(row)
@@ -279,11 +307,15 @@ def summarize(entries, positions, as_of, currency=None, trade_sheet_id=None):
         as_of=as_of,
         week_start=monday.isoformat(),
         history_start=start.isoformat(),
+        month_start=starts["month"],
+        year_start=starts["year"],
         currency=currency,
         currencies=currencies,
         source="user_input",
         day=totals(day_rows),
         week=totals(week_rows),
+        month=totals(period_rows["month"]),
+        year=totals(period_rows["year"]),
         missing_active_count=len(
             {p["id"] for p in current} - {r["position_id"] for r in day_rows}
         ),
@@ -302,12 +334,17 @@ def summarize(entries, positions, as_of, currency=None, trade_sheet_id=None):
             )
             for d, items in sorted(weekly_rows.items(), reverse=True)
         ],
+        monthly=[
+            dict(date=d, **totals(items))
+            for d, items in sorted(monthly_rows.items(), reverse=True)
+        ],
+        yearly=[dict(date=starts["year"], **totals(period_rows["year"]))],
         composition={
             key: {
                 field: groups(period, field)
                 for field in ("ticker", "country", "asset_class", "book")
             }
-            for key, period in (("day", day_rows), ("week", week_rows))
+            for key, period in period_rows.items()
         },
         entries=[
             dict(row, net_pnl=net(row))
@@ -319,7 +356,7 @@ def summarize(entries, positions, as_of, currency=None, trade_sheet_id=None):
 def pnl_summary(as_of=None, currency=None, trade_sheet_id=None):
     as_of = today_taipei().isoformat() if as_of is None else as_of
     day = parse_day(as_of)
-    start = day - timedelta(days=day.weekday(), weeks=12)
+    start = history_start(day)
     with connect(SHARED_DB) as conn:
         if not conn.in_transaction:
             conn.execute("BEGIN")

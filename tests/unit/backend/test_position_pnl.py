@@ -156,6 +156,80 @@ class PositionPnlTests(unittest.TestCase):
         self.assertEqual(summary["day"]["count"], 1)
         self.assertEqual(summary["day"]["net_pnl"], 35)
 
+    def test_month_and_year_include_older_flows_and_reconcile_scoped_components(self):
+        for external, stamp, value in [
+            ("A", "2026-01-02", 10),
+            ("A", "2026-09-01", 20),
+            ("A", "2026-10-30", -5),
+            ("A", "2026-11-02", 30),
+            ("A", "2026-11-06", 40),
+            ("B", "2026-11-06", 50),
+            ("C", "2026-11-06", 1000),
+        ]:
+            pnl.record_pnl(
+                self.entry(
+                    external,
+                    stamp,
+                    realized=value,
+                    unrealized_change=0,
+                    carry=0,
+                    fees=0,
+                    other=0,
+                )
+            )
+        summary = pnl.pnl_summary("2026-11-06", "USD")
+        self.assertEqual(summary["month_start"], "2026-11-01")
+        self.assertEqual(summary["year_start"], "2026-01-01")
+        self.assertEqual(summary["month"]["net_pnl"], 120)
+        self.assertEqual(summary["year"]["net_pnl"], 145)
+        self.assertEqual(summary["monthly"][0]["net_pnl"], 120)
+        self.assertEqual(summary["yearly"][0]["net_pnl"], 145)
+        self.assertNotIn("2026-01-02", [row["date"] for row in summary["daily"]])
+        for period in ("month", "year"):
+            self.assertEqual(
+                sum(summary[period]["components"].values()), summary[period]["net_pnl"]
+            )
+            for dimension in ("ticker", "country", "asset_class", "book"):
+                self.assertEqual(
+                    sum(
+                        row["net_pnl"]
+                        for row in summary["composition"][period][dimension]
+                    ),
+                    summary[period]["net_pnl"],
+                )
+        self.assertIsNone(
+            pnl.pnl_summary("2026-11-06", "USD", "plan-2")["year"]["net_pnl"]
+        )
+
+    def test_month_and_year_reset_at_january_and_exclude_future_entries(self):
+        with connect(self.path) as conn:
+            conn.execute("UPDATE positions SET trade_date='2025-01-01'")
+        for stamp, value in [
+            ("2025-12-31", 9),
+            ("2026-01-01", 0),
+            ("2026-01-02", -2),
+            ("2026-01-05", 100),
+        ]:
+            pnl.record_pnl(
+                self.entry(
+                    day=stamp,
+                    realized=value,
+                    unrealized_change=0,
+                    carry=0,
+                    fees=0,
+                    other=0,
+                )
+            )
+        summary = pnl.pnl_summary("2026-01-02")
+        self.assertEqual(summary["week"]["net_pnl"], 7)
+        self.assertEqual(summary["month"]["net_pnl"], -2)
+        self.assertEqual(summary["year"]["net_pnl"], -2)
+        self.assertEqual([row["date"] for row in summary["monthly"]], ["2026-01-01"])
+        self.assertEqual(pnl.pnl_summary("2026-01-01")["month"]["net_pnl"], 0)
+        self.assertIsNone(pnl.pnl_summary("2026-02-01")["month"]["net_pnl"])
+        self.assertEqual(pnl.period_starts(date(2024, 2, 29))["month"], "2024-02-01")
+        self.assertEqual(pnl.period_starts(date(2024, 2, 29))["year"], "2024-01-01")
+
     def test_csv_preview_is_readonly_invalid_batch_atomic_and_duplicates_rejected(self):
         text = "external_position_id,pnl_date,realized,unrealized_change,fees\nA,2026-11-06,10,20,2\n"
         self.assertEqual(pnl.import_pnl(dict(csv_text=text))["valid_count"], 1)
