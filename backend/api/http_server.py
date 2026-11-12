@@ -326,6 +326,33 @@ def validate_position(payload: Dict[str, Any]) -> List[str]:
         payload["fx_to_twd"] = None
 
     errors: List[str] = []
+    if any(str(key).startswith("bbg_") for key in payload):
+        from backend.workspace.position_bbg import settings
+
+        try:
+            details = payload.get("details")
+            previous_config = (
+                details.get("bbg_valuation") if isinstance(details, dict) else None
+            )
+            previous_config = previous_config or {}
+            if not isinstance(previous_config, dict):
+                raise ValueError("BBG 估值設定格式無效，請重新設定")
+            settings_payload = {
+                **{"bbg_" + key: value for key, value in previous_config.items()},
+                **payload,
+            }
+            if "bbg_model" not in settings_payload:
+                raise ValueError("請一併指定 BBG 估值方式")
+            payload["details"] = {
+                **(
+                    payload.get("details")
+                    if isinstance(payload.get("details"), dict)
+                    else {}
+                ),
+                "bbg_valuation": settings(settings_payload),
+            }
+        except ValueError as exc:
+            errors.append(str(exc))
     required = (
         "external_position_id",
         "book",
@@ -2979,6 +3006,24 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.workspace.workspace_projection import trader_workspace
 
                 self._send(trader_workspace())
+            elif path == "/api/positions/pnl/bloomberg":
+                from backend.workspace.position_bbg import summary
+                from backend.workspace.position_pnl import CurrencyUnavailable
+
+                try:
+                    self._send(
+                        summary(
+                            query.get("as_of", [None])[0],
+                            query.get("currency", [None])[0],
+                            query.get("trade_sheet_id", [None])[0],
+                        )
+                    )
+                except CurrencyUnavailable as exc:
+                    self._send(
+                        {"error": str(exc), "code": "pnl_currency_unavailable"}, 422
+                    )
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
             elif path == "/api/positions/pnl":
                 from backend.workspace.position_pnl import (
                     CurrencyUnavailable,
@@ -3361,6 +3406,25 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.backtesting import capital_bp_defaults
 
                 self._send(capital_bp_defaults(payload))
+            elif path == "/api/positions/pnl/bloomberg/refresh":
+                from backend.workspace.position_bbg import (
+                    run_refresh as run_position_refresh,
+                )
+                from backend.workspace.position_bbg import (
+                    start_refresh,
+                )
+
+                def create_position_refresh():
+                    return {"job_id": start_refresh(payload)}, 202
+
+                def start_position_refresh(result):
+                    threading.Thread(
+                        target=run_position_refresh,
+                        args=(result["job_id"], dict(payload)),
+                        daemon=True,
+                    ).start()
+
+                self._idempotent(create_position_refresh, start_position_refresh)
             elif path in {"/api/positions/pnl", "/api/positions/pnl/import"}:
                 from backend.workspace.position_pnl import import_pnl, record_pnl
 

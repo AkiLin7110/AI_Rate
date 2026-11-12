@@ -137,6 +137,17 @@ def init_databases() -> None:
             )""",
             """CREATE INDEX IF NOT EXISTS idx_position_pnl_date
                ON position_pnl_entries(pnl_date, currency)""",
+            """CREATE TABLE IF NOT EXISTS position_bbg_valuations (
+                id TEXT PRIMARY KEY,
+                position_id TEXT NOT NULL REFERENCES positions(id),
+                config_hash TEXT NOT NULL,
+                settings_json TEXT NOT NULL,
+                quotes_json TEXT NOT NULL,
+                source_time TEXT NOT NULL,
+                error TEXT NOT NULL DEFAULT ''
+            )""",
+            """CREATE INDEX IF NOT EXISTS idx_position_bbg_config
+               ON position_bbg_valuations(position_id,config_hash,source_time)""",
             """CREATE TABLE IF NOT EXISTS risk_limits (
                 id TEXT PRIMARY KEY,
                 scope_type TEXT NOT NULL,
@@ -749,7 +760,7 @@ def insert_position(
     now = utc_now()
     external_id = str(payload.get("external_position_id") or new_id("ext"))
     existing = conn.execute(
-        "SELECT id,created_at FROM positions WHERE external_position_id=?",
+        "SELECT id,created_at,details_json,trade_date FROM positions WHERE external_position_id=?",
         (external_id,),
     ).fetchone()
     position_id = existing["id"] if existing else new_id("pos")
@@ -760,11 +771,16 @@ def insert_position(
             details = json.loads(details)
         except json.JSONDecodeError:
             details = {"raw": details}
+    if existing and isinstance(details, dict) and "bbg_valuation" not in details:
+        previous_details = json.loads(existing["details_json"] or "{}")
+        if isinstance(previous_details, dict) and "bbg_valuation" in previous_details:
+            details = {**details, "bbg_valuation": previous_details["bbg_valuation"]}
     values = (
         position_id,
         external_id,
         payload.get("book", "Main"),
-        payload.get("trade_date", date.today().isoformat()),
+        payload.get("trade_date")
+        or (existing["trade_date"] if existing else date.today().isoformat()),
         payload.get("asset_class", "cash"),
         payload.get("country", "UK"),
         payload.get("currency", "GBP"),

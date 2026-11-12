@@ -420,6 +420,18 @@ def manual_record(kind, row):
     result.update(record_source="legacy_record", valuation_available=False)
     if kind == "positions" and row.get("source") in {"manual", "csv"}:
         result["record_source"] = "user_input"
+    if kind == "positions":
+        details = row.get("details")
+        cfg = details.get("bbg_valuation") if isinstance(details, dict) else None
+        cfg = cfg if isinstance(cfg, dict) else {}
+        result.update(
+            {
+                "bbg_" + key: value
+                for key, value in cfg.items()
+                if key
+                in {"model", "ticker", "field", "effective_from", "dv01", "multiplier"}
+            }
+        )
     if kind == "trades":
         scenarios = row.get("scenarios") or {}
         result["manual_legs"] = (
