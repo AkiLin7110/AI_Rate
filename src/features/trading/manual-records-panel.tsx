@@ -17,7 +17,10 @@ import type {
 } from '../workspace/workspace-types';
 import { PositionList } from './position-list';
 import { ExecutionConfirmation } from './execution-confirmation';
-import { PositionPnlPanel } from './position-pnl-panel';
+import {
+  PositionPnlWorkspace,
+  BbgValuationFields,
+} from './bloomberg-position-pnl';
 
 const recordFields: Record<string, Array<[string, string]>> = {
   positions: [
@@ -431,7 +434,11 @@ export function ManualWorkspace({
       await load();
       await onReload();
       reset();
-      setNotice('人工紀錄已保存；未產生行情估值。');
+      setNotice(
+        view === 'positions'
+          ? '部位與估值設定已保存；按「連線並更新 BBG 損益」取得行情。'
+          : '人工紀錄已保存；未產生行情估值。',
+      );
     } catch (e) {
       setNotice(String(e));
     } finally {
@@ -539,8 +546,9 @@ export function ManualWorkspace({
         <details className="mb-4 text-xs text-slate-500">
           <summary className="cursor-pointer">資料與估值狀態</summary>
           <p className="mt-2">
-            人工紀錄標示「使用者輸入」；舊紀錄保留並標示待確認。行情尚未核實，P&amp;L、即時
-            DV01、估值及情境風險不可計算。
+            人工紀錄標示「使用者輸入」；BBG
+            提供所設定規格的行情損益估算。完整現金流估值與情境風險尚未提供；人工日損益另列，不與
+            BBG 重複加總。
           </p>
         </details>
         {loadError && (
@@ -562,11 +570,12 @@ export function ManualWorkspace({
         )}
         {view === 'positions' && (
           <>
-            <PositionPnlPanel
+            <PositionPnlWorkspace
               key={sourceId ?? 'all'}
               api={api}
               positions={rows}
               sourceId={sourceId}
+              onEdit={edit}
             />
             <PositionList
               rows={rows}
@@ -669,6 +678,9 @@ export function ManualWorkspace({
                 </div>
               </fieldset>
             ))}
+            {view === 'positions' && (
+              <BbgValuationFields form={form} onChange={setForm} />
+            )}
             {view !== 'positions' && (
               <label className="block text-sm">
                 引用已核實觀測（可多選）

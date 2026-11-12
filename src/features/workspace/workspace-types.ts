@@ -564,6 +564,12 @@ export type ManualLeg = {
   [key: string]: string | number | undefined;
 };
 export type RecordData = {
+  bbg_model?: string;
+  bbg_ticker?: string;
+  bbg_field?: string;
+  bbg_effective_from?: string;
+  bbg_dv01?: string | number;
+  bbg_multiplier?: string | number;
   linked_trade_sheet_id?: string;
   record_source?: string;
   view_difference?: string;
