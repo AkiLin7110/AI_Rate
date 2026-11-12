@@ -26,7 +26,7 @@
 | `tests.e2e.test_trading_workflow_browser` | 通過：計畫與成交分開、轉入部位、來源導覽、編輯關閉及手機版。 |
 | 實際工作台重啟與 API 確認 | `/api/ready`、`/api/positions/pnl`、`/api/positions/pnl/bloomberg` 均回應 200；無可估值資料時回傳缺值而非虛構 0。 |
 
-所有自動測試使用隔離資料庫；BBG 成功擷取的測試行情為明確的測試資料，不代表實機連線已成功。
+前述自動測試使用隔離資料庫與明確的測試行情；下方另列後續實機復驗，兩者不混為同一項證據。
 
 ## 驗收結果
 
@@ -38,10 +38,24 @@
 
 完整測試的研究共識逾時可單獨重現，位於既有 `consensus_analysis.py` 的 PDF 文字解析。唯讀分析中約 89% 時間耗於文字擷取。該程式不在本次改動範圍，未放寬測試逾時或跳過測試。
 
-## 尚未通過的外部驗證
+## 外部驗證復驗（2026-11-12）
 
-Bloomberg Terminal 已開啟，使用者確認就緒後再次檢查仍逾時。Parallels 顯示 Windows 執行中，但連最小客體指令也未回應，因此尚未取得實際 BBG 行情，不能聲稱真實資料串接已通過。需恢復 Parallels 客體通道後重新測試；實際部位仍需有效合約及成交規模。
+先前 Windows 顯示執行中，但登入使用者指令逾時，實機取數尚未通過。本次先比較系統與登入使用者的最小指令，再經使用者明確授權切換 Windows Console Host；保存原設定並讀回兩個終端機偏好值後，登入使用者的同一條 `cmd.exe /d /c echo` 指令以退出碼 0 正常回傳，約 6.66 秒完成。單獨暫停／恢復虛擬機未能排除此問題。
+
+通道恢復後，原有 API 程式回覆 `Bloomberg session unavailable`，不再只是傳輸逾時。確認 Terminal 程序存在，但沒有 `bbcomm.exe`，亦沒有本機 8194 API 監聽；啟動已安裝的 `C:\blp\DAPI\bbcomm.exe` 後，原有 Session 與行情擷取流程通過。未新增常駐服務、自動啟動或防火牆規則。
+
+| 實機驗收項目 | 結果 |
+| --- | --- |
+| `connection_status(force=True)` | 通過：`connected=true`、`transport=parallels`、`dotnet=true`，成功開啟 `//blp/refdata`。 |
+| 原有 `_historical_rows()`，`PX_LAST`、不補值 | 通過：`USGG10YR Index` 與 `TYZ6 Comdty`，各 8 筆實際報價，日期 2026-11-02 至 2026-11-11。 |
+| 原有 `start_refresh()` → `run_refresh()` → `summary()` | 通過：臨時 SQLite 中兩筆示範部位的更新工作成功；所選日與本週均可計算 2 筆，保留 2 份原始報價快取。 |
+| 金額與組成核對 | 通過：直接以真實報價獨立計算日週變動，與日週統計及商品組成合計一致；程序退出碼 0。 |
+| 實際工作台重新連線 | 通過：`POST /api/connection/reconnect` 回應 202，後續 `/api/health` 顯示 `connected=true`、`checking=false`；沒有改寫真實持倉。 |
+
+API 與報價擷取未使用替代資料或模擬回應；只有部位規模為明確的示範假設：每 bp USD 1,000，以及期貨 2 口、每口每點 USD 1,000。示範部位與快取只存在自動清除的臨時資料庫，沒有寫入實際持倉。本次證明真實取數及估算流程，沒有宣稱取得真實未平倉部位損益。實際持倉仍需有效的合約與成交規模。
+
+本機復驗程式及結果保存在忽略提交的 `.runtime/logs/bbg-live-check-2026-11-12.py` 與 `.jsonl`；前者可用 `./run.sh python - < .runtime/logs/bbg-live-check-2026-11-12.py` 重跑固定歷史期間的實機驗證。原終端機設定備份亦保留在本機 `.runtime/logs/`。未將報價、使用者識別碼或機器專用設定提交至 Git。
 
 ## 最終評估
 
-**功能驗證通過，附有限制（verified with limitations）**：損益功能與四組相關瀏覽器操作通過；全站研報解析逾時及 BBG 實機通道仍未通過。
+**BBG 外部復驗通過**：登入使用者客體通道、實際 API Session、兩種商品的真實歷史報價，以及隔離示範部位的日週損益與組成均已驗證。實際持倉損益仍需有效未平倉成交資料；全站原有研報解析逾時不在本次外部復驗範圍，仍保留先前未通過紀錄。

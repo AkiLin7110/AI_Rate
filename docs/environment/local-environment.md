@@ -55,6 +55,20 @@ Mac 不需安裝 Windows 的 `blpapi`／`xbbg`，Windows 虛擬機也不需另�
 
 程式不會自動啟動或恢復虛擬機，也不代為登入 Bloomberg。Windows 暫停、未登入、缺少 API 或逾時時，畫面顯示原因並保留既有行情。一般頁面先顯示「正在確認」並在背景檢查，完成後自動更新側欄，不會阻擋離線功能；狀態快取 30 秒，手動刷新會重新檢查。等候其他取數請求的上限為 10 秒，單一歷史取數最多再等待 90 秒。Windows 原生執行仍直接使用本機 `blpapi`／`xbbg`，不會呼叫 Parallels。
 
+## Mac／Windows 指令逾時與 BBG Session 排查
+
+若 Parallels 顯示 Windows 執行中，但登入使用者的最小指令仍逾時，先測試：
+
+```sh
+prlctl exec "Windows 11" --current-user cmd.exe /d /c echo RATES_GUEST_READY
+```
+
+Windows 11 的預設終端機可能影響此執行路徑。本機 Parallels 18／Windows 11 曾出現系統身分可回應、登入使用者卻只開空白指令視窗的情況。經使用者同意，將預設終端機改為 **Windows Console Host** 後，同一條指令恢復回傳。可在 Windows Terminal「設定 → 啟動 → 預設終端機應用程式」設定；本次以 Microsoft 公布的管理方式套用並讀回確認。這是 Windows 使用者層級的偏好；應先記錄原值，不能把此設定當作所有逾時的通用修復。Microsoft 的 [終端機管理文件](https://learn.microsoft.com/windows/terminal/group-policy#default-terminal-application) 說明此選項及對應的兩個登錄值。
+
+客體通道恢復後，若 API 回覆 `Bloomberg session unavailable`，確認 Terminal 已登入，且 Bloomberg 通訊程序 `bbcomm.exe` 執行中。此電腦的已安裝位置為 `C:\blp\DAPI\bbcomm.exe`；其他電腦請以實際安裝位置為準。缺少該程序時，可啟動已安裝的 Bloomberg 通訊程式，再重新連線。Bloomberg 的 [Core Developer Guide](https://data.bloomberglp.com/professional/sites/4/BLPAPI-Core-Developer-Guide.pdf) 將 Terminal 登入狀態與 BBComm 程序列為 `Session.Start()` 失敗的檢查項目。程式不會代為登入、安裝、設定自動啟動或更改防火牆。
+
+驗收須分別確認：登入使用者指令回傳、API Session 與 `//blp/refdata` 成功開啟、真實商品／欄位回傳有效報價。僅開啟 Terminal 或僅看到埠可連接，都不代表取數已通過。2026-11-12 已透過原有擷取程式取得 `USGG10YR Index` 與 `TYZ6 Comdty` 各 8 筆實際歷史報價，並在隔離示範部位完成日週損益與組成核對；詳見 [驗證紀錄](../verification/position-pnl-2026-11-12.md)。
+
 ## 啟動、關閉與驗證
 
 | | macOS | Windows |
