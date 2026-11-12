@@ -12,6 +12,7 @@ MODULES = (
     "tests.e2e.test_backtesting_browser",
     "tests.e2e.test_product_reactions_browser",
     "tests.e2e.test_trading_workflow_browser",
+    "tests.e2e.test_position_pnl_browser",
 )
 
 

@@ -51,7 +51,7 @@ def main():
                 page.get_by_role("button", name="目前部位", exact=True).first.click()
                 expect(page.get_by_role("table")).to_be_visible()
                 expect(page.locator("#manual-record-editor")).to_have_count(0)
-                expect(page.get_by_label("CSV 內容")).not_to_be_visible()
+                expect(page.get_by_label("CSV 內容", exact=True)).not_to_be_visible()
                 page.get_by_role("button", name="新增部位", exact=True).click()
                 expect(page.get_by_label("外部部位編號", exact=True)).to_be_visible()
                 page.get_by_role("button", name="收起部位表單", exact=True).click()
