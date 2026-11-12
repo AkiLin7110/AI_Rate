@@ -52,7 +52,7 @@ def main():
                                 model="price_per_100",
                                 ticker="TESTBOND Govt",
                                 field="PX_LAST",
-                                effective_from="2026-11-02",
+                                effective_from="2026-01-01",
                             )
                         }
                         if external == "PNL-A"
@@ -79,6 +79,8 @@ def main():
     seed("PNL-B", "2026-11-06", 40, -10, 0, 5)
     seed("PNL-C", "2026-11-06", 1000)
     seed("PNL-A", "2026-10-30", -15)
+    seed("PNL-A", "2026-01-02", 1000)
+    seed("PNL-A", "2026-09-01", 200)
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -96,6 +98,8 @@ def main():
         return [
             dict(ticker="TESTBOND Govt", date=d, value=v)
             for d, v in [
+                ("2026-01-02", 98),
+                ("2026-01-05", 99),
                 ("2026-10-30", 99.5),
                 ("2026-11-02", 100),
                 ("2026-11-03", 101),
@@ -172,6 +176,32 @@ def main():
                 expect(
                     bbg_panel.get_by_text("+20,000.00", exact=True).first
                 ).to_be_visible()
+                expect(
+                    bbg_panel.get_by_text("Monthly 損益估算（USD）", exact=True)
+                ).to_be_visible()
+                expect(
+                    bbg_panel.get_by_text("Yearly 損益估算（USD）", exact=True)
+                ).to_be_visible()
+                expect(
+                    bbg_panel.get_by_text("+30,000.00", exact=True).first
+                ).to_be_visible()
+                bbg_panel.get_by_role(
+                    "button", name="每月 BBG 損益", exact=True
+                ).click()
+                expect(bbg_panel.get_by_text("2026-01", exact=True)).to_be_visible()
+                bbg_panel.get_by_role(
+                    "button", name="每年 BBG 損益", exact=True
+                ).click()
+                expect(
+                    bbg_panel.get_by_text("2026 年至 2026-11-06", exact=True)
+                ).to_be_visible()
+                bbg_panel.get_by_role("button", name="BBG 損益組成", exact=True).click()
+                bbg_panel.get_by_label("BBG 組成期間", exact=True).select_option("year")
+                expect(
+                    bbg_panel.get_by_role("list", name="損益貢獻金額").get_by_text(
+                        "+30,000.00", exact=True
+                    )
+                ).to_be_visible()
                 # An old summary response must not replace a newer running job.
                 hold_bbg_summary = True
                 history_gate.clear()
@@ -216,6 +246,26 @@ def main():
                 day_input.fill("2026-11-06")
                 expect(panel.get_by_text("+55.00", exact=True).first).to_be_visible()
                 expect(panel.get_by_text("+175.00", exact=True).first).to_be_visible()
+                expect(
+                    panel.get_by_text("Monthly 損益", exact=False).first
+                ).to_be_visible()
+                expect(panel.get_by_text("+1,360.00", exact=True).first).to_be_visible()
+                panel.get_by_role("button", name="每月損益", exact=True).click()
+                expect(panel.get_by_text("2026-01", exact=True)).to_be_visible()
+                panel.get_by_role("button", name="每年損益", exact=True).click()
+                expect(
+                    panel.get_by_text("2026 年至 2026-11-06", exact=True)
+                ).to_be_visible()
+                panel.get_by_role("button", name="損益組成", exact=True).click()
+                panel.get_by_label("損益組成期間", exact=True).select_option("year")
+                expect(
+                    panel.get_by_text("合計 +1,360.00 USD", exact=True)
+                ).to_be_visible()
+                panel.get_by_label("損益組成期間", exact=True).select_option("month")
+                expect(
+                    panel.get_by_text("合計 +175.00 USD", exact=True)
+                ).to_be_visible()
+                panel.get_by_label("損益組成期間", exact=True).select_option("week")
                 expect(panel.get_by_text("1 筆待登錄", exact=True)).to_be_visible()
                 # Holdings defaults exclude closed positions; period P&L still includes B.
                 expect(page.get_by_role("table").locator("tbody tr")).to_have_count(5)
@@ -292,7 +342,13 @@ def main():
                 panel.scroll_into_view_if_needed()
                 page.screenshot(path=str(ROOT / "tmp" / "position-pnl-desktop.png"))
                 page.set_viewport_size({"width": 390, "height": 844})
-                for label in ["每日損益", "每週損益", "損益組成"]:
+                for label in [
+                    "每日損益",
+                    "每週損益",
+                    "每月損益",
+                    "每年損益",
+                    "損益組成",
+                ]:
                     panel.get_by_role("button", name=label, exact=True).click()
                     assert page.evaluate(
                         "document.documentElement.scrollWidth <= window.innerWidth"
@@ -346,7 +402,7 @@ def main():
                 expect(panel.get_by_label("損益統計幣別", exact=True)).to_be_enabled()
                 assert not errors, errors
                 print(
-                    "PASS: daily/weekly P&L, closed trades, currencies, composition, corrections, CSV, missing/error states and mobile"
+                    "PASS: daily/weekly/monthly/yearly P&L, closed trades, currencies, composition, corrections, CSV, missing/error states and mobile"
                 )
             finally:
                 page.unroute_all(behavior="wait")
