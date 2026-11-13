@@ -963,6 +963,11 @@ class ManualApiTests(unittest.TestCase):
         )
         after = self.call("/api/positions?status=all")[1]["items"]
         self.assertEqual(len(before), len(after))
+        self.assertFalse(
+            self.call(f"/api/position-groups?source=manual&trade_sheet_id={r['id']}")[
+                1
+            ]["items"]
+        )
         self.call(
             "/api/trade-sheets",
             dict(
@@ -986,6 +991,9 @@ class ManualApiTests(unittest.TestCase):
         self.assertEqual(
             len([p for p in positions if p["linked_trade_sheet_id"] == r["id"]]), 2
         )
+        linked = [p for p in positions if p["linked_trade_sheet_id"] == r["id"]]
+        self.assertTrue(linked[0]["group_id"])
+        self.assertEqual(linked[0]["group_id"], linked[1]["group_id"])
 
     def test_confirmed_execution_preserves_plan_and_links_actual_positions(self):
         planned = dict(

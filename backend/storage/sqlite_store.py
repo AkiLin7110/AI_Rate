@@ -77,6 +77,29 @@ def init_databases() -> None:
 
         ensure_schema(conn)
         statements = [
+            """CREATE TABLE IF NOT EXISTS position_groups (
+                id TEXT PRIMARY KEY,
+                group_code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                linked_trade_sheet_id TEXT,
+                created_at TEXT NOT NULL
+            )""",
+            """CREATE TABLE IF NOT EXISTS position_executions (
+                id TEXT PRIMARY KEY,
+                position_id TEXT NOT NULL REFERENCES positions(id),
+                execution_ref TEXT NOT NULL,
+                executed_at TEXT NOT NULL,
+                action TEXT NOT NULL CHECK(action IN ('open','add','reduce','close')),
+                rate REAL NOT NULL,
+                dv01 REAL NOT NULL CHECK(dv01>0),
+                fees REAL NOT NULL DEFAULT 0 CHECK(fees>=0),
+                direction REAL NOT NULL CHECK(direction IN (-1,1)),
+                currency TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                voided_at TEXT,
+                created_at TEXT NOT NULL,
+                UNIQUE(position_id,execution_ref)
+            )""",
             """CREATE TABLE IF NOT EXISTS positions (
                 id TEXT PRIMARY KEY,
                 external_position_id TEXT NOT NULL UNIQUE,
@@ -314,6 +337,7 @@ def init_databases() -> None:
             for row in conn.execute("PRAGMA table_info(positions)").fetchall()
         }
         for name, definition in {
+            "group_id": "TEXT",
             "strategy_combo": "TEXT NOT NULL DEFAULT ''",
             "combo_leg": "TEXT NOT NULL DEFAULT 'outright'",
             "paired_ticker": "TEXT NOT NULL DEFAULT ''",
@@ -763,6 +787,29 @@ def insert_position(
         "SELECT * FROM positions WHERE external_position_id=?",
         (external_id,),
     ).fetchone()
+    from backend.workspace.position_groups import validate_membership
+
+    if payload.get("id"):
+        original = conn.execute(
+            "SELECT external_position_id,group_id,details_json FROM positions WHERE id=?",
+            (payload["id"],),
+        ).fetchone()
+        if (
+            original
+            and original["external_position_id"] != external_id
+            and (
+                original["group_id"]
+                or json.loads(original["details_json"] or "{}").get("execution_ledger")
+            )
+        ):
+            raise ValueError("已有組合或逐批成交的部位不可更改外部編號")
+    group_id = (
+        payload.get("group_id")
+        if "group_id" in payload
+        else (existing["group_id"] if existing else None)
+    )
+    group_id = group_id or None
+    validate_membership(conn, existing, group_id, payload)
     position_id = existing["id"] if existing else new_id("pos")
     created_at = existing["created_at"] if existing else now
     details = payload.get("details") or payload.get("details_json") or {}
@@ -774,9 +821,22 @@ def insert_position(
     if existing and isinstance(details, dict):
         previous_details = json.loads(existing["details_json"] or "{}")
         if isinstance(previous_details, dict):
-            for key in ("bbg_valuation", "exit_rate"):
+            for key in (
+                "bbg_valuation",
+                "exit_rate",
+            ):
                 if key not in details and key in previous_details:
                     details[key] = previous_details[key]
+
+    if isinstance(details, dict):
+        previous_details = (
+            json.loads(existing["details_json"] or "{}") if existing else {}
+        )
+        for key in ("execution_ledger", "execution_original_status"):
+            if isinstance(previous_details, dict) and key in previous_details:
+                details[key] = previous_details[key]
+            else:
+                details.pop(key, None)
 
     def execution_value(key, default):
         value = payload.get(key)
@@ -788,6 +848,7 @@ def insert_position(
         position_id,
         external_id,
         payload.get("book", "Main"),
+        group_id,
         payload.get("trade_date")
         or (existing["trade_date"] if existing else date.today().isoformat()),
         payload.get("asset_class", "cash"),
@@ -816,11 +877,11 @@ def insert_position(
         now,
     )
     conn.execute(
-        """INSERT INTO positions(id,external_position_id,book,trade_date,asset_class,country,currency,ticker,direction,quantity,
+        """INSERT INTO positions(id,external_position_id,book,group_id,trade_date,asset_class,country,currency,ticker,direction,quantity,
            notional,entry_price,market_price,maturity_date,tenor_bucket,status,dv01,realized_pnl,fx_to_twd,linked_trade_sheet_id,
            details_json,source,strategy_combo,combo_leg,paired_ticker,combo_notes,created_at,updated_at)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-           ON CONFLICT(external_position_id) DO UPDATE SET book=excluded.book,trade_date=excluded.trade_date,
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(external_position_id) DO UPDATE SET book=excluded.book,group_id=excluded.group_id,trade_date=excluded.trade_date,
            asset_class=excluded.asset_class,country=excluded.country,currency=excluded.currency,ticker=excluded.ticker,
            direction=excluded.direction,quantity=excluded.quantity,notional=excluded.notional,entry_price=excluded.entry_price,
            market_price=excluded.market_price,maturity_date=excluded.maturity_date,tenor_bucket=excluded.tenor_bucket,

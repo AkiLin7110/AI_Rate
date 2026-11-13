@@ -7,6 +7,8 @@ def estimate(position):
     details = position.get("details")
     if not isinstance(details, dict) or position.get("status") != "closed":
         return None
+    if details.get("execution_ledger"):
+        return None
     cfg = details.get("bbg_valuation")
     if not isinstance(cfg, dict) or cfg.get("model") != "yield_dv01":
         return None

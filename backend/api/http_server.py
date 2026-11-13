@@ -3020,6 +3020,32 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.workspace.workspace_projection import trader_workspace
 
                 self._send(trader_workspace())
+            elif path == "/api/position-groups":
+                from backend.workspace.position_groups import overview
+
+                try:
+                    self._send(
+                        overview(
+                            query.get("as_of", [None])[0],
+                            query.get("source", ["bloomberg"])[0],
+                            query.get("trade_sheet_id", [None])[0],
+                        )
+                    )
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
+            elif path == "/api/position-executions":
+                from backend.workspace.position_executions import records
+
+                with connect(SHARED_DB) as conn:
+                    self._send(
+                        {
+                            "items": records(
+                                conn,
+                                query.get("position_id", [""])[0],
+                                include_void=True,
+                            )
+                        }
+                    )
             elif path == "/api/positions/pnl/bloomberg":
                 from backend.workspace.position_bbg import summary
                 from backend.workspace.position_pnl import CurrencyUnavailable
@@ -3420,6 +3446,24 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.backtesting import capital_bp_defaults
 
                 self._send(capital_bp_defaults(payload))
+            elif path == "/api/position-groups":
+                from backend.workspace.position_groups import create
+
+                def create_group():
+                    with connect(SHARED_DB) as conn:
+                        return create(conn, payload), 201
+
+                self._idempotent(create_group)
+            elif path == "/api/position-executions":
+                from backend.workspace.position_executions import save
+
+                self._idempotent(lambda: (save(payload), 201))
+            elif path.startswith("/api/position-executions/") and path.endswith(
+                "/void"
+            ):
+                from backend.workspace.position_executions import void
+
+                self._idempotent(lambda: (void(path.split("/")[-2]), 200))
             elif path == "/api/positions/pnl/bloomberg/refresh":
                 from backend.workspace.position_bbg import (
                     run_refresh as run_position_refresh,
@@ -3611,6 +3655,18 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if errors:
                         self._send({"errors": errors}, 422)
                         return
+                    if len(legs) > 1 and not linked:
+                        from backend.workspace.position_groups import create
+
+                        group_id = create(
+                            conn,
+                            {
+                                "name": trade.get("title") or "Curve 組合",
+                                "linked_trade_sheet_id": trade_id,
+                            },
+                        )["id"]
+                        for p in entries:
+                            p["group_id"] = group_id
                     saved = [
                         manual_record("positions", insert_position(conn, p))
                         for p in entries
@@ -3814,6 +3870,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     )
             else:
                 self._send({"error": "not found"}, 404)
+        except ValueError as exc:
+            self._send({"error": str(exc)}, 422)
         except Exception as exc:
             self._send({"error": str(exc)}, 500)
 

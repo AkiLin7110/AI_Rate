@@ -87,7 +87,8 @@ def settings(payload):
 def spec_for(position):
     details = position.get("details")
     cfg = details.get("bbg_valuation") if isinstance(details, dict) else None
-    if position.get("status") == "closed":
+    ledger = details.get("execution_ledger") if isinstance(details, dict) else False
+    if position.get("status") == "closed" and not ledger:
         raise ValueError(
             "已關閉；BBG 固定規模估算不回放已平倉部位，請另登錄實際每日損益"
         )
@@ -129,8 +130,20 @@ def spec_for(position):
             else number("quantity", True) * cfg["multiplier"]
         )
     )
+    execution_items = None
+    if ledger:
+        from backend.workspace.position_executions import records
+
+        if "_executions" in position:
+            execution_items = [r for r in position["_executions"] if not r["voided_at"]]
+        else:
+            with connect(SHARED_DB) as conn:
+                execution_items = records(conn, position["id"])
+        if not execution_items or cfg["model"] != "yield_dv01":
+            raise ValueError("逐批利率成交資料缺失或估值方式不符")
     return dict(
         **cfg,
+        **({"executions": execution_items} if execution_items else {}),
         position_id=position["id"],
         currency=currency,
         direction=direction,
@@ -145,6 +158,10 @@ def fingerprint(spec):
 
 
 def flows(spec, quotes, as_of):
+    if spec.get("executions"):
+        from backend.workspace.position_executions import quote_flows
+
+        return quote_flows(spec["executions"], quotes, as_of)
     observations = sorted(
         {
             r["date"]: float(r["value"])
@@ -184,7 +201,7 @@ def flows(spec, quotes, as_of):
     return results
 
 
-def summary(as_of=None, currency=None, trade_sheet_id=None):
+def summary(as_of=None, currency=None, trade_sheet_id=None, *, positions_snapshot=None):
     as_of = as_of or today_taipei().isoformat()
     day = parse_day(as_of)
     monday = (day - timedelta(days=day.weekday())).isoformat()
@@ -193,7 +210,9 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
     starts = period_starts(day)
     positions = [
         p
-        for p in list_positions(None)
+        for p in (
+            list_positions(None) if positions_snapshot is None else positions_snapshot
+        )
         if not trade_sheet_id or p.get("linked_trade_sheet_id") == trade_sheet_id
     ]
     currencies = sorted(
@@ -212,6 +231,10 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
         p for p in positions if str(p.get("currency") or "").strip().upper() == currency
     ]
     rows, details = [], []
+    ledger_ids = set()
+    ledger_periods = {period: [] for period in starts}
+    ledger_months = defaultdict(list)
+    ledger_weeks = defaultdict(list)
     with connect(SHARED_DB) as conn:
         active_jobs = conn.execute(
             "SELECT * FROM refresh_jobs WHERE mode='position_pnl' AND status IN ('queued','running') ORDER BY created_at DESC,rowid DESC"
@@ -252,7 +275,7 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
                     "SELECT * FROM position_bbg_valuations WHERE position_id=? AND config_hash=? ORDER BY rowid",
                     (position["id"], fingerprint(spec)),
                 ).fetchall()
-                if not caches:
+                if not caches and not spec.get("executions"):
                     raise ValueError("尚無本設定的 BBG 行情，請連線並更新")
                 merged = {}
                 for cache in caches:
@@ -265,7 +288,12 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
                                 "source_time": cache["source_time"],
                             }
                 quotes = list(merged.values())
-                if not quotes and caches[-1]["error"]:
+                if (
+                    not quotes
+                    and caches
+                    and caches[-1]["error"]
+                    and not spec.get("executions")
+                ):
                     raise ValueError(caches[-1]["error"])
                 detail["last_date"] = max((q["date"] for q in quotes), default=None)
                 detail["source_time"] = (
@@ -285,17 +313,22 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
                         asset_class=position["asset_class"],
                         book=position["book"],
                         currency=currency,
-                        realized=0,
-                        unrealized_change=flow["price_pnl"],
                         carry=0,
-                        fees=0,
                         other=0,
                         **flow,
                     )
+                    row.setdefault("realized", 0)
+                    row.setdefault("unrealized_change", flow["price_pnl"])
+                    row.setdefault("fees", 0)
                     rows.append(row)
                     current.append(row)
                 daily = [r["price_pnl"] for r in current if r["pnl_date"] == as_of]
                 weekly = [r["price_pnl"] for r in current if r["pnl_date"] >= monday]
+                if spec.get("executions"):
+                    from backend.workspace.position_executions import marked_state
+
+                    marked = marked_state(spec["executions"], quotes, as_of)
+                    detail["lifetime"] = marked["net_pnl"] if marked else None
                 detail.update(
                     daily=math.fsum(daily) if daily else None,
                     weekly=math.fsum(weekly) if weekly else None,
@@ -319,27 +352,92 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
                     ),
                     status="ok" if daily else "missing",
                     message=(
-                        "BBG 行情變動估算"
+                        (
+                            "逐批利率回放，含已登錄成本、未含 carry"
+                            if spec.get("executions")
+                            else "BBG 行情變動估算"
+                        )
                         if daily
                         else "所選日缺少當日或前一筆有效報價；未補值"
                     ),
                 )
-                if caches[-1]["error"]:
+                if spec.get("executions"):
+                    from backend.workspace.position_executions import period_flow
+
+                    ledger_ids.add(position["id"])
+                    metadata = {
+                        key: position[key]
+                        for key in (
+                            "ticker",
+                            "country",
+                            "asset_class",
+                            "book",
+                            "currency",
+                        )
+                    }
+                    metadata["position_id"] = position["id"]
+                    for period, begin in starts.items():
+                        value = period_flow(spec["executions"], quotes, begin, as_of)
+                        detail[
+                            {
+                                "day": "daily",
+                                "week": "weekly",
+                                "month": "monthly",
+                                "year": "yearly",
+                            }[period]
+                        ] = (
+                            value["price_pnl"] if value else None
+                        )
+                        if value:
+                            ledger_periods[period].append({**metadata, **value})
+                    week_begin = date.fromisoformat(recent_start)
+                    while week_begin <= day:
+                        week_end = min(day, week_begin + timedelta(days=6)).isoformat()
+                        value = period_flow(
+                            spec["executions"], quotes, week_begin.isoformat(), week_end
+                        )
+                        if value:
+                            ledger_weeks[week_begin.isoformat()].append(
+                                {**metadata, **value}
+                            )
+                        week_begin += timedelta(days=7)
+                    for month in range(1, day.month + 1):
+                        begin = date(day.year, month, 1)
+                        next_month = (
+                            date(day.year + 1, 1, 1)
+                            if month == 12
+                            else date(day.year, month + 1, 1)
+                        )
+                        end = min(day, next_month - timedelta(days=1)).isoformat()
+                        value = period_flow(
+                            spec["executions"], quotes, begin.isoformat(), end
+                        )
+                        if value:
+                            ledger_months[begin.isoformat()].append(
+                                {**metadata, **value}
+                            )
+                if caches and caches[-1]["error"]:
                     detail["message"] += (
                         "；最近擷取失敗，目前顯示已儲存行情：" + caches[-1]["error"]
                     )
             except (ValueError, TypeError, KeyError) as exc:
                 detail["message"] = str(exc)
             details.append(detail)
-    day_rows = [r for r in rows if r["pnl_date"] == as_of]
-    week_rows = [r for r in rows if r["pnl_date"] >= monday]
     period_rows = {
-        key: [r for r in rows if r["pnl_date"] >= stamp]
+        key: [
+            r
+            for r in rows
+            if r["position_id"] not in ledger_ids and r["pnl_date"] >= stamp
+        ]
+        + ledger_periods[key]
         for key, stamp in starts.items()
     }
     monthly = defaultdict(list)
-    for row in period_rows["year"]:
-        monthly[row["pnl_date"][:7] + "-01"].append(row)
+    for row in rows:
+        if row["position_id"] not in ledger_ids and row["pnl_date"] >= starts["year"]:
+            monthly[row["pnl_date"][:7] + "-01"].append(row)
+    for month, values in ledger_months.items():
+        monthly[month].extend(values)
     monthly.setdefault(starts["month"], [])
     daily, weekly = defaultdict(list), defaultdict(list)
     for row in rows:
@@ -347,7 +445,10 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
             continue
         daily[row["pnl_date"]].append(row)
         stamp = date.fromisoformat(row["pnl_date"])
-        weekly[(stamp - timedelta(days=stamp.weekday())).isoformat()].append(row)
+        if row["position_id"] not in ledger_ids:
+            weekly[(stamp - timedelta(days=stamp.weekday())).isoformat()].append(row)
+    for week, values in ledger_weeks.items():
+        weekly[week].extend(values)
     daily.setdefault(as_of, [])
     weekly.setdefault(monday, [])
 
@@ -364,8 +465,8 @@ def summary(as_of=None, currency=None, trade_sheet_id=None):
         currencies=currencies,
         source="bloomberg",
         last_job=last_job,
-        day=total(day_rows),
-        week=total(week_rows),
+        day=total(period_rows["day"]),
+        week=total(period_rows["week"]),
         month=total(period_rows["month"]),
         year=total(period_rows["year"]),
         positions=details,
@@ -436,7 +537,15 @@ def run_refresh(job_id, payload):
                 dict(connection=connection, issues=issues),
             )
             return
-        start = (history_start(day) - timedelta(days=14)).isoformat()
+        earliest = min(
+            [history_start(day).isoformat()]
+            + [
+                s["executions"][0]["executed_at"][:10]
+                for s in specs
+                if s.get("executions")
+            ]
+        )
+        start = (date.fromisoformat(earliest) - timedelta(days=14)).isoformat()
         batches = defaultdict(list)
         for spec in specs:
             batches[spec["field"]].append(spec)
