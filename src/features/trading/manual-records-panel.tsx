@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type SyntheticEvent,
 } from 'react';
@@ -293,6 +294,14 @@ export function ManualWorkspace({
   const mutate = useMemo(() => createMutationClient(api), [api]);
   const [rows, setRows] = useState<RecordData[]>([]);
   const [linkedPositions, setLinkedPositions] = useState<RecordData[]>([]);
+  const [deletedPositions, setDeletedPositions] = useState<RecordData[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<RecordData | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (deleteTarget) deleteDialog.current?.showModal();
+    else deleteDialog.current?.close();
+  }, [deleteTarget]);
   const [editorOpen, setEditorOpen] = useState(view !== 'positions');
   const [positionStatus, setPositionStatus] = useState('all');
   const [positionGroups, setPositionGroups] = useState<CurveGroup[]>([]);
@@ -318,26 +327,57 @@ export function ManualWorkspace({
     valid_count?: number;
     committed?: boolean;
   } | null>(null);
+  const loadGeneration = useRef(0);
+  const loadKey = `${api}|${path}|${view}`;
+  const currentLoadKey = useRef(loadKey);
+  useEffect(() => {
+    currentLoadKey.current = loadKey;
+  }, [loadKey]);
   const load = useCallback(async () => {
+    if (currentLoadKey.current !== loadKey) return;
+    const generation = ++loadGeneration.current;
     try {
-      const [d, positions] = await Promise.all([
+      const [d, positions, deleted] = await Promise.all([
         apiRequest<{ items: RecordData[] }>(api, path),
         view === 'trades'
           ? apiRequest<{ items: RecordData[] }>(api, '/positions?status=all')
           : Promise.resolve({ items: [] }),
+        view === 'positions' || view === 'trades'
+          ? apiRequest<{ items: RecordData[] }>(
+              api,
+              '/positions?status=deleted',
+            )
+          : Promise.resolve({ items: [] }),
       ]);
+      if (
+        generation !== loadGeneration.current ||
+        currentLoadKey.current !== loadKey
+      )
+        return;
       setRows(d.items);
-      setLinkedPositions(positions.items);
+      setDeletedPositions(deleted.items);
+      setLinkedPositions([...positions.items, ...deleted.items]);
       setLoadError('');
     } catch (e) {
+      if (
+        generation !== loadGeneration.current ||
+        currentLoadKey.current !== loadKey
+      )
+        return;
       setRows([]);
+      setDeletedPositions([]);
+      setLinkedPositions([]);
       setLoadError(String(e));
     }
-  }, [api, path, view]);
+  }, [api, path, view, loadKey]);
   useEffect(() => {
+    let cancelled = false;
     queueMicrotask(() => {
-      void load();
+      if (!cancelled) void load();
     });
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
   useEffect(() => {
     if (tradingTarget?.view !== 'trades' || !rows.length) return;
@@ -481,6 +521,39 @@ export function ManualWorkspace({
       setBusy(false);
     }
   };
+  const removePosition = async () => {
+    if (!deleteTarget?.id) return;
+    setBusy(true);
+    setDeleteError('');
+    try {
+      await mutate(
+        `/positions/${encodeURIComponent(deleteTarget.id)}`,
+        {},
+        'DELETE',
+      );
+      if (form.id === deleteTarget.id) reset();
+      await load();
+      setDeleteTarget(null);
+      setNotice('部位已刪除，已從損益及組合統計移除；可在「已刪除」復原。');
+    } catch (e) {
+      setDeleteError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const restorePosition = async (row: RecordData) => {
+    if (!row.id) return;
+    setBusy(true);
+    try {
+      await mutate(`/positions/${encodeURIComponent(row.id)}/restore`, {});
+      await load();
+      setNotice('部位已復原，原狀態、組合、成交批次與損益紀錄已保留。');
+    } catch (e) {
+      setNotice(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const importCsv = async (commit = false) => {
     setBusy(true);
     try {
@@ -573,6 +646,48 @@ export function ManualWorkspace({
         )}
         {view === 'positions' && (
           <>
+            <dialog
+              ref={deleteDialog}
+              aria-label="確認刪除部位"
+              onCancel={(event) => {
+                event.preventDefault();
+                if (!busy) setDeleteTarget(null);
+              }}
+              className="fixed max-w-md rounded-xl border bg-white p-5 shadow-xl backdrop:bg-black/40"
+            >
+              {deleteTarget && (
+                <>
+                  <h3 className="font-semibold">刪除部位</h3>
+                  <p className="mt-2 break-all text-sm">
+                    {deleteTarget.ticker} · {deleteTarget.external_position_id}
+                  </p>
+                  <p className="mt-2 text-sm text-slate-600">
+                    刪除後將從部位清單、組合及損益統計移除。原成交批次與損益紀錄會保留，可在「已刪除」復原。
+                  </p>
+                  {deleteError && (
+                    <p role="alert" className="mt-2 text-sm text-red-700">
+                      {deleteError}
+                    </p>
+                  )}
+                  <div className="mt-4 flex justify-end gap-2">
+                    <button
+                      className={button}
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(null)}
+                    >
+                      取消
+                    </button>
+                    <button
+                      className={`${button} text-red-700`}
+                      disabled={busy}
+                      onClick={() => void removePosition()}
+                    >
+                      確認刪除
+                    </button>
+                  </div>
+                </>
+              )}
+            </dialog>
             <PositionGroups
               api={api}
               positions={rows}
@@ -591,12 +706,18 @@ export function ManualWorkspace({
             />
             <PositionList
               rows={rows}
+              deletedRows={deletedPositions}
               status={positionStatus}
               sourceId={sourceId}
               onStatus={setPositionStatus}
               onClearSource={() => setSourceId(undefined)}
               onEdit={edit}
               onClose={(row) => void close(row)}
+              onDelete={(row) => {
+                setDeleteError('');
+                setDeleteTarget(row);
+              }}
+              onRestore={(row) => void restorePosition(row)}
               onNavigateTrade={onNavigateTrade}
               busy={busy}
             />
@@ -1001,6 +1122,14 @@ export function ManualWorkspace({
                   })}
                 </details>
               )}
+              {view === 'trades' &&
+                linkedPositions.some(
+                  (p) => p.linked_trade_sheet_id === r.id && p.deleted_at,
+                ) && (
+                  <p className="text-xs text-amber-800">
+                    此計畫含已刪除部位，請至目前部位的「已刪除」篩選復原後更正。
+                  </p>
+                )}
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   className={button}

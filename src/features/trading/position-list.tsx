@@ -3,39 +3,54 @@ import type { RecordData, TradingTarget } from '../workspace/workspace-types';
 
 export function PositionList({
   rows,
+  deletedRows,
   status,
   sourceId,
   onStatus,
   onClearSource,
   onEdit,
   onClose,
+  onDelete,
+  onRestore,
   onNavigateTrade,
   busy,
 }: {
   rows: RecordData[];
+  deletedRows: RecordData[];
   status: string;
   sourceId?: string;
   onStatus: (status: string) => void;
   onClearSource: () => void;
   onEdit: (row: RecordData) => void;
   onClose: (row: RecordData) => void;
+  onDelete: (row: RecordData) => void;
+  onRestore: (row: RecordData) => void;
   onNavigateTrade?: (target: TradingTarget) => void;
   busy: boolean;
 }) {
   const linked = sourceId
     ? rows.filter((row) => row.linked_trade_sheet_id === sourceId)
     : rows;
-  const visible = linked.filter(
-    (row) =>
-      status === 'all' ||
-      (status === 'closed' ? row.status === 'closed' : row.status !== 'closed'),
-  );
+  const deleted = sourceId
+    ? deletedRows.filter((row) => row.linked_trade_sheet_id === sourceId)
+    : deletedRows;
+  const visible =
+    status === 'deleted'
+      ? deleted
+      : linked.filter(
+          (row) =>
+            status === 'all' ||
+            (status === 'closed'
+              ? row.status === 'closed'
+              : row.status !== 'closed'),
+        );
   return (
     <section aria-label="持倉清單" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm">
           持倉 {linked.filter((row) => row.status !== 'closed').length} 筆 ·
-          已關閉 {linked.filter((row) => row.status === 'closed').length} 筆
+          已關閉 {linked.filter((row) => row.status === 'closed').length} 筆 ·
+          已刪除 {deleted.length} 筆
         </p>
         <label className="text-sm">
           顯示部位狀態
@@ -48,6 +63,7 @@ export function PositionList({
             <option value="active">持倉中</option>
             <option value="closed">已關閉</option>
             <option value="all">全部</option>
+            <option value="deleted">已刪除</option>
           </select>
         </label>
       </div>
@@ -152,7 +168,11 @@ export function PositionList({
                   )}
                 </td>
                 <td className="p-3">
-                  {row.status === 'closed' ? '已關閉' : '持倉中'}
+                  {row.deleted_at
+                    ? '已刪除'
+                    : row.status === 'closed'
+                      ? '已關閉'
+                      : '持倉中'}
                   <span className="block text-xs text-slate-500">
                     {row.record_source === 'user_input'
                       ? '使用者輸入'
@@ -174,26 +194,45 @@ export function PositionList({
                 </td>
                 <td className="p-3">
                   <div className="flex gap-2">
-                    <button
-                      className={button}
-                      disabled={busy}
-                      onClick={() => onEdit(row)}
-                    >
-                      編輯部位
-                    </button>
-                    {row.has_executions && (
-                      <span className="max-w-32 whitespace-normal text-xs text-slate-500">
-                        平倉請至組合的逐批成交登錄
-                      </span>
-                    )}
-                    {row.status !== 'closed' && !row.has_executions && (
+                    {row.deleted_at ? (
                       <button
                         className={button}
                         disabled={busy}
-                        onClick={() => onClose(row)}
+                        onClick={() => onRestore(row)}
                       >
-                        關閉部位
+                        復原部位
                       </button>
+                    ) : (
+                      <>
+                        <button
+                          className={button}
+                          disabled={busy}
+                          onClick={() => onEdit(row)}
+                        >
+                          編輯部位
+                        </button>
+                        {row.has_executions && (
+                          <span className="max-w-32 whitespace-normal text-xs text-slate-500">
+                            平倉請至組合的逐批成交登錄
+                          </span>
+                        )}
+                        {row.status !== 'closed' && !row.has_executions && (
+                          <button
+                            className={button}
+                            disabled={busy}
+                            onClick={() => onClose(row)}
+                          >
+                            關閉部位
+                          </button>
+                        )}
+                        <button
+                          className={`${button} text-red-700`}
+                          disabled={busy}
+                          onClick={() => onDelete(row)}
+                        >
+                          刪除部位
+                        </button>
+                      </>
                     )}
                   </div>
                 </td>

@@ -151,6 +151,28 @@ def main():
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth"
                 )
+                first.get_by_role("button", name="刪除部位", exact=True).click()
+                page.get_by_role("dialog", name="確認刪除部位").get_by_role(
+                    "button", name="確認刪除", exact=True
+                ).click()
+                expect(first).to_have_count(0)
+                page.get_by_role("button", name="Trade Sheet", exact=True).first.click()
+                expect(
+                    plan.get_by_text(
+                        "此計畫含已刪除部位，請至目前部位的「已刪除」篩選復原後更正。",
+                        exact=True,
+                    )
+                ).to_be_visible()
+                expect(
+                    plan.get_by_role("button", name="確認成交並轉入部位", exact=True)
+                ).to_be_disabled()
+                plan.get_by_role("button", name="查看已建立部位", exact=True).click()
+                page.get_by_label("顯示部位狀態", exact=True).select_option("deleted")
+                expect(first).to_have_count(1)
+                first.get_by_role("button", name="復原部位", exact=True).click()
+                expect(first).to_have_count(0)
+                page.get_by_label("顯示部位狀態", exact=True).select_option("all")
+                expect(first).to_contain_text("已關閉")
                 assert not errors, errors
                 print(
                     "PASS: holdings entry, plan/fill separation, conversion, source navigation, edit/close, filters and mobile layout"
