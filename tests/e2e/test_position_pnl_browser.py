@@ -267,8 +267,16 @@ def main():
                 ).to_be_visible()
                 panel.get_by_label("損益組成期間", exact=True).select_option("week")
                 expect(panel.get_by_text("1 筆待登錄", exact=True)).to_be_visible()
-                # Holdings defaults exclude closed positions; period P&L still includes B.
-                expect(page.get_by_role("table").locator("tbody tr")).to_have_count(5)
+                # All positions are visible by default; filters retain both lifecycles.
+                holdings = page.get_by_role("region", name="持倉清單")
+                state_filter = holdings.get_by_label("顯示部位狀態", exact=True)
+                expect(state_filter).to_have_value("all")
+                expect(holdings.locator("tbody tr")).to_have_count(6)
+                state_filter.select_option("active")
+                expect(holdings.locator("tbody tr")).to_have_count(5)
+                state_filter.select_option("closed")
+                expect(holdings.locator("tbody tr")).to_have_count(1)
+                state_filter.select_option("all")
                 panel.get_by_label("損益統計幣別", exact=True).select_option("GBP")
                 expect(panel.get_by_text("+1,000.00", exact=True).first).to_be_visible()
                 expect(panel.get_by_text("+55.00", exact=True).first).to_have_count(0)
@@ -316,7 +324,8 @@ def main():
                     .filter(has_text="PNL-A")
                 )
                 row.get_by_role("button", name="關閉部位", exact=True).click()
-                expect(page.get_by_role("table").locator("tbody tr")).to_have_count(4)
+                expect(page.get_by_role("table").locator("tbody tr")).to_have_count(6)
+                expect(row).to_contain_text("已關閉")
                 expect(panel.get_by_text("+65.00", exact=True).first).to_be_visible()
                 panel.get_by_role("button", name="損益組成", exact=True).click()
                 expect(

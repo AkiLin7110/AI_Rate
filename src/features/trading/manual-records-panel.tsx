@@ -292,9 +292,7 @@ export function ManualWorkspace({
   const [rows, setRows] = useState<RecordData[]>([]);
   const [linkedPositions, setLinkedPositions] = useState<RecordData[]>([]);
   const [editorOpen, setEditorOpen] = useState(view !== 'positions');
-  const [positionStatus, setPositionStatus] = useState(
-    tradingTarget ? 'all' : 'active',
-  );
+  const [positionStatus, setPositionStatus] = useState('all');
   const [sourceId, setSourceId] = useState(
     tradingTarget?.view === 'positions'
       ? tradingTarget.tradeSheetId
