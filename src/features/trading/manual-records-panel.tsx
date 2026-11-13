@@ -36,6 +36,7 @@ const recordFields: Record<string, Array<[string, string]>> = {
     ['quantity', '數量'],
     ['notional', '名目本金'],
     ['entry_price', '成交價格／利率'],
+    ['exit_rate', '平倉利率（%，利率 DV01 適用，可留空）'],
     ['combo_notes', '部位紀錄'],
   ],
   trades: [

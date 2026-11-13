@@ -163,6 +163,36 @@ def main():
                 page.route("**/api/**", route_api)
                 page.goto(base, wait_until="domcontentloaded")
                 page.get_by_role("button", name="目前部位", exact=True).first.click()
+                closed_row = (
+                    page.get_by_role("region", name="持倉清單")
+                    .locator("tbody tr")
+                    .filter(has_text="PNL-B")
+                )
+                expect(closed_row).to_contain_text("已關閉")
+                closed_row.get_by_role("button", name="編輯部位", exact=True).click()
+                page.get_by_label("成交價格／利率", exact=True).fill("4.1")
+                page.get_by_label(
+                    "平倉利率（%，利率 DV01 適用，可留空）", exact=True
+                ).fill("4.2")
+                page.get_by_label("BBG 估值方式", exact=True).select_option(
+                    "yield_dv01"
+                )
+                page.get_by_label("BBG 實際商品代碼", exact=True).fill(
+                    "TESTRATE Curncy"
+                )
+                page.get_by_label("目前規模適用起日", exact=True).fill("2026-01-01")
+                page.get_by_label("整筆部位每 bp 的 DV01", exact=True).fill("1000")
+                page.get_by_role("button", name="保存部位", exact=True).click()
+                expect(closed_row.get_by_text("4.1%", exact=True)).to_be_visible()
+                expect(closed_row.get_by_text("4.2%", exact=True)).to_be_visible()
+                expect(
+                    closed_row.get_by_text("-10,000.00 USD", exact=True)
+                ).to_be_visible()
+                page.reload(wait_until="domcontentloaded")
+                page.get_by_role("button", name="目前部位", exact=True).first.click()
+                expect(
+                    closed_row.get_by_text("-10,000.00 USD", exact=True)
+                ).to_be_visible()
                 bbg_panel = page.get_by_role("region", name="Bloomberg 部位損益")
                 bbg_panel.get_by_label("BBG 損益統計日期", exact=True).fill(
                     "2026-11-06"

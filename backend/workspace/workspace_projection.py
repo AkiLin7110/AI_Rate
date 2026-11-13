@@ -410,7 +410,7 @@ def trader_workspace():
 
 
 def manual_record(kind, row):
-    """Return inputs only; keep historical computed fields in storage."""
+    """Project manual inputs and explicit rate estimates; exclude legacy valuations."""
     fields = {
         "positions": "id external_position_id book trade_date asset_class country currency ticker direction quantity notional entry_price maturity_date tenor_bucket status linked_trade_sheet_id strategy_combo combo_leg paired_ticker combo_notes created_at updated_at",
         "trades": "id title asset_class country tenor status market_pricing view_difference catalyst rationale invalidation holding_period liquidity_exit linked_position_id created_at updated_at",
@@ -421,7 +421,13 @@ def manual_record(kind, row):
     if kind == "positions" and row.get("source") in {"manual", "csv"}:
         result["record_source"] = "user_input"
     if kind == "positions":
+        from backend.workspace.position_rate_pnl import estimate
+
         details = row.get("details")
+        result["exit_rate"] = (
+            details.get("exit_rate") if isinstance(details, dict) else None
+        )
+        result["rate_pnl_estimate"] = estimate(row)
         cfg = details.get("bbg_valuation") if isinstance(details, dict) else None
         cfg = cfg if isinstance(cfg, dict) else {}
         result.update(

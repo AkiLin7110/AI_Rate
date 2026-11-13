@@ -860,6 +860,88 @@ class ManualApiTests(unittest.TestCase):
             ]
         )
 
+    def test_closed_rate_save_reload_and_reimport_preserve_execution(self):
+        status, saved = self.call(
+            "/api/positions",
+            dict(
+                external_position_id="closed-rate-test",
+                book="Test",
+                country="US",
+                currency="USD",
+                ticker="Test rate",
+                asset_class="bond",
+                status="closed",
+                direction=-1,
+                entry_price="4.1",
+                exit_rate="4.2",
+                quantity=2,
+                notional=100,
+                bbg_model="yield_dv01",
+                bbg_ticker="TEST Curncy",
+                bbg_field="PX_LAST",
+                bbg_effective_from="2026-01-01",
+                bbg_dv01=1000,
+            ),
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(saved["rate_pnl_estimate"]["gross_pnl"], 10000)
+        position_id = saved["id"]
+        status, saved = self.call(
+            "/api/positions/" + position_id,
+            {"entry_price": "4.15", "exit_rate": "4.25"},
+            "PATCH",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["entry_price"], 4.15)
+        self.assertEqual(saved["exit_rate"], 4.25)
+        csv = "external_position_id,book,country,currency,ticker,asset_class,entry_price\nclosed-rate-test,Test,US,USD,Test rate,bond,\n"
+        status, imported = self.call(
+            "/api/positions/import", dict(csv_text=csv, commit=True)
+        )
+        self.assertEqual(status, 201)
+        self.assertTrue(imported["committed"])
+        saved = next(
+            r
+            for r in self.call("/api/positions?status=all")[1]["items"]
+            if r["id"] == position_id
+        )
+        for field, expected in dict(
+            entry_price=4.15,
+            exit_rate=4.25,
+            quantity=2,
+            notional=100,
+            direction=-1,
+            status="closed",
+        ).items():
+            self.assertEqual(saved[field], expected)
+        self.assertEqual(saved["rate_pnl_estimate"]["gross_pnl"], 10000)
+        self.assertFalse(saved["valuation_available"])
+        self.assertEqual(
+            self.call("/api/positions/" + position_id, {"exit_rate": "nan"}, "PATCH")[
+                0
+            ],
+            422,
+        )
+        status, saved = self.call(
+            "/api/positions/" + position_id, {"entry_price": 0, "exit_rate": 0}, "PATCH"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["rate_pnl_estimate"]["gross_pnl"], 0)
+        status, saved = self.call(
+            "/api/positions/" + position_id, {"exit_rate": ""}, "PATCH"
+        )
+        self.assertEqual(status, 200)
+        self.assertIsNone(saved["exit_rate"])
+        self.assertIsNone(saved["rate_pnl_estimate"])
+        with self.app.connect(self.db) as conn:
+            self.assertEqual(
+                conn.execute(
+                    "SELECT COUNT(*) FROM position_pnl_entries WHERE position_id=?",
+                    (position_id,),
+                ).fetchone()[0],
+                0,
+            )
+
     def test_multi_leg_conversion_is_atomic_and_repeatable(self):
         leg = dict(
             country="US",

@@ -88,7 +88,9 @@ def spec_for(position):
     details = position.get("details")
     cfg = details.get("bbg_valuation") if isinstance(details, dict) else None
     if position.get("status") == "closed":
-        raise ValueError("已關閉；缺少平倉成交資料，請另登錄實際損益")
+        raise ValueError(
+            "已關閉；BBG 固定規模估算不回放已平倉部位，請另登錄實際每日損益"
+        )
     if not cfg:
         raise ValueError("待設定 BBG 代碼與估值方式")
     if not isinstance(cfg, dict):

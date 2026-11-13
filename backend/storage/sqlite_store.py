@@ -760,7 +760,7 @@ def insert_position(
     now = utc_now()
     external_id = str(payload.get("external_position_id") or new_id("ext"))
     existing = conn.execute(
-        "SELECT id,created_at,details_json,trade_date FROM positions WHERE external_position_id=?",
+        "SELECT * FROM positions WHERE external_position_id=?",
         (external_id,),
     ).fetchone()
     position_id = existing["id"] if existing else new_id("pos")
@@ -771,10 +771,19 @@ def insert_position(
             details = json.loads(details)
         except json.JSONDecodeError:
             details = {"raw": details}
-    if existing and isinstance(details, dict) and "bbg_valuation" not in details:
+    if existing and isinstance(details, dict):
         previous_details = json.loads(existing["details_json"] or "{}")
-        if isinstance(previous_details, dict) and "bbg_valuation" in previous_details:
-            details = {**details, "bbg_valuation": previous_details["bbg_valuation"]}
+        if isinstance(previous_details, dict):
+            for key in ("bbg_valuation", "exit_rate"):
+                if key not in details and key in previous_details:
+                    details[key] = previous_details[key]
+
+    def execution_value(key, default):
+        value = payload.get(key)
+        if value in (None, ""):
+            return existing[key] if existing else default
+        return value
+
     values = (
         position_id,
         external_id,
@@ -785,18 +794,14 @@ def insert_position(
         payload.get("country", "UK"),
         payload.get("currency", "GBP"),
         payload.get("ticker", ""),
-        float(
-            payload.get("direction")
-            if payload.get("direction") not in (None, "")
-            else 1
-        ),
-        float(payload.get("quantity", 0) or 0),
-        float(payload.get("notional", 0) or 0),
-        float(payload.get("entry_price", 0) or 0),
+        float(execution_value("direction", 1)),
+        float(execution_value("quantity", 0)),
+        float(execution_value("notional", 0)),
+        float(execution_value("entry_price", 0)),
         _optional_float(payload.get("market_price")),
         payload.get("maturity_date"),
         payload.get("tenor_bucket", "10Y"),
-        payload.get("status", "active"),
+        execution_value("status", "active"),
         float(payload.get("dv01", 0) or 0),
         float(payload.get("realized_pnl", 0) or 0),
         float(payload.get("fx_to_twd", 1) or 1),

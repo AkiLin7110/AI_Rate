@@ -59,6 +59,11 @@ export function PositionList({
           </button>
         </div>
       )}
+      <p className="text-xs text-slate-500">
+        價差損益試算：以成交與平倉利率及整筆部位 DV01 線性估算，未含成本與
+        carry；需填平倉利率並設定利率
+        DV01。此處試算不自動寫入日、週、月、年損益。
+      </p>
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full whitespace-nowrap text-left text-sm">
           <caption className="sr-only">
@@ -74,6 +79,8 @@ export function PositionList({
                 '實際數量',
                 '實際本金',
                 '成交價格／利率',
+                '平倉利率',
+                '價差損益試算',
                 '狀態／來源',
                 '操作',
               ].map((label) => (
@@ -108,7 +115,42 @@ export function PositionList({
                 </td>
                 <td className="p-3">{row.quantity ?? '—'}</td>
                 <td className="p-3">{row.notional ?? '—'}</td>
-                <td className="p-3">{row.entry_price ?? '—'}</td>
+                <td className="p-3">
+                  {row.entry_price ?? '—'}
+                  {row.bbg_model === 'yield_dv01' ? '%' : ''}
+                </td>
+                <td className="p-3">
+                  {row.exit_rate == null ? '—' : `${row.exit_rate}%`}
+                </td>
+                <td className="p-3">
+                  {row.rate_pnl_estimate ? (
+                    <>
+                      <span
+                        className={
+                          row.rate_pnl_estimate.gross_pnl < 0
+                            ? 'text-red-700'
+                            : 'text-emerald-700'
+                        }
+                      >
+                        {row.rate_pnl_estimate.gross_pnl.toLocaleString(
+                          'en-US',
+                          {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          },
+                        )}{' '}
+                        {row.rate_pnl_estimate.currency}
+                      </span>
+                      <span className="block text-xs text-slate-500">
+                        利率變動 {row.rate_pnl_estimate.move_bp > 0 ? '+' : ''}
+                        {row.rate_pnl_estimate.move_bp} bp · DV01{' '}
+                        {row.rate_pnl_estimate.dv01.toLocaleString('en-US')}/bp
+                      </span>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </td>
                 <td className="p-3">
                   {row.status === 'closed' ? '已關閉' : '持倉中'}
                   <span className="block text-xs text-slate-500">

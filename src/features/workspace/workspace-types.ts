@@ -564,6 +564,13 @@ export type ManualLeg = {
   [key: string]: string | number | undefined;
 };
 export type RecordData = {
+  exit_rate?: string | number | null;
+  rate_pnl_estimate?: {
+    move_bp: number;
+    dv01: number;
+    gross_pnl: number;
+    currency: string;
+  } | null;
   bbg_model?: string;
   bbg_ticker?: string;
   bbg_field?: string;

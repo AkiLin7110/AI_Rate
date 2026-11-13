@@ -310,14 +310,11 @@ def validate_position(payload: Dict[str, Any]) -> List[str]:
         else:
             payload["ticker"] = f"{country} {tenor} Benchmark Bond"
 
-    if payload.get("direction") in (None, ""):
-        payload["direction"] = 1
-    if payload.get("entry_price") in (None, ""):
-        payload["entry_price"] = 0
-    if payload.get("quantity") in (None, ""):
-        payload["quantity"] = 0
-    if payload.get("notional") in (None, ""):
-        payload["notional"] = 0
+    # Blank import cells mean no update, not a zero execution. New records
+    # receive storage defaults; an explicit numeric zero remains a valid input.
+    for key in ("direction", "entry_price", "quantity", "notional"):
+        if payload.get(key) in (None, ""):
+            payload.pop(key, None)
     if payload.get("dv01") in (None, ""):
         payload["dv01"] = 0
     if payload.get("fx_to_twd") in (None, ""):
@@ -353,6 +350,23 @@ def validate_position(payload: Dict[str, Any]) -> List[str]:
             }
         except ValueError as exc:
             errors.append(str(exc))
+    if "exit_rate" in payload:
+        details = payload.get("details")
+        details = details if isinstance(details, dict) else {}
+        value = payload["exit_rate"]
+        try:
+            rate = None if value in (None, "") else float(value)
+            if rate is not None:
+                if not math.isfinite(rate):
+                    raise ValueError("平倉利率必須是有限數字")
+                cfg = details.get("bbg_valuation") or {}
+                if not isinstance(cfg, dict) or cfg.get("model") != "yield_dv01":
+                    raise ValueError("平倉利率試算需設定利率 DV01 估值方式")
+            payload["details"] = {**details, "exit_rate": rate}
+        except (TypeError, ValueError) as exc:
+            errors.append(
+                str(exc) if isinstance(exc, ValueError) else "平倉利率必須是數字"
+            )
     required = (
         "external_position_id",
         "book",
