@@ -85,6 +85,8 @@ def settings(payload):
 
 
 def spec_for(position):
+    if position.get("deleted_at"):
+        raise ValueError("此部位已刪除，請先復原")
     details = position.get("details")
     cfg = details.get("bbg_valuation") if isinstance(details, dict) else None
     ledger = details.get("execution_ledger") if isinstance(details, dict) else False
@@ -213,7 +215,8 @@ def summary(as_of=None, currency=None, trade_sheet_id=None, *, positions_snapsho
         for p in (
             list_positions(None) if positions_snapshot is None else positions_snapshot
         )
-        if not trade_sheet_id or p.get("linked_trade_sheet_id") == trade_sheet_id
+        if not p.get("deleted_at")
+        and (not trade_sheet_id or p.get("linked_trade_sheet_id") == trade_sheet_id)
     ]
     currencies = sorted(
         {
@@ -578,7 +581,21 @@ def run_refresh(job_id, payload):
                             except Exception as single:
                                 errors[ticker.upper()] = str(single)
                 with connect(SHARED_DB) as conn:
+                    if not conn.in_transaction:
+                        conn.execute("BEGIN IMMEDIATE")
                     for spec in batch:
+                        if not conn.execute(
+                            "SELECT 1 FROM positions WHERE id=? AND deleted_at IS NULL",
+                            (spec["position_id"],),
+                        ).fetchone():
+                            issues.append(
+                                dict(
+                                    position_id=spec["position_id"],
+                                    message="部位已刪除，略過本次行情寫入",
+                                )
+                            )
+                            completed += 1
+                            continue
                         quotes = fetched.get(spec["ticker"].upper(), [])
                         valid = []
                         for q in quotes:

@@ -337,6 +337,7 @@ def init_databases() -> None:
             for row in conn.execute("PRAGMA table_info(positions)").fetchall()
         }
         for name, definition in {
+            "deleted_at": "TEXT",
             "group_id": "TEXT",
             "strategy_combo": "TEXT NOT NULL DEFAULT ''",
             "combo_leg": "TEXT NOT NULL DEFAULT 'outright'",
@@ -781,19 +782,25 @@ def allow_unclassified_communications(conn: sqlite3.Connection) -> None:
 def insert_position(
     conn: sqlite3.Connection, payload: Dict[str, Any], source: str = "manual"
 ) -> Dict[str, Any]:
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
     now = utc_now()
     external_id = str(payload.get("external_position_id") or new_id("ext"))
     existing = conn.execute(
         "SELECT * FROM positions WHERE external_position_id=?",
         (external_id,),
     ).fetchone()
+    if existing and existing["deleted_at"]:
+        raise ValueError("此外部部位編號已刪除，請先復原或使用新的編號")
     from backend.workspace.position_groups import validate_membership
 
     if payload.get("id"):
         original = conn.execute(
-            "SELECT external_position_id,group_id,details_json FROM positions WHERE id=?",
+            "SELECT external_position_id,group_id,details_json,deleted_at FROM positions WHERE id=?",
             (payload["id"],),
         ).fetchone()
+        if original and original["deleted_at"]:
+            raise ValueError("此部位已刪除，請先復原後再修改")
         if (
             original
             and original["external_position_id"] != external_id
@@ -926,27 +933,36 @@ def decode_row(row: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def get_position(
-    position_id: str, conn: Optional[sqlite3.Connection] = None
+    position_id: str,
+    conn: Optional[sqlite3.Connection] = None,
+    *,
+    include_deleted: bool = False,
 ) -> Dict[str, Any]:
     if conn is not None:
         row = conn.execute(
-            "SELECT * FROM positions WHERE id=?", (position_id,)
+            "SELECT * FROM positions WHERE id=?"
+            + ("" if include_deleted else " AND deleted_at IS NULL"),
+            (position_id,),
         ).fetchone()
         return decode_row(dict(row)) if row else {}
     with connect(SHARED_DB) as own:
-        return get_position(position_id, own)
+        return get_position(position_id, own, include_deleted=include_deleted)
 
 
 def list_positions(status: Optional[str] = "active") -> List[Dict[str, Any]]:
     with connect(SHARED_DB) as conn:
-        if status:
+        if status == "deleted":
             rows = conn.execute(
-                "SELECT * FROM positions WHERE status=? ORDER BY book,country,asset_class",
+                "SELECT * FROM positions WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC,id"
+            ).fetchall()
+        elif status:
+            rows = conn.execute(
+                "SELECT * FROM positions WHERE deleted_at IS NULL AND status=? ORDER BY book,country,asset_class",
                 (status,),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM positions ORDER BY updated_at DESC"
+                "SELECT * FROM positions WHERE deleted_at IS NULL ORDER BY updated_at DESC"
             ).fetchall()
         return [decode_row(dict(row)) for row in rows]
 

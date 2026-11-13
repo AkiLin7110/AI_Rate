@@ -78,7 +78,8 @@ def save(payload):
         if not conn.in_transaction:
             conn.execute("BEGIN IMMEDIATE")
         position = conn.execute(
-            "SELECT * FROM positions WHERE id=?", (payload.get("position_id"),)
+            "SELECT * FROM positions WHERE id=? AND deleted_at IS NULL",
+            (payload.get("position_id"),),
         ).fetchone()
         if not position:
             raise ValueError("找不到部位")
@@ -158,6 +159,11 @@ def void(execution_id):
         ).fetchone()
         if not old:
             raise ValueError("找不到成交紀錄")
+        if not conn.execute(
+            "SELECT 1 FROM positions WHERE id=? AND deleted_at IS NULL",
+            (old["position_id"],),
+        ).fetchone():
+            raise ValueError("此部位已刪除，請先復原後再更正成交")
         state = replay(
             [r for r in records(conn, old["position_id"]) if r["id"] != execution_id]
         )

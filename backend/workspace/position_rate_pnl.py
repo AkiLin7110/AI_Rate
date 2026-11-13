@@ -4,6 +4,8 @@ import math
 
 
 def estimate(position):
+    if position.get("deleted_at"):
+        return None
     details = position.get("details")
     if not isinstance(details, dict) or position.get("status") != "closed":
         return None

@@ -54,7 +54,9 @@ def create(conn, payload):
     if not conn.in_transaction:
         conn.execute("BEGIN IMMEDIATE")
     for pid in ids:
-        p = conn.execute("SELECT group_id FROM positions WHERE id=?", (pid,)).fetchone()
+        p = conn.execute(
+            "SELECT group_id FROM positions WHERE id=? AND deleted_at IS NULL", (pid,)
+        ).fetchone()
         if p is None or p["group_id"]:
             raise ValueError("部位不存在或已歸屬其他組合，請重新載入")
     gid = new_id("curve")
@@ -101,7 +103,9 @@ def overview(as_of=None, source="bloomberg", trade_sheet_id=None):
         ]
         positions = [
             decode_row(dict(r))
-            for r in conn.execute("SELECT * FROM positions WHERE group_id IS NOT NULL")
+            for r in conn.execute(
+                "SELECT * FROM positions WHERE group_id IS NOT NULL AND deleted_at IS NULL"
+            )
         ]
         if trade_sheet_id:
             positions = [

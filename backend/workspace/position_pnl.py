@@ -83,7 +83,10 @@ def prepare_entry(payload, positions):
 
 
 def positions_in(conn):
-    return [dict(row) for row in conn.execute("SELECT * FROM positions")]
+    return [
+        dict(row)
+        for row in conn.execute("SELECT * FROM positions WHERE deleted_at IS NULL")
+    ]
 
 
 def save_entries(conn, entries, source):
@@ -254,7 +257,8 @@ def summarize(entries, positions, as_of, currency=None, trade_sheet_id=None):
     selected = [
         p
         for p in positions
-        if not trade_sheet_id or p.get("linked_trade_sheet_id") == trade_sheet_id
+        if not p.get("deleted_at")
+        and (not trade_sheet_id or p.get("linked_trade_sheet_id") == trade_sheet_id)
     ]
     position_ids = {p["id"] for p in selected}
     scoped = [
@@ -366,7 +370,7 @@ def pnl_summary(as_of=None, currency=None, trade_sheet_id=None):
             for row in conn.execute(
                 """SELECT e.*, p.ticker,p.country,p.asset_class,p.book,p.external_position_id
             FROM position_pnl_entries e JOIN positions p ON p.id=e.position_id
-            WHERE e.pnl_date >= ? AND e.pnl_date <= ?""",
+            WHERE p.deleted_at IS NULL AND e.pnl_date >= ? AND e.pnl_date <= ?""",
                 (start.isoformat(), as_of),
             )
         ]

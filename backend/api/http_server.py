@@ -404,6 +404,13 @@ def parse_positions_csv(text: str) -> Dict[str, Any]:
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
     rows: List[Dict[str, Any]] = []
     errors: List[Dict[str, Any]] = []
+    with connect(SHARED_DB) as conn:
+        deleted_ids = {
+            r[0]
+            for r in conn.execute(
+                "SELECT external_position_id FROM positions WHERE deleted_at IS NOT NULL"
+            )
+        }
     for index, raw in enumerate(reader, start=2):
         row = {
             key.strip(): value.strip() if isinstance(value, str) else value
@@ -426,6 +433,8 @@ def parse_positions_csv(text: str) -> Dict[str, Any]:
                     pass
         row["country"] = str(row.get("country", "")).upper()
         row_errors = validate_position(row)
+        if row.get("external_position_id") in deleted_ids:
+            row_errors.append("此外部部位編號已刪除，請先復原或使用新的編號")
         if row_errors:
             errors.append({"row": index, "errors": row_errors, "data": row})
         else:
@@ -3036,6 +3045,10 @@ class ApiHandler(BaseHTTPRequestHandler):
             elif path == "/api/position-executions":
                 from backend.workspace.position_executions import records
 
+                position_id = query.get("position_id", [""])[0]
+                if not get_position(position_id):
+                    self._send({"error": "找不到部位或已刪除，請先復原"}, 404)
+                    return
                 with connect(SHARED_DB) as conn:
                     self._send(
                         {
@@ -3446,6 +3459,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.backtesting import capital_bp_defaults
 
                 self._send(capital_bp_defaults(payload))
+            elif re.fullmatch(r"/api/positions/[^/]+/restore", path):
+                from backend.workspace.position_deletion import set_deleted
+
+                self._idempotent(lambda: set_deleted(path.split("/")[-2], False))
             elif path == "/api/position-groups":
                 from backend.workspace.position_groups import create
 
@@ -3561,9 +3578,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                         )
                         return
                     linked = conn.execute(
-                        "SELECT details_json FROM positions WHERE linked_trade_sheet_id=?",
+                        "SELECT details_json,deleted_at FROM positions WHERE linked_trade_sheet_id=?",
                         (trade_id,),
                     ).fetchall()
+                    if any(p["deleted_at"] for p in linked):
+                        self._send(
+                            {
+                                "error": "此計畫含已刪除部位，請至目前部位的『已刪除』復原後更正；新交易請建立新計畫"
+                            },
+                            409,
+                        )
+                        return
                     confirmed = any(
                         isinstance(details, dict) and details.get("execution_confirmed")
                         for details in (
@@ -3879,7 +3904,12 @@ class ApiHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/")
         try:
-            if path.startswith("/api/reports/"):
+            self._request_payload = self._body()
+            if re.fullmatch(r"/api/positions/[^/]+", path):
+                from backend.workspace.position_deletion import set_deleted
+
+                self._idempotent(lambda: set_deleted(path.rsplit("/", 1)[-1], True))
+            elif path.startswith("/api/reports/"):
                 report_id = path.rsplit("/", 1)[-1]
                 with connect(SHARED_DB) as conn:
                     conn.execute("DELETE FROM reports WHERE id=?", (report_id,))
@@ -3890,6 +3920,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             else:
                 self._send({"error": "not found"}, 404)
 
+        except json.JSONDecodeError:
+            self._send({"error": "invalid JSON"}, 400)
         except Exception as exc:
             self._send({"error": str(exc)}, 500)
 

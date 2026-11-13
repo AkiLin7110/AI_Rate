@@ -412,7 +412,7 @@ def trader_workspace():
 def manual_record(kind, row):
     """Project manual inputs and explicit rate estimates; exclude legacy valuations."""
     fields = {
-        "positions": "id external_position_id group_id book trade_date asset_class country currency ticker direction quantity notional entry_price maturity_date tenor_bucket status linked_trade_sheet_id strategy_combo combo_leg paired_ticker combo_notes created_at updated_at",
+        "positions": "id external_position_id deleted_at group_id book trade_date asset_class country currency ticker direction quantity notional entry_price maturity_date tenor_bucket status linked_trade_sheet_id strategy_combo combo_leg paired_ticker combo_notes created_at updated_at",
         "trades": "id title asset_class country tenor status market_pricing view_difference catalyst rationale invalidation holding_period liquidity_exit linked_position_id created_at updated_at",
         "reviews": "id review_date pnl_attribution judgment execution learning tomorrow_plan morning_checkin_at evening_checkout_at created_at updated_at",
     }[kind].split()
