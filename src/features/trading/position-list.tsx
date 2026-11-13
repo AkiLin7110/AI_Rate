@@ -181,7 +181,12 @@ export function PositionList({
                     >
                       編輯部位
                     </button>
-                    {row.status !== 'closed' && (
+                    {row.has_executions && (
+                      <span className="max-w-32 whitespace-normal text-xs text-slate-500">
+                        平倉請至組合的逐批成交登錄
+                      </span>
+                    )}
+                    {row.status !== 'closed' && !row.has_executions && (
                       <button
                         className={button}
                         disabled={busy}

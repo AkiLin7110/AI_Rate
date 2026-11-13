@@ -564,6 +564,8 @@ export type ManualLeg = {
   [key: string]: string | number | undefined;
 };
 export type RecordData = {
+  has_executions?: boolean;
+  group_id?: string | null;
   exit_rate?: string | number | null;
   rate_pnl_estimate?: {
     move_bp: number;

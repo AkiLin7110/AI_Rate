@@ -16,6 +16,7 @@ import type {
   Workspace,
 } from '../workspace/workspace-types';
 import { PositionList } from './position-list';
+import { PositionGroups, type CurveGroup } from './position-groups';
 import { ExecutionConfirmation } from './execution-confirmation';
 import {
   PositionPnlWorkspace,
@@ -294,6 +295,9 @@ export function ManualWorkspace({
   const [linkedPositions, setLinkedPositions] = useState<RecordData[]>([]);
   const [editorOpen, setEditorOpen] = useState(view !== 'positions');
   const [positionStatus, setPositionStatus] = useState('all');
+  const [positionGroups, setPositionGroups] = useState<CurveGroup[]>([]);
+  const [groupRevision, setGroupRevision] = useState(0);
+  const updateGroups = useCallback(() => setGroupRevision((r) => r + 1), []);
   const [sourceId, setSourceId] = useState(
     tradingTarget?.view === 'positions'
       ? tradingTarget.tradeSheetId
@@ -569,7 +573,16 @@ export function ManualWorkspace({
         )}
         {view === 'positions' && (
           <>
+            <PositionGroups
+              api={api}
+              positions={rows}
+              sourceId={sourceId}
+              revision={groupRevision}
+              onChanged={load}
+              onGroups={setPositionGroups}
+            />
             <PositionPnlWorkspace
+              onUpdated={updateGroups}
               key={sourceId ?? 'all'}
               api={api}
               positions={rows}
@@ -678,7 +691,28 @@ export function ManualWorkspace({
               </fieldset>
             ))}
             {view === 'positions' && (
-              <BbgValuationFields form={form} onChange={setForm} />
+              <>
+                <label className="block text-sm">
+                  所屬組合
+                  <select
+                    aria-label="所屬組合"
+                    className={input}
+                    disabled={Boolean(form.id && form.group_id)}
+                    value={String(form.group_id ?? '')}
+                    onChange={(e) =>
+                      setForm({ ...form, group_id: e.target.value })
+                    }
+                  >
+                    <option value="">未分組</option>
+                    {positionGroups.map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.name} · {group.group_code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <BbgValuationFields form={form} onChange={setForm} />
+              </>
             )}
             {view !== 'positions' && (
               <label className="block text-sm">

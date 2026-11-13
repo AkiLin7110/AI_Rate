@@ -59,6 +59,7 @@ const running = (job: Job | null) =>
   !!job && ['queued', 'running'].includes(job.status);
 
 export function PositionPnlWorkspace(props: {
+  onUpdated?: () => void;
   api: string;
   positions: RecordData[];
   sourceId?: string;
@@ -88,11 +89,13 @@ export function PositionPnlWorkspace(props: {
 }
 
 function BloombergPositionPnl({
+  onUpdated,
   api,
   positions,
   sourceId,
   onEdit,
 }: {
+  onUpdated?: () => void;
   api: string;
   positions: RecordData[];
   sourceId?: string;
@@ -130,6 +133,7 @@ function BloombergPositionPnl({
         );
         if (id !== generation.current || signal.aborted) return;
         setData(next);
+        onUpdated?.();
         if (next.last_job) setJob(next.last_job);
       } catch (e) {
         if (!signal.aborted && id === generation.current) {
@@ -143,7 +147,7 @@ function BloombergPositionPnl({
         }
       }
     },
-    [api, asOf, currency, sourceId],
+    [api, asOf, currency, sourceId, onUpdated],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -268,7 +272,9 @@ function BloombergPositionPnl({
         Daily 為所選日行情變動；Weekly 為週一至所選日，Monthly
         為月初至所選日，Yearly 為當年 1 月 1
         日至所選日的可用估算合計；資料未齊時為部分小計，請更新 BBG
-        行情。依所設定規模起日回放，不重建歷史加減碼；未含票息、應計、融資、交易成本與已平倉實現損益。幣別分開計算，報價與敏感度幣別須與部位一致。當日報價可能尚未收盤。
+        行情。未登錄逐批成交時，依目前固定規模回放；完整逐批利率成交則按當時
+        DV01
+        計算，包含已平倉價差與已登錄成本。均未含票息、應計與融資。幣別分開計算，報價與敏感度幣別須與部位一致。當日報價可能尚未收盤。
       </p>
       {job && (
         <output className="mt-3 block rounded-lg border bg-white p-2 text-xs">
@@ -404,7 +410,8 @@ function BloombergPositionPnl({
                   }))}
                 />
                 <p className="mt-2 text-xs text-slate-500">
-                  價格／利率變動貢獻；Carry、成本與實現損益需另外提供紀錄，不視為零。
+                  價格／利率變動貢獻；逐批利率回放已含其已平倉價差與登錄成本。其他模式未含成本與平倉損益，Carry
+                  均需另核對。
                 </p>
               </>
             ) : (
