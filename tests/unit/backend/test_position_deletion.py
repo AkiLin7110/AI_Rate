@@ -216,6 +216,29 @@ class PositionDeletionTests(unittest.TestCase):
         except HTTPError as r:
             return r.code, json.load(r)
 
+    def test_browser_preflight_allows_delete_with_idempotency_header(self):
+        self.start_api()
+        origin = "http://localhost:7110"
+        req = Request(
+            self.base + "/positions/" + self.long["id"],
+            method="OPTIONS",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "DELETE",
+                "Access-Control-Request-Headers": "content-type,x-idempotency-key",
+            },
+        )
+        with urlopen(req, timeout=5) as response:
+            self.assertEqual(response.status, 204)
+            self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
+            self.assertIn(
+                "DELETE", response.headers["Access-Control-Allow-Methods"].split(",")
+            )
+            self.assertIn(
+                "x-idempotency-key",
+                response.headers["Access-Control-Allow-Headers"].lower(),
+            )
+
     def test_api_delete_restore_retries_and_archived_edits(self):
         self.start_api()
         path = "/positions/" + self.long["id"]

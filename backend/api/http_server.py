@@ -2836,7 +2836,9 @@ class ApiHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Access-Control-Allow-Origin", self._origin())
-        self.send_header("Access-Control-Allow-Methods", "GET,POST,PATCH,OPTIONS")
+        self.send_header(
+            "Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS"
+        )
         req_headers = self.headers.get("Access-Control-Request-Headers")
         if req_headers:
             self.send_header("Access-Control-Allow-Headers", req_headers)
