@@ -246,7 +246,7 @@ def explain(position_id, as_of=None, period="week", source="bloomberg", currency
                 for r in conn.execute(
                     """SELECT id,title,report_date,published_date,report_type,source_name,source_url,
             substr(body,1,100000) AS body,pdf_filename,updated_at FROM reports
-            WHERE COALESCE(NULLIF(published_date,''),report_date) BETWEEN ? AND ?
+            WHERE substr(COALESCE(NULLIF(published_date,''),report_date),1,10) BETWEEN ? AND ?
             ORDER BY COALESCE(NULLIF(published_date,''),report_date) DESC,id LIMIT 500""",
                     (min(dates) if dates else as_of, max(dates) if dates else as_of),
                 )
