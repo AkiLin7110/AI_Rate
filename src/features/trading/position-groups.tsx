@@ -229,6 +229,7 @@ export function PositionGroups({
       )}
       {!error && (
         <PositionOverview
+          api={api}
           data={
             loadedContext === `${asOf}|${source}|${sourceId ?? ''}`
               ? overview

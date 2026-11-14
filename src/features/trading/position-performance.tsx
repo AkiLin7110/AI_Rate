@@ -11,6 +11,10 @@ import {
 } from 'recharts';
 import { input } from '@/shared/workspace-helpers';
 import { pnlMoney, type PnlPeriod } from './position-pnl-types';
+import {
+  PositionExplanation,
+  type ExplanationContext,
+} from './position-explanation';
 
 export type CumulativePoint = {
   date: string;
@@ -70,11 +74,16 @@ export function PositionPerformance({
   amount,
   period,
   onPeriod,
+  explanationContext,
 }: {
   amount: PerformanceAmount | undefined;
   period: PnlPeriod;
   onPeriod: (period: PnlPeriod) => void;
+  explanationContext?: ExplanationContext;
 }) {
+  const [explanation, setExplanation] = useState<PositionContributor | null>(
+    null,
+  );
   const [losersFirst, setLosersFirst] = useState(false);
   const [page, setPage] = useState(0);
   const rows = rankPositions(amount?.contributors ?? [], period, losersFirst);
@@ -258,6 +267,16 @@ export function PositionPerformance({
                     ? '未估值'
                     : `${value > 0 ? '▲ ' : value < 0 ? '▼ ' : ''}${pnlMoney(value)}`}
                 </span>
+                {explanationContext && value != null && value !== 0 && (
+                  <button
+                    type="button"
+                    className="shrink-0 text-xs text-cyan-800 underline"
+                    onClick={() => setExplanation(row)}
+                    aria-label={`${row.ticker} ${value > 0 ? '獲利原因' : '損益原因'}`}
+                  >
+                    {value > 0 ? '獲利原因' : '損益原因'}
+                  </button>
+                )}
               </li>
             );
           })}
@@ -289,6 +308,17 @@ export function PositionPerformance({
           </div>
         )}
       </section>
+      {explanation && explanationContext && amount && (
+        <PositionExplanation
+          key={`${explanation.position_id}|${explanationContext.asOf}|${explanationContext.source}|${amount.currency}|${period}`}
+          id={explanation.position_id}
+          ticker={explanation.ticker}
+          currency={amount.currency}
+          context={explanationContext}
+          period={period}
+          onClose={() => setExplanation(null)}
+        />
+      )}
     </div>
   );
 }

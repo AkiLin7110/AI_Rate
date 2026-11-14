@@ -34,10 +34,12 @@ export function PositionOverview({
   data,
   asOf,
   source,
+  api,
 }: {
   data: PositionOverviewData | null;
   asOf: string;
   source: string;
+  api?: string;
 }) {
   const [selected, setSelected] = useState('');
   const [period, setPeriod] = useState<PnlPeriod>('week');
@@ -139,6 +141,7 @@ export function PositionOverview({
           amount={amount}
           period={period}
           onPeriod={setPeriod}
+          explanationContext={api ? { api, asOf, source } : undefined}
         />
       )}
       <p className="text-xs text-slate-500">
