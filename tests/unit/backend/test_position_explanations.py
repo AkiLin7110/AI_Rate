@@ -232,6 +232,45 @@ class ExplanationTests(unittest.TestCase):
         self.assertEqual(result["leads"][0]["published_date"], "2026-11-13")
         self.assertTrue(result["leads"][0]["retrospective"])
 
+    def test_publication_timestamps_include_last_pnl_day_without_future_sources(self):
+        publications = {
+            "date-only": "2026-11-13",
+            "with-time": "2026-11-13T09:15:00+00:00",
+            "with-space": "2026-11-13 23:59:59",
+            "future": "2026-11-14T00:00:00+00:00",
+        }
+        with store.connect(self.db) as conn:
+            for source_id, stamp in publications.items():
+                conn.execute(
+                    """INSERT INTO reports
+                    (id,title,report_date,published_date,report_type,body,created_at,updated_at)
+                    VALUES(?,?,?,?,?,?,?,?)""",
+                    (
+                        source_id,
+                        "Synthetic rates news",
+                        "2026-11-14",
+                        stamp,
+                        "BBG News",
+                        "UK 10-year swap rates rose after inflation surprised higher.",
+                        "2026-11-14",
+                        "2026-11-14",
+                    ),
+                )
+        result = self.explain()
+        self.assertEqual(
+            {lead["report_id"] for lead in result["leads"]},
+            {"date-only", "with-time", "with-space"},
+        )
+        coverage = next(
+            row for row in result["coverage"] if row["kind"] == "bloomberg_news"
+        )
+        self.assertEqual(coverage["dated_reports"], 3)
+        with store.connect(self.db) as conn:
+            self.assertEqual(
+                dict(conn.execute("SELECT id,published_date FROM reports")),
+                publications,
+            )
+
     def test_http_contract_is_read_only_and_preserves_errors(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), api.ApiHandler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
