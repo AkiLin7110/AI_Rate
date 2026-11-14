@@ -103,6 +103,117 @@ class CurveTests(unittest.TestCase):
             | extra
         )
 
+    def test_portfolio_periods_include_ungrouped_closed_and_separate_currencies(self):
+        standalone = self.position("Standalone", 1, group=False)
+        self.position("Missing", 1, group=False)
+        sterling = self.position("Sterling", 1, currency="GBP", group=False)
+        deleted = self.position("Deleted", 1, group=False)
+        for position, day, value in [
+            (self.long, "2026-01-05", 20),
+            (self.long, "2026-11-01", 30),
+            (self.long, "2026-11-02", 40),
+            (self.long, "2026-11-06", 10),
+            (self.long, "2026-11-09", 999999),
+            (self.short, "2026-11-06", -3),
+            (standalone, "2026-11-06", 7),
+            (sterling, "2026-11-06", 90),
+            (deleted, "2026-11-06", 999999),
+        ]:
+            pnl.record_pnl(
+                dict(
+                    position_id=position["id"],
+                    pnl_date=day,
+                    realized=value,
+                    unrealized_change=0,
+                )
+            )
+        with store.connect(self.path) as conn:
+            conn.execute(
+                "UPDATE positions SET status='closed' WHERE id=?", (self.short["id"],)
+            )
+            conn.execute(
+                "UPDATE positions SET deleted_at='2026-11-07' WHERE id=?",
+                (deleted["id"],),
+            )
+            conn.execute(
+                "UPDATE positions SET linked_trade_sheet_id='sheet-a' WHERE id=?",
+                (self.long["id"],),
+            )
+        response = curves.overview("2026-11-06", "manual")
+        overview = response["overview"]
+        self.assertEqual(
+            (
+                overview["position_count"],
+                overview["active_count"],
+                overview["closed_count"],
+            ),
+            (5, 4, 1),
+        )
+        amounts = {a["currency"]: a["metrics"] for a in overview["amounts"]}
+        for period, expected in [
+            ("day", 14),
+            ("week", 54),
+            ("month", 84),
+            ("year", 104),
+        ]:
+            self.assertEqual(
+                amounts["USD"][period], dict(value=expected, available=3, total=4)
+            )
+            self.assertEqual(amounts["GBP"][period]["value"], 90)
+        self.assertEqual(
+            response["items"][0]["amounts"][0]["metrics"]["day"]["value"], 7
+        )
+        self.assertEqual(overview["period_starts"]["week"], "2026-11-02")
+        filtered = curves.overview("2026-11-06", "manual", "sheet-a")["overview"]
+        self.assertEqual(filtered["position_count"], 1)
+        self.assertEqual(filtered["amounts"][0]["metrics"]["day"]["value"], 10)
+
+    def test_bbg_portfolio_uses_all_positions_once_and_keeps_missing_distinct_from_zero(
+        self,
+    ):
+        standalone = self.position("Standalone", 1, group=False)
+        sterling = self.position("Sterling", 1, currency="GBP", group=False)
+        deleted = self.position("Deleted", 1, group=False)
+        with store.connect(self.path) as conn:
+            conn.execute(
+                "UPDATE positions SET deleted_at='2026-11-07' WHERE id=?",
+                (deleted["id"],),
+            )
+        values = {
+            self.long["id"]: 0,
+            self.short["id"]: -5,
+            standalone["id"]: None,
+            sterling["id"]: 1000,
+        }
+
+        def summary(as_of, currency, trade_sheet_id, *, positions_snapshot):
+            self.assertEqual({p["id"] for p in positions_snapshot}, set(values))
+            return dict(
+                positions=[
+                    dict(
+                        position_id=p["id"],
+                        message="test",
+                        **{
+                            period: values[p["id"]]
+                            for period in ("daily", "weekly", "monthly", "yearly")
+                        },
+                    )
+                    for p in positions_snapshot
+                    if p["currency"] == currency
+                ]
+            )
+
+        with patch.object(bbg, "summary", side_effect=summary) as fetch:
+            result = curves.overview("2026-11-06")
+        self.assertEqual(fetch.call_count, 2)
+        amounts = {a["currency"]: a["metrics"] for a in result["overview"]["amounts"]}
+        for period in ("day", "week", "month", "year"):
+            self.assertEqual(
+                amounts["USD"][period], dict(value=-5, available=2, total=3)
+            )
+            self.assertEqual(amounts["GBP"][period]["value"], 1000)
+        self.assertEqual(len(result["items"][0]["legs"]), 2)
+
     def test_unique_codes_and_permanent_membership_preserve_csv_and_legacy(self):
         second = self.create("Same strategy new round")
         self.assertNotEqual(second["group_code"], self.group["group_code"])

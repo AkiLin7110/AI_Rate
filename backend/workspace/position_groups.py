@@ -103,9 +103,7 @@ def overview(as_of=None, source="bloomberg", trade_sheet_id=None):
         ]
         positions = [
             decode_row(dict(r))
-            for r in conn.execute(
-                "SELECT * FROM positions WHERE group_id IS NOT NULL AND deleted_at IS NULL"
-            )
+            for r in conn.execute("SELECT * FROM positions WHERE deleted_at IS NULL")
         ]
         if trade_sheet_id:
             positions = [
@@ -127,63 +125,53 @@ def overview(as_of=None, source="bloomberg", trade_sheet_id=None):
                 as_of, currency, trade_sheet_id, positions_snapshot=positions
             )
             bbg.update({d["position_id"]: d for d in summary["positions"]})
-    result = []
-    for group in groups:
-        legs = []
-        for p in positions:
-            if p["group_id"] != group["id"]:
-                continue
-            leg = manual_record("positions", p)
-            batches = p["_executions"]
-            active = [
-                r
-                for r in batches
-                if not r["voided_at"] and r["executed_at"][:10] <= as_of
-            ]
-            leg["executions"] = batches
-            leg["execution_state"] = replay(active) if active else None
-            currencies = {p["currency"]} | (
-                {r["currency"] for r in entries[p["id"]]}
-                if source == "manual"
-                else set()
+
+    def project_leg(p):
+        leg = manual_record("positions", p)
+        batches = p["_executions"]
+        active = [
+            r for r in batches if not r["voided_at"] and r["executed_at"][:10] <= as_of
+        ]
+        leg["executions"] = batches
+        leg["execution_state"] = replay(active) if active else None
+        currencies = {p["currency"]} | (
+            {r["currency"] for r in entries[p["id"]]} if source == "manual" else set()
+        )
+        by_currency = {}
+        for currency in currencies:
+            values = {}
+            for period, begin in starts.items():
+                if source == "manual":
+                    rows = [
+                        r
+                        for r in entries[p["id"]]
+                        if r["pnl_date"] >= begin and r["currency"] == currency
+                    ]
+                    values[period] = math.fsum(net(r) for r in rows) if rows else None
+                else:
+                    key = {
+                        "day": "daily",
+                        "week": "weekly",
+                        "month": "monthly",
+                        "year": "yearly",
+                        "lifetime": "lifetime",
+                    }[period]
+                    values[period] = bbg.get(p["id"], {}).get(key)
+            by_currency[currency] = values
+        leg["pnl_by_currency"] = by_currency
+        leg["pnl"] = by_currency[p["currency"]]
+        leg["pnl_message"] = (
+            bbg.get(p["id"], {}).get("message", "")
+            if source == "bloomberg"
+            else "人工帳本已登錄金額"
+        )
+        if active:
+            leg["status"] = (
+                "closed" if leg["execution_state"]["remaining_dv01"] == 0 else "active"
             )
-            by_currency = {}
-            for currency in currencies:
-                values = {}
-                for period, begin in starts.items():
-                    if source == "manual":
-                        rows = [
-                            r
-                            for r in entries[p["id"]]
-                            if r["pnl_date"] >= begin and r["currency"] == currency
-                        ]
-                        values[period] = (
-                            math.fsum(net(r) for r in rows) if rows else None
-                        )
-                    else:
-                        key = {
-                            "day": "daily",
-                            "week": "weekly",
-                            "month": "monthly",
-                            "year": "yearly",
-                            "lifetime": "lifetime",
-                        }[period]
-                        values[period] = bbg.get(p["id"], {}).get(key)
-                by_currency[currency] = values
-            leg["pnl_by_currency"] = by_currency
-            leg["pnl"] = by_currency[p["currency"]]
-            leg["pnl_message"] = (
-                bbg.get(p["id"], {}).get("message", "")
-                if source == "bloomberg"
-                else "人工帳本已登錄金額"
-            )
-            if active:
-                leg["status"] = (
-                    "closed"
-                    if leg["execution_state"]["remaining_dv01"] == 0
-                    else "active"
-                )
-            legs.append(leg)
+        return leg
+
+    def amounts_for(legs):
         amounts = []
         for currency in sorted({c for p in legs for c in p["pnl_by_currency"]}):
             native = [p for p in legs if currency in p["pnl_by_currency"]]
@@ -200,6 +188,13 @@ def overview(as_of=None, source="bloomberg", trade_sheet_id=None):
                     total=len(native),
                 )
             amounts.append(dict(currency=currency, metrics=metrics))
+        return amounts
+
+    all_legs = [project_leg(p) for p in positions]
+    result = []
+    for group in groups:
+        legs = [p for p in all_legs if p["group_id"] == group["id"]]
+        amounts = amounts_for(legs)
         closed = sum(p["status"] == "closed" for p in legs)
         result.append(
             dict(
@@ -217,4 +212,15 @@ def overview(as_of=None, source="bloomberg", trade_sheet_id=None):
                 ),
             )
         )
-    return dict(as_of=as_of, source=source, items=result)
+    return dict(
+        as_of=as_of,
+        source=source,
+        items=result,
+        overview=dict(
+            position_count=len(all_legs),
+            active_count=sum(p["status"] != "closed" for p in all_legs),
+            closed_count=sum(p["status"] == "closed" for p in all_legs),
+            period_starts={k: v for k, v in starts.items() if k != "lifetime"},
+            amounts=amounts_for(all_legs),
+        ),
+    )
