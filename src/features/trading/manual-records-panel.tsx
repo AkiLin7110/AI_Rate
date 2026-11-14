@@ -693,12 +693,6 @@ export function ManualWorkspace({
               onChanged={load}
               onGroups={setPositionGroups}
             />
-            <PositionPnlWorkspace
-              key={sourceId ?? 'all'}
-              api={api}
-              positions={rows}
-              sourceId={sourceId}
-            />
             <PositionList
               rows={rows}
               deletedRows={deletedPositions}
@@ -1192,6 +1186,14 @@ export function ManualWorkspace({
             </article>
           ))}
         </Panel>
+      )}
+      {view === 'positions' && (
+        <PositionPnlWorkspace
+          key={sourceId ?? 'all'}
+          api={api}
+          positions={rows}
+          sourceId={sourceId}
+        />
       )}
       {view === 'review' && data && <Today data={data} api={api} />}
     </div>
