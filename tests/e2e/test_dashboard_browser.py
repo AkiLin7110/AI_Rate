@@ -6,6 +6,7 @@ ensure_test_database()
 
 import json
 import threading
+import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -35,6 +36,8 @@ def main():
         "connection_override": None,
         "poll_failures": 0,
         "report_reads": 0,
+        "refresh_posts": [],
+        "refresh_busy_polls": 0,
     }
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -49,12 +52,51 @@ def main():
                 page = browser.new_page(viewport={"width": 1440, "height": 1000})
                 page.on("pageerror", lambda error: errors.append(str(error)))
 
-                def route_api(route):
+                active_routes = set()
+
+                def handle_api(route):
                     parsed = urlparse(route.request.url)
                     if parsed.path == "/api/reports":
                         state["report_reads"] += 1
                     if state["offline"]:
                         route.abort()
+                    elif (
+                        parsed.path == "/api/refresh" and route.request.method == "POST"
+                    ):
+                        state["refresh_posts"].append(route.request.post_data_json)
+                        if len(state["refresh_posts"]) == 1:
+                            route.fulfill(
+                                status=409,
+                                json={
+                                    "error": "每日刷新執行中，請等候完成。",
+                                    "code": "refresh_busy",
+                                    "job_id": "busy-data-job",
+                                    "message": "正在更新 Bloomberg 市場資料",
+                                },
+                            )
+                        else:
+                            route.fulfill(
+                                status=202, json={"job_id": "queued-reports-job"}
+                            )
+                    elif parsed.path == "/api/refresh/busy-data-job":
+                        state["refresh_busy_polls"] += 1
+                        route.fulfill(
+                            json={
+                                "id": "busy-data-job",
+                                "status": "running"
+                                if state["refresh_busy_polls"] == 1
+                                else "offline",
+                                "message": "數據工作進度",
+                            }
+                        )
+                    elif parsed.path == "/api/refresh/queued-reports-job":
+                        route.fulfill(
+                            json={
+                                "id": "queued-reports-job",
+                                "status": "success",
+                                "message": "券報更新完成",
+                            }
+                        )
                     elif parsed.path == "/api/crawler/jobs/recovery-job":
                         if state["poll_failures"]:
                             state["poll_failures"] -= 1
@@ -127,10 +169,38 @@ def main():
                         else:
                             route.fulfill(response=response)
 
+                def route_api(route):
+                    active_routes.add(route.request)
+                    try:
+                        handle_api(route)
+                    finally:
+                        active_routes.discard(route.request)
+
                 page.route("**/api/**", route_api)
                 page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
                 page.get_by_text("最新已核實經濟數據", exact=True).wait_for(
                     timeout=60000
+                )
+                page.get_by_role("button", name="更新券報", exact=True).click()
+                page.get_by_text(
+                    "正在更新：正在等候其他更新，完成後自動更新券報：數據工作進度",
+                    exact=True,
+                ).wait_for()
+                assert page.get_by_role(
+                    "button", name="更新券報中…", exact=True
+                ).is_disabled()
+                page.screenshot(path=str(output / "refresh-waiting.png"))
+                page.get_by_text("券報更新已完成，報告已重載。", exact=True).wait_for(
+                    timeout=60000
+                )
+                page.screenshot(path=str(output / "refresh-completed.png"))
+                assert len(state["refresh_posts"]) == 2
+                assert all(
+                    p["include_brokers"] and not p["include_data"]
+                    for p in state["refresh_posts"]
+                )
+                checks.append(
+                    "report refresh waits for data and then completes its own job"
                 )
                 for name in [
                     "總覽",
@@ -413,6 +483,11 @@ def main():
                 assert not errors, errors
             finally:
                 if "page" in locals() and not page.is_closed():
+                    deadline = time.monotonic() + 65
+                    while active_routes and time.monotonic() < deadline:
+                        page.wait_for_timeout(50)
+                    assert not active_routes, "API route handlers did not finish"
+                    page.goto("about:blank")
                     page.unroute_all(behavior="wait")
                 browser.close()
     finally:
