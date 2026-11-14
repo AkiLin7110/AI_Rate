@@ -180,6 +180,114 @@ test('refresh button recovers a saved job without posting another refresh', asyn
   assert.equal(storage.size, 0);
 });
 
+test('report refresh waits for an active data job then runs its own sources', async (t) => {
+  const calls = [];
+  let posts = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options });
+    if (options.method === 'POST') {
+      assert.equal(JSON.parse(options.body).include_brokers, true);
+      assert.equal(JSON.parse(options.body).include_data, false);
+      if (++posts === 1)
+        return json(
+          { code: 'refresh_busy', error: '每日刷新執行中', job_id: 'data-job' },
+          409,
+        );
+      return json({ job_id: 'reports-job' }, 202);
+    }
+    if (url.endsWith('/refresh/data-job'))
+      return json({
+        id: 'data-job',
+        status: 'failed',
+        message: '數據來源逾時',
+      });
+    assert.match(url, /\/refresh\/reports-job$/);
+    return json({ id: 'reports-job', status: 'success', message: '券報完成' });
+  });
+  const progress = [];
+  const result = await runDailyRefresh(
+    'incremental',
+    (job) => progress.push(job),
+    'reports',
+  );
+  assert.equal(result.id, 'reports-job');
+  assert.equal(result.status, 'success');
+  assert.equal(posts, 2);
+  assert.ok(
+    progress.some((job) => /等候.*券報.*數據來源逾時/.test(job.message)),
+  );
+  assert.notEqual(
+    calls[0].options.headers.get('X-Idempotency-Key'),
+    calls[2].options.headers.get('X-Idempotency-Key'),
+  );
+});
+
+test('refresh preserves unrelated conflicts and never starts while blocker polling fails', async (t) => {
+  for (const body of [
+    { error: '識別碼衝突' },
+    { code: 'refresh_busy', error: '工作正在啟動', job_id: null },
+  ]) {
+    const fetch = t.mock.method(globalThis, 'fetch', async () =>
+      json(body, 409),
+    );
+    await assert.rejects(
+      runDailyRefresh('incremental', undefined, 'reports'),
+      /HTTP 409/,
+    );
+    assert.equal(fetch.mock.calls.length, 1);
+    fetch.mock.restore();
+  }
+  let posts = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    if (options.method === 'POST') {
+      posts++;
+      return json(
+        { code: 'refresh_busy', error: 'busy', job_id: 'blocked-data-job' },
+        409,
+      );
+    }
+    return json({ error: '工作不存在' }, 404);
+  });
+  await assert.rejects(
+    runDailyRefresh('incremental', undefined, 'reports'),
+    (error) =>
+      error.jobId === 'blocked-data-job' && /HTTP 404/.test(error.message),
+  );
+  assert.equal(posts, 1);
+});
+
+test('refresh queue has a deadline instead of retrying busy jobs indefinitely', async (t) => {
+  let reads = 0;
+  t.mock.method(Date, 'now', () => (reads++ === 0 ? 0 : 2 * 60 * 60 * 1000));
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    json(
+      {
+        code: 'refresh_busy',
+        error: 'busy',
+        job_id: 'long-data-job',
+      },
+      409,
+    ),
+  );
+  await assert.rejects(
+    runDailyRefresh('incremental', undefined, 'reports'),
+    (error) =>
+      error.jobId === 'long-data-job' && /等候其他更新逾時/.test(error.message),
+  );
+  assert.equal(fetch.mock.calls.length, 1);
+});
+
+test('missing refresh job identity stops without repeatedly creating jobs', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    json({ status: 'queued' }, 202),
+  );
+  await assert.rejects(
+    runDailyRefresh('incremental', undefined, 'reports'),
+    (error: ApiError) => error.code === 'invalid_response',
+  );
+  assert.equal(fetch.mock.calls.length, 1);
+});
+
 test('crawler polling retains job identity, retries transient failures and exposes HTTP reasons', async (t) => {
   let count = 0;
   t.mock.method(globalThis, 'fetch', async () => {
