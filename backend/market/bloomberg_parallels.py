@@ -81,6 +81,9 @@ def _execute(operation: str, config: dict, **parameters: Any) -> dict:
         "powershell.exe",
         "-NoProfile",
         "-NonInteractive",
+        # Background quote probes must not cover Terminal or steal news input.
+        "-WindowStyle",
+        "Hidden",
         "-Command",
         quoted_loader,
     ]
