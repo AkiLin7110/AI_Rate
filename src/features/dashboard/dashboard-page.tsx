@@ -1,5 +1,6 @@
 import { WorkspaceDataStatus } from '@/features/data/workspace-status';
 import { BacktestView } from '@/features/backtest/backtest-page';
+import { DailyAnomalyView } from '@/features/market/daily-anomaly-view';
 import { TraderWorkspaceView } from '@/features/workspace/workspace-page';
 import type {
   TradingTarget,
@@ -352,24 +353,28 @@ export function RatesDashboard() {
               />
             )}
             {view === 'backtest' && <BacktestView />}
-            {view !== 'data' && view !== 'reports' && view !== 'backtest' && (
-              <TraderWorkspaceView
-                view={view}
-                data={workspace}
-                loading={loading}
-                api={API}
-                reports={reports}
-                onReload={load}
-                onRefresh={refreshVerifiedWorkspace}
-                importedReportThemes={pendingTradeThemes}
-                onReportThemesConsumed={() => setPendingTradeThemes([])}
-                tradingTarget={tradingTarget}
-                onNavigateTrade={(target) => {
-                  setTradingTarget(target);
-                  setView(target.view);
-                }}
-              />
-            )}
+            {view === 'daily-anomalies' && <DailyAnomalyView />}
+            {view !== 'data' &&
+              view !== 'reports' &&
+              view !== 'backtest' &&
+              view !== 'daily-anomalies' && (
+                <TraderWorkspaceView
+                  view={view}
+                  data={workspace}
+                  loading={loading}
+                  api={API}
+                  reports={reports}
+                  onReload={load}
+                  onRefresh={refreshVerifiedWorkspace}
+                  importedReportThemes={pendingTradeThemes}
+                  onReportThemesConsumed={() => setPendingTradeThemes([])}
+                  tradingTarget={tradingTarget}
+                  onNavigateTrade={(target) => {
+                    setTradingTarget(target);
+                    setView(target.view);
+                  }}
+                />
+              )}
             {view === 'data' && (
               <>
                 <WorkspaceDataStatus

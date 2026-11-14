@@ -21,8 +21,9 @@ const workspaceProps = {
 
 test('dashboard includes backtesting and preserves existing navigation destinations', () => {
   const html = render(RatesDashboard);
-  assert.equal(navItems.length, 10);
+  assert.equal(navItems.length, 11);
   assert.ok(navItems.some(([key]) => key === 'backtest'));
+  assert.ok(navItems.some(([key]) => key === 'daily-anomalies'));
   for (const [, , label] of navItems) assert.ok(html.includes(label), label);
   assert.match(html, /正在載入已核實資料/);
 });
