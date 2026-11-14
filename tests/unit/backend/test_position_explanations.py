@@ -265,6 +265,8 @@ class ExplanationTests(unittest.TestCase):
             row for row in result["coverage"] if row["kind"] == "bloomberg_news"
         )
         self.assertEqual(coverage["dated_reports"], 3)
+        for lead in result["leads"]:
+            self.assertEqual(lead["published_at"], publications[lead["report_id"]])
         with store.connect(self.db) as conn:
             self.assertEqual(
                 dict(conn.execute("SELECT id,published_date FROM reports")),
