@@ -3044,6 +3044,25 @@ class ApiHandler(BaseHTTPRequestHandler):
                     )
                 except ValueError as exc:
                     self._send({"error": str(exc)}, 422)
+            elif path.startswith("/api/positions/") and path.endswith("/explanation"):
+                from backend.workspace.position_explanations import explain
+
+                try:
+                    self._send(
+                        explain(
+                            path.removeprefix("/api/positions/").removesuffix(
+                                "/explanation"
+                            ),
+                            query.get("as_of", [None])[0],
+                            query.get("period", ["week"])[0],
+                            query.get("source", ["bloomberg"])[0],
+                            query.get("currency", [None])[0],
+                        )
+                    )
+                except LookupError as exc:
+                    self._send({"error": str(exc)}, 404)
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
             elif path == "/api/position-executions":
                 from backend.workspace.position_executions import records
 
