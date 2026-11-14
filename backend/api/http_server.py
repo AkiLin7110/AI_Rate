@@ -3483,6 +3483,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.backtesting import run_backtest
 
                 self._send(run_backtest(payload))
+            elif path == "/api/market/daily-anomalies":
+                from backend.market.daily_anomalies import scan
+
+                self._send(scan(payload), persist=False)
             elif path == "/api/backtests/bp-defaults":
                 from backend.market.backtesting import capital_bp_defaults
 
