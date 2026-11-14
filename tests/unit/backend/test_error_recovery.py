@@ -38,6 +38,70 @@ class HttpRecoveryTests(unittest.TestCase):
     def setUpClass(cls):
         init_databases()
 
+    def test_busy_refresh_identifies_active_job_without_starting_another_worker(self):
+        job = client.create_job("incremental")
+        daily_refresh.begin_run(job)
+        daily_refresh.update_run_message(job, "正在更新 Bloomberg 市場資料")
+        value = handler(
+            "/api/refresh",
+            {"confirm": True, "include_data": False, "include_brokers": True},
+            new_id("waiting-refresh"),
+        )
+        self.assertTrue(daily_refresh.LOCK.acquire(blocking=False))
+        try:
+            with (
+                patch.object(api, "persist_runtime_documents"),
+                patch.object(api.threading, "Thread") as thread,
+            ):
+                value.do_POST()
+            self.assertEqual(value.response_status, 409)
+            response = json.loads(value.wfile.getvalue())
+            self.assertEqual(response["code"], "refresh_busy")
+            self.assertEqual(response["job_id"], job)
+            self.assertIn("Bloomberg", response["message"])
+            thread.assert_not_called()
+            self.assertTrue(daily_refresh.LOCK.locked())
+        finally:
+            daily_refresh.LOCK.release()
+            with connect(SHARED_DB) as conn:
+                conn.execute("DELETE FROM daily_refresh_runs WHERE job_id=?", (job,))
+                conn.execute("DELETE FROM refresh_jobs WHERE id=?", (job,))
+
+    def test_busy_refresh_without_receipt_is_a_conflict_without_fake_job(self):
+        value = handler("/api/refresh", {"confirm": True})
+        with (
+            patch.object(daily_refresh, "LOCK") as lock,
+            patch.object(api, "persist_runtime_documents"),
+            patch.object(api.threading, "Thread") as thread,
+            patch.object(api, "connect") as connection,
+        ):
+            lock.acquire.return_value = False
+            connection.return_value.__enter__.return_value.execute.return_value.fetchone.return_value = None
+            value.do_POST()
+        self.assertEqual(value.response_status, 409)
+        self.assertIsNone(json.loads(value.wfile.getvalue())["job_id"])
+        lock.release.assert_not_called()
+        thread.assert_not_called()
+
+    def test_refresh_progress_includes_actual_bloomberg_batch(self):
+        job = client.create_job("incremental")
+        daily_refresh.begin_run(job)
+        daily_refresh.update_run_message(job, "正在更新 Bloomberg 市場資料")
+        client.update_job(job, "running", 0.5, "Fetching DE cash")
+        value = handler("/api/refresh/" + job)
+        value.command = "GET"
+        try:
+            value.do_GET()
+            self.assertEqual(value.response_status, 200)
+            response = json.loads(value.wfile.getvalue())
+            self.assertEqual(response["status"], "running")
+            self.assertIn("Bloomberg", response["message"])
+            self.assertIn("Fetching DE cash", response["message"])
+        finally:
+            with connect(SHARED_DB) as conn:
+                conn.execute("DELETE FROM daily_refresh_runs WHERE job_id=?", (job,))
+                conn.execute("DELETE FROM refresh_jobs WHERE id=?", (job,))
+
     def test_error_response_never_repeats_failing_persistence(self):
         value = handler("/api/products/refresh")
         with patch.object(
