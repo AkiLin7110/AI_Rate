@@ -3853,7 +3853,20 @@ class ApiHandler(BaseHTTPRequestHandler):
                 def create_refresh():
                     nonlocal acquired
                     if not LOCK.acquire(blocking=False):
-                        return {"error": "每日刷新執行中，請等候完成。"}, 409
+                        with connect(SHARED_DB) as conn:
+                            active = conn.execute(
+                                "SELECT d.job_id,d.message FROM daily_refresh_runs d "
+                                "JOIN refresh_jobs j ON j.id=d.job_id "
+                                "WHERE d.state='running' ORDER BY d.started_at DESC LIMIT 1"
+                            ).fetchone()
+                        return {
+                            "error": "每日刷新執行中，請等候完成。",
+                            "code": "refresh_busy",
+                            "job_id": active["job_id"] if active else None,
+                            "message": active["message"]
+                            if active
+                            else "正在啟動刷新工作",
+                        }, 409
                     acquired = True
                     job_id = create_job(payload.get("mode", "incremental"))
                     begin_run(job_id)
