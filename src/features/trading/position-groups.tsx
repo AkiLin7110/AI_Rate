@@ -175,6 +175,16 @@ export function PositionGroups({
               }}
             />
           </label>
+          <button
+            type="button"
+            className={button}
+            onClick={() => {
+              setAsOf(taipeiDate());
+              setPage(0);
+            }}
+          >
+            今天
+          </button>
           <label className="text-sm">
             損益來源
             <select
@@ -204,11 +214,14 @@ export function PositionGroups({
           )}
         </div>
       </div>
-      <p className="text-xs text-slate-500">
-        兩種來源分開顯示。BBG
-        開倉至今需完整逐批成交；固定規模回放無此數值。已登錄批次成本納入逐批回放，carry
-        需另核對。
-      </p>
+      <details className="text-xs text-slate-500">
+        <summary className="cursor-pointer">估值口徑與資料範圍</summary>
+        <p className="mt-2">
+          BBG 與人工帳本分開顯示。BBG
+          開倉至今需完整逐批成交；固定規模回放無此數值。已登錄批次成本納入逐批回放，carry
+          需另核對。累積圖為本年可用損益，缺資料不補零。
+        </p>
+      </details>
       {error && (
         <p role="alert" className="text-sm text-red-700">
           組合資料讀取／保存失敗：{error}

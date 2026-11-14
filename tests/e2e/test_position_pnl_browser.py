@@ -261,8 +261,16 @@ def main():
                 expect(
                     overview.get_by_text("部分小計", exact=False).first
                 ).to_be_visible()
+                chart = overview.get_by_role("region", name="累積損益圖")
+                expect(chart.get_by_text("+30,000.00", exact=True)).to_be_visible()
+                ranking = overview.get_by_role("region", name="部位損益排行")
+                ranking.get_by_label("部位排行期間", exact=True).select_option("day")
+                ranking.get_by_label("部位排行順序", exact=True).select_option("loss")
+                expect(ranking.locator("li").first).to_contain_text("PNL-A")
+                expect(ranking.locator("li").first).to_contain_text("-5,000.00")
                 overview.get_by_label("部位總覽幣別", exact=True).select_option("GBP")
                 expect(overview.get_by_text("待取得損益", exact=True)).to_have_count(4)
+                expect(ranking.get_by_text("PNL-A", exact=True)).to_have_count(0)
                 overview.get_by_label("部位總覽幣別", exact=True).select_option("USD")
                 # An old summary response must not replace a newer running job.
                 hold_bbg_summary = True
@@ -308,6 +316,10 @@ def main():
                 expect(
                     bbg_panel.get_by_text("-5,000.00", exact=True).first
                 ).to_be_visible()
+                bbg_panel.get_by_role("button", name="今天", exact=True).click()
+                expect(
+                    overview.get_by_role("article", name="Daily 部位損益")
+                ).to_contain_text("最近有效日 2026-11-06")
                 page.get_by_text(
                     "人工損益登錄／匯入（選用，與 BBG 估算分開）", exact=True
                 ).click()

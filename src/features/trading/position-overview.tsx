@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { input } from '@/shared/workspace-helpers';
-import { pnlMoney, type PnlPeriod } from './position-pnl-types';
+import { pnlMoney, taipeiDate, type PnlPeriod } from './position-pnl-types';
+import {
+  PositionPerformance,
+  type PerformanceAmount,
+} from './position-performance';
 
 export type PositionOverviewData = {
   position_count: number;
   active_count: number;
   closed_count: number;
   period_starts: Record<PnlPeriod, string>;
-  amounts: {
+  amounts: (PerformanceAmount & {
     currency: string;
     metrics: Record<
       PnlPeriod,
@@ -17,7 +21,7 @@ export type PositionOverviewData = {
         total: number;
       }
     >;
-  }[];
+  })[];
 };
 const periods = [
   ['day', 'Daily'],
@@ -36,6 +40,7 @@ export function PositionOverview({
   source: string;
 }) {
   const [selected, setSelected] = useState('');
+  const [period, setPeriod] = useState<PnlPeriod>('week');
   const amount =
     data?.amounts.find((a) => a.currency === selected) ?? data?.amounts[0];
   return (
@@ -47,9 +52,15 @@ export function PositionOverview({
         <div>
           <h4 className="font-semibold">全體部位損益</h4>
           <p className="text-xs text-slate-500">
+            {asOf === taipeiDate() ? '今天' : '統計日'} {asOf} ·
             含未分組及已關閉部位 ·{' '}
             {source === 'manual' ? '人工帳本' : 'BBG 估算'}
           </p>
+          {amount?.latest_data_date && (
+            <p className="text-xs text-slate-500">
+              最近資料日 {amount.latest_data_date}
+            </p>
+          )}
           {data && (
             <p className="mt-1 text-xs text-slate-500">
               共 {data.position_count} 筆 · 持倉 {data.active_count} 筆 · 已關閉{' '}
@@ -91,7 +102,9 @@ export function PositionOverview({
                 <h5 className="text-xs text-slate-500">
                   {label} 損益{amount ? `（${amount.currency}）` : ''}
                 </h5>
-                <p className="mt-2 text-xl font-semibold tabular-nums">
+                <p
+                  className={`mt-2 text-2xl font-semibold tabular-nums ${metric?.value == null ? 'text-slate-400' : metric.value > 0 ? 'text-emerald-700' : metric.value < 0 ? 'text-red-700' : 'text-slate-900'}`}
+                >
                   {metric?.value == null
                     ? '待取得損益'
                     : pnlMoney(metric.value)}
@@ -99,6 +112,15 @@ export function PositionOverview({
                 <p className="mt-1 text-xs text-slate-500">
                   {key === 'day' ? asOf : `${start} ～ ${asOf}`}
                 </p>
+                {key === 'day' &&
+                  metric?.value == null &&
+                  amount?.latest_daily &&
+                  amount.latest_daily.date < asOf && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      最近有效日 {amount.latest_daily.date}：
+                      {pnlMoney(amount.latest_daily.daily_pnl)}
+                    </p>
+                  )}
                 <p className="mt-1 text-xs text-slate-500">
                   {metric?.available ?? 0}/{metric?.total ?? 0} 筆可計算
                   {metric &&
@@ -111,6 +133,13 @@ export function PositionOverview({
             );
           })}
         </div>
+      )}
+      {data && (
+        <PositionPerformance
+          amount={amount}
+          period={period}
+          onPeriod={setPeriod}
+        />
       )}
       <p className="text-xs text-slate-500">
         幣別分開合計；缺報價或紀錄不補零。BBG
