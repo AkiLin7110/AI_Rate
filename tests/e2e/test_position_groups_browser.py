@@ -116,6 +116,12 @@ def main():
             panel.get_by_label("組合統計日期", exact=True).fill("2026-11-02")
             panel.get_by_label("組合損益來源", exact=True).select_option("manual")
             expect(group.get_by_text("+60.00", exact=True).first).to_be_visible()
+            overview = panel.get_by_role("region", name="部位期間總覽")
+            expect(
+                overview.get_by_role("article", name="Daily 部位損益").get_by_text(
+                    "+60.00", exact=True
+                )
+            ).to_be_visible()
             group.get_by_text("展開各腿與逐批成交", exact=True).click()
             # The direct summary uniquely identifies the leg detail.
             leg_summary = group.get_by_text(

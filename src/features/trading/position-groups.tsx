@@ -3,6 +3,10 @@ import { apiRequest, createMutationClient } from '@/shared/api-client';
 import { button, input } from '@/shared/workspace-helpers';
 import type { RecordData } from '../workspace/workspace-types';
 import { PositionBbgRefresh } from './bloomberg-position-pnl';
+import {
+  PositionOverview,
+  type PositionOverviewData,
+} from './position-overview';
 import { pnlMoney, taipeiDate } from './position-pnl-types';
 
 type Execution = {
@@ -73,6 +77,7 @@ export function PositionGroups({
   onGroups: (groups: CurveGroup[]) => void;
 }) {
   const [groups, setGroups] = useState<CurveGroup[]>([]);
+  const [overview, setOverview] = useState<PositionOverviewData | null>(null);
   const [loadedContext, setLoadedContext] = useState('');
   const [asOf, setAsOf] = useState(taipeiDate);
   const [source, setSource] = useState('bloomberg');
@@ -94,7 +99,7 @@ export function PositionGroups({
       setLoading(true);
       setError('');
     });
-    void apiRequest<{ items: CurveGroup[] }>(
+    void apiRequest<{ items: CurveGroup[]; overview: PositionOverviewData }>(
       api,
       `/position-groups?${query}`,
       undefined,
@@ -104,6 +109,7 @@ export function PositionGroups({
       .then((data) => {
         if (!controller.signal.aborted) {
           setGroups(data.items);
+          setOverview(data.overview);
           setLoadedContext(`${asOf}|${source}|${sourceId ?? ''}`);
           onGroups(data.items);
         }
@@ -149,14 +155,14 @@ export function PositionGroups({
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="font-semibold">Curve 組合總覽</h3>
+          <h3 className="font-semibold">部位總覽</h3>
           <p className="text-xs text-slate-500">
-            同組各腿依原幣合計；展開查看方向、利率及逐批成交。
+            查看全體部位期間損益，再展開組合與各腿明細。
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <label className="text-sm">
-            組合統計日期
+            統計日期
             <input
               aria-label="組合統計日期"
               type="date"
@@ -170,7 +176,7 @@ export function PositionGroups({
             />
           </label>
           <label className="text-sm">
-            組合損益來源
+            損益來源
             <select
               aria-label="組合損益來源"
               className={input}
@@ -186,7 +192,7 @@ export function PositionGroups({
             onClick={() => setVersion((v) => v + 1)}
             disabled={busy}
           >
-            重新整理組合
+            重新整理總覽
           </button>
           {source === 'bloomberg' && (
             <PositionBbgRefresh
@@ -208,6 +214,18 @@ export function PositionGroups({
           組合資料讀取／保存失敗：{error}
         </p>
       )}
+      {!error && (
+        <PositionOverview
+          data={
+            loadedContext === `${asOf}|${source}|${sourceId ?? ''}`
+              ? overview
+              : null
+          }
+          asOf={asOf}
+          source={source}
+        />
+      )}
+      <h4 className="font-semibold">Curve 組合總覽</h4>
       {loading ? (
         <output className="block text-sm">讀取組合損益中…</output>
       ) : !groups.length && !error ? (

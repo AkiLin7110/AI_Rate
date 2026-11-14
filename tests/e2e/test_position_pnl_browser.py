@@ -15,8 +15,8 @@ from backend.api.http_server import ApiHandler
 from backend.runtime import browser_launch_options
 from backend.settings import ROOT, SHARED_DB
 from backend.storage.sqlite_store import connect, init_databases, insert_position
-from backend.workspace.position_pnl import record_pnl
 from backend.workspace.position_groups import create as create_group
+from backend.workspace.position_pnl import record_pnl
 
 
 def main():
@@ -236,6 +236,34 @@ def main():
                 expect(
                     bbg_group.get_by_text("+30,000.00", exact=True).first
                 ).to_be_visible()
+                overview = bbg_panel.get_by_role("region", name="部位期間總覽")
+                overview.get_by_label("部位總覽幣別", exact=True).select_option("USD")
+                expect(
+                    overview.get_by_role("article", name="Daily 部位損益").get_by_text(
+                        "-5,000.00", exact=True
+                    )
+                ).to_be_visible()
+                expect(
+                    overview.get_by_role("article", name="Weekly 部位損益").get_by_text(
+                        "+20,000.00", exact=True
+                    )
+                ).to_be_visible()
+                expect(
+                    overview.get_by_role(
+                        "article", name="Monthly 部位損益"
+                    ).get_by_text("+20,000.00", exact=True)
+                ).to_be_visible()
+                expect(
+                    overview.get_by_role("article", name="Yearly 部位損益").get_by_text(
+                        "+30,000.00", exact=True
+                    )
+                ).to_be_visible()
+                expect(
+                    overview.get_by_text("部分小計", exact=False).first
+                ).to_be_visible()
+                overview.get_by_label("部位總覽幣別", exact=True).select_option("GBP")
+                expect(overview.get_by_text("待取得損益", exact=True)).to_have_count(4)
+                overview.get_by_label("部位總覽幣別", exact=True).select_option("USD")
                 # An old summary response must not replace a newer running job.
                 hold_bbg_summary = True
                 history_gate.clear()
@@ -266,6 +294,11 @@ def main():
                 expect(
                     bbg_panel.get_by_text("+10,000.00", exact=True).first
                 ).to_be_visible(timeout=15000)
+                expect(
+                    overview.get_by_role("article", name="Daily 部位損益").get_by_text(
+                        "+10,000.00", exact=True
+                    )
+                ).to_be_visible()
                 expect(refresh).to_be_enabled()
                 expect(bbg_panel.get_by_role("alert")).to_have_count(0)
                 assert poll_state["starts"] == previous_starts + 1
