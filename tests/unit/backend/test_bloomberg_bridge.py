@@ -64,6 +64,10 @@ class ParallelsTests(unittest.TestCase):
         )
         self.assertLess(sum(len(arg) + 1 for arg in command), 8191)
         self.assertNotIn("shell", run.call_args.kwargs)
+        self.assertEqual(
+            command[command.index("-NonInteractive") + 1 : -2],
+            ["-WindowStyle", "Hidden"],
+        )
         self.assertEqual(command[-2], "-Command")
         self.assertTrue(command[-1].startswith('"') and command[-1].endswith('"'))
         loader = command[-1][1:-1]
