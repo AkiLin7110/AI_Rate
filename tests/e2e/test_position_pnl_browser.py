@@ -307,7 +307,8 @@ def main():
                 )
                 expect(explanation).to_contain_text("+20,000.00")
                 expect(explanation).to_contain_text("Test rates commentary")
-                expect(explanation).to_contain_text("未驗證原文真偽、方向與因果")
+                expect(explanation).to_contain_text("交易方向與因果仍待核對")
+                expect(explanation).to_contain_text("發布：2026-11-06")
                 expect(
                     explanation.get_by_role("link", name="開啟來源")
                 ).to_have_attribute("href", "https://example.com/rates")

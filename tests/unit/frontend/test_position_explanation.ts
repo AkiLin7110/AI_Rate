@@ -82,6 +82,7 @@ test('saved source is escaped, labeled as retrospective unverified lead and link
             report_id: 'one',
             title: '<script>bad</script>',
             published_date: '2026-11-13',
+            published_at: '2026-11-13T09:15:00+00:00',
             source_name: 'Research',
             source_url: 'https://example.com/original',
             has_pdf: true,
@@ -98,10 +99,11 @@ test('saved source is escaped, labeled as retrospective unverified lead and link
   assert.ok(html.includes('&lt;script&gt;'));
   assert.ok(!html.includes('<script>'));
   for (const text of [
-    '待核對',
+    '已找到相關原文線索',
+    '發布：2026-11-13T09:15:00+00:00',
     '僅市場背景',
     '事後新增或更新',
-    '未驗證原文真偽、方向與因果',
+    '交易方向與因果仍待核對',
     '/api/reports/one/pdf',
   ])
     assert.ok(html.includes(text), text);
