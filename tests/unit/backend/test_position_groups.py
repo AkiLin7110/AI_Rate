@@ -164,6 +164,11 @@ class CurveTests(unittest.TestCase):
             response["items"][0]["amounts"][0]["metrics"]["day"]["value"], 7
         )
         self.assertEqual(overview["period_starts"]["week"], "2026-11-02")
+        usd = next(a for a in overview["amounts"] if a["currency"] == "USD")
+        self.assertEqual(usd["cumulative"][-1]["value"], 104)
+        self.assertEqual(usd["latest_daily"]["daily_pnl"], 14)
+        self.assertEqual(len(usd["contributors"]), 4)
+        self.assertEqual(len({p["position_id"] for p in usd["contributors"]}), 4)
         filtered = curves.overview("2026-11-06", "manual", "sheet-a")["overview"]
         self.assertEqual(filtered["position_count"], 1)
         self.assertEqual(filtered["amounts"][0]["metrics"]["day"]["value"], 10)
@@ -440,6 +445,9 @@ class CurveTests(unittest.TestCase):
         )
         self.assertAlmostEqual(leg["lifetime"], -10005, places=6)
         self.assertAlmostEqual(report["week"]["net_pnl"], -10005, places=6)
+        self.assertAlmostEqual(
+            report["cumulative"][-1]["value"], report["year"]["net_pnl"], places=6
+        )
         group = curves.overview("2026-11-03")["items"][0]
         self.assertAlmostEqual(
             group["amounts"][0]["metrics"]["lifetime"]["value"], -10005, places=6

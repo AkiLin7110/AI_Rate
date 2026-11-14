@@ -119,11 +119,13 @@ def overview(as_of=None, source="bloomberg", trade_sheet_id=None):
         for p in positions:
             p["_executions"] = records(conn, p["id"], include_void=True)
     bbg = {}
+    bbg_summaries = {}
     if source == "bloomberg":
         for currency in {p["currency"] for p in positions}:
             summary = position_bbg.summary(
                 as_of, currency, trade_sheet_id, positions_snapshot=positions
             )
+            bbg_summaries[currency] = summary
             bbg.update({d["position_id"]: d for d in summary["positions"]})
 
     def project_leg(p):
@@ -212,6 +214,46 @@ def overview(as_of=None, source="bloomberg", trade_sheet_id=None):
                 ),
             )
         )
+    from backend.workspace.position_performance import cumulative_points
+
+    overview_amounts = amounts_for(all_legs)
+    group_names = {g["id"]: g["name"] for g in groups}
+    for amount in overview_amounts:
+        currency = amount["currency"]
+        native = [p for p in all_legs if currency in p["pnl_by_currency"]]
+        amount["contributors"] = [
+            dict(
+                position_id=p["id"],
+                ticker=p["ticker"],
+                asset_class=p["asset_class"],
+                book=p["book"],
+                external_position_id=p["external_position_id"],
+                direction=p["direction"],
+                status=p["status"],
+                group_name=group_names.get(p["group_id"]),
+                values=p["pnl_by_currency"][currency],
+            )
+            for p in native
+        ]
+        if source == "bloomberg":
+            summary = bbg_summaries.get(currency, {})
+            curve = summary.get("cumulative", [])
+            amount["latest_data_date"] = summary.get("latest_data_date")
+        else:
+            flows = [
+                dict(position_id=p["id"], pnl_date=r["pnl_date"], price_pnl=net(r))
+                for p in native
+                for r in entries[p["id"]]
+                if r["currency"] == currency
+            ]
+            curve = cumulative_points(flows, starts["year"], as_of, len(native))
+            amount["latest_data_date"] = max(
+                (r["pnl_date"] for r in flows), default=None
+            )
+        amount["cumulative"] = curve
+        amount["latest_daily"] = next(
+            (point for point in reversed(curve) if point["daily_pnl"] is not None), None
+        )
     return dict(
         as_of=as_of,
         source=source,
@@ -221,6 +263,6 @@ def overview(as_of=None, source="bloomberg", trade_sheet_id=None):
             active_count=sum(p["status"] != "closed" for p in all_legs),
             closed_count=sum(p["status"] == "closed" for p in all_legs),
             period_starts={k: v for k, v in starts.items() if k != "lifetime"},
-            amounts=amounts_for(all_legs),
+            amounts=overview_amounts,
         ),
     )

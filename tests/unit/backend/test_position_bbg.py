@@ -346,6 +346,8 @@ class PositionBloombergTests(unittest.TestCase):
         summary = bbg.summary("2026-11-06")
         self.assertEqual(summary["month"]["net_pnl"], 15000)
         self.assertEqual(summary["year"]["net_pnl"], 55000)
+        self.assertEqual(summary["cumulative"][-1]["value"], 55000)
+        self.assertLess(summary["cumulative"][0]["date"], "2026-08-01")
         self.assertEqual(summary["positions"][0]["monthly"], 15000)
         self.assertEqual(summary["positions"][0]["yearly"], 55000)
         self.assertEqual(summary["monthly"][0]["net_pnl"], 15000)

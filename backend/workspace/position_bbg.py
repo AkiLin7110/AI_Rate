@@ -235,6 +235,7 @@ def summary(as_of=None, currency=None, trade_sheet_id=None, *, positions_snapsho
     ]
     rows, details = [], []
     ledger_ids = set()
+    curve_ledgers = []
     ledger_periods = {period: [] for period in starts}
     ledger_months = defaultdict(list)
     ledger_weeks = defaultdict(list)
@@ -368,6 +369,13 @@ def summary(as_of=None, currency=None, trade_sheet_id=None, *, positions_snapsho
                     from backend.workspace.position_executions import period_flow
 
                     ledger_ids.add(position["id"])
+                    curve_ledgers.append(
+                        dict(
+                            position_id=position["id"],
+                            executions=spec["executions"],
+                            quotes=quotes,
+                        )
+                    )
                     metadata = {
                         key: position[key]
                         for key in (
@@ -459,7 +467,16 @@ def summary(as_of=None, currency=None, trade_sheet_id=None, *, positions_snapsho
         result = totals(items)
         return {k: v for k, v in result.items() if k != "components"}
 
+    from backend.workspace.position_performance import cumulative_points
+
+    curve = cumulative_points(
+        rows, starts["year"], as_of, len(positions), curve_ledgers
+    )
     return dict(
+        cumulative=curve,
+        latest_data_date=max(
+            (d["last_date"] for d in details if d["last_date"]), default=None
+        ),
         as_of=as_of,
         week_start=monday,
         month_start=starts["month"],
