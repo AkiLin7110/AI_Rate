@@ -59,14 +59,14 @@ def _history(country, series_id):
     return _valid_points(rows)
 
 
-def catalog():
+def catalog(history_loader=None):
     items = []
     histories = {}
 
     def history(country, series_id):
         key = (country, series_id)
         if key not in histories:
-            histories[key] = _history(country, series_id)
+            histories[key] = (history_loader or _history)(country, series_id)
         return histories[key]
 
     bases = [x for x in product_instruments() if x["country"] in COUNTRIES]
