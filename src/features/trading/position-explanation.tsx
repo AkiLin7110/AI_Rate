@@ -29,6 +29,7 @@ export type PositionExplanationData = {
     report_id: string;
     title: string;
     published_date: string;
+    published_at?: string;
     source_name: string;
     source_url: string | null;
     has_pdf: boolean;
@@ -135,7 +136,7 @@ export function ExplanationContent({
       <section className="rounded-xl border p-3">
         <h4 className="font-semibold">
           {data.leads.length
-            ? '市場原因：相關原文待核對'
+            ? '市場原因：已找到相關原文線索'
             : '市場原因：尚無當日來源支持'}
         </h4>
         <p className="mt-1 text-xs text-slate-500">
@@ -169,7 +170,8 @@ export function ExplanationContent({
         <article key={lead.report_id} className="rounded-xl border p-3">
           <p className="font-medium">{lead.title}</p>
           <p className="mt-1 text-xs text-slate-500">
-            {lead.published_date} · {lead.source_name} ·{' '}
+            發布：{lead.published_at || lead.published_date} ·{' '}
+            {lead.source_name} ·{' '}
             {lead.scope === 'tenor'
               ? '含相同天期'
               : '僅市場背景，未確認相同天期'}
@@ -178,7 +180,7 @@ export function ExplanationContent({
             {lead.excerpt}
           </blockquote>
           <p className="mt-2 text-xs text-slate-500">
-            保存本文節錄，未驗證原文真偽、方向與因果。
+            保存本文節錄；交易方向與因果仍待核對。
             {lead.retrospective ? '資料於事後新增或更新，僅供回顧。' : ''}{' '}
             主題：{lead.factors.join('、')}
           </p>
