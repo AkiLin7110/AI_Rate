@@ -553,6 +553,7 @@ def run_refresh(job_id, payload):
         for spec in specs:
             batches[spec["field"]].append(spec)
         completed = 0
+        update_job(job_id, "running", 0.02, "Bloomberg 已連線，正在擷取部位行情")
         for field, group in batches.items():
             for offset in range(0, len(group), 8):
                 batch = group[offset : offset + 8]
@@ -633,7 +634,7 @@ def run_refresh(job_id, payload):
                 update_job(
                     job_id,
                     "running",
-                    completed / len(specs),
+                    0.02 + 0.98 * completed / len(specs),
                     f"已更新 {completed}/{len(specs)} 筆部位",
                     dict(issues=issues),
                 )

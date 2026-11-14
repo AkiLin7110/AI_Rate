@@ -265,6 +265,26 @@ class PositionBloombergTests(unittest.TestCase):
         self.assertEqual(summary["missing_count"], 1)
         self.assertEqual(summary["last_job"]["status"], "partial")
 
+    def test_fetch_phase_is_persisted_before_waiting_for_quotes(self):
+        def fetch(*args, **kwargs):
+            with connect(self.path) as conn:
+                state = conn.execute(
+                    "SELECT status,progress,message FROM refresh_jobs WHERE id=?",
+                    (job,),
+                ).fetchone()
+            self.assertEqual(state["status"], "running")
+            self.assertGreater(state["progress"], 0)
+            self.assertIn("正在擷取", state["message"])
+            return [dict(ticker="TESTBOND Govt", date="2026-11-02", value=100)]
+
+        with (
+            patch.object(bbg, "connection_status", return_value={"connected": True}),
+            patch.object(bbg, "_historical_rows", side_effect=fetch),
+        ):
+            job = bbg.start_refresh(dict(as_of="2026-11-02"))
+            bbg.run_refresh(job, dict(as_of="2026-11-02"))
+        self.assertEqual(bbg.summary("2026-11-02")["last_job"]["status"], "success")
+
     def test_offline_and_restarted_jobs_preserve_missing_state(self):
         with patch.object(
             bbg,

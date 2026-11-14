@@ -89,6 +89,7 @@ def main():
     fail_summary = False
     hold_bbg_summary = False
     delayed_bbg_summary = []
+    poll_state = {"failures": 0, "starts": 0, "ids": set()}
     history_gate = threading.Event()
     history_gate.set()
 
@@ -129,6 +130,14 @@ def main():
 
                 def route_api(route):
                     parsed = urlparse(route.request.url)
+                    if parsed.path == "/api/positions/pnl/bloomberg/refresh":
+                        poll_state["starts"] += 1
+                    if parsed.path.startswith("/api/refresh/"):
+                        poll_state["ids"].add(parsed.path)
+                        if poll_state["failures"]:
+                            poll_state["failures"] -= 1
+                            route.abort()
+                            return
                     if not parsed.path.startswith(("/api/positions", "/api/refresh/")):
                         route.fulfill(status=503, json={"error": "Isolated workspace"})
                     elif (
@@ -244,6 +253,9 @@ def main():
                 refresh = bbg_panel.get_by_role(
                     "button", name="連線並更新 BBG 損益", exact=True
                 )
+                previous_starts = poll_state["starts"]
+                poll_state["ids"].clear()
+                poll_state["failures"] = 3
                 with page.expect_response("**/api/positions/pnl/bloomberg/refresh"):
                     refresh.click()
                 expect(refresh).to_be_disabled()
@@ -251,11 +263,18 @@ def main():
                 for pending_route, pending_response in delayed_bbg_summary:
                     pending_route.fulfill(response=pending_response)
                 expect(refresh).to_be_disabled()
+                expect(
+                    bbg_panel.get_by_role("alert").filter(has_text="正在自動重試")
+                ).to_be_visible(timeout=15000)
+                expect(refresh).to_be_disabled()
                 history_gate.set()
                 expect(
                     bbg_panel.get_by_text("+10,000.00", exact=True).first
                 ).to_be_visible(timeout=15000)
                 expect(refresh).to_be_enabled()
+                expect(bbg_panel.get_by_role("alert")).to_have_count(0)
+                assert poll_state["starts"] == previous_starts + 1
+                assert len(poll_state["ids"]) == 1
                 bbg_panel.screenshot(path=str(ROOT / "tmp" / "position-pnl-bbg.png"))
                 bbg_panel.get_by_label("BBG 損益統計日期", exact=True).fill(
                     "2026-11-06"

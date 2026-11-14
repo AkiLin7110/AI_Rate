@@ -107,6 +107,7 @@ function BloombergPositionPnl({
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [pollRevision, setPollRevision] = useState(0);
+  const [pollError, setPollError] = useState('');
   const [starting, setStarting] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
   const [view, setView] = useState<PnlView>('daily');
@@ -172,6 +173,7 @@ function BloombergPositionPnl({
         );
         if (controller.signal.aborted) return;
         setJob(next);
+        setPollError('');
         failures = 0;
         if (!running(next)) {
           setRevision((value) => value + 1);
@@ -180,11 +182,15 @@ function BloombergPositionPnl({
       } catch (e) {
         if (controller.signal.aborted) return;
         if (++failures >= 3) {
-          setError(`BBG 進度讀取失敗：${errorMessage(e)}`);
-          return;
+          setPollError(
+            `BBG 進度暫時無法讀取，正在自動重試：${errorMessage(e)}`,
+          );
         }
       }
-      timer = setTimeout(() => void poll(), 1200);
+      timer = setTimeout(
+        () => void poll(),
+        Math.min(10000, 1200 * Math.max(1, failures)),
+      );
     };
     void poll();
     return () => {
@@ -279,12 +285,16 @@ function BloombergPositionPnl({
       {job && (
         <output className="mt-3 block rounded-lg border bg-white p-2 text-xs">
           BBG 更新：{job.message}
-          {jobRunning ? ` · ${Math.round(job.progress * 100)}%` : ''}
+          {jobRunning
+            ? job.progress > 0
+              ? ` · ${Math.round(job.progress * 100)}%`
+              : ' · 等待連線確認，尚未開始擷取行情'
+            : ''}
         </output>
       )}
-      {error && (
+      {(error || pollError) && (
         <p role="alert" className="mt-2 text-sm text-red-700">
-          {error}
+          {error || pollError}
           <button
             type="button"
             className={`${button} ml-2`}
