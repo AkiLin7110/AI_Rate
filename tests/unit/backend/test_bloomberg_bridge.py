@@ -93,6 +93,25 @@ class ParallelsTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "逾時"):
                 bridge._execute("status", self.config)
 
+    def test_readiness_failure_is_reported_and_releases_worker_for_retry(self):
+        message = "Bloomberg 工作階段初始化逾時（SessionStarted）"
+        with patch.object(
+            bridge.subprocess,
+            "run",
+            side_effect=[self.response(ok=False, error=message), self.response()],
+        ) as run:
+            with self.assertRaisesRegex(RuntimeError, "SessionStarted"):
+                bridge._execute("status", self.config)
+            self.assertTrue(bridge._execute("status", self.config)["ok"])
+            self.assertEqual(run.call_count, 2)
+
+    def test_history_host_deadline_includes_start_service_and_response_budgets(self):
+        with patch.object(
+            bridge.subprocess, "run", return_value=self.response()
+        ) as run:
+            bridge._execute("history", self.config)
+            self.assertGreater(run.call_args.kwargs["timeout"], 20 + 10 + 60)
+
     def test_automated_tests_cannot_accidentally_contact_bloomberg(self):
         with (
             patch.dict(os.environ, {"RATES_TESTING": "1"}),

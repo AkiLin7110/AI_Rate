@@ -7,6 +7,25 @@ $env:PSModulePath = "$PSHOME\Modules"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $session = $null
 $result = $null
+# Start/OpenService/Stop can wait indefinitely inside the SDK even when TCP is up.
+# Consume asynchronous lifecycle events with our own deadline instead.
+function Wait-BbgReady([string]$readyType, [string]$phase, [int]$seconds) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($seconds)
+    $connectionUp = $false
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $event = $session.NextEvent(500)
+        foreach ($message in $event) {
+            $type = $message.MessageType.ToString()
+            if ($type -eq $readyType) { return }
+            if ($type -eq 'SessionConnectionUp') { $connectionUp = $true }
+            if ($type -in @('SessionStartupFailure', 'SessionTerminated', 'SessionConnectionDown', 'ServiceOpenFailure')) {
+                throw $message.ToString()
+            }
+        }
+    }
+    $detail = if ($connectionUp) { '通訊已建立，但初始化未完成' } else { '尚未收到就緒事件' }
+    throw "Bloomberg $phase 逾時（$detail；$readyType），請確認 Terminal 的 API 連線後重試。"
+}
 try {
     $inputData = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payloadBase64)) | ConvertFrom-Json
     if ($inputData.operation -notin @('status', 'history')) { throw 'Unknown Bloomberg operation' }
@@ -17,9 +36,13 @@ try {
     $options = New-Object Bloomberglp.Blpapi.SessionOptions
     $options.ServerHost = '127.0.0.1'
     $options.ServerPort = 8194
+    $options.ConnectTimeout = 3000
+    $options.NumStartAttempts = 1
     $session = New-Object Bloomberglp.Blpapi.Session -ArgumentList $options
-    if (!$session.Start()) { throw 'Bloomberg session unavailable. Open and log in to Terminal.' }
-    if (!$session.OpenService('//blp/refdata')) { throw 'Bloomberg reference-data service unavailable.' }
+    $session.StartAsync()
+    Wait-BbgReady 'SessionStarted' '工作階段初始化' 20
+    [void]$session.OpenServiceAsync('//blp/refdata')
+    Wait-BbgReady 'ServiceOpened' '參考資料服務' 10
     $rows = New-Object System.Collections.ArrayList
     if ($inputData.operation -eq 'history') {
         $request = $session.GetService('//blp/refdata').CreateRequest('HistoricalDataRequest')
@@ -76,8 +99,12 @@ try {
     $result = @{ version = 1; ok = $false; error = $_.Exception.Message }
 } finally {
     if ($session) {
-        try { $session.Stop(); $session.Dispose() } catch { }
+        try { $session.StopAsync() } catch { }
     }
 }
 [Console]::WriteLine('RATES_BBG_JSON:' + ($result | ConvertTo-Json -Depth 8 -Compress))
-if (!$result.ok) { exit 1 }
+[Console]::Out.Flush()
+# This dedicated process owns the SDK. Exit explicitly so native cleanup cannot
+# hold Parallels open or leave a blocked SDK session behind.
+$exitCode = if ($result.ok) { 0 } else { 1 }
+[Environment]::Exit($exitCode)

@@ -91,7 +91,7 @@ def _execute(operation: str, config: dict, **parameters: Any) -> dict:
             result = subprocess.run(
                 command,
                 capture_output=True,
-                timeout=45 if operation == "status" else 90,
+                timeout=45 if operation == "status" else 110,
             )
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError(
