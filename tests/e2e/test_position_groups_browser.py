@@ -172,6 +172,8 @@ def main():
             ).to_have_count(4)
             group.screenshot(path=str(output / "desktop.png"))
             page.set_viewport_size({"width": 390, "height": 844})
+            # Recharts updates its container asynchronously after a viewport change.
+            page.wait_for_function("document.documentElement.scrollWidth <= innerWidth")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             panel.screenshot(path=str(output / "mobile.png"))
             assert not errors, errors
