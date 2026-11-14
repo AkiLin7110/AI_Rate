@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest, createMutationClient } from '@/shared/api-client';
 import { button, input } from '@/shared/workspace-helpers';
 import type { RecordData } from '../workspace/workspace-types';
+import { PositionBbgRefresh } from './bloomberg-position-pnl';
 import { pnlMoney, taipeiDate } from './position-pnl-types';
 
 type Execution = {
@@ -76,6 +77,7 @@ export function PositionGroups({
   const [asOf, setAsOf] = useState(taipeiDate);
   const [source, setSource] = useState('bloomberg');
   const [version, setVersion] = useState(0);
+  const bbgUpdated = useCallback(() => setVersion((v) => v + 1), []);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -186,6 +188,14 @@ export function PositionGroups({
           >
             重新整理組合
           </button>
+          {source === 'bloomberg' && (
+            <PositionBbgRefresh
+              api={api}
+              asOf={asOf}
+              sourceId={sourceId}
+              onUpdated={bbgUpdated}
+            />
+          )}
         </div>
       </div>
       <p className="text-xs text-slate-500">

@@ -305,8 +305,6 @@ export function ManualWorkspace({
   const [editorOpen, setEditorOpen] = useState(view !== 'positions');
   const [positionStatus, setPositionStatus] = useState('all');
   const [positionGroups, setPositionGroups] = useState<CurveGroup[]>([]);
-  const [groupRevision, setGroupRevision] = useState(0);
-  const updateGroups = useCallback(() => setGroupRevision((r) => r + 1), []);
   const [sourceId, setSourceId] = useState(
     tradingTarget?.view === 'positions'
       ? tradingTarget.tradeSheetId
@@ -479,7 +477,7 @@ export function ManualWorkspace({
       reset();
       setNotice(
         view === 'positions'
-          ? '部位與估值設定已保存；按「連線並更新 BBG 損益」取得行情。'
+          ? '部位與估值設定已保存；至 Curve 組合總覽按「更新 BBG 行情」取得行情。'
           : '人工紀錄已保存；未產生行情估值。',
       );
     } catch (e) {
@@ -692,17 +690,14 @@ export function ManualWorkspace({
               api={api}
               positions={rows}
               sourceId={sourceId}
-              revision={groupRevision}
               onChanged={load}
               onGroups={setPositionGroups}
             />
             <PositionPnlWorkspace
-              onUpdated={updateGroups}
               key={sourceId ?? 'all'}
               api={api}
               positions={rows}
               sourceId={sourceId}
-              onEdit={edit}
             />
             <PositionList
               rows={rows}

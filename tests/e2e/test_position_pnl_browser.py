@@ -16,14 +16,21 @@ from backend.runtime import browser_launch_options
 from backend.settings import ROOT, SHARED_DB
 from backend.storage.sqlite_store import connect, init_databases, insert_position
 from backend.workspace.position_pnl import record_pnl
+from backend.workspace.position_groups import create as create_group
 
 
 def main():
     init_databases()
     with connect(SHARED_DB) as conn:
-        conn.execute("DELETE FROM position_pnl_entries")
-        conn.execute("DELETE FROM position_snapshots")
-        conn.execute("DELETE FROM positions")
+        for table in (
+            "position_executions",
+            "position_pnl_entries",
+            "position_snapshots",
+            "position_bbg_valuations",
+            "positions",
+            "position_groups",
+        ):
+            conn.execute(f"DELETE FROM {table}")
         positions = {}
         for external, currency, status, country in [
             ("PNL-A", "USD", "active", "US"),
@@ -60,6 +67,10 @@ def main():
                     ),
                 ),
             )
+
+        create_group(
+            conn, dict(name="P&L curve", position_ids=[positions["PNL-A"]["id"]])
+        )
 
     def seed(external, day, realized, unrealized=0, carry=0, fees=0, other=0):
         record_pnl(
@@ -138,7 +149,9 @@ def main():
                             poll_state["failures"] -= 1
                             route.abort()
                             return
-                    if not parsed.path.startswith(("/api/positions", "/api/refresh/")):
+                    if not parsed.path.startswith(
+                        ("/api/positions", "/api/position-groups", "/api/refresh/")
+                    ):
                         route.fulfill(status=503, json={"error": "Isolated workspace"})
                     elif (
                         hold_bbg_summary
@@ -202,56 +215,38 @@ def main():
                 expect(
                     closed_row.get_by_text("-10,000.00 USD", exact=True)
                 ).to_be_visible()
-                bbg_panel = page.get_by_role("region", name="Bloomberg 部位損益")
-                bbg_panel.get_by_label("BBG 損益統計日期", exact=True).fill(
-                    "2026-11-06"
-                )
+                expect(
+                    page.get_by_role("region", name="Bloomberg 部位損益")
+                ).to_have_count(0)
+                expect(
+                    page.get_by_text("逐筆估算與待補資料", exact=True)
+                ).to_have_count(0)
+                bbg_panel = page.get_by_role("region", name="Curve 組合總覽")
+                bbg_group = bbg_panel.get_by_role("article", name="P&L curve")
+                bbg_panel.get_by_label("組合統計日期", exact=True).fill("2026-11-06")
                 bbg_panel.get_by_role(
-                    "button", name="連線並更新 BBG 損益", exact=True
+                    "button", name="更新 BBG 行情", exact=True
                 ).click()
                 expect(
-                    bbg_panel.get_by_text("-5,000.00", exact=True).first
+                    bbg_group.get_by_text("-5,000.00", exact=True).first
                 ).to_be_visible(timeout=15000)
                 expect(
-                    bbg_panel.get_by_text("+20,000.00", exact=True).first
+                    bbg_group.get_by_text("+20,000.00", exact=True).first
                 ).to_be_visible()
                 expect(
-                    bbg_panel.get_by_text("Monthly 損益估算（USD）", exact=True)
-                ).to_be_visible()
-                expect(
-                    bbg_panel.get_by_text("Yearly 損益估算（USD）", exact=True)
-                ).to_be_visible()
-                expect(
-                    bbg_panel.get_by_text("+30,000.00", exact=True).first
-                ).to_be_visible()
-                bbg_panel.get_by_role(
-                    "button", name="每月 BBG 損益", exact=True
-                ).click()
-                expect(bbg_panel.get_by_text("2026-01", exact=True)).to_be_visible()
-                bbg_panel.get_by_role(
-                    "button", name="每年 BBG 損益", exact=True
-                ).click()
-                expect(
-                    bbg_panel.get_by_text("2026 年至 2026-11-06", exact=True)
-                ).to_be_visible()
-                bbg_panel.get_by_role("button", name="BBG 損益組成", exact=True).click()
-                bbg_panel.get_by_label("BBG 組成期間", exact=True).select_option("year")
-                expect(
-                    bbg_panel.get_by_role("list", name="損益貢獻金額").get_by_text(
-                        "+30,000.00", exact=True
-                    )
+                    bbg_group.get_by_text("+30,000.00", exact=True).first
                 ).to_be_visible()
                 # An old summary response must not replace a newer running job.
                 hold_bbg_summary = True
                 history_gate.clear()
                 with page.expect_request("**/api/positions/pnl/bloomberg?**"):
-                    bbg_panel.get_by_label("BBG 損益統計日期", exact=True).fill(
+                    bbg_panel.get_by_label("組合統計日期", exact=True).fill(
                         "2026-11-05"
                     )
                 page.wait_for_timeout(100)
                 assert delayed_bbg_summary
                 refresh = bbg_panel.get_by_role(
-                    "button", name="連線並更新 BBG 損益", exact=True
+                    "button", name="更新 BBG 行情", exact=True
                 )
                 previous_starts = poll_state["starts"]
                 poll_state["ids"].clear()
@@ -276,15 +271,9 @@ def main():
                 assert poll_state["starts"] == previous_starts + 1
                 assert len(poll_state["ids"]) == 1
                 bbg_panel.screenshot(path=str(ROOT / "tmp" / "position-pnl-bbg.png"))
-                bbg_panel.get_by_label("BBG 損益統計日期", exact=True).fill(
-                    "2026-11-06"
-                )
+                bbg_panel.get_by_label("組合統計日期", exact=True).fill("2026-11-06")
                 expect(
                     bbg_panel.get_by_text("-5,000.00", exact=True).first
-                ).to_be_visible()
-                bbg_panel.get_by_role("button", name="BBG 損益組成", exact=True).click()
-                expect(
-                    bbg_panel.get_by_text("行情變動損益估算", exact=False).first
                 ).to_be_visible()
                 page.get_by_text(
                     "人工損益登錄／匯入（選用，與 BBG 估算分開）", exact=True
