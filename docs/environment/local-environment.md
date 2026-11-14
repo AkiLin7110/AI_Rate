@@ -42,6 +42,8 @@ Mac／Parallels 的 API 連線與單一商品歷史取數已在 Apple Silicon／
 
 Mac 不需安裝 Windows 的 `blpapi`／`xbbg`，Windows 虛擬機也不需另外安裝 Python。取數程式經 Parallels 在目前登入的 Windows 使用者下執行，只回傳 JSON；無須開放網路連接埠或共享資料夾。日期、欄位轉換、增量更新、請求紀錄與資料庫寫入由 Mac 的專案處理。
 
+背景行情探測與歷史取數使用 PowerShell `-WindowStyle Hidden`，避免指令視窗蓋住 Terminal、干擾正在輸入的新聞查詢。這項修正不提供新聞 API；行情連線成功仍須與 Terminal 新聞搜尋、原文日期及來源保存分別驗證。只看到新聞標題，不能標示已讀取原文或完成損益原因核對。
+
 預設不需設定。虛擬機名稱或 DLL 位置不同時，建立本機檔案 `.runtime/bloomberg.json`：
 
 ```json
