@@ -44,6 +44,8 @@ Mac 不需安裝 Windows 的 `blpapi`／`xbbg`，Windows 虛擬機也不需另�
 
 背景行情探測與歷史取數使用 PowerShell `-WindowStyle Hidden`，避免指令視窗蓋住 Terminal、干擾正在輸入的新聞查詢。這項修正不提供新聞 API；行情連線成功仍須與 Terminal 新聞搜尋、原文日期及來源保存分別驗證。只看到新聞標題，不能標示已讀取原文或完成損益原因核對。
 
+Terminal 原文按需讀取已透過使用者明確指定的 Windows 原生 UI Automation／PowerShell 驗證。此環境的主視窗可辨識，但新聞使用自訂控制項，需在確認主視窗及前景後以客體原生按鍵操作；不能把輸入送到 IB 或其他視窗。頁面以實際標題等待就緒，選單操作應在同一客體程序中完成，連結以 `Copy External Link` 取得並核對剪貼簿更新。此路徑保留 Terminal 的來源原始時間，未顯示時區時不自行補值。詳見 [原文與來源驗收](../verification/bloomberg-background-window-2026-11-15.md)。
+
 預設不需設定。虛擬機名稱或 DLL 位置不同時，建立本機檔案 `.runtime/bloomberg.json`：
 
 ```json
