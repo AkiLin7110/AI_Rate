@@ -72,6 +72,25 @@ def main():
             conn, dict(name="P&L curve", position_ids=[positions["PNL-A"]["id"]])
         )
 
+    with connect(SHARED_DB) as conn:
+        conn.execute("DELETE FROM reports")
+        conn.execute(
+            """INSERT INTO reports(id,report_date,report_type,title,body,source_name,source_url,published_date,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (
+                "e2e-pnl-source",
+                "2026-11-06",
+                "Research Daily",
+                "Test rates commentary",
+                "US bond yields rose after inflation surprised higher. This is an isolated test source.",
+                "Test research",
+                "https://example.com/rates",
+                "2026-11-06",
+                "2026-11-06",
+                "2026-11-06",
+            ),
+        )
+
     def seed(external, day, realized, unrealized=0, carry=0, fees=0, other=0):
         record_pnl(
             dict(
@@ -98,6 +117,9 @@ def main():
     base = f"http://127.0.0.1:{server.server_port}"
     errors = []
     fail_summary = False
+    fail_explanation = False
+    hold_explanation = False
+    delayed_explanation = []
     hold_bbg_summary = False
     delayed_bbg_summary = []
     poll_state = {"failures": 0, "starts": 0, "ids": set()}
@@ -149,6 +171,21 @@ def main():
                             poll_state["failures"] -= 1
                             route.abort()
                             return
+                    if parsed.path.endswith("/explanation") and hold_explanation:
+                        delayed_explanation.append(
+                            (
+                                route,
+                                route.fetch(
+                                    url=base + parsed.path + "?" + parsed.query
+                                ),
+                            )
+                        )
+                        return
+                    if parsed.path.endswith("/explanation") and fail_explanation:
+                        route.fulfill(
+                            status=503, json={"error": "Explanation test unavailable"}
+                        )
+                        return
                     if not parsed.path.startswith(
                         ("/api/positions", "/api/position-groups", "/api/refresh/")
                     ):
@@ -264,7 +301,47 @@ def main():
                 chart = overview.get_by_role("region", name="累積損益圖")
                 expect(chart.get_by_text("+30,000.00", exact=True)).to_be_visible()
                 ranking = overview.get_by_role("region", name="部位損益排行")
+                ranking.get_by_role("button", name="PNL-A 獲利原因", exact=True).click()
+                explanation = page.get_by_role(
+                    "dialog", name="PNL-A 損益原因", exact=True
+                )
+                expect(explanation).to_contain_text("+20,000.00")
+                expect(explanation).to_contain_text("Test rates commentary")
+                expect(explanation).to_contain_text("未驗證原文真偽、方向與因果")
+                expect(
+                    explanation.get_by_role("link", name="開啟來源")
+                ).to_have_attribute("href", "https://example.com/rates")
+                page.keyboard.press("Escape")
+                expect(explanation).to_have_count(0)
                 ranking.get_by_label("部位排行期間", exact=True).select_option("day")
+                ranking.get_by_label("部位排行期間", exact=True).select_option("week")
+                hold_explanation = True
+                ranking.get_by_role("button", name="PNL-A 獲利原因", exact=True).click()
+                expect(
+                    explanation.get_by_text("讀取損益與來源中…", exact=True)
+                ).to_be_visible()
+                for _ in range(40):
+                    if delayed_explanation:
+                        break
+                    page.wait_for_timeout(50)
+                assert delayed_explanation, "Explanation request was not captured"
+                explanation.get_by_role("button", name="關閉", exact=True).click()
+                hold_explanation = False
+                ranking.get_by_label("部位排行期間", exact=True).select_option("day")
+                fail_explanation = True
+                ranking.get_by_role("button", name="PNL-A 損益原因", exact=True).click()
+                expect(explanation.get_by_role("alert")).to_contain_text(
+                    "Explanation test unavailable"
+                )
+                fail_explanation = False
+                explanation.get_by_role("button", name="重新讀取", exact=True).click()
+                expect(explanation).to_contain_text("-5,000.00")
+                for old_route, old_response in delayed_explanation:
+                    old_route.fulfill(response=old_response)
+                delayed_explanation.clear()
+                expect(explanation).not_to_contain_text("+20,000.00")
+                explanation.get_by_role("button", name="關閉", exact=True).click()
+                expect(explanation).to_have_count(0)
                 ranking.get_by_label("部位排行順序", exact=True).select_option("loss")
                 expect(ranking.locator("li").first).to_contain_text("PNL-A")
                 expect(ranking.locator("li").first).to_contain_text("-5,000.00")
@@ -497,7 +574,7 @@ def main():
                     "PASS: daily/weekly/monthly/yearly P&L, closed trades, currencies, composition, corrections, CSV, missing/error states and mobile"
                 )
             finally:
-                page.unroute_all(behavior="wait")
+                page.unroute_all(behavior="ignoreErrors")
                 browser.close()
     finally:
         server.shutdown()
