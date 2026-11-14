@@ -3373,9 +3373,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                         (job_id,),
                     ).fetchone()
                 if receipt and receipt["state"] == "running":
+                    stage = receipt["message"] or "正在刷新資料與建立更新紀錄"
+                    if (
+                        stage == "正在更新 Bloomberg 市場資料"
+                        and job.get("status") == "running"
+                        and job.get("message")
+                    ):
+                        stage += " · " + job["message"]
                     job.update(
                         status="running",
-                        message=receipt["message"] or "正在刷新資料與建立更新紀錄",
+                        message=stage,
                     )
                 self._send(job, 200 if row else 404)
             elif path == "/api/reports/export":
