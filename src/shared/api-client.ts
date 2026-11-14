@@ -10,6 +10,7 @@ export class ApiError extends Error {
     public code: string,
     public status?: number,
     public retryable = false,
+    public details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -123,6 +124,7 @@ export async function readJson<T>(response: Response): Promise<T> {
       data?.retryable === true ||
         response.status >= 500 ||
         response.status === 429,
+      data,
     );
   }
   return data as T;
@@ -333,23 +335,66 @@ export async function runDailyRefresh(
   scope: DailyRefreshScope = 'data',
 ) {
   let jobId = savedRefresh(scope);
-  if (!jobId) {
+  const queueDeadline = Date.now() + 2 * 60 * 60 * 1000;
+  while (!jobId) {
     const slot = `${getApiBase()}:${scope}`;
     let mutate = refreshMutations.get(slot);
     if (!mutate) {
       mutate = createMutationClient(getApiBase());
       refreshMutations.set(slot, mutate);
     }
-    const created = await mutate<{ job_id: string }>('/refresh', {
-      mode,
-      confirm: true,
-      retry_failed: true,
-      include_data: scope === 'data',
-      include_macro: scope === 'data',
-      include_brokers: scope === 'reports',
-    });
-    jobId = created.job_id;
-    savedRefresh(scope, jobId);
+    try {
+      const created = await mutate<{ job_id: string }>('/refresh', {
+        mode,
+        confirm: true,
+        retry_failed: true,
+        include_data: scope === 'data',
+        include_macro: scope === 'data',
+        include_brokers: scope === 'reports',
+      });
+      if (typeof created.job_id !== 'string' || !created.job_id)
+        throw new ApiError(
+          '服務未回傳有效的刷新工作編號。',
+          'invalid_response',
+        );
+      jobId = created.job_id;
+      savedRefresh(scope, jobId);
+    } catch (error) {
+      if (
+        !(error instanceof ApiError) ||
+        error.status !== 409 ||
+        error.code !== 'refresh_busy' ||
+        typeof error.details?.job_id !== 'string' ||
+        !error.details.job_id
+      )
+        throw error;
+      const activeId = error.details.job_id;
+      if (Date.now() >= queueDeadline)
+        throw new JobPollingError(
+          activeId,
+          '等候其他更新逾時；請再按更新接續。',
+        );
+      const waitingProgress = (job: RefreshJobState) =>
+        onProgress?.({
+          ...job,
+          message: `正在等候其他更新，完成後自動更新${scope === 'reports' ? '券報' : '數據'}：${job.message || '正在處理'}`,
+        });
+      waitingProgress({
+        id: activeId,
+        status: 'running',
+        progress: 0,
+        updated_at: '',
+        message:
+          typeof error.details.message === 'string'
+            ? error.details.message
+            : '',
+      });
+      await pollRefreshJob(activeId, waitingProgress, {
+        timeoutMs: Math.max(1, queueDeadline - Date.now()),
+      });
+      // The completed job may belong to another scope; always run the requested sources.
+      await wait(500);
+    }
   }
   try {
     const result = await pollRefreshJob(jobId, onProgress);
