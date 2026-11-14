@@ -75,7 +75,8 @@ def source_leads(position, reports, dates, model):
     tenor = re.fullmatch(r"(\d+)([YMW])", str(position.get("tenor_bucket") or ""), re.I)
     for row in reports:
         kind = source_kind(row)
-        stamp = str(row.get("published_date") or row.get("report_date") or "")[:10]
+        published_at = str(row.get("published_date") or row.get("report_date") or "")
+        stamp = published_at[:10]
         if not kind or stamp not in dates:
             continue
         counts[kind] += 1
@@ -128,6 +129,7 @@ def source_leads(position, reports, dates, model):
                     report_id=row["id"],
                     title=row["title"],
                     published_date=stamp,
+                    published_at=published_at,
                     kind=kind,
                     source_name=row.get("source_name") or SOURCE_LABELS[kind],
                     source_url=safe_url(row.get("source_url")),
