@@ -421,10 +421,17 @@ def init_databases() -> None:
                 )
         conn.execute("PRAGMA optimize")
 
-    from backend.market.product_reactions import product_instruments
+    from backend.market.product_reactions import (
+        fx_swap_instruments,
+        product_instruments,
+    )
 
     universe = json.loads(UNIVERSE_PATH.read_text(encoding="utf-8"))
-    instruments = [*universe["instruments"], *product_instruments()]
+    instruments = [
+        *universe["instruments"],
+        *product_instruments(),
+        *fx_swap_instruments(),
+    ]
     for country in COUNTRIES:
         path = COUNTRY_DIR / f"market_{country.lower()}.sqlite3"
         with connect(path) as conn:

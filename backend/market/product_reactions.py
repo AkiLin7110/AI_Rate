@@ -184,6 +184,42 @@ def product_instruments():
     return items
 
 
+def fx_swap_instruments():
+    """Native forward-point quotes, separate from spot/strategy return units."""
+    items = []
+    for country, pair, prefix, markets, scale in (
+        ("EA", "EUR/USD", "EUR", ["US", "EA", "DE", "FR", "IT", "ES"], 4),
+        ("UK", "GBP/USD", "GBP", ["US", "UK"], 4),
+        ("US", "USD/JPY", "JPY", ["US"], 2),
+    ):
+        for tenor, alias in (
+            ("1W", "1W"),
+            ("1M", "1M"),
+            ("3M", "3M"),
+            ("6M", "6M"),
+            ("1Y", "12M"),
+        ):
+            items.append(
+                dict(
+                    series_id=f"PRODUCT_FXSWAP_{pair.replace('/', '')}_{tenor}",
+                    country=country,
+                    markets=markets,
+                    asset_class="fx_swap",
+                    name=f"{pair} FX Swap {tenor}",
+                    fx_pair=pair,
+                    ticker=f"{prefix}{alias} Curncy",
+                    field="PX_LAST",
+                    tenor=tenor,
+                    unit="points",
+                    forward_scale=scale,
+                    transform="identity",
+                    active=True,
+                    quote="Bloomberg 原始遠期點；保留正負值，期間變動為點差，未年化。",
+                )
+            )
+    return items
+
+
 def months_before(day: date, months: int) -> date:
     month_index = day.year * 12 + day.month - 1 - months
     year, month = divmod(month_index, 12)
@@ -199,7 +235,7 @@ def observation_history(item, rows, today):
             value = float(row["value"])
             if day > today or not math.isfinite(value):
                 continue
-            if item["unit"] not in ("pct", "bp") and value <= 0:
+            if item["unit"] not in ("pct", "bp", "points") and value <= 0:
                 continue
             points[day] = dict(
                 date=day.isoformat(),
@@ -251,7 +287,7 @@ def summarize(item, rows, today=None):
                 if item["unit"] == "pct"
                 else (
                     latest["value"] - baseline["value"]
-                    if item["unit"] == "bp"
+                    if item["unit"] in ("bp", "points")
                     else (latest["value"] / baseline["value"] - 1) * 100
                 )
             )
@@ -259,7 +295,11 @@ def summarize(item, rows, today=None):
             value=change,
             baseline_date=baseline["date"] if baseline else None,
             target_date=target.isoformat() if target else None,
-            unit="bp" if item["unit"] in ("pct", "bp") else "%",
+            unit=(
+                "points"
+                if item["unit"] == "points"
+                else "bp" if item["unit"] in ("pct", "bp") else "%"
+            ),
         )
         trends[period] = [
             dict(date=point["date"], value=point["value"])
@@ -401,10 +441,14 @@ def product_reactions(today=None):
         frequency="daily",
         periods=list(PERIODS),
         job=job,
-        methodology="Daily 比前一交易日；Weekly 比一週前；Monthly／3M 比一／三個曆月前。非交易日取之前最近觀測，最多容許七日缺口。利率變動以 bp 表示；Swap Spread =（同日同天期 IRS／OIS − 公債殖利率）× 100，水準與變動皆為 bp，不補齊任一邊缺值。歐元區 Swap Spread 以德國公債為基準，其餘國家使用各國公債。股匯為報價變動（%），股市不含股息。各列依自己的最新觀測日計算；歐元區國家共用 EUR IRS 與歐元匯率。",
+        methodology="Daily 比前一交易日；Weekly 比一週前；Monthly／3M 比一／三個曆月前。非交易日取之前最近觀測，最多容許七日缺口。利率變動以 bp 表示；Swap Spread =（同日同天期 IRS／OIS − 公債殖利率）× 100，水準與變動皆為 bp，不補齊任一邊缺值。歐元區 Swap Spread 以德國公債為基準，其餘國家使用各國公債。股匯為報價變動（%），股市不含股息。FX Swap 為原始遠期點，期間變動採點差，非百分比報酬或年化利率。各列依自己的最新觀測日計算；歐元區國家共用 EUR IRS 與歐元匯率。",
         items=[
             summarize(item, rows_by_id.get(item["series_id"], []), today)
             for item in instruments
         ]
-        + swap_spread_reactions(instruments, rows_by_id, today),
+        + swap_spread_reactions(instruments, rows_by_id, today)
+        + [
+            summarize(item, rows_by_id.get(item["series_id"], []), today)
+            for item in fx_swap_instruments()
+        ],
     )
