@@ -320,3 +320,17 @@ class DailyAnomalyTests(unittest.TestCase):
             self.assertEqual([r["id"] for r in rows], ["same"])
             self.assertEqual(rows[0]["published_date"], day + "T23:59:59")
             self.assertEqual(len(rows[0]["body"]), 10000)
+
+    def test_twofold_default_manual_override_and_minimum_two_bp(self):
+        self.assertEqual(self.p["multiple"], 2)
+        rows = [*self.rows[:-1], {**self.rows[-1], "value": 4.025}]
+        self.assertTrue(daily.move_profile(rows, self.item, self.p)["is_anomaly"])
+        manual = daily.parameters(dict(as_of=self.p["as_of"], multiple=3))
+        self.assertFalse(daily.move_profile(rows, self.item, manual)["is_anomaly"])
+        quiet = [
+            {**row, "value": 4 + (i % 2) * 0.001} for i, row in enumerate(self.rows)
+        ]
+        quiet[-1]["value"] = 4.015
+        result = daily.move_profile(quiet, self.item, self.p)
+        self.assertEqual(result["threshold_bp"], 2)
+        self.assertFalse(result["is_anomaly"])

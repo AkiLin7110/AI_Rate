@@ -123,6 +123,8 @@ def main():
                 ).first.click()
                 detail = page.get_by_role("region", name="每日異常明細")
                 expect(detail).to_contain_text("5.00 倍", timeout=60000)
+                expect(page.get_by_label("平均日跳動倍數")).to_have_value("2")
+                expect(detail).to_contain_text("異常門檻為 2.00 bp")
                 expect(detail).to_contain_text("+5.00 bp")
                 expect(detail).to_contain_text("Daily UK Test News")
                 expect(detail).to_contain_text(day.isoformat() + "T15:30:00")

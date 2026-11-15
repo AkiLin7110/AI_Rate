@@ -54,6 +54,7 @@ test('daily scan explains independent absolute-move criteria and market versus r
     '報酬 bp',
   ])
     assert.ok(html.includes(text), text);
+  assert.match(html, /aria-label="平均日跳動倍數"[^>]*value="2"/);
 });
 test('detail separates factual fivefold move from unsupported market causes', () => {
   const html = render(AnomalyDetail, { row });
