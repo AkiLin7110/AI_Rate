@@ -6,6 +6,7 @@ ensure_test_database()
 
 import json
 import threading
+from datetime import date, timedelta
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 from urllib.parse import urlparse
@@ -14,13 +15,34 @@ from playwright.sync_api import expect, sync_playwright
 
 from backend.api.http_server import ApiHandler
 from backend.runtime import browser_launch_options
-from backend.settings import ROOT, SHARED_DB
+from backend.settings import COUNTRY_DIR, ROOT, SHARED_DB
 from backend.storage.sqlite_store import connect, init_databases
 
 
 def main():
     # Apply the same schema migrations as normal API startup to the isolated copy.
     init_databases()
+    last = date.today()
+    while last.weekday() > 4:
+        last -= timedelta(days=1)
+    previous = last - timedelta(days=1)
+    while previous.weekday() > 4:
+        previous -= timedelta(days=1)
+    with connect(COUNTRY_DIR / "market_us.sqlite3") as conn:
+        series = "PRODUCT_FXSWAP_USDJPY_1M"
+        conn.execute("DELETE FROM observations WHERE series_id=?", (series,))
+        for day, value in ((previous, -100), (last, -95)):
+            conn.execute(
+                "INSERT INTO observations(series_id,observation_date,value,source,source_run_id,received_at) VALUES(?,?,?,?,?,?)",
+                (
+                    series,
+                    day.isoformat(),
+                    value,
+                    "bloomberg",
+                    "fx-swap-browser-fixture",
+                    day.isoformat(),
+                ),
+            )
     with connect(SHARED_DB) as conn:
         conn.execute("DELETE FROM refresh_jobs WHERE mode='products'")
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
@@ -232,6 +254,7 @@ def main():
                     "股市",
                     "匯市",
                     "Credit",
+                    "FX Swap 市場",
                 ]
                 categories.get_by_role("button", name="Credit", exact=True).click()
                 for market, heading, count in (
@@ -299,6 +322,76 @@ def main():
                 ), "Tables must scroll inside their panel on mobile"
                 page.evaluate("window.scrollTo(0, 0)")
                 page.screenshot(path=str(output / "credit-mobile.png"), full_page=False)
+                page.set_viewport_size({"width": 1512, "height": 1080})
+                categories.get_by_role(
+                    "button", name="FX Swap 市場", exact=True
+                ).click()
+                fx = page.get_by_role("region", name="FX Swap 市場", exact=True)
+                expect(seven).to_have_count(0)
+                expect(credit).to_have_count(0)
+                expect(fx.locator("tbody tr")).to_have_count(15)
+                row = fx.get_by_role("row").filter(
+                    has=page.get_by_role(
+                        "rowheader", name="USD/JPY FX Swap 1M", exact=False
+                    )
+                )
+                expect(row).to_contain_text("-95.00 點")
+                expect(row).to_contain_text("+5.00 點")
+                expect(row).not_to_contain_text("+5.00 %")
+                assert row.locator("svg").count() > 0
+                pair = fx.get_by_role("combobox", name="FX Swap 幣對")
+                pair.select_option("USD/JPY")
+                expect(fx.locator("tbody tr")).to_have_count(5)
+                for market, currency in (
+                    ("英國", "GBP/USD"),
+                    ("歐元區", "EUR/USD"),
+                    ("德國", "EUR/USD"),
+                    ("法國", "EUR/USD"),
+                    ("義大利", "EUR/USD"),
+                    ("西班牙", "EUR/USD"),
+                ):
+                    markets.get_by_role("button", name=market, exact=True).click()
+                    expect(pair).to_have_value("all")
+                    expect(fx.locator("tbody tr")).to_have_count(5)
+                    expect(fx.locator("tbody")).to_contain_text(currency)
+                markets.get_by_role("button", name="全部市場", exact=True).click()
+                expect(fx.locator("tbody tr")).to_have_count(15)
+                payloads = []
+
+                def refresh_fx(job_id, payload):
+                    payloads.append(payload)
+                    recovered(job_id, payload)
+
+                with patch(
+                    "backend.api.http_server.run_refresh", side_effect=refresh_fx
+                ):
+                    page.get_by_role(
+                        "button", name="更新 FX Swap 行情", exact=True
+                    ).click()
+                    expect(page.get_by_text("行情更新完成", exact=True)).to_be_visible(
+                        timeout=15000
+                    )
+                    expect(
+                        page.get_by_role("button", name="更新 FX Swap 行情", exact=True)
+                    ).to_be_enabled()
+                assert payloads == [
+                    {
+                        "dataset": "products",
+                        "retry_failed": True,
+                        "asset_class": "fx_swap",
+                    }
+                ]
+                page.screenshot(
+                    path=str(output / "fx-swap-desktop.png"), full_page=False
+                )
+                pair.select_option("USD/JPY")
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.screenshot(
+                    path=str(output / "fx-swap-mobile.png"), full_page=False
+                )
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                )
                 assert not errors, errors
                 (output / "results.json").write_text(
                     json.dumps(
@@ -306,6 +399,7 @@ def main():
                             markets=7,
                             credit_regions={"US": 5, "EA": 6, "UK": 2},
                             periods=4,
+                            fx_swap_instruments=15,
                             offline_refresh=True,
                             mobile=True,
                             errors=errors,

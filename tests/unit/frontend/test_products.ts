@@ -7,6 +7,7 @@ import {
   ProductTable,
   ProductTrend,
   CreditMarkets,
+  FxSwapMarkets,
 } from '../../../src/features/products/product-reactions.tsx';
 import {
   productPeriods,
@@ -49,6 +50,40 @@ const item = {
     productPeriods.map(([key]) => [key, key === '3m' ? [] : points]),
   ),
 } as ProductRow;
+
+test('FX Swap table preserves signed points and explains point differences', () => {
+  const fx = {
+    ...item,
+    series_id: 'PRODUCT_FXSWAP_USDJPY_1M',
+    country: 'US',
+    asset_class: 'fx_swap',
+    fx_pair: 'USD/JPY',
+    name: 'USD/JPY FX Swap 1M',
+    tenor: '1M',
+    ticker: 'JPY1M Curncy',
+    unit: 'points',
+    latest: { ...item.latest!, value: -95 },
+    changes: Object.fromEntries(
+      productPeriods.map(([key]) => [
+        key,
+        { ...item.changes[key], value: 5, unit: 'points' },
+      ]),
+    ),
+  } as ProductRow;
+  const html = renderToStaticMarkup(
+    createElement(FxSwapMarkets, { items: [fx] }),
+  );
+  for (const text of [
+    'FX Swap 市場',
+    'FX Swap 幣對',
+    '-95.00 點',
+    '+5.00 點',
+    'JPY1M Curncy',
+    '未換算年化利率',
+  ])
+    assert.ok(html.includes(text), text);
+  assert.ok(!html.includes('+5.00 %'));
+});
 
 test('products exposes refresh and explains daily frequency before cache loads', () => {
   const html = renderToStaticMarkup(
