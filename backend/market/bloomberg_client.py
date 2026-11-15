@@ -423,11 +423,46 @@ def fetch_batch(
             start,
             request_end,
         )
-        observations = (
-            _historical_rows(*history_args, trading_days_only=True)
-            if all(i["series_id"].startswith("PRODUCT_") for i in items)
-            else _historical_rows(*history_args)
-        )
+        try:
+            observations = (
+                _historical_rows(*history_args, trading_days_only=True)
+                if all(i["series_id"].startswith("PRODUCT_") for i in items)
+                else _historical_rows(*history_args)
+            )
+        except RuntimeError as original_error:
+            first, last = date.fromisoformat(start), date.fromisoformat(request_end)
+            if (
+                not all(i["series_id"].startswith("PRODUCT_FXSWAP_") for i in items)
+                or (last - first).days < 60
+            ):
+                raise
+            # The live GBP 1M request failed at 200 days but all four 60-day
+            # segments returned their complete history. Commit only after every
+            # segment succeeds; never replace a failed segment with cached rows.
+            observations = []
+            days = (last - first).days + 1
+            segments = (days + 59) // 60
+            segment_days = (days + segments - 1) // segments
+            try:
+                while first <= last:
+                    stop = min(first + timedelta(days=segment_days - 1), last)
+                    segment_rows = _historical_rows(
+                        history_args[0],
+                        history_args[1],
+                        first.isoformat(),
+                        stop.isoformat(),
+                        trading_days_only=True,
+                    )
+                    if not segment_rows:
+                        raise ValueError(
+                            "Bloomberg returned no observations for a segment"
+                        )
+                    observations.extend(segment_rows)
+                    first = stop + timedelta(days=1)
+            except (RuntimeError, ValueError) as segment_error:
+                raise RuntimeError(
+                    f"{original_error}；60 日分段重試失敗：{segment_error}"
+                ) from segment_error
         if not observations:
             raise ValueError("Bloomberg returned no observations")
         ticker_map = {i["ticker"].upper(): i for i in items}

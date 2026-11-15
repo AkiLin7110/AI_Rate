@@ -176,6 +176,96 @@ class FxSwapProductTests(unittest.TestCase):
         )
         self.assertTrue(history.call_args.kwargs["trading_days_only"])
 
+    def test_long_forward_failure_retries_complete_segments(self):
+        item = products.fx_swap_instruments()[1]
+        first = date.today() - timedelta(days=199)
+        windows = []
+
+        def history(tickers, field, start, end, **kwargs):
+            if not windows:
+                windows.append((start, end))
+                raise RuntimeError("long request failed")
+            windows.append((start, end))
+            return [dict(ticker=tickers[0], date=start, value=-2)]
+
+        with (
+            patch.object(client, "_request_allowed", return_value=(True, "new")),
+            patch.object(client, "_record_ledger"),
+            patch.object(client, "_historical_rows", side_effect=history),
+        ):
+            result = client.fetch_batch(
+                item["country"], [item], "incremental", start_override=first.isoformat()
+            )
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["rows"], 4)
+        self.assertEqual(windows[1][0], first.isoformat())
+        self.assertEqual(windows[-1][1], date.today().isoformat())
+        for left, right in zip(windows[1:], windows[2:]):
+            self.assertEqual(
+                date.fromisoformat(left[1]) + timedelta(days=1),
+                date.fromisoformat(right[0]),
+            )
+        self.assertTrue(
+            all(
+                (date.fromisoformat(end) - date.fromisoformat(start)).days < 60
+                for start, end in windows[1:]
+            )
+        )
+
+    def test_failed_forward_segment_does_not_commit_partial_history(self):
+        item = products.fx_swap_instruments()[2]
+        first = (date.today() - timedelta(days=199)).isoformat()
+        path = products.COUNTRY_DIR / "market_ea.sqlite3"
+        with connect(path) as conn:
+            before = conn.execute(
+                "SELECT COUNT(*) FROM observations WHERE series_id=?",
+                (item["series_id"],),
+            ).fetchone()[0]
+        with (
+            patch.object(client, "_request_allowed", return_value=(True, "new")),
+            patch.object(client, "_record_ledger"),
+            patch.object(
+                client,
+                "_historical_rows",
+                side_effect=[
+                    RuntimeError("bulk failed"),
+                    [dict(ticker=item["ticker"], date=first, value=-1)],
+                    RuntimeError("segment failed"),
+                ],
+            ),
+        ):
+            result = client.fetch_batch(
+                item["country"], [item], "incremental", start_override=first
+            )
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("segment failed", result["message"])
+        with connect(path) as conn:
+            self.assertEqual(
+                conn.execute(
+                    "SELECT COUNT(*) FROM observations WHERE series_id=?",
+                    (item["series_id"],),
+                ).fetchone()[0],
+                before,
+            )
+
+    def test_empty_forward_segment_is_failure_before_any_database_write(self):
+        item = products.fx_swap_instruments()[0]
+        with (
+            patch.object(client, "_latest_observation", return_value=None),
+            patch.object(client, "_request_allowed", return_value=(True, "new")),
+            patch.object(client, "_record_ledger"),
+            patch.object(client, "connect") as database,
+            patch.object(
+                client,
+                "_historical_rows",
+                side_effect=[RuntimeError("bulk failed"), []],
+            ),
+        ):
+            result = client.fetch_batch(item["country"], [item], "incremental")
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("no observations for a segment", result["message"])
+        database.assert_not_called()
+
     def test_api_dispatches_fx_scope_and_rejects_unknown_scope(self):
         value = handler(
             "/api/products/refresh", {"confirm": True, "asset_class": "fx_swap"}
