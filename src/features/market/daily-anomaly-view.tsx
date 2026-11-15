@@ -226,7 +226,7 @@ export function DailyAnomalyView() {
   const [parameters, setParameters] = useState<ScanParameters>(() => ({
     as_of: defaultScanDay(),
     lookback: 20,
-    multiple: 3,
+    multiple: 2,
     min_move_bp: 2,
   }));
   const [data, setData] = useState<DailyScan | null>(null);
@@ -271,7 +271,7 @@ export function DailyAnomalyView() {
     void scan({
       as_of: defaultScanDay(),
       lookback: 20,
-      multiple: 3,
+      multiple: 2,
       min_move_bp: 2,
     });
     return () => controller.current?.abort();

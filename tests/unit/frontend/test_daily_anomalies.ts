@@ -29,7 +29,7 @@ const row = {
   mean_bp: 0,
   std_bp: 1,
   ratio: 5,
-  threshold_bp: 3,
+  threshold_bp: 2,
   sample_count: 20,
   required_count: 20,
   history: [

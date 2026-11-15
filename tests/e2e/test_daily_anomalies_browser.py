@@ -149,7 +149,7 @@ def main():
                         "此篩選沒有異常商品；可查看全部商品或待補資料。", exact=True
                     )
                 ).to_be_visible(timeout=60000)
-                page.get_by_label("平均日跳動倍數").fill("3")
+                page.get_by_label("平均日跳動倍數").fill("2")
                 state["fail"] = True
                 page.get_by_role("button", name="重新掃描每日異常", exact=True).click()
                 expect(page.get_by_role("alert")).to_contain_text("HTTP 503")

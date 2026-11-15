@@ -54,7 +54,7 @@ def parameters(payload):
     return dict(
         as_of=day.isoformat(),
         lookback=backtesting._number(payload, "lookback", 20, 2, 120, True),
-        multiple=backtesting._number(payload, "multiple", 3, 1, 100),
+        multiple=backtesting._number(payload, "multiple", 2, 1, 100),
         min_move_bp=backtesting._number(payload, "min_move_bp", 2, 0.01, 100000),
     )
 

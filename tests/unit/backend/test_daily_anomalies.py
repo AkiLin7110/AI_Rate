@@ -52,7 +52,7 @@ class DailyAnomalyTests(unittest.TestCase):
         self.assertAlmostEqual(row["mean_bp"], 0)
         self.assertAlmostEqual(row["move_bp"], 5)
         self.assertAlmostEqual(row["ratio"], 5)
-        self.assertAlmostEqual(row["threshold_bp"], 3)
+        self.assertAlmostEqual(row["threshold_bp"], 2)
         future = [*self.rows, dict(observation_date="2026-11-02", value=999)]
         self.assertEqual(row, daily.move_profile(future, self.item, self.p))
         changed = [*self.rows[:-1], {**self.rows[-1], "value": 3.95}]
@@ -64,7 +64,7 @@ class DailyAnomalyTests(unittest.TestCase):
     def test_floor_and_exact_threshold_are_respected(self):
         row = daily.move_profile(self.rows, self.item, {**self.p, "min_move_bp": 6})
         self.assertFalse(row["is_anomaly"])
-        equal = [*self.rows[:-1], {**self.rows[-1], "value": 4.03}]
+        equal = [*self.rows[:-1], {**self.rows[-1], "value": 4.02}]
         self.assertTrue(daily.move_profile(equal, self.item, self.p)["is_anomaly"])
 
     def test_twenty_baseline_moves_plus_event_require_twenty_two_quotes(self):
