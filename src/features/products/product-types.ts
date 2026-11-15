@@ -11,7 +11,16 @@ export type ProductRow = {
   series_id: string;
   country: string;
   markets: string[];
-  asset_class: 'cash' | 'irs' | 'swap_spread' | 'equity' | 'fx' | 'credit';
+  asset_class:
+    | 'cash'
+    | 'irs'
+    | 'swap_spread'
+    | 'equity'
+    | 'fx'
+    | 'credit'
+    | 'fx_swap';
+  fx_pair?: string;
+  forward_scale?: number;
   credit_group?: 'oas' | 'cds' | 'total_return';
   name: string;
   ticker: string;
@@ -42,7 +51,7 @@ export type ProductRow = {
       value: number | null;
       baseline_date: string | null;
       target_date: string | null;
-      unit: 'bp' | '%';
+      unit: 'bp' | '%' | 'points';
     }
   >;
   trends: Record<ProductPeriod, TrendPoint[]>;

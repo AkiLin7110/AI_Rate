@@ -21,6 +21,7 @@ const assetNames = {
   equity: '股市指數',
   fx: '匯市',
   credit: 'Credit 信用市場',
+  fx_swap: 'FX Swap 遠期點',
 };
 const number = (value: number, digits = 2) =>
   value.toLocaleString('en-US', {
@@ -174,7 +175,9 @@ export function ProductTable({ items }: { items: ProductRow[] }) {
                         ? '%'
                         : item.unit === 'bp'
                           ? ' bp'
-                          : ''}
+                          : item.unit === 'points'
+                            ? ' 點'
+                            : ''}
                     </div>
                     <div className="mt-1 text-xs text-slate-500">
                       {item.latest.date}
@@ -206,7 +209,7 @@ export function ProductTable({ items }: { items: ProductRow[] }) {
                     >
                       {change.value === null
                         ? '—'
-                        : `${signed(change.value)} ${change.unit}`}
+                        : `${signed(change.value)} ${change.unit === 'points' ? '點' : change.unit}`}
                     </div>
                     <ProductTrend
                       points={item.trends[period]}
@@ -291,6 +294,50 @@ export function CreditMarkets({
   );
 }
 
+export function FxSwapMarkets({ items }: { items: ProductRow[] }) {
+  const [pair, setPair] = useState('all');
+  const pairs = [...new Set(items.map((item) => item.fx_pair).filter(Boolean))];
+  const matching = items.filter(
+    (item) => pair === 'all' || item.fx_pair === pair,
+  );
+  return (
+    <section aria-label="FX Swap 市場">
+      <Panel title="FX Swap 市場 · 遠期點">
+        <p className="text-sm text-slate-600">
+          依幣對與天期查看原始遠期點。Daily、Weekly、Monthly、3M
+          顯示點差，保留負值與零值。
+        </p>
+        <p className="mt-2 text-xs text-slate-500">
+          不同幣對點數尺度不同；這裡未換算年化利率、即期匯率報酬或跨幣別 Basis。
+        </p>
+        <label className="my-3 flex items-center gap-2 text-sm">
+          幣對
+          <select
+            aria-label="FX Swap 幣對"
+            className="rounded-lg border bg-white p-2"
+            value={pair}
+            onChange={(e) => setPair(e.target.value)}
+          >
+            <option value="all">全部幣對</option>
+            {pairs.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+        {matching.length ? (
+          <ProductTable items={matching} />
+        ) : (
+          <p className="text-sm text-amber-700">
+            此市場尚無 FX Swap 商品清單，請重新讀取或切換市場。
+          </p>
+        )}
+      </Panel>
+    </section>
+  );
+}
+
 export function ProductReactions({ api }: { api: string }) {
   const mutate = useMemo(() => createMutationClient(api), [api]);
   const [data, setData] = useState<ProductData | null>(null);
@@ -366,6 +413,7 @@ export function ProductReactions({ api }: { api: string }) {
     try {
       const created = await mutate<{ job_id: string }>('/products/refresh', {
         confirm: true,
+        ...(asset === 'fx_swap' ? { asset_class: 'fx_swap' } : {}),
       });
       setJob({
         id: created.job_id,
@@ -449,7 +497,8 @@ export function ProductReactions({ api }: { api: string }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm text-slate-600">
-              七個市場 · 公債、IRS／OIS 與 Swap Spread 各 tenor · 股市 · 匯市
+              七個市場 · 公債、IRS／OIS 與 Swap Spread 各 tenor · 股市 · 匯市 ·
+              FX Swap
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Bloomberg 日頻行情 · 依各市場收盤時間更新 · 紅升綠跌
@@ -460,7 +509,11 @@ export function ProductReactions({ api }: { api: string }) {
             disabled={busy}
             onClick={() => void refresh()}
           >
-            {busy ? '行情更新中…' : '更新 Bloomberg 行情'}
+            {busy
+              ? '行情更新中…'
+              : asset === 'fx_swap'
+                ? '更新 FX Swap 行情'
+                : '更新 Bloomberg 行情'}
           </button>
         </div>
         {job && (
@@ -527,6 +580,7 @@ export function ProductReactions({ api }: { api: string }) {
                 ['equity', '股市'],
                 ['fx', '匯市'],
                 ['credit', 'Credit'],
+                ['fx_swap', 'FX Swap 市場'],
               ].map(([key, label]) => (
                 <button
                   key={key}
@@ -559,11 +613,12 @@ export function ProductReactions({ api }: { api: string }) {
           正在載入商品行情…
         </output>
       )}
-      {asset !== 'credit' && (
+      {asset !== 'credit' && asset !== 'fx_swap' && (
         <section aria-label="七市場商品表現" className="space-y-5">
           <div className="space-y-5">
             {data &&
               Object.entries(assetNames).map(([key, name]) => {
+                if (key === 'fx_swap') return null;
                 const items = matching.filter(
                   (item) => item.asset_class === key,
                 );
@@ -594,6 +649,15 @@ export function ProductReactions({ api }: { api: string }) {
           </div>
         </section>
       )}
+      {data &&
+        (asset === 'fx_swap' ||
+          (asset === 'all' &&
+            matching.some((item) => item.asset_class === 'fx_swap'))) && (
+          <FxSwapMarkets
+            key={`fx-swap:${country}`}
+            items={matching.filter((item) => item.asset_class === 'fx_swap')}
+          />
+        )}
       {data &&
         asset === 'credit' &&
         selectedCreditRegions.map((region) => (
