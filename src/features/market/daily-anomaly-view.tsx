@@ -83,7 +83,7 @@ export function MoveChart({ row }: { row: DailyAnomaly }) {
               fill={i === values.length - 1 ? '#d97706' : '#0891b2'}
             >
               <title>
-                {point.date}：{signed(point.move_bp, 2)} {unit(row)}
+                {`${point.date}：${signed(point.move_bp, 2)} ${unit(row)}`}
               </title>
             </rect>
           );

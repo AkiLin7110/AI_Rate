@@ -71,6 +71,7 @@ test('detail separates factual fivefold move from unsupported market causes', ()
     anomalyKey(row),
     anomalyKey({ ...row, instrument: { ...row.instrument, country: 'US' } }),
   );
+  assert.ok(html.includes('<title>2026-09-30：+5.00 bp</title>'));
 });
 test('saved source excerpt is escaped and retains raw publication time and retrospective label', () => {
   const html = render(AnomalyDetail, {
