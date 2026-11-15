@@ -72,8 +72,7 @@ export function ProductTrend({
       className="ml-auto mt-1 h-8 w-28"
     >
       <title>
-        {label}：{points[0].date} 至 {last.date}；{number(points[0].value, 4)} →{' '}
-        {number(last.value, 4)}
+        {`${label}：${points[0].date} 至 ${last.date}；${number(points[0].value, 4)} → ${number(last.value, 4)}`}
       </title>
       <path d="M3 28H101" stroke="#e2e8f0" fill="none" />
       <polyline

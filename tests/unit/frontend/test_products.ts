@@ -82,6 +82,11 @@ test('flat trends are finite and missing data never draws a fake line', () => {
     }),
   );
   assert.match(html, /aria-label="平盤"/);
+  assert.ok(
+    html.includes(
+      `<title>平盤：${points[0].date} 至 ${points[points.length - 1].date}；4.0000 → 4.0000</title>`,
+    ),
+  );
   assert.doesNotMatch(html, /NaN|Infinity/);
   assert.match(html, /3\.00,16\.00 101\.00,16\.00/);
   assert.doesNotMatch(
