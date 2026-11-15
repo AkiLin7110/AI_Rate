@@ -3825,13 +3825,24 @@ class ApiHandler(BaseHTTPRequestHandler):
                         422,
                     )
                     return
+                if payload.get("asset_class") not in (None, "fx_swap"):
+                    self._send({"error": "不支援的商品更新分類"}, 422)
+                    return
 
                 def start_products(response):
                     threading.Thread(
                         target=run_refresh,
                         args=(
                             response["job_id"],
-                            {"dataset": "products", "retry_failed": True},
+                            {
+                                "dataset": "products",
+                                "retry_failed": True,
+                                **(
+                                    {"asset_class": "fx_swap"}
+                                    if payload.get("asset_class") == "fx_swap"
+                                    else {}
+                                ),
+                            },
                         ),
                         daemon=True,
                     ).start()

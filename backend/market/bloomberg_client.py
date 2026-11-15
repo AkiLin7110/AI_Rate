@@ -371,7 +371,12 @@ def fetch_batch(
     refresh_cached: bool = False,
 ) -> Dict[str, Any]:
     today = date.today().isoformat()
-    configured_start = "2021-08-29"
+    configured_start = (
+        (date.today() - timedelta(days=200)).isoformat()
+        if mode != "backfill"
+        and all(i["series_id"].startswith("PRODUCT_FXSWAP_") for i in items)
+        else "2021-08-29"
+    )
     latest = _latest_observation(country, [i["series_id"] for i in items])
     if start_override:
         start = start_override
@@ -551,6 +556,8 @@ def run_refresh(job_id: str, payload: Dict[str, Any]) -> None:
         products_only = payload.get("dataset") == "products"
         if products_only:
             items = [i for i in items if i["series_id"].startswith("PRODUCT_")]
+            if payload.get("asset_class") == "fx_swap":
+                items = [i for i in items if i["asset_class"] == "fx_swap"]
         groups: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = {}
         for item in items:
             groups.setdefault(
@@ -562,11 +569,15 @@ def run_refresh(job_id: str, payload: Dict[str, Any]) -> None:
                 ),
                 [],
             ).append(item)
-        batches = [
-            (country, group[offset : offset + 8])
-            for (country, _, _), group in groups.items()
-            for offset in range(0, len(group), 8)
-        ]
+        batches = []
+        for (country, _, _), group in groups.items():
+            # Five FX tenors timed out together on the live Parallels bridge;
+            # individual histories completed and let each tenor report progress.
+            size = 1 if group[0]["series_id"].startswith("PRODUCT_FXSWAP_") else 8
+            batches.extend(
+                (country, group[offset : offset + size])
+                for offset in range(0, len(group), size)
+            )
         results = []
         for index, (country, group) in enumerate(batches, start=1):
             update_job(
