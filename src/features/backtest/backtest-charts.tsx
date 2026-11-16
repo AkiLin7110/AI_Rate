@@ -13,6 +13,8 @@ import type { BacktestResult, CapitalResult } from './backtest-types';
 import {
   directionLabel,
   isReturn,
+  isPoints,
+  moveUnitLabel,
   levelLabel,
   levelValue,
 } from './normal-level-panel';
@@ -340,11 +342,13 @@ export function BacktestCharts({
       </p>
       <p className="text-xs text-muted-foreground">
         ▲ 做多、▼ 做空；加碼菱形內的箭頭表示相同方向。
-        {isReturn(instrument)
-          ? '多空指報價方向。'
-          : instrument.legs?.length
-            ? '多空指第一腿方向：做多為多 A／空 B，做空為空 A／多 B。'
-            : '多空指存續期間曝險。'}
+        {isPoints(instrument)
+          ? '多空指遠期點數方向。'
+          : isReturn(instrument)
+            ? '多空指報價方向。'
+            : instrument.legs?.length
+              ? '多空指第一腿方向：做多為多 A／空 B，做空為空 A／多 B。'
+              : '多空指存續期間曝險。'}
       </p>
       {market.length ? (
         <EventChart
@@ -378,11 +382,17 @@ export function BacktestCharts({
         comparison={comparison}
         events={events}
         label={capital ? '本金累積損益曲線' : '累積損益曲線'}
-        unit={capital ? '' : isReturn(instrument) ? '%' : ' bp'}
+        unit={
+          capital
+            ? ''
+            : isReturn(instrument)
+              ? '%'
+              : ` ${moveUnitLabel(instrument)}`
+        }
         format={(value) =>
           capital
             ? `${money(value)}（本金幣別）`
-            : `${value.toFixed(2)} ${isReturn(instrument) ? '%' : 'bp'}`
+            : `${value.toFixed(2)} ${isReturn(instrument) ? '%' : moveUnitLabel(instrument)}`
         }
         describe={describe}
       />

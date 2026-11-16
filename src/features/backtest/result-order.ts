@@ -1,5 +1,6 @@
 import type { BacktestResult } from './backtest-types';
 import { attentionRank } from './scan-focus';
+import { isPoints, isReturn } from './normal-level-panel';
 
 export const resultSortOptions = [
   ['attention', '優先關注｜研究 × 異常行情'],
@@ -21,12 +22,9 @@ export const resultId = (r: BacktestResult) =>
   `${r.instrument.country}:${r.instrument.series_id}`;
 
 export function profitBasis(r: BacktestResult) {
-  return (
-    r.pnl_basis ??
-    (!['pct', 'bp'].includes(r.instrument.unit ?? 'pct')
-      ? 'return_bp'
-      : 'dv01_bp')
-  );
+  if (isPoints(r.instrument))
+    return `forward_points:${r.instrument.fx_pair ?? r.instrument.ticker}`;
+  return r.pnl_basis ?? (isReturn(r.instrument) ? 'return_bp' : 'dv01_bp');
 }
 
 function sortValue(

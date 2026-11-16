@@ -19,6 +19,7 @@ export const kindLabel = (item: BacktestInstrument) =>
     swap_spread: 'Swap Spread',
     equity: '股市',
     fx: '匯率',
+    fx_swap: 'FX Swap 遠期點',
     credit:
       item.credit_group === 'total_return'
         ? 'Credit 總報酬'
@@ -28,13 +29,22 @@ export const kindLabel = (item: BacktestInstrument) =>
   })[item.kind ?? 'yield'];
 
 export const isReturn = (item: BacktestInstrument) =>
-  !['pct', 'bp'].includes(item.unit ?? 'pct');
+  !['pct', 'bp', 'points'].includes(item.unit ?? 'pct');
+export const isPoints = (item: BacktestInstrument) => item.unit === 'points';
+export const moveUnitLabel = (item: BacktestInstrument) =>
+  isPoints(item) ? '點' : 'bp';
+export const basisLabel = (item: BacktestInstrument) =>
+  isPoints(item)
+    ? `遠期點差 · ${item.fx_pair ?? item.name}`
+    : isReturn(item)
+      ? '名目本金報酬 %'
+      : '每單位 DV01 bp';
 export const levelValue = (item: BacktestInstrument, value: number) =>
   item.display_unit === 'bp' && (item.unit ?? 'pct') === 'pct'
     ? value * 100
     : value;
 export const pnlLabel = (item: BacktestInstrument, value: number, digits = 2) =>
-  `${signed(isReturn(item) ? value / 100 : value, digits)} ${isReturn(item) ? '%' : 'bp'}`;
+  `${signed(isReturn(item) ? value / 100 : value, digits)} ${isReturn(item) ? '%' : moveUnitLabel(item)}`;
 
 export const levelLabel = (item: BacktestInstrument, value: number | null) =>
   value === null
@@ -48,6 +58,8 @@ export const levelLabel = (item: BacktestInstrument, value: number | null) =>
           : `${value.toFixed(2)} 點`;
 
 export function directionLabel(direction: number, item: BacktestInstrument) {
+  if (isPoints(item))
+    return direction > 0 ? '做多遠期點（點數上升）' : '做空遠期點（點數下降）';
   if (isReturn(item))
     return direction > 0 ? '做多（報價上升）' : '做空（報價下跌）';
   if (item.kind === 'swap_spread')

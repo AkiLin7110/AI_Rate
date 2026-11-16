@@ -1,4 +1,5 @@
 import type { BacktestResult, CapitalResult } from './backtest-types';
+import { moveUnitLabel } from './normal-level-panel';
 
 export const capitalExitLabels = {
   stop_loss: 'bp 停損',
@@ -53,7 +54,10 @@ export function tradeEvents(
           date: trade.mark_date,
           kind: trade.exit_reason === 'stop_loss' ? 'stop' : 'exit',
           direction: trade.direction,
-          exitReason: capitalExitLabels[trade.exit_reason],
+          exitReason:
+            trade.exit_reason === 'stop_loss'
+              ? `${result.instrument ? moveUnitLabel(result.instrument) : 'bp'} 停損`
+              : capitalExitLabels[trade.exit_reason],
         });
     }
   } else {

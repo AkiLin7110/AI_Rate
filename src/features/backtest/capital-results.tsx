@@ -1,5 +1,5 @@
 import type { BacktestInstrument, CapitalResult } from './backtest-types';
-import { levelLabel } from './normal-level-panel';
+import { levelLabel, moveUnitLabel } from './normal-level-panel';
 import { capitalExitLabels } from './trade-events';
 
 export const money = (value: number) =>
@@ -34,7 +34,10 @@ export function CapitalMetrics({
       : []),
     ['最大回撤（本金幣別）', money(capital.max_drawdown ?? 0)],
     ['模擬加碼次數', capital.add_count ?? 0],
-    ['bp 停損次數', capital.stop_count ?? 0],
+    [
+      `${capital.parameters.move_unit === 'points' ? '點數' : 'bp'} 停損次數`,
+      capital.stop_count ?? 0,
+    ],
     ...(extended
       ? [
           ['已實現損益（本金幣別）', money(capital.realized_pnl ?? 0)],
@@ -83,7 +86,7 @@ export function CapitalTrades({
               '累計投入本金',
               '淨損益',
               '本金報酬',
-              '獲利方向變動（bp）',
+              `獲利方向變動（${moveUnitLabel(instrument)}）`,
               '狀態／退出原因',
               '分批投入明細',
             ].map((label) => (
@@ -105,7 +108,8 @@ export function CapitalTrades({
               <td className="p-3 tabular-nums">
                 {money(trade.invested_capital)}
                 <span className="block text-muted-foreground">
-                  bp 停損對應損失 {money(trade.stop_budget)}（未含成本）
+                  {moveUnitLabel(instrument)} 停損對應損失{' '}
+                  {money(trade.stop_budget)}（未含成本）
                 </span>
               </td>
               <td className="p-3 tabular-nums">{money(trade.net_pnl)}</td>
@@ -113,7 +117,11 @@ export function CapitalTrades({
                 {trade.return_pct.toFixed(2)}%
               </td>
               <td className="p-3 tabular-nums">{trade.move_bp.toFixed(2)}</td>
-              <td className="p-3">{capitalExitLabels[trade.exit_reason]}</td>
+              <td className="p-3">
+                {trade.exit_reason === 'stop_loss'
+                  ? `${moveUnitLabel(instrument)} 停損`
+                  : capitalExitLabels[trade.exit_reason]}
+              </td>
               <td className="p-3">
                 {trade.tranches.map((batch, index) => (
                   <p key={batch.date}>

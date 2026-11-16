@@ -16,8 +16,10 @@ export type BacktestInstrument = {
     | 'swap_spread'
     | 'equity'
     | 'fx'
+    | 'fx_swap'
     | 'credit';
   unit?: string;
+  fx_pair?: string;
   display_unit?: string;
   credit_group?: string;
   quote?: string;
@@ -98,7 +100,7 @@ export type BacktestResult = {
   trades: BacktestTrade[];
   equity: { date: string; net_bp: number; value?: number }[];
   normal?: NormalProfile;
-  pnl_basis?: 'dv01_bp' | 'return_bp';
+  pnl_basis?: 'dv01_bp' | 'return_bp' | 'forward_points';
   market_reaction?: ProductRow;
   reasons?: DeviationReasons;
   capital?: CapitalResult;
@@ -133,7 +135,7 @@ export type BpDefaults = {
   sample_count: number;
   first_date: string | null;
   last_date: string | null;
-  unit: 'market_bp' | 'return_bp';
+  unit: 'market_bp' | 'return_bp' | 'points';
   std_bp: number | null;
   suggested_bp: number | null;
 };
@@ -150,6 +152,8 @@ export type BacktestResponse = {
     kind?: string;
     threshold_pct?: number;
     return_cost_bp?: number;
+    threshold_points?: number;
+    point_cost?: number;
   };
   results: BacktestResult[];
 };
@@ -178,6 +182,8 @@ export type CapitalScenario = {
   parameters: {
     initial_capital: number;
     stop_loss_bp: number;
+    move_unit?: 'market_bp' | 'return_bp' | 'points';
+    point_value_per_million?: number;
     max_multiple: number;
     add_profit_bp: number;
     confirmed_on: string;

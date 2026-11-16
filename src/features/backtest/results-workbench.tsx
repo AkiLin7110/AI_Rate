@@ -9,7 +9,8 @@ import {
   directionLabel,
   kindLabel,
   levelLabel,
-  isReturn,
+  basisLabel,
+  isPoints,
   pnlLabel,
 } from './normal-level-panel';
 import {
@@ -117,8 +118,14 @@ export function ResultsWorkbench({
           <p className="font-semibold">
             本次結果 ·{' '}
             {data.parameters.strategy === 'momentum'
-              ? '利率動能'
-              : '利率均值回歸'}
+              ? data.results.length > 0 &&
+                data.results.every((r) => isPoints(r.instrument))
+                ? '遠期點動能'
+                : '利率動能'
+              : data.results.length > 0 &&
+                  data.results.every((r) => isPoints(r.instrument))
+                ? '遠期點均值回歸'
+                : '利率均值回歸'}
           </p>
           <p className="text-xs text-muted-foreground">
             {data.parameters.start_date} 至 {data.parameters.end_date}
@@ -351,7 +358,7 @@ export function ResultsWorkbench({
                 )}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {tab.id === 'performance'
-                    ? '各商品獨立回測；每單位 DV01 bp 非投資報酬率。股匯為名目本金報酬；淨損益與回撤依口徑分組，期間不同不宜直接比較。'
+                    ? '各商品獨立回測；每單位 DV01 bp 非投資報酬率。股匯為名目本金報酬；FX Swap 為原生點差並按幣對分組；淨損益與回撤依口徑分組，期間不同不宜直接比較。'
                     : tab.id === 'opportunities'
                       ? '最後一筆行情觸發訊號，待下一筆行情才可能進場；歷史訊號不是即時報價。'
                       : '涵蓋未觸發交易訊號的商品；點選一列即更新重點摘要。'}
@@ -441,9 +448,7 @@ export function ResultsWorkbench({
                                       : '無行情'}
                                   </td>
                                   <td className={cell}>
-                                    {isReturn(r.instrument)
-                                      ? '名目本金報酬 %'
-                                      : '每單位 DV01 bp'}
+                                    {basisLabel(r.instrument)}
                                   </td>
                                   <td className={cell}>
                                     {r.status === 'ok'
@@ -752,7 +757,7 @@ function ProductBrief({
           歷史淨損益 {pnlLabel(r.instrument, r.net_bp)} · 勝率{' '}
           {r.win_rate == null ? '—' : `${(r.win_rate * 100).toFixed(1)}%`}
           <br />
-          {isReturn(r.instrument) ? '名目本金報酬 %' : '每單位 DV01 bp'}
+          {basisLabel(r.instrument)}
         </p>
       )}
       <p className="text-muted-foreground">
