@@ -25,3 +25,11 @@
 正式服務已重啟。以已保存的 2026-11-13 Bloomberg 行情核對：每日掃描 379 商品，其中 15 個 FX 均可計算、預設門檻下 0 個 FX 異常；回測 15 個 FX 全部為 ok，Normal、波動與損益單位正確，來源均為 Bloomberg，英國及德國篩選各 5 個。實際桌面及 390px 手機介面皆顯示新類別，沒有頁面錯誤或整頁溢出。
 
 完整測試證據在本機 `.runtime/logs/fx-swap-analytics-*`，包含 `verify.log`、`caption-check.log`、`browsers.json`、`final-browsers.json`、`backtest-rebuilt.log`、`caption-browser.log`、`live-summary.json`、`live-ui.json` 與正式畫面；合成畫面位於 `.runtime/workspace/docs/qa/fx-swap-analytics/`。原始失敗紀錄保留。行情、來源內文、資料庫與截圖均由既有 `.gitignore` 排除，沒有提交授權行情或本機設定。
+
+## 門檻欄位手動輸入與步進
+
+「FX Swap 最低變動（點）」與「最低變動（bp）」改用原生數字輸入搭配固定顯示的上下按鈕，保留鍵盤上下鍵；每次增減 0.01，範圍仍為 0.01～100000。輸入草稿保留空值，空欄位由原生必填驗證阻止送出，避免誤送上次數值；步進按鈕不提交表單。
+
+lint、型別、154 個前端測試、建置及格式檢查通過。FX 完整瀏覽器流程驗證兩欄手動 0.64、按鈕與鍵盤 0.65／0.64、上下限停用、空欄位阻擋、手機按鈕可見，以及按鈕從 5.99 增至 6 後實際掃描收到 6；既有每日異常流程亦通過。正式介面另核對手動值與四個固定按鈕，截圖已視覺檢查。本次沒有後端變更，未重跑後端全套。
+
+最初數值元件原型的首次聚焦與替換輸入出現舊值串接，已改為原生輸入。原型失敗及響應式重排前的測試紀錄保留；最終紀錄為本機 `threshold-stepper-verify.log`、`threshold-stepper-final-browser.log`、`threshold-stepper-daily-browser.log`、`threshold-stepper-format.log`、`threshold-stepper-live.log` 與 `threshold-stepper-live.png`，均保持忽略。

@@ -46,6 +46,7 @@ def main():
     output = ROOT / "docs/qa/fx-swap-analytics"
     output.mkdir(parents=True, exist_ok=True)
     errors = []
+    scan_requests = []
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**browser_launch_options(), headless=True)
@@ -54,6 +55,8 @@ def main():
 
             def proxy(route):
                 parsed = urlparse(route.request.url)
+                if parsed.path == "/api/market/daily-anomalies":
+                    scan_requests.append(route.request.post_data_json)
                 response = route.fetch(
                     url=base
                     + parsed.path
@@ -71,6 +74,73 @@ def main():
                 expect(page.get_by_label("異常掃描商品類別")).to_be_visible(
                     timeout=60000
                 )
+                fx_floor = page.get_by_label("FX Swap 最低變動（點）", exact=True)
+                bp_floor = page.get_by_label("最低變動（bp）", exact=True)
+                submit = page.get_by_role("button", name="重新掃描每日異常", exact=True)
+                before = len(scan_requests)
+                for field, label in (
+                    (fx_floor, "FX Swap 最低變動點"),
+                    (bp_floor, "最低變動bp"),
+                ):
+                    field.fill("0.64")
+                    page.get_by_role(
+                        "button", name=f"增加 {label} 0.01", exact=True
+                    ).click()
+                    expect(field).to_have_value("0.65")
+                    page.get_by_role(
+                        "button", name=f"減少 {label} 0.01", exact=True
+                    ).click()
+                    expect(field).to_have_value("0.64")
+                    field.press("ArrowUp")
+                    expect(field).to_have_value("0.65")
+                    field.press("ArrowDown")
+                    expect(field).to_have_value("0.64")
+                    field.fill("0.01")
+                    field.press("Tab")
+                    expect(
+                        page.get_by_role(
+                            "button", name=f"減少 {label} 0.01", exact=True
+                        )
+                    ).to_be_disabled()
+                    field.fill("100000")
+                    field.press("Tab")
+                    expect(
+                        page.get_by_role(
+                            "button", name=f"增加 {label} 0.01", exact=True
+                        )
+                    ).to_be_disabled()
+                    field.fill("")
+                    expect(field).to_have_value("")
+                    submit.click()
+                    assert not field.evaluate(
+                        'el => el.closest("form").checkValidity()'
+                    )
+                    assert (
+                        len(scan_requests) == before
+                    ), "Empty field must not submit the previous value"
+                    field.fill("2")
+                    field.press("Tab")
+                assert (
+                    len(scan_requests) == before
+                ), "Stepper buttons must not submit the form"
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_function(
+                    "document.documentElement.scrollWidth <= innerWidth"
+                )
+                for label in ("FX Swap 最低變動點", "最低變動bp"):
+                    for action in ("增加", "減少"):
+                        button = page.get_by_role(
+                            "button", name=f"{action} {label} 0.01", exact=True
+                        )
+                        expect(button).to_be_visible()
+                        bounds = button.bounding_box()
+                        assert (
+                            bounds
+                            and 0 <= bounds["x"]
+                            and bounds["x"] + bounds["width"] <= 390
+                        )
+                page.screenshot(path=str(output / "threshold-stepper-mobile.png"))
+                page.set_viewport_size({"width": 1512, "height": 1080})
                 page.get_by_label("異常掃描商品類別").select_option("fx_swap")
                 page.get_by_label("異常掃描國家").select_option("UK")
                 page.get_by_label("搜尋異常商品").fill("GBP1M")
@@ -83,7 +153,10 @@ def main():
                 expect(detail).to_contain_text("2.00 點")
                 assert detail.locator("svg rect").count() == 21
                 page.screenshot(path=str(output / "daily-desktop.png"))
-                page.get_by_label("FX Swap 最低變動（點）").fill("6")
+                page.get_by_label("FX Swap 最低變動（點）").fill("5.99")
+                page.get_by_role(
+                    "button", name="增加 FX Swap 最低變動點 0.01", exact=True
+                ).click()
                 page.get_by_role("button", name="重新掃描每日異常", exact=True).click()
                 expect(
                     page.get_by_role("button", name="重新掃描每日異常", exact=True)
@@ -96,6 +169,8 @@ def main():
                     "button", name="GBP/USD FX Swap 1M", exact=True
                 ).click()
                 expect(detail).to_contain_text("6.00 點")
+                assert scan_requests[-1]["min_move_points"] == 6
+                assert scan_requests[-1]["min_move_bp"] == 2
                 page.get_by_role("button", name="回測與機會", exact=True).first.click()
                 run = page.get_by_role("button", name="執行回測與機會掃描", exact=True)
                 expect(run).to_be_enabled(timeout=180000)
@@ -180,6 +255,9 @@ def main():
                     page.get_by_label("本金累積損益曲線", exact=True)
                 ).to_be_visible()
                 page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_function(
+                    "document.documentElement.scrollWidth <= innerWidth"
+                )
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 page.screenshot(path=str(output / "mobile.png"))
                 assert not errors, errors
