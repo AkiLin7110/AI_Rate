@@ -53,6 +53,7 @@ def match_story_rows(rows, items, as_of):
             item.get("kind", "yield"),
             item["country"],
             tuple(sorted(item.get("countries", []))),
+            tuple(sorted(item.get("evidence_countries", []))),
             tuple(sorted(leg["country"] for leg in item.get("legs", []))),
         )
         if key not in cache:

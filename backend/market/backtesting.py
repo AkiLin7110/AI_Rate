@@ -8,11 +8,18 @@ import math
 import statistics
 from datetime import date
 
-from backend.market.backtest_metrics import is_return, pnl_move, signal_move
+from backend.market.backtest_metrics import (
+    is_points,
+    is_return,
+    pnl_move,
+    signal_move,
+    strategy_cost,
+)
 from backend.market.bp_defaults import bp_defaults
 from backend.market.capital_backtest import capital_parameters, simulate_capital
 from backend.market.deviation_reasons import review_reasons
 from backend.market.product_reactions import (
+    fx_swap_instruments,
     load_product_histories,
     product_instruments,
     summarize,
@@ -82,6 +89,7 @@ def catalog(history_loader=None):
     for item in [
         *items,
         *bases,
+        *fx_swap_instruments(),
         *[x for x in swap_spread_instruments() if x["country"] in COUNTRIES],
     ]:
         item["kind"] = {"cash": "yield", "bond": "yield", "irs": "yield"}.get(
@@ -89,6 +97,12 @@ def catalog(history_loader=None):
         )
         item["display_unit"] = item["unit"]
         item["countries"] = item.get("markets", [item["country"]])
+        if item["asset_class"] == "fx_swap":
+            item["evidence_countries"] = {
+                "EUR/USD": ["EA", "US"],
+                "GBP/USD": ["UK", "US"],
+                "USD/JPY": ["US", "JP"],
+            }[item["fx_pair"]]
         if item["asset_class"] == "credit":
             item["countries"] = (
                 ["EA", "DE", "FR", "IT", "ES"]
@@ -148,6 +162,7 @@ def parameters(payload):
         "swap_spread",
         "equity",
         "fx",
+        "fx_swap",
         "credit",
         "all",
     ):
@@ -163,6 +178,8 @@ def parameters(payload):
         holding_period=_number(payload, "holding_period", 5, 1, 252, True),
         threshold_bp=_number(payload, "threshold_bp", 5, 0.01, 1000),
         cost_bp=_number(payload, "cost_bp", 1, 0, 100),
+        threshold_points=_number(payload, "threshold_points", 2, 0.01, 100000),
+        point_cost=_number(payload, "point_cost", 1, 0, 100000),
         threshold_pct=_number(payload, "threshold_pct", 1, 0.0001, 1000),
         return_cost_bp=_number(payload, "return_cost_bp", 5, 0, 1000),
     )
@@ -208,7 +225,9 @@ def _signal(points, index, p, item=None):
     if p["strategy"] == "momentum":
         delta = signal_move(points[index - p["lookback"]]["value"], value, item)
         direction = (
-            (1 if delta > 0 else -1) if is_return(item) else (-1 if delta > 0 else 1)
+            (1 if delta > 0 else -1)
+            if is_return(item) or is_points(item)
+            else (-1 if delta > 0 else 1)
         )
     else:
         mean = statistics.fmean(
@@ -216,10 +235,14 @@ def _signal(points, index, p, item=None):
         )
         delta = signal_move(mean, value, item)
         direction = (
-            (-1 if delta > 0 else 1) if is_return(item) else (1 if delta > 0 else -1)
+            (-1 if delta > 0 else 1)
+            if is_return(item) or is_points(item)
+            else (1 if delta > 0 else -1)
         )
     threshold = (
-        p.get("threshold_pct", 1) * 100 if is_return(item) else p["threshold_bp"]
+        p.get("threshold_points", 2)
+        if is_points(item)
+        else p.get("threshold_pct", 1) * 100 if is_return(item) else p["threshold_bp"]
     )
     triggered = abs(delta) >= threshold or math.isclose(
         abs(delta), threshold, rel_tol=1e-10, abs_tol=1e-10
@@ -229,7 +252,7 @@ def _signal(points, index, p, item=None):
 
 def simulate(points, p, item=None):
     item = item or {}
-    roundtrip_cost = p.get("return_cost_bp", 5) if is_return(item) else p["cost_bp"]
+    roundtrip_cost = strategy_cost(item, p)
     points = [x for x in points if x["observation_date"] <= p["end_date"]]
     in_range = [
         i for i, x in enumerate(points) if x["observation_date"] >= p["start_date"]
@@ -305,7 +328,11 @@ def simulate(points, p, item=None):
             )
     enough = bool(in_range) and len(points) - 1 > max(p["lookback"], in_range[0])
     return dict(
-        pnl_basis="return_bp" if is_return(item) else "dv01_bp",
+        pnl_basis=(
+            "forward_points"
+            if is_points(item)
+            else "return_bp" if is_return(item) else "dv01_bp"
+        ),
         status="ok" if enough else "insufficient_data",
         observation_count=len(in_range),
         warmup_count=len(points) - len(in_range),
@@ -439,7 +466,13 @@ def run_backtest(payload):
     for result, story in zip(results, story_scan(items, p["end_date"])):
         result["story"] = story
     results.sort(
-        key=lambda r: (r["status"] == "ok", r["pnl_basis"] == "dv01_bp", r["net_bp"]),
+        key=lambda r: (
+            r["status"] == "ok",
+            r["pnl_basis"] == "dv01_bp",
+            r["pnl_basis"],
+            r["instrument"].get("fx_pair", ""),
+            r["net_bp"],
+        ),
         reverse=True,
     )
     return dict(parameters=p, results=results)

@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from backend.market import backtesting
-from backend.market.backtest_metrics import is_return, signal_move
+from backend.market.backtest_metrics import is_points, is_return, move_unit, signal_move
 from backend.market.deviation_reasons import ASSET_TERMS, FACTORS
 from backend.market.relative_value import basket_history
 from backend.storage.sqlite_store import COUNTRIES, SHARED_DB, connect
@@ -56,6 +56,9 @@ def parameters(payload):
         lookback=backtesting._number(payload, "lookback", 20, 2, 120, True),
         multiple=backtesting._number(payload, "multiple", 2, 1, 100),
         min_move_bp=backtesting._number(payload, "min_move_bp", 2, 0.01, 100000),
+        min_move_points=backtesting._number(
+            payload, "min_move_points", 2, 0.01, 100000
+        ),
     )
 
 
@@ -87,7 +90,7 @@ def move_profile(points, item, p):
         previous_date=None,
         previous_value=None,
         current_value=None,
-        unit="return_bp" if is_return(item) else "market_bp",
+        unit=move_unit(item),
         move_bp=None,
         mean_abs_bp=None,
         mean_bp=None,
@@ -131,7 +134,10 @@ def move_profile(points, item, p):
         return result
     moves = [x["move_bp"] for x in history]
     mean_abs = statistics.fmean(abs(x) for x in moves)
-    threshold = max(p["min_move_bp"], p["multiple"] * mean_abs)
+    threshold = max(
+        p.get("min_move_points", 2) if is_points(item) else p["min_move_bp"],
+        p["multiple"] * mean_abs,
+    )
     ratio = abs(move) / mean_abs if mean_abs > 1e-10 else None
     result.update(
         status="ok",
@@ -229,7 +235,9 @@ def source_context(item, rows, day, status="ok", limited=False, excerpt_cache=No
     counts = {key: 0 for key in SOURCE_LABELS}
     leads = []
     excerpt_cache = {} if excerpt_cache is None else excerpt_cache
-    countries = set(item.get("countries") or [item["country"]])
+    countries = set(
+        item.get("evidence_countries") or item.get("countries") or [item["country"]]
+    )
     if countries & {"DE", "FR", "IT", "ES"}:
         countries.add("EA")
     for row in rows:
@@ -321,6 +329,7 @@ def scan(payload):
                 item["country"],
                 item.get("kind", "yield"),
                 tuple(item.get("countries", [])),
+                tuple(item.get("evidence_countries", [])),
             )
             if key not in contexts:
                 contexts[key] = source_context(

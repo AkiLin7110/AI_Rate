@@ -25,6 +25,7 @@ ASSET_TERMS = {
     "swap_spread": r"swap spread|swap-spread|asset.swap|交換利差",
     "equity": r"equities|equity|stocks?|earnings|股市|股票|獲利",
     "fx": r"\bfx\b|currenc|exchange rate|dollar|euro|sterling|匯率|美元|歐元|英鎊",
+    "fx_swap": r"fx swaps?|foreign.exchange swaps?|forward points?|swap points?|遠期點|外匯交換|換匯點|遠期匯率",
     "credit": r"credit|\boas\b|\bcds\b|default|corporate bond|信用|違約|公司債",
 }
 DURATION = r"persist|structural|temporary|transitory|one.off|until|remain|continue|持續|結構性|暫時|一次性|直到|消退"
@@ -113,7 +114,9 @@ def match_reasons(rows, item, as_of, read_excerpt):
             evidence=[],
             persistence="unresolved",
         )
-    countries = set(item.get("countries") or [item["country"]])
+    countries = set(
+        item.get("evidence_countries") or item.get("countries") or [item["country"]]
+    )
     if countries & {"DE", "FR", "IT", "ES"}:
         countries.add("EA")
     evidence, seen = [], set()
