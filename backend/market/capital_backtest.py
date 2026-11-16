@@ -4,7 +4,13 @@ import math
 from datetime import date
 from urllib.parse import urlparse
 
-from backend.market.backtest_metrics import is_return, pnl_move
+from backend.market.backtest_metrics import (
+    is_points,
+    is_return,
+    move_unit,
+    pnl_move,
+    strategy_cost,
+)
 from backend.market.bp_defaults import bp_defaults
 
 
@@ -56,6 +62,7 @@ def capital_parameters(raw, p):
     return dict(
         initial_capital=number("initial_capital", 1000000, 1, 1e12),
         dv01_per_million=number("dv01_per_million", 0, 0, 1e7),
+        point_value_per_million=number("point_value_per_million", 0, 0, 1e7),
         add_fraction=number("add_fraction", 1, 0.01, 5),
         max_multiple=number("max_multiple", 2, 1, 5),
         add_profit_bp=(
@@ -81,6 +88,7 @@ def capital_parameters(raw, p):
 
 def simulate_capital(points, p, item, c, signal_at):
     c = dict(c)
+    c["move_unit"] = move_unit(item)
     if c["add_profit_bp"] is None or c["stop_loss_bp"] is None:
         profile = bp_defaults(points, item, c["confirmed_on"])
         if profile["suggested_bp"] is None:
@@ -91,10 +99,19 @@ def simulate_capital(points, p, item, c, signal_at):
             if c[key] is None:
                 c[key] = profile["suggested_bp"]
     price_based = is_return(item)
-    if not price_based and c["dv01_per_million"] <= 0:
+    sensitivity = (
+        c.get("point_value_per_million", 0)
+        if is_points(item)
+        else c["dv01_per_million"]
+    )
+    if not price_based and sensitivity <= 0:
         return dict(
             status="needs_sensitivity",
-            message="利率／利差商品需填寫每 100 萬整組投入本金的每 bp 損益敏感度",
+            message=(
+                "FX Swap 需填寫每 100 萬投入本金的每點損益敏感度"
+                if is_points(item)
+                else "利率／利差商品需填寫每 100 萬整組投入本金的每 bp 損益敏感度"
+            ),
             parameters=c,
         )
     rows = [
@@ -102,14 +119,12 @@ def simulate_capital(points, p, item, c, signal_at):
     ]
     all_points = [x for x in points if x["observation_date"] <= p["end_date"]]
     by_date = {x["observation_date"]: i for i, x in enumerate(all_points)}
-    costs = p.get("return_cost_bp", 5) if price_based else p["cost_bp"]
+    costs = strategy_cost(item, p)
     base = c["initial_capital"]
     cap = base * c["max_multiple"]
 
     def exposure(amount):
-        return (
-            amount / 10000 if price_based else c["dv01_per_million"] * amount / 1000000
-        )
+        return amount / 10000 if price_based else sensitivity * amount / 1000000
 
     def alive(day):
         return c["confirmed_on"] <= day <= c["valid_until"]

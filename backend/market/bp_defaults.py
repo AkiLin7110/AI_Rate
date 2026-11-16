@@ -4,7 +4,7 @@ import math
 import statistics
 from datetime import date
 
-from backend.market.backtest_metrics import is_return, signal_move
+from backend.market.backtest_metrics import is_return, move_unit, signal_move
 
 
 def bp_defaults(points, item, as_of):
@@ -31,7 +31,7 @@ def bp_defaults(points, item, as_of):
         sample_count=len(moves),
         first_date=rows[0]["observation_date"] if rows else None,
         last_date=rows[-1]["observation_date"] if rows else None,
-        unit="return_bp" if is_return(item) else "market_bp",
+        unit=move_unit(item),
         std_bp=None,
         suggested_bp=None,
     )

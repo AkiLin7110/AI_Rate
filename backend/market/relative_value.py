@@ -8,7 +8,7 @@ import itertools
 import statistics
 from datetime import date
 
-from backend.market.backtest_metrics import is_return, level_factor
+from backend.market.backtest_metrics import is_points, is_return, level_factor
 
 CURVES = ((2, 5), (2, 10), (5, 10), (5, 30), (10, 30))
 
@@ -136,7 +136,9 @@ def normal_profile(points, item, parameters):
         upper=None,
         deviation_bp=None,
         deviation_value=None,
-        deviation_unit="%" if is_return(item) else "bp",
+        deviation_unit=(
+            "points" if is_points(item) else "%" if is_return(item) else "bp"
+        ),
         z_score=None,
         percentile=None,
         contributions=[],
