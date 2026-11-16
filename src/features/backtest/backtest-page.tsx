@@ -374,6 +374,7 @@ export function BacktestView() {
                     <option value="swap_spread">Swap Spread</option>
                     <option value="equity">股市</option>
                     <option value="fx">匯率</option>
+                    <option value="fx_swap">FX Swap 遠期點</option>
                     <option value="credit">Credit（OAS／CDS／總報酬）</option>
                   </select>
                 </Field>
@@ -422,8 +423,16 @@ export function BacktestView() {
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <Field label="策略">
                   <select name="strategy" aria-label="策略" className={control}>
-                    <option value="momentum">利率動能</option>
-                    <option value="mean_reversion">利率均值回歸</option>
+                    <option value="momentum">
+                      {kind === 'fx_swap' || selected?.unit === 'points'
+                        ? '遠期點動能'
+                        : '利率動能'}
+                    </option>
+                    <option value="mean_reversion">
+                      {kind === 'fx_swap' || selected?.unit === 'points'
+                        ? '遠期點均值回歸'
+                        : '利率均值回歸'}
+                    </option>
                   </select>
                 </Field>
                 <Field label="開始日期">
@@ -504,6 +513,28 @@ export function BacktestView() {
                     required
                   />
                 </Field>
+                <Field label="FX Swap 觸發門檻（點）">
+                  <Input
+                    name="threshold_points"
+                    type="number"
+                    min="0.01"
+                    max="100000"
+                    step="0.01"
+                    defaultValue="2"
+                    required
+                  />
+                </Field>
+                <Field label="FX Swap 來回成本（點）">
+                  <Input
+                    name="point_cost"
+                    type="number"
+                    min="0"
+                    max="100000"
+                    step="0.01"
+                    defaultValue="1"
+                    required
+                  />
+                </Field>
                 <Field label="股匯／總報酬門檻（%）">
                   <Input
                     name="threshold_pct"
@@ -577,6 +608,12 @@ export function BacktestView() {
             ×（評價／進場報價 − 1）−
             成本，固定每筆進場名目本金，逐日評價不複利。報酬成本 100 bp =
             1%。Normal 偏離對利率／利差顯示 bp，對股匯／總報酬顯示相對平均的 %。
+          </p>
+          <p>
+            FX Swap 使用原生遠期點：動能順勢、均值回歸反向，固定單位損益為方向
+            ×（評價點數 − 進場點數）−
+            點數成本。允許負值與跨零，不除以進場點數；Normal
+            偏離亦為點差。各幣對點數尺度不同，損益排名按幣對分組。這是遠期點行情模擬，未包含即期腿、交割、折現、換期與資金成本；金額試算需另填每點敏感度。
           </p>
           <p>
             使用目前資料庫中的歷史值，沒有當時資料版本保證；跨國同日收盤未必同時。不含債息、融資、匯率及避險成本、凸性及實際成交限制，不代表完整投資報酬。缺少行情不補值，持有筆數為可用觀察筆數，並非日曆天數。反覆調參後的歷史結果可能偏樂觀，請另選未參與調參的期間驗證。

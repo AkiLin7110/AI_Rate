@@ -16,7 +16,7 @@ export const anomalyKey = (row: DailyAnomaly) =>
 const number = (value: number | null, digits = 2) =>
   value === null ? '—' : value.toFixed(digits);
 const unit = (row: DailyAnomaly) =>
-  row.unit === 'return_bp' ? '報酬bp' : 'bp';
+  row.unit === 'points' ? '點' : row.unit === 'return_bp' ? '報酬bp' : 'bp';
 const statusText = (row: DailyAnomaly) =>
   ({
     ok: row.is_anomaly ? '異常' : '正常範圍',
@@ -228,12 +228,14 @@ export function DailyAnomalyView() {
     lookback: 20,
     multiple: 2,
     min_move_bp: 2,
+    min_move_points: 2,
   }));
   const [data, setData] = useState<DailyScan | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [country, setCountry] = useState('all');
+  const [kind, setKind] = useState('all');
   const [filter, setFilter] = useState('anomalies');
   const [selected, setSelected] = useState('');
   const controller = useRef<AbortController | null>(null);
@@ -273,11 +275,13 @@ export function DailyAnomalyView() {
       lookback: 20,
       multiple: 2,
       min_move_bp: 2,
+      min_move_points: 2,
     });
     return () => controller.current?.abort();
   }, [scan]);
   const rows = (data?.results || []).filter(
     (row) =>
+      (kind === 'all' || (row.instrument.kind ?? 'yield') === kind) &&
       (country === 'all' ||
         (row.instrument.countries || [row.instrument.country]).includes(
           country,
@@ -294,7 +298,7 @@ export function DailyAnomalyView() {
       <header>
         <h2 className="text-xl font-semibold">每日跳動範圍異常掃描</h2>
         <p className="mt-1 text-sm text-slate-600">
-          找出平常跳 1bp、單日突然跳 5bp 的商品，再核對當日市場故事。
+          找出單日變動明顯超過平常的商品，再核對當日市場故事。
         </p>
       </header>
       <form
@@ -306,7 +310,7 @@ export function DailyAnomalyView() {
       >
         <fieldset
           disabled={busy}
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6"
         >
           <Field label="掃描日期">
             <Input
@@ -352,6 +356,23 @@ export function DailyAnomalyView() {
               }
             />
           </Field>
+          <Field label="FX Swap 最低變動（點）">
+            <Input
+              aria-label="FX Swap 最低變動（點）"
+              type="number"
+              min={0.01}
+              max={100000}
+              step={0.01}
+              required
+              value={parameters.min_move_points ?? 2}
+              onChange={(e) =>
+                setParameters((p) => ({
+                  ...p,
+                  min_move_points: Number(e.target.value),
+                }))
+              }
+            />
+          </Field>
           <Field label="最低變動（bp）">
             <Input
               aria-label="最低變動（bp）"
@@ -378,7 +399,8 @@ export function DailyAnomalyView() {
         <p className="mt-3 text-xs text-slate-500">
           基準採掃描日前的每日變動絕對值平均，不含掃描日；20 筆基準加掃描日共需
           22 筆收盤報價。利率／利差用市場 bp，股匯／總報酬用報酬 bp（100bp =
-          1%）。預設日期為台北日期前一個平日；週末往前取週五，休市或缺報價另列待補。
+          1%）。FX Swap
+          使用原生遠期點差，保留零與負值；另採最低點數門檻，同樣套用平均日跳動倍數。預設日期為台北日期前一個平日；週末往前取週五，休市或缺報價另列待補。
         </p>
       </form>
       {busy && (
@@ -421,8 +443,9 @@ export function DailyAnomalyView() {
           <p className="text-xs text-slate-500">
             本次門檻：{data.parameters.multiple} 倍 × 前{' '}
             {data.parameters.lookback} 筆平均日跳動，且至少{' '}
-            {data.parameters.min_move_bp}{' '}
-            bp。異常是幅度提示，可搭配來源核對方向與原因。
+            {data.parameters.min_move_bp} bp；FX Swap 至少{' '}
+            {data.parameters.min_move_points ?? 2}{' '}
+            點。異常是幅度提示，可搭配來源核對方向與原因。
           </p>
           <div className="flex flex-wrap gap-3">
             <Input
@@ -452,6 +475,28 @@ export function DailyAnomalyView() {
               <option value="anomalies">只看異常</option>
               <option value="all">全部商品</option>
               <option value="unavailable">待補資料</option>
+            </select>
+            <select
+              aria-label="異常掃描商品類別"
+              className={control}
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+            >
+              <option value="all">全部類別</option>
+              {[
+                'yield',
+                'curve',
+                'cross_country',
+                'swap_spread',
+                'equity',
+                'fx',
+                'fx_swap',
+                'credit',
+              ].map((value) => (
+                <option key={value} value={value}>
+                  {kindLabel({ kind: value } as DailyAnomaly['instrument'])}
+                </option>
+              ))}
             </select>
             <p className="self-center text-sm text-slate-500">
               {rows.length} 個商品

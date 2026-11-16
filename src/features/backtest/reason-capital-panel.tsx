@@ -11,7 +11,7 @@ import type {
   CapitalResult,
   DeviationReasons,
 } from './backtest-types';
-import { isReturn } from './normal-level-panel';
+import { isReturn, isPoints, moveUnitLabel } from './normal-level-panel';
 import { CapitalMetrics, CapitalTrades, money } from './capital-results';
 
 const suggestedValue = (profile: BpDefaults | null | undefined) =>
@@ -27,6 +27,8 @@ export function ReasonCapitalPanel({
   parameters: BacktestResponse['parameters'];
   onCapitalChange?: (value: CapitalResult | null) => void;
 }) {
+  const moveUnit = moveUnitLabel(result.instrument);
+  const pointsBased = isPoints(result.instrument);
   const [reasons, setReasons] = useState<DeviationReasons | null>(null);
   const [capital, setCapitalState] = useState<CapitalResult | null>(
     result.capital ?? null,
@@ -139,7 +141,7 @@ export function ReasonCapitalPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">偏離原因、持續性與部位規劃</h3>
         <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-medium text-rose-800">
-          同筆交易含加碼 · 依獲利／損失方向 bp 觸發
+          同筆交易含加碼 · 依獲利／損失方向 {moveUnit} 觸發
         </span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
@@ -405,7 +407,7 @@ export function ReasonCapitalPanel({
                   required
                 />
               </Field>
-              <Field label="加碼最低 bp 變動（獲利方向）">
+              <Field label={`加碼最低 ${moveUnit} 變動（獲利方向）`}>
                 <Input
                   name="add_profit_bp"
                   type="number"
@@ -424,19 +426,27 @@ export function ReasonCapitalPanel({
                 />
               </Field>
               {!isReturn(result.instrument) && (
-                <Field label="每100萬本金的每bp損益敏感度">
+                <Field label={`每100萬本金的每${moveUnit}損益敏感度`}>
                   <Input
-                    name="dv01_per_million"
+                    name={
+                      pointsBased
+                        ? 'point_value_per_million'
+                        : 'dv01_per_million'
+                    }
                     type="number"
                     min="0.000001"
                     max="10000000"
                     step="any"
                     required
-                    placeholder="填入 DV01／CS01"
+                    placeholder={
+                      pointsBased
+                        ? '填入每點損益金額（本金幣別）'
+                        : '填入 DV01／CS01'
+                    }
                   />
                 </Field>
               )}
-              <Field label="單筆含加碼 bp 停損（損失方向）">
+              <Field label={`單筆含加碼 ${moveUnit} 停損（損失方向）`}>
                 <Input
                   name="stop_loss_bp"
                   type="number"
@@ -460,21 +470,27 @@ export function ReasonCapitalPanel({
               aria-label="20 天正常變動預設"
             >
               <p>
-                預設採原因確認日之前 20 個交易日的每日 bp 變動之 1
+                預設採原因確認日之前 20 個交易日的每日 {moveUnit} 變動之 1
                 個樣本標準差，需 21 筆行情；向上取至 0.01
-                bp。加碼與停損採相同預設，均可手動調整。
+                {moveUnit}。加碼與停損採相同預設，均可手動調整。
               </p>
               {defaultsLoading ? (
                 <output>正在計算 20 天正常變動…</output>
               ) : defaultsError ? (
-                <p role="alert">{defaultsError}；可手動填寫兩個 bp 門檻。</p>
+                <p role="alert">
+                  {defaultsError}；可手動填寫兩個 {moveUnit} 門檻。
+                </p>
               ) : profile?.status === 'ok' ? (
                 <p>
                   {profile.first_date} ～ {profile.last_date} ·{' '}
                   {profile.sample_count} 筆日變動 · 1σ ={' '}
                   {profile.std_bp?.toFixed(4)}{' '}
-                  {profile.unit === 'return_bp' ? '報酬 bp' : 'bp'} · 預填{' '}
-                  {profile.suggested_bp} bp。
+                  {profile.unit === 'points'
+                    ? '點'
+                    : profile.unit === 'return_bp'
+                      ? '報酬 bp'
+                      : 'bp'}{' '}
+                  · 預填 {profile.suggested_bp} {moveUnit}。
                 </p>
               ) : (
                 <p>
@@ -485,7 +501,7 @@ export function ReasonCapitalPanel({
                       : profile?.status === 'out_of_range'
                         ? '正常變動超出可設定範圍。'
                         : `有效日變動不足（${profile?.sample_count ?? 0}/20）；行情間隔超過七天不列入。`}
-                  請手動填寫加碼與停損 bp。
+                  請手動填寫加碼與停損 {moveUnit}。
                 </p>
               )}
               <Button
@@ -513,16 +529,20 @@ export function ReasonCapitalPanel({
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
               本金與損益採同一幣別。利率／利差採你輸入的線性每 bp
-              敏感度；雙腿為每腿相同敏感度，本金包含整組交易。股匯／指數以投入本金作固定名目曝險。以上初始規模與加碼數值為可調整的模擬假設。
+              敏感度；雙腿為每腿相同敏感度，本金包含整組交易。股匯／指數以投入本金作固定名目曝險。FX
+              Swap 需輸入每點損益敏感度，不使用 DV01
+              換算。以上初始規模與加碼數值為可調整的模擬假設。
             </p>
             <p className="rounded-lg bg-white p-3 text-xs leading-relaxed">
               以全部批次按本金／敏感度加權的獲利方向變動判斷，正值為獲利方向、負值為損失方向。
-              {isReturn(result.instrument)
-                ? '股匯／指數使用報酬 bp，2 bp = 0.02% 報酬。'
-                : '利率／利差使用行情 bp，2 bp = 0.02 個百分點。'}
-              成本另扣金額損益，不計入 bp 變動。先檢查 bp
+              {pointsBased
+                ? 'FX Swap 使用原生遠期點差，保留負值與跨零；金額為點差乘輸入的每點敏感度。未包含即期腿、交割、折現、換期與資金成本。'
+                : isReturn(result.instrument)
+                  ? '股匯／指數使用報酬 bp，2 bp = 0.02% 報酬。'
+                  : '利率／利差使用行情 bp，2 bp = 0.02 個百分點。'}
+              成本另扣金額損益，不計入 {moveUnit} 變動。先檢查 {moveUnit}
               停損，再判斷加碼；同向訊號與原因仍有效，且下一筆行情仍達加碼門檻才執行。加碼不延長持有期，跳空時損失可能超過停損
-              bp。
+              {moveUnit}。
             </p>
             <label className="flex items-start gap-2 text-sm">
               <input
@@ -543,7 +563,9 @@ export function ReasonCapitalPanel({
                 result.status !== 'ok'
               }
             >
-              {busy === 'capital' ? '本金模擬中…' : '模擬加碼與 bp 停損'}
+              {busy === 'capital'
+                ? '本金模擬中…'
+                : `模擬加碼與 ${moveUnit} 停損`}
             </Button>
           </fieldset>
         </form>
@@ -567,8 +589,8 @@ export function ReasonCapitalPanel({
               本金模擬結果 · 同步至下方回測圖表與明細
             </h4>
             <p className="text-xs text-muted-foreground">
-              本次門檻：獲利方向 {capital.parameters.add_profit_bp} bp
-              加碼；損失方向 {capital.parameters.stop_loss_bp} bp
+              本次門檻：獲利方向 {capital.parameters.add_profit_bp} {moveUnit}{' '}
+              加碼；損失方向 {capital.parameters.stop_loss_bp} {moveUnit}{' '}
               停損。各批次加權計算，交易成本另扣。
             </p>
             <CapitalMetrics capital={capital} />

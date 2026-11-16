@@ -5,6 +5,7 @@ export type ScanParameters = {
   lookback: number;
   multiple: number;
   min_move_bp: number;
+  min_move_points?: number;
 };
 export type DailyAnomaly = {
   instrument: BacktestInstrument;
@@ -19,7 +20,7 @@ export type DailyAnomaly = {
   previous_date: string | null;
   previous_value: number | null;
   current_value: number | null;
-  unit: 'market_bp' | 'return_bp';
+  unit: 'market_bp' | 'return_bp' | 'points';
   move_bp: number | null;
   mean_abs_bp: number | null;
   mean_bp: number | null;
