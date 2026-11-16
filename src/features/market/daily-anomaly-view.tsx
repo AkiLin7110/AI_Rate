@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from '@/shared/api-client';
 import { Button } from '@/shared/ui/button-control';
 import { Input } from '@/shared/ui/input-control';
+import { NumberStepper } from '@/shared/ui/number-stepper';
 import { Field, signed } from '@/shared/dashboard-helpers';
 import { kindLabel, levelLabel } from '../backtest/normal-level-panel';
 import type {
@@ -357,35 +358,29 @@ export function DailyAnomalyView() {
             />
           </Field>
           <Field label="FX Swap 最低變動（點）">
-            <Input
-              aria-label="FX Swap 最低變動（點）"
-              type="number"
-              min={0.01}
-              max={100000}
-              step={0.01}
-              required
-              value={parameters.min_move_points ?? 2}
-              onChange={(e) =>
+            <NumberStepper
+              label="FX Swap 最低變動（點）"
+              name="min_move_points"
+              defaultValue={parameters.min_move_points ?? 2}
+              disabled={busy}
+              onValueChange={(value) =>
                 setParameters((p) => ({
                   ...p,
-                  min_move_points: Number(e.target.value),
+                  min_move_points: value,
                 }))
               }
             />
           </Field>
           <Field label="最低變動（bp）">
-            <Input
-              aria-label="最低變動（bp）"
-              type="number"
-              min={0.01}
-              max={100000}
-              step={0.01}
-              required
-              value={parameters.min_move_bp}
-              onChange={(e) =>
+            <NumberStepper
+              label="最低變動（bp）"
+              name="min_move_bp"
+              defaultValue={parameters.min_move_bp}
+              disabled={busy}
+              onValueChange={(value) =>
                 setParameters((p) => ({
                   ...p,
-                  min_move_bp: Number(e.target.value),
+                  min_move_bp: value,
                 }))
               }
             />
