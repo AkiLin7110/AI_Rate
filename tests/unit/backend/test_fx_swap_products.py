@@ -121,7 +121,11 @@ class FxSwapProductTests(unittest.TestCase):
         self.assertEqual(row["latest"]["value"], 0)
         self.assertEqual(row["changes"]["daily"]["value"], 8)
         with patch("backend.market.backtesting._history", return_value=[]):
-            self.assertFalse(any(i["asset_class"] == "fx_swap" for i in catalog()))
+            forwards = [i for i in catalog() if i["asset_class"] == "fx_swap"]
+            self.assertEqual(len(forwards), 15)
+            self.assertTrue(
+                all(i["unit"] == "points" and i["kind"] == "fx_swap" for i in forwards)
+            )
 
     def test_scoped_refresh_never_fetches_spot_or_rates(self):
         fx = products.fx_swap_instruments()[:2]
