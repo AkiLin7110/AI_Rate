@@ -200,7 +200,7 @@ class CrawlerIntegrationTests(unittest.TestCase):
         with patch.object(service, "execute_single_crawler", return_value=result):
             batch = service.run_all_crawlers()
         self.assertEqual(batch["status"], "error")
-        self.assertEqual(len(batch["results"]), 6)
+        self.assertEqual(len(batch["results"]), len(service.CRAWLER_REGISTRY))
 
     def test_morning_refresh_waits_for_tracked_broker_job(self):
         completed = dict(
@@ -573,8 +573,8 @@ class CrawlerIntegrationTests(unittest.TestCase):
         with patch.object(service, "execute_single_crawler", return_value=partial):
             result = service.run_all_crawlers()
         self.assertEqual(result["status"], "partial")
-        self.assertEqual(result["total_added"], 6)
-        self.assertEqual(len(result["items"]), 6)
+        self.assertEqual(result["total_added"], len(service.CRAWLER_REGISTRY))
+        self.assertEqual(len(result["items"]), len(service.CRAWLER_REGISTRY))
 
     def test_podcast_pdf_not_mistaken_for_same_named_research(self):
         from backend.crawlers.recurring_reports import is_media_companion
