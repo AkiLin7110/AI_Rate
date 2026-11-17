@@ -66,6 +66,11 @@ import type {
 import { RatesStatisticsTableWidget } from './report-statistics';
 import { ReportThemesHeatmapCard } from './research-heatmap';
 import { ReportList } from './report-list';
+import {
+  isBofaReport,
+  matchesReportAsset,
+  reportAssetLabel,
+} from './report-classification';
 import { OriginalReport } from './original-report';
 import {
   ReportReader,
@@ -583,15 +588,9 @@ export function ReportsView({
 
       // 資產類別複選
       if (!selectedAssets.includes('ALL')) {
-        const ac = textValue(r.asset_class || 'bond').toLowerCase();
-        const matchesAsset = selectedAssets.some((asset) => {
-          if (asset === 'BOND' && ac === 'bond') return true;
-          if (asset === 'FX' && ac === 'fx') return true;
-          if (asset === 'EQUITY' && ac === 'equity') return true;
-          if (asset === 'MACRO' && ac === 'macro') return true;
-          if (asset === 'MULTI' && ac === 'multi_asset') return true;
-          return false;
-        });
+        const matchesAsset = selectedAssets.some((asset) =>
+          matchesReportAsset(asset, r.asset_class),
+        );
         if (!matchesAsset) return false;
       }
 
@@ -622,6 +621,7 @@ export function ReportsView({
             return true;
           if (src === 'NOMURA' && sourceText.includes('nomura')) return true;
           if (src === 'ANZ' && sourceText.includes('anz')) return true;
+          if (src === 'BOFA' && isBofaReport(r)) return true;
           if (
             src === 'COMMENTARY' &&
             (textValue(r.report_type).toLowerCase().includes('commentary') ||
@@ -1571,17 +1571,20 @@ export function ReportsView({
                                 child.pdf_filename || '',
                               );
                               const cAssetBadge =
-                                childAsset === 'bond'
-                                  ? '🏛️ 債券利率'
-                                  : childAsset === 'fx'
-                                    ? '💱 外匯/EM'
-                                    : childAsset === 'equity'
-                                      ? '📈 股票'
-                                      : childAsset === 'macro'
-                                        ? '🌐 總經'
-                                        : childAsset === 'multi_asset'
-                                          ? '📊 跨資產'
-                                          : '專題研報';
+                                childAsset === 'fx_swap' ||
+                                childAsset === 'forex'
+                                  ? reportAssetLabel(childAsset)
+                                  : childAsset === 'bond'
+                                    ? '🏛️ 債券利率'
+                                    : childAsset === 'fx'
+                                      ? '💱 外匯/EM'
+                                      : childAsset === 'equity'
+                                        ? '📈 股票'
+                                        : childAsset === 'macro'
+                                          ? '🌐 總經'
+                                          : childAsset === 'multi_asset'
+                                            ? '📊 跨資產'
+                                            : '專題研報';
 
                               return (
                                 <div

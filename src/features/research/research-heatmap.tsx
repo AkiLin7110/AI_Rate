@@ -2795,7 +2795,7 @@ export function ReportThemesHeatmapCard({
                   <div className="flex items-center gap-2">
                     <Database className="size-4 text-purple-600" />
                     <h4 className="text-sm font-bold text-slate-900">
-                      6 大外資券商實體爬蟲架構註冊表 (Crawler Registry)
+                      券商實體爬蟲架構註冊表 (Crawler Registry)
                     </h4>
                   </div>
                   <span className="text-xs text-slate-500 font-mono">
@@ -2805,6 +2805,15 @@ export function ReportThemesHeatmapCard({
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {[
+                    {
+                      id: 'bofa',
+                      name: 'BofA Global Research',
+                      zh: '美國銀行',
+                      icon: '🏦',
+                      engine: 'Edge／BofA 登入橋接',
+                      script: 'backend/crawlers/portal_worker.py --broker bofa',
+                      desc: '僅更新 Liquid Insight（FX Swap）及 Global FX Weekly（FOREX）。以 Edge 的 BofA 登入橋接保存 Cookie，再執行更新。',
+                    },
                     {
                       id: 'barclays',
                       name: 'Barclays Live Research',

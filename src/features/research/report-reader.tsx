@@ -17,6 +17,7 @@ import { Button } from '@/shared/ui/button-control';
 import { API } from '@/shared/api-client';
 import { reportFrequency, textValue } from '@/shared/dashboard-helpers';
 import { MAX_READER_EXTRA_HEIGHT, useReaderLayout } from './reader-layout';
+import { reportAssetLabel, isBofaReport } from './report-classification';
 
 export const READER_WIDTH_KEY = 'rates.report-reader.list-ratio';
 export const cleanReportTitle = (title: unknown) =>
@@ -31,6 +32,7 @@ export function readerWidthBounds(width: number) {
 }
 
 export function reportSource(report: Record<string, unknown>) {
+  if (isBofaReport(report)) return { key: 'bofa', label: 'BofA' };
   const source =
     `${textValue(report.source_name)} ${textValue(report.source_url)} ${textValue(report.id)}`.toLowerCase();
   if (/barclays|barcap/.test(source))
@@ -557,7 +559,7 @@ export function ReportHeading({
                 ? `${Math.round(Number(report.pdf_size) / 1024)} KB`
                 : '尚未取得',
             ],
-            ['資產類別', textValue(report.asset_class, '未分類')],
+            ['資產類別', reportAssetLabel(report.asset_class)],
             ['標籤', textValue(report.tags, '無')],
           ].map(([label, value]) => (
             <div key={label}>

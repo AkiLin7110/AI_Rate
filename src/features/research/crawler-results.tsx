@@ -9,6 +9,7 @@ const names: Record<string, string> = {
   nomura: 'Nomura',
   anz: 'ANZ',
   hsbc: 'HSBC',
+  bofa: 'BofA',
   all: '全部券商',
 };
 const stages: Record<string, string> = {

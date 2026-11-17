@@ -6,6 +6,7 @@ import { Input } from '@/shared/ui/input-control';
 import { API } from '@/shared/api-client';
 import { reportFrequency, textValue } from '@/shared/dashboard-helpers';
 import { cleanReportTitle, ReaderMenu, reportSource } from './report-reader';
+import { REPORT_ASSETS } from './report-classification';
 
 type Tier = 'ALL' | 'DAILY' | 'WEEKLY' | 'DEEP_DIVE';
 export function ReportList({
@@ -144,11 +145,7 @@ export function ReportList({
               toggle: filters.onAsset,
               options: [
                 ['ALL', '全部資產'],
-                ['BOND', '債券利率'],
-                ['FX', '外匯／EM'],
-                ['EQUITY', '股票'],
-                ['MACRO', '總經'],
-                ['MULTI', '跨資產'],
+                ...REPORT_ASSETS.map(([key, , label]) => [key, label]),
               ],
             },
             {
@@ -163,6 +160,7 @@ export function ReportList({
                 ['MS', 'Morgan Stanley'],
                 ['NOMURA', 'Nomura'],
                 ['ANZ', 'ANZ Research'],
+                ['BOFA', 'BofA'],
                 ['COMMENTARY', '即時短評'],
               ],
             },
