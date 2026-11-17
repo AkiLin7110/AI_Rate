@@ -132,6 +132,10 @@ def report_cadence(broker, title):
     lowered = re.sub(r"\s+", " ", str(title or "")).strip().lower()
     if not lowered or any(term in lowered for term in EXCLUDED_REPORT_TERMS):
         return ""
+    if broker == "bofa":
+        from backend.crawlers.bofa_series import series_name
+
+        return "weekly" if series_name(title) == "Global FX Weekly" else ""
     if broker == "ms" and re.match(r"^[a-z]+\s+\d{1,2}:", lowered):
         # Global Macro Commentary issues use headlines such as
         # "September 21: Oil Reprieve Lifts Risk".
@@ -150,6 +154,10 @@ def is_relevant_report(broker, title, keyword=""):
         return False
     if keyword and not keyword_matches(title, keyword):
         return False
+    if broker == "bofa":
+        from backend.crawlers.bofa_series import series_name
+
+        return bool(series_name(title))
     # Series/cadence classify research; they must never define its eligibility.
     return True
 
@@ -172,8 +180,16 @@ def prepare_item(broker, item):
     item = dict(item)
     item["published_date"] = normalize_date(item.get("published_date"))
     cadence = item.get("cadence") or report_cadence(broker, item.get("title", ""))
+    if broker == "bofa":
+        from backend.crawlers.bofa_series import SERIES, series_name
+
+        name = series_name(item.get("title"))
+        if not name:
+            raise ValueError("BofA 僅收錄 Liquid Insight 與 Global FX Weekly")
+        item["asset_class"] = SERIES[name]
+        cadence = "weekly" if name == "Global FX Weekly" else ""
     item["cadence"] = cadence
-    if "precious metals" in item.get("title", "").lower():
+    if broker != "bofa" and "precious metals" in item.get("title", "").lower():
         item["asset_class"] = "multi_asset"
     item["report_tier"] = "weekly" if cadence == "weekly" else "regular"
     item["tags"] = ", ".join(filter(None, (broker, cadence)))
@@ -225,6 +241,10 @@ def _source_identity(broker, url):
     if not value:
         return ""
     parsed = urlsplit(value)
+    if broker == "bofa":
+        from backend.crawlers.bofa_series import public_report_url
+
+        return public_report_url(value)
     if broker in {"ms", "nomura"}:
         query = ""
     else:
@@ -318,14 +338,16 @@ def was_report_downloaded(index, broker, source_url="", title="", published_date
 
 
 @contextmanager
-def persistent(playwright, root, login):
+def persistent(
+    playwright, root, login, *, browser_options=None, profile_name="profile"
+):
     # Explicitly persist session cookies too; Chrome profile alone can discard
     # cookies without an expiry when the browser closes.
     state_path = root / "state/browser-state.json"
     state = read_json(state_path, {})
     context = playwright.chromium.launch_persistent_context(
-        str(root / "profile"),
-        **browser_launch_options(),
+        str(root / profile_name),
+        **(browser_options or browser_launch_options()),
         headless=not login,
         accept_downloads=True,
     )
@@ -341,6 +363,7 @@ def persistent(playwright, root, login):
     finally:
         try:
             context.storage_state(path=str(state_path))
+            state_path.chmod(0o600)
         finally:
             context.close()
 

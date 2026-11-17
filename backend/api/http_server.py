@@ -2828,6 +2828,13 @@ class ApiHandler(BaseHTTPRequestHandler):
         print(f"[rates-api] {self.address_string()} {fmt % args}")
 
     def _origin(self) -> str:
+        from backend.crawlers.bofa_edge import EXTENSION_ORIGIN, SESSION_ENDPOINT
+
+        if (
+            urlparse(getattr(self, "path", "")).path.rstrip("/") == SESSION_ENDPOINT
+            and self.headers.get("Origin") == EXTENSION_ORIGIN
+        ):
+            return EXTENSION_ORIGIN
         return cors_origin(self.headers.get("Origin", ""))
 
     def _headers(
@@ -3465,6 +3472,37 @@ class ApiHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/")
         try:
+            from backend.crawlers.bofa_edge import EXTENSION_ORIGIN, SESSION_ENDPOINT
+
+            if path == SESSION_ENDPOINT:
+                # Keep authentication data out of idempotency/document payloads.
+                import ipaddress
+
+                if (
+                    self.headers.get("Origin") != EXTENSION_ORIGIN
+                    or not ipaddress.ip_address(self.client_address[0]).is_loopback
+                ):
+                    self._send(
+                        {"error": "只接受本機 BofA Edge 橋接擴充功能"},
+                        403,
+                        persist=False,
+                    )
+                    return
+                if not 0 < int(self.headers.get("Content-Length", "0")) <= 512 * 1024:
+                    self._send({"error": "Cookie 資料大小不正確"}, 413, persist=False)
+                    return
+                from backend.crawlers.crawler_jobs import receive_bofa_edge_session
+
+                try:
+                    result = receive_bofa_edge_session(self._body())
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422, persist=False)
+                    return
+                except RuntimeError as exc:
+                    self._send({"error": str(exc)}, 409, persist=False)
+                    return
+                self._send(result, persist=False)
+                return
             payload = self._body()
             self._request_payload = json.loads(_json(payload))
             if not isinstance(payload, dict):

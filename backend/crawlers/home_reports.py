@@ -1,7 +1,8 @@
 """Collect original research from authenticated home feeds, with honest coverage.
 
-Only observed next/view-all controls are followed. No guessed REST pagination or
-subscription parameters, and no title-series whitelist, establish membership.
+Only observed next/view-all controls establish membership; no guessed REST
+pagination or subscription parameters. BofA delegates to its requested two-series
+allowlist; the other brokers retain their complete homepage research scope.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from backend.crawlers.sync_state import (
 )
 
 HOME_URLS = {
+    "bofa": "https://markets.ml.com/researchlibrary/global-fx-strategy",
     "barclays": "https://live.barcap.com/BU/",
     "jpm": "https://markets.jpmorgan.com/jpmm/#homepage",
     "ms": "https://ny.matrix.ms.com/eqr/research/portal/home/global",
@@ -109,6 +111,10 @@ def barclays_pub_id(href):
 
 
 def source_identity(broker, href):
+    if broker == "bofa":
+        from backend.crawlers.bofa_series import report_identity
+
+        return report_identity(href)
     parsed = urlsplit(href)
     if broker == "barclays" and barclays_pub_id(href):
         return barclays_pub_id(href)
@@ -117,6 +123,12 @@ def source_identity(broker, href):
         if match:
             return match[0]
     return parsed.path.rstrip("/") if href else ""
+
+
+def row_identity(broker, row):
+    if broker == "bofa" and row.get("listing_id"):
+        return row["listing_id"]
+    return source_identity(broker, row.get("href", ""))
 
 
 def bounded_json(page, expression, arg=None, timeout=10000):
@@ -247,6 +259,8 @@ class HomeRun:
         self.broker, self.root, self.args = broker, Path(root), args
         self.started = datetime.now(timezone.utc).isoformat()
         self.scope = "home-v2:" + HOME_URLS[broker]
+        if broker == "bofa":
+            self.scope = "bofa-series-v2:Liquid Insight|Global FX Weekly"
         self.window = window_for(
             broker, self.scope, self.started, args.target_date, args.keyword
         )
@@ -264,15 +278,16 @@ class HomeRun:
     def document(self, row, disposition, reason="", item=None):
         from backend.crawlers.sync_state import safe_text, safe_url
 
-        identity = source_identity(self.broker, row.get("href", "")) or row[
-            "title"
-        ] + row.get("context", "")
+        href = row.get("href") or (item or {}).get("source_url", "")
+        identity = row_identity(self.broker, row) or row["title"] + row.get(
+            "context", ""
+        )
         key = identity + ":" + row.get("version", "")
         self.documents[key] = dict(
-            article_id=identity,
+            article_id=source_identity(self.broker, href) or identity,
             version=row.get("version", ""),
             title=safe_text(row["title"]),
-            url=safe_url(row.get("href", "")),
+            url=safe_url(href),
             listed_at=row.get("listed_at", ""),
             disposition=disposition,
             reason=reason,
@@ -320,7 +335,7 @@ class HomeRun:
             self.source_records[record["identity"]] = record
 
     def remember(self, row, item):
-        identity = source_identity(self.broker, row.get("href", ""))
+        identity = row_identity(self.broker, row)
         if identity:
             self.source_records[identity] = dict(
                 identity=identity,
@@ -353,9 +368,16 @@ class HomeRun:
         temp.replace(path)
 
     def accept(self, row, content):
-        from backend.crawlers.portal_worker import keyword_matches, prepare_item
+        from backend.crawlers.portal_worker import (
+            is_relevant_report,
+            keyword_matches,
+            prepare_item,
+        )
         from backend.crawlers.recurring_reports import is_media_companion, verified_date
         from backend.crawlers.sync_state import safe_url
+
+        if self.broker == "bofa" and not is_relevant_report(self.broker, row["title"]):
+            raise CrawlFailure("pdf_invalid")
 
         if is_media_companion(content):
             self.document(row, "skipped", "media_companion")
@@ -685,9 +707,9 @@ def process_rows(run, snapshot, fetch):
         value = row_date(row)
         if value:
             dates.append(value)
-        identity = source_identity(run.broker, row.get("href", "")) or row[
-            "title"
-        ] + row.get("context", "")
+        identity = row_identity(run.broker, row) or row["title"] + row.get(
+            "context", ""
+        )
         key = identity, row.get("version", "")
         if key in run.seen:
             continue
@@ -1155,6 +1177,10 @@ def run_home(broker, root, args):
     try:
         if broker == "jpm":
             run_jpm_home(run)
+        elif broker == "bofa":
+            from backend.crawlers.bofa_reports import run_bofa
+
+            run_bofa(run)
         else:
             run_playwright(run)
     except Exception as exc:
@@ -1174,6 +1200,10 @@ def login_home(broker, root):
     import time
 
     try:
+        if broker == "bofa":
+            from backend.crawlers.bofa_reports import login_bofa
+
+            return login_bofa(root)
         if broker == "jpm":
             from backend.crawlers.portal_worker import BASE, load_module
 

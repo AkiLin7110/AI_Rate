@@ -14,6 +14,10 @@ from backend.settings import SHARED_DB
 def safe_url(value):
     try:
         parsed = urlsplit(str(value))
+        from backend.crawlers.bofa_series import public_report_url
+
+        if bofa_url := public_report_url(value):
+            return bofa_url
         allowed = {"doc", "pubid", "contentpubid", "docid", "page", "pagesize"}
         query = [(k, v) for k, v in parse_qsl(parsed.query) if k.lower() in allowed]
         host = parsed.hostname or ""
@@ -163,6 +167,8 @@ def issue(
     broker, stage, code, *, title="", url="", http_status=None, detail="", skipped=False
 ):
     message, action = MESSAGES.get(code, MESSAGES["internal_error"])
+    if broker == "bofa" and code == "auth_required":
+        action = "請在 Edge 登入 BofA，以 BofA 登入橋接保存 Cookie，再按重試更新。"
     return {
         "broker_id": broker,
         "stage": stage,

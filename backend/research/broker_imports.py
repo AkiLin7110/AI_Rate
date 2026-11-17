@@ -17,10 +17,23 @@ def utc_now() -> str:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 6 大券商結構化中繼設定 (Broker Metadata & Manifest Configuration)
+# 券商結構化中繼設定 (Broker Metadata & Manifest Configuration)
 # ─────────────────────────────────────────────────────────────────────────────
 
 BROKERS = {
+    "bofa": {
+        "id": "bofa",
+        "name": "BofA Global Research",
+        "source_name": "BofA",
+        "short_name": "BofA",
+        "brand_color": "#E31837",
+        "brand_dark": "#012169",
+        "badge_bg": "bg-red-50 text-red-700 border-red-200",
+        "schedule": "手動更新",
+        "platform": "BofA Mercury",
+        "sync_mode": "Liquid Insight / Global FX Weekly",
+        "expected_daily": 0,
+    },
     "barclays": {
         "id": "barclays",
         "name": "Barclays Live Research",
@@ -110,7 +123,7 @@ BROKERS = {
 
 def get_pipeline_status() -> Dict[str, Any]:
     """
-    掃描資料庫、實體檔案庫與各大券商下載目錄，彙整 6 大券商之即時管線運行狀況。
+    掃描資料庫、實體檔案庫與各大券商下載目錄，彙整各券商之即時管線運行狀況。
     """
     REPORT_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     status_list = []

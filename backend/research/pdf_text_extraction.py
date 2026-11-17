@@ -31,6 +31,7 @@ def main() -> int:
             {
                 "page_count": len(reader.pages),
                 "publication_date": publication_date,
+                "document_title": str((reader.metadata or {}).get("/Title", "")),
                 "text": "\n\n".join(pages),
             },
             ensure_ascii=False,

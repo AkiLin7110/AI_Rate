@@ -40,6 +40,13 @@ REPORTS_DIR = DATA_DIR / "uploads" / "reports"
 
 # 爬蟲引擎註冊清單 (支援各大外資券商)
 CRAWLER_REGISTRY: Dict[str, Dict[str, Any]] = {
+    "bofa": {
+        "id": "bofa",
+        "name": "BofA",
+        "name_zh": "美國銀行 (BofA Global Research)",
+        "engine": "Microsoft Edge / BofA Cookie Bridge",
+        "platform": "BofA Mercury Research",
+    },
     "barclays": {
         "id": "barclays",
         "name": "Barclays Live Research",
@@ -95,6 +102,11 @@ for _broker, _meta in CRAWLER_REGISTRY.items():
         lookback_days=30,
         report_scope="home_all_research",
     )
+CRAWLER_REGISTRY["bofa"].update(
+    report_scope="bofa_selected_series",
+    series=["Liquid Insight", "Global FX Weekly"],
+    cadences=["weekly", "research"],
+)
 
 # 內存保留最近 25 次爬蟲執行紀錄
 CRAWLER_HISTORY: List[Dict[str, Any]] = []
@@ -416,6 +428,18 @@ RUN_DIR = (
 _LOCK = threading.Lock()
 _BUSY = set()
 _JOBS = {}
+
+
+def receive_bofa_edge_session(payload):
+    from backend.crawlers.bofa_edge import save_edge_cookies
+    from backend.crawlers.portal_worker import paths
+
+    with _LOCK:
+        if any(j.get("state") == "running" for j in _JOBS.values()):
+            raise RuntimeError("研報更新執行中，請完成後再匯入 Edge 登入狀態")
+        return save_edge_cookies(paths("bofa"), payload)
+
+
 _PROGRESS = {}
 WORKER_PYTHON = PYTHON_EXECUTABLE
 
@@ -531,9 +555,19 @@ def validate_artifact(broker, item):
         "nomura": ["nomura"],
         "anz": ["anzresearch"],
         "hsbc": ["hsbc"],
+        "bofa": ["bofaglobalresearch", "bofasecurities", "bankofamerica"],
     }
     if not any(identity in normalized for identity in identities.get(broker, [])):
         raise ValueError("PDF 內容未找到對應券商身分")
+    if broker == "bofa":
+        from backend.crawlers.bofa_series import series_name
+
+        name = series_name(item.get("title"))
+        # Require the original's title metadata, not a series name mentioned in
+        # references embedded in a report from another publication.
+        original_series = series_name(pdf_payload.get("document_title", ""))
+        if not name or original_series != name:
+            raise ValueError("PDF 與指定 BofA 報告系列不符")
     title = item.get("title", "").strip()
     tokens = [
         t
@@ -596,6 +630,13 @@ def import_artifacts(
             continue
         try:
             from backend.crawlers.portal_worker import normalize_date
+
+            if broker == "bofa":
+                from backend.crawlers.portal_worker import prepare_item
+                from backend.crawlers.sync_state import safe_url
+
+                item = prepare_item(broker, item)
+                item["source_url"] = safe_url(item.get("source_url", ""))
 
             published = normalize_date(item.get("published_date"))
             if not published or published > datetime.now().date().isoformat():
