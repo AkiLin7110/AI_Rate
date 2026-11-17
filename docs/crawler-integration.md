@@ -1,13 +1,16 @@
 # 券商研究更新與錯誤處理
 
-「每日更新研報」會依序執行 Barclays、JPM、Morgan Stanley、Nomura、ANZ、HSBC。更新採手動觸發，沒有自動排程。單家失敗不會停止其他券商。
+「每日更新研報」會執行 BofA、Barclays、JPM、Morgan Stanley、Nomura、ANZ、HSBC。更新採手動觸發，沒有自動排程。單家失敗不會停止其他券商。
 
 ## 抓取範圍
 
 預設取得登入後首頁／訂閱列表中的所有原始研究 PDF，不限日報、週報或資產類別。頻率僅用於分類，不再作為下載白名單。未知頻率顯示「研究報告」；沒有官方資產類別的報告顯示「未分類研究」。
 
+BofA 是使用者指定的例外：**只收 Liquid Insight → FX Swap（`fx_swap`）及 Global FX Weekly → FOREX（`forex`）**，來源統一為 **BofA**。Liquid Insight 不假設固定出刊頻率；Global FX Weekly 分類為週報。既有「外匯／EM」（`fx`）維持獨立篩選。
+
 | 券商     | 首頁入口                                                         | 下載方式                                                                                           |
 | -------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| BofA | `https://markets.ml.com/researchlibrary/global-fx-strategy` | Microsoft Edge＋BofA 登入橋接；Periodic 中兩個指定系列的 read more reports、實際 Next page 分頁及官方原始 PDF；同列表的 Conference Call 等其他系列略過 |
 | Barclays | `https://live.barcap.com/BU/`                                    | 首頁文章、原始 PDF 連結；官方 metadata 只輔助確認該文章 PDF ID，不用無法核對訂閱範圍的列表替代首頁 |
 | JPM      | `https://markets.jpmorgan.com/jpmm/#homepage`                    | 首頁及 iframe 的研究連結，沿用 Selenium 文章 iframe 與原始 PDF 下載器                              |
 | MS       | `https://ny.matrix.ms.com/eqr/research/portal/home/global`       | 首頁文章與 `/rendition/pdf/` 原件                                                                  |
@@ -26,7 +29,11 @@
 - 每家上限15分鐘；瀏覽器連續3分鐘無進度也會結束該家並接續下一家。失敗、逾時與部分完成不推進基準。每份通過驗證的下載保存檢查點，執行期間約每5秒將新成果入庫；程序中斷或服務重啟後可取回已完成的報告。
 - 原件依 SHA-256 入庫；同標題、同日期的不同內容會保留。沒有可靠版本資訊時，補抓窗口內重新核對原件。同內容重跑不改寫既有摘要，也不冒充新增或內容更新。
 - 24小時內重試未完成任務時，沿用該次凍結的回查窗口，核對本機雜湊後接續未完成文件，避免大型列表每次都卡在前15分鐘。窗口完成後，下一次一般更新重新核對重疊區間內的無版本 PDF，補查凍結時間之後的資料。超過24小時、來源視圖改變或檔案損壞時不沿用這份快取。
-- 瀏覽器登入使用各家獨立 profile。Edge／日常 Chrome 的登入不會自動共用。按結果卡的「登入券商」完成人工登入，再按「重試更新」。
+- BofA 以外的券商使用各家獨立 profile；日常 Edge／Chrome 的登入不會自動共用。按結果卡的「登入券商」完成人工登入，再按「重試更新」。
+- BofA 使用已安裝的 Microsoft Edge 引擎及獨立 `edge-profile`。使用者確認安裝 [BofA Edge 登入橋接](../integrations/brokers/bofa/edge-bridge/README.md) 後，在日常 Edge 登入，按橋接按鈕將僅限 BofA 網域的 Cookie 送至本機服務，再執行更新。登入按鈕開啟日常 Edge，不再要求重登新的 Chromium 設定檔。
+- BofA 狀態存於 `state/browser-state.json`，明確保留沒有到期時間的 Session Cookie；後續爬取沿用既有保存及 localStorage 流程。狀態檔僅本機使用者可讀寫（0600），不納入 Git、不進入報告資料庫或文件快照。Cookie 到期後重新於 Edge 登入並保存；不直接讀取 macOS 保護的 Cookie／密碼資料庫。
+- `POST /api/crawler/bofa/edge-session` 僅接受本機客戶端及固定橋接擴充功能的 Origin，限制資料大小與 BofA 網域，並阻止與執行中的更新競爭；回應僅含筆數及狀態，不包含 Cookie 值。一般網站或 LAN 客戶端無法使用此匯入端點。
+- BofA 下載及入庫都核對指定系列；原始 PDF 的標題 metadata 必須對應系列，且內容須有券商身分、標題與出版日期。來源連結只保存報告識別碼 `q`，移除收件者 `e`、存取簽章 `h` 等參數；不將使用者提供的私人範例連結寫進程式。
 - 無下載權限、影音附頁及明確非研究內容列為略過；找不到原始 PDF、驗證失敗及分頁錯誤列為待處理問題。
 
 ## 摘要與交易主題萃取
@@ -60,4 +67,8 @@
 ./run.sh verify
 ```
 
-離線測試使用暫存資料庫與明確標示的合成頁面，不能代替六家有效帳戶的實站驗證。只有清單範圍完整、窗口內原件取得或明確略過且驗證成功，才能標記完整成功；缺登入或權限者維持「待實站驗證」。
+離線測試使用暫存資料庫與明確標示的合成頁面，不能代替各家有效帳戶的實站驗證。只有清單範圍完整、窗口內原件取得或明確略過且驗證成功，才能標記完整成功；缺登入或權限者維持「待實站驗證」。
+
+BofA 隔離測試：`./run.sh python -m unittest tests.unit.backend.test_bofa_crawler tests.unit.backend.test_bofa_edge_session -v`。涵蓋白名單／分類、私人參數移除、PDF 系列不符拒絕、同內容重跑去重、DOM 分頁、登入／涵蓋失敗、Cookie 重啟保存及橋接來源限制。
+
+已安裝 Edge 的環境可執行 `./run.sh python -m tests.e2e.test_bofa_edge_bridge_browser`：使用全新設定檔及合成 Cookie 驗證擴充功能，不接觸日常瀏覽資料。實站驗收仍需登入後完成兩系列自動下載及重跑核對，不能以 Edge 手動開啟 PDF 或合成頁面測試代替。
