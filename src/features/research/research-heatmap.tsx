@@ -2764,7 +2764,9 @@ export function ReportThemesHeatmapCard({
                                   </span>
                                 ) : (
                                   <span className="text-slate-400 text-[10px]">
-                                    待連線抓取
+                                    {it.original_format === 'html'
+                                      ? '網頁原文已保存'
+                                      : '待連線抓取'}
                                   </span>
                                 )}
                               </td>

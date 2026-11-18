@@ -21,7 +21,7 @@ const stages: Record<string, string> = {
   listing: '讀取研究列表',
   pagination: '翻頁與涵蓋檢查',
   download: '下載',
-  validation: 'PDF 驗證',
+  validation: '原文驗證',
   worker: '執行任務',
 };
 

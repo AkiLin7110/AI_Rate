@@ -53,3 +53,7 @@ export function isCitiReport(report: Record<string, unknown>) {
     return false;
   }
 }
+
+export function isWebOriginal(report: Record<string, unknown>) {
+  return report.original_format === 'html';
+}

@@ -21,6 +21,7 @@ import {
   reportAssetLabel,
   isBofaReport,
   isCitiReport,
+  isWebOriginal,
 } from './report-classification';
 
 export const READER_WIDTH_KEY = 'rates.report-reader.list-ratio';
@@ -463,10 +464,12 @@ export function ReportHeading({
 }) {
   const [infoOpen, setInfoOpen] = useState(false);
   const source = reportSource(report);
+  const webOriginal = isWebOriginal(report);
   const hasPdf =
-    typeof report.pdf_available === 'boolean'
+    !webOriginal &&
+    (typeof report.pdf_available === 'boolean'
       ? report.pdf_available
-      : Number(report.pdf_size) > 0;
+      : Number(report.pdf_size) > 0);
   const info = useRef<HTMLDetailsElement>(null);
   const actions: ReaderMenuAction[] = [
     {
@@ -533,6 +536,8 @@ export function ReportHeading({
             <Download size={16} />
             下載 PDF
           </a>
+        ) : webOriginal ? (
+          <span className="text-sm text-slate-500">網頁原文已保存</span>
         ) : (
           <Button variant="outline" disabled>
             PDF 尚未取得
@@ -557,13 +562,17 @@ export function ReportHeading({
             ['收錄日期', textValue(report.report_date)],
             ['版本', `v${textValue(report.version)}`],
             ['分析師', textValue(report.author, '未填寫')],
-            ['PDF 檔名', textValue(report.pdf_filename, '尚未取得')],
-            [
-              'PDF 大小',
-              hasPdf
-                ? `${Math.round(Number(report.pdf_size) / 1024)} KB`
-                : '尚未取得',
-            ],
+            ...(webOriginal
+              ? [['原文格式', '官方網頁全文']]
+              : [
+                  ['PDF 檔名', textValue(report.pdf_filename, '尚未取得')],
+                  [
+                    'PDF 大小',
+                    hasPdf
+                      ? `${Math.round(Number(report.pdf_size) / 1024)} KB`
+                      : '尚未取得',
+                  ],
+                ]),
             ['資產類別', reportAssetLabel(report.asset_class)],
             ['標籤', textValue(report.tags, '無')],
           ].map(([label, value]) => (

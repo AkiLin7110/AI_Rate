@@ -11,8 +11,10 @@ import { Button } from '@/shared/ui/button-control';
 import { API } from '@/shared/api-client';
 import { textValue } from '@/shared/dashboard-helpers';
 import { cleanReportTitle } from './report-reader';
+import { isWebOriginal } from './report-classification';
 
 export function hasReportPdf(report: Record<string, unknown>) {
+  if (isWebOriginal(report)) return false;
   return typeof report.pdf_available === 'boolean'
     ? report.pdf_available
     : Boolean(report.pdf_filename) || Number(report.pdf_size) > 0;
@@ -100,11 +102,14 @@ export function OriginalReport({
   const nativeSupported =
     typeof navigator === 'undefined' || navigator.pdfViewerEnabled !== false;
   const available = hasReportPdf(report);
-  const initialStatus = !nativeSupported
-    ? 'unsupported'
-    : available
-      ? 'loading'
-      : 'missing';
+  const webOriginal = isWebOriginal(report);
+  const initialStatus = webOriginal
+    ? 'missing'
+    : !nativeSupported
+      ? 'unsupported'
+      : available
+        ? 'loading'
+        : 'missing';
   const [resource, setResource] = useState<PdfResource>({
     status: initialStatus,
   });
@@ -119,7 +124,8 @@ export function OriginalReport({
   const pdfUrl = `${API}/reports/${encodeURIComponent(textValue(report.id))}/pdf`;
 
   useEffect(() => {
-    if (!nativeSupported || (!available && attempt === 0)) return;
+    if (webOriginal || !nativeSupported || (!available && attempt === 0))
+      return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
     void fetchOriginalPdf(pdfUrl, controller.signal)
@@ -143,7 +149,7 @@ export function OriginalReport({
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [pdfUrl, available, nativeSupported, attempt]);
+  }, [pdfUrl, available, nativeSupported, attempt, webOriginal]);
 
   useLayoutEffect(() => {
     const element = root.current;
@@ -235,8 +241,9 @@ export function OriginalReport({
     };
   }, [scrollToViewer, focused]);
 
-  const notice =
-    resource.status === 'missing'
+  const notice = webOriginal
+    ? '此篇為官方網頁原文，已保存全文。'
+    : resource.status === 'missing'
       ? '此篇尚無可用的原版 PDF，已顯示文字版。'
       : resource.status === 'unsupported'
         ? '此瀏覽器不支援內嵌 PDF，可另開 PDF 或閱讀文字版。'
@@ -253,36 +260,43 @@ export function OriginalReport({
     <div ref={root} className="report-original" aria-label="原文閱讀器">
       <div className="original-toolbar">
         <div className="original-view-switch" aria-label="原文顯示方式">
-          <Button
-            variant="ghost"
-            aria-pressed={mode === 'pdf'}
-            disabled={resource.status === 'unsupported'}
-            onClick={() => {
-              if (resource.status === 'error' || resource.status === 'missing')
-                retry();
-              else setMode('pdf');
-            }}
-          >
-            PDF
-          </Button>
+          {!webOriginal && (
+            <Button
+              variant="ghost"
+              aria-pressed={mode === 'pdf'}
+              disabled={resource.status === 'unsupported'}
+              onClick={() => {
+                if (
+                  resource.status === 'error' ||
+                  resource.status === 'missing'
+                )
+                  retry();
+                else setMode('pdf');
+              }}
+            >
+              PDF
+            </Button>
+          )}
           <Button
             variant="ghost"
             aria-pressed={mode === 'text'}
             onClick={() => setMode('text')}
           >
-            文字
+            {webOriginal ? '網頁原文' : '文字'}
           </Button>
         </div>
         <div className="original-tools">
           <a
             className="reader-action-link"
-            href={pdfUrl}
+            href={webOriginal ? textValue(report.source_url) : pdfUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="另開 PDF（另開新分頁）"
+            aria-label={
+              webOriginal ? '官方網頁（另開新分頁）' : '另開 PDF（另開新分頁）'
+            }
           >
             <ExternalLink size={15} />
-            另開 PDF
+            {webOriginal ? '官方網頁' : '另開 PDF'}
           </a>
           <Button
             variant="outline"
@@ -306,7 +320,7 @@ export function OriginalReport({
         >
           <span>{notice}</span>
           <div>
-            {nativeSupported && (
+            {!webOriginal && nativeSupported && (
               <Button variant="ghost" onClick={retry}>
                 <RefreshCw size={14} />
                 重試 PDF

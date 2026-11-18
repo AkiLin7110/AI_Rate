@@ -408,6 +408,7 @@ export async function runDailyRefresh(
 }
 
 type CrawlerReport = {
+  original_format?: string;
   id: string;
   title: string;
   published_date?: string;
