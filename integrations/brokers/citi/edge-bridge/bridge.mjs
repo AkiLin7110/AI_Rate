@@ -1,5 +1,6 @@
 export const ENDPOINT = 'http://127.0.0.1:8765/api/crawler/citi/edge-session';
 export const SITES = [
+  'https://citivelocity.com/',
   'https://www.citivelocity.com/',
   'https://content.citivelocity.com/',
 ];

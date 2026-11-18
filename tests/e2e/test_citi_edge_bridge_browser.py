@@ -41,6 +41,13 @@ def main():
                         httpOnly=True,
                     ),
                     dict(
+                        name="synthetic-root-session",
+                        value="root-fixture",
+                        url="https://citivelocity.com/",
+                        secure=True,
+                        httpOnly=True,
+                    ),
+                    dict(
                         name="synthetic-other",
                         value="must-not-export",
                         domain="unrelated.test",
@@ -64,7 +71,7 @@ def main():
                 assert route.request.headers.get("origin") == EXTENSION_ORIGIN
                 saved.append(route.request.post_data_json)
                 route.fulfill(
-                    json={"status": "success", "count": 1},
+                    json={"status": "success", "count": 2},
                     headers={"Access-Control-Allow-Origin": EXTENSION_ORIGIN},
                 )
 
@@ -74,16 +81,17 @@ def main():
             page.get_by_role("button", name="保存 Citi 登入至本機", exact=True).click()
             try:
                 page.get_by_role("status").filter(
-                    has_text="已保存 1 個 Citi Cookie"
+                    has_text="已保存 2 個 Citi Cookie"
                 ).wait_for(timeout=15000)
             except Exception:
                 print("Bridge status:", page.get_by_role("status").inner_text())
                 print("Synthetic exported request count:", len(saved))
                 raise
             assert len(saved) == 1
-            assert [c["name"] for c in saved[0]["cookies"]] == [
-                "synthetic-citi-session"
-            ]
+            assert {c["name"] for c in saved[0]["cookies"]} == {
+                "synthetic-citi-session",
+                "synthetic-root-session",
+            }
             output = ROOT / "docs/qa/citi"
             output.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(output / "edge-bridge-fixture.png"))
