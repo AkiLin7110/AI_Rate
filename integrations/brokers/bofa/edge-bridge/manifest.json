@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Rates Desk · BofA 登入橋接",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "僅將 BofA 研究網站的 Cookie 傳至本機 Rates Desk；不讀取密碼或其他網站資料。",
   "key": "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDGSjckWLXiJd6J0QhJYqpIwtaK9B+LaSP2rmRe0Z7X7CTT4gc2b/lJ55dT5htWCNgdQey/DzzPdlwfPzh8dldsV37FXuvKKM7ILZIfuQRpBlxK1budkVleYhEs+OcboeeubevKI9KbXJ/fsH/Or27UxsV4tsQ4IfMw20CCPa0yCwIDAQAB",
   "permissions": ["cookies"],
@@ -17,5 +17,12 @@
   "action": {
     "default_popup": "popup.html",
     "default_title": "保存 BofA Edge 登入"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://markets.ml.com/v2/login_page*"],
+      "js": ["autofill.js"],
+      "run_at": "document_idle"
+    }
+  ]
 }

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from backend.crawlers.bofa_edge import edge_launch_options
+from backend.crawlers.bofa_edge import edge_launch_options, request_edge_session
 from backend.crawlers.bofa_series import HOME_URL, SERIES, report_identity, series_name
 from backend.crawlers.home_reports import (
     bounded_json,
@@ -208,44 +208,78 @@ def scan_series(run, context, page, name):
         value, signature = wait_listing(page, signature, archive=True)
 
 
+def verify_session(playwright, root):
+    """Cookie receipt is not authentication: verify the actual research list."""
+    from backend.crawlers.portal_worker import persistent
+
+    with persistent(
+        playwright,
+        root,
+        False,
+        browser_options=edge_launch_options(),
+        profile_name="edge-profile",
+    ) as context:
+        page = context.new_page()
+        response = page.goto(HOME_URL, wait_until="domcontentloaded", timeout=30000)
+        if response:
+            check_response(response)
+        wait_listing(page)
+
+
+def ensure_session(playwright, root, on_stage=lambda stage: None, *, sync_first=False):
+    """Reuse, sync normal Edge, then renew its SSO, each with real validation."""
+    for mode in (
+        ("snapshot", "refresh") if sync_first else (None, "snapshot", "refresh")
+    ):
+        try:
+            if mode:
+                on_stage("edge_sso" if mode == "refresh" else "edge_session")
+                request_edge_session(root, mode)
+            on_stage("login")
+            verify_session(playwright, root)
+            return mode or "saved"
+        except CrawlFailure as exc:
+            if exc.code != "auth_required" or mode == "refresh":
+                raise
+
+
 def run_bofa(run):
     from playwright.sync_api import sync_playwright
 
     from backend.crawlers.portal_worker import persistent
 
     run.restore_progress()
-    with (
-        sync_playwright() as pw,
-        persistent(
+
+    def stage(value):
+        run.stage = value
+        run.checkpoint()
+
+    with sync_playwright() as pw:
+        run.window["login_method"] = ensure_session(pw, run.root, stage)
+        with persistent(
             pw,
             run.root,
             False,
             browser_options=edge_launch_options(),
             profile_name="edge-profile",
-        ) as context,
-    ):
-        page = context.new_page()
-        for name in SERIES:
-            scan_series(run, context, page, name)
-        run.window["scope_resolved"] = True
-        run.complete = True
+        ) as context:
+            page = context.new_page()
+            for name in SERIES:
+                scan_series(run, context, page, name)
+            run.window["scope_resolved"] = True
+            run.complete = True
 
 
 def login_bofa(root):
-    """Open the user's normal Edge; the scoped extension saves its cookies."""
-    import subprocess
+    """Complete the automatic bridge and validate before reporting success."""
+    from playwright.sync_api import sync_playwright
 
-    from backend.crawlers.sync_state import issue
-
-    subprocess.Popen(
-        [edge_launch_options()["executable_path"], HOME_URL],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    with sync_playwright() as pw:
+        method = ensure_session(pw, root, sync_first=True)
     return dict(
-        status="needs_login",
-        message="已在 Edge 開啟 BofA。請登入後以 BofA 登入橋接保存 Cookie，再按重試更新。",
+        status="success",
+        message="BofA 自動登入完成，已確認可讀取研究列表。",
+        login_method=method,
         items=[],
-        issues=[issue("bofa", "login", "auth_required")],
+        issues=[],
     )

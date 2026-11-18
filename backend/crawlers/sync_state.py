@@ -168,7 +168,7 @@ def issue(
 ):
     message, action = MESSAGES.get(code, MESSAGES["internal_error"])
     if broker == "bofa" and code == "auth_required":
-        action = "請在 Edge 登入 BofA，以 BofA 登入橋接保存 Cookie，再按重試更新。"
+        action = "請確認 Edge 的 BofA 登入橋接已啟用；如網站要求密碼或 MFA，完成後按重試，系統會自動同步登入。"
     return {
         "broker_id": broker,
         "stage": stage,

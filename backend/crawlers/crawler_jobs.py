@@ -431,13 +431,16 @@ _JOBS = {}
 
 
 def receive_bofa_edge_session(payload):
-    from backend.crawlers.bofa_edge import save_edge_cookies
+    from backend.crawlers.bofa_edge import receive_edge_cookies
     from backend.crawlers.portal_worker import paths
 
     with _LOCK:
-        if any(j.get("state") == "running" for j in _JOBS.values()):
-            raise RuntimeError("研報更新執行中，請完成後再匯入 Edge 登入狀態")
-        return save_edge_cookies(paths("bofa"), payload)
+        return receive_edge_cookies(
+            paths("bofa"),
+            payload,
+            busy="bofa" in _BUSY
+            or any(j.get("state") == "running" for j in _JOBS.values()),
+        )
 
 
 _PROGRESS = {}

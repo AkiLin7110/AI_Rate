@@ -14,7 +14,7 @@ const DOMAINS = new Set([
   'rsch.baml.com',
 ]);
 
-export async function transferCookies(getCookies, send = fetch) {
+export async function transferCookies(getCookies, send = fetch, requestId) {
   const cookies = new Map();
   for (const site of SITES) {
     for (const cookie of await getCookies({ url: site })) {
@@ -31,7 +31,10 @@ export async function transferCookies(getCookies, send = fetch) {
   const response = await send(ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cookies: [...cookies.values()] }),
+    body: JSON.stringify({
+      cookies: [...cookies.values()],
+      ...(requestId ? { request_id: requestId } : {}),
+    }),
     signal: AbortSignal.timeout(10000),
   });
   const result = await response.json();
