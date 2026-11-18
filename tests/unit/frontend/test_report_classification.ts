@@ -4,6 +4,7 @@ import {
   matchesReportAsset,
   reportAssetLabel,
   isBofaReport,
+  isCitiReport,
 } from '../../../src/features/research/report-classification.ts';
 import { reportSource } from '../../../src/features/research/report-reader.tsx';
 
@@ -17,6 +18,28 @@ test('FX Swap and FOREX remain distinct from the existing FX/EM reports', () => 
   assert.equal(matchesReportAsset('BOND', 'bond'), true);
   assert.equal(reportAssetLabel('fx_swap'), 'FX Swap');
   assert.equal(reportAssetLabel('forex'), 'FOREX');
+});
+
+test('Citi provenance resolves its own broker and keeps FX separate from FOREX', () => {
+  for (const report of [
+    { source_name: 'Citi' },
+    { source_name: 'Citigroup' },
+    { id: 'download-citi-fixture' },
+    { source_url: 'https://www.citivelocity.com/fxcp/#/wire/123' },
+  ]) {
+    assert.equal(isCitiReport(report), true);
+    assert.deepEqual(reportSource(report), { key: 'citi', label: 'Citi' });
+  }
+  assert.equal(
+    isCitiReport({ source_name: 'HSBC', body: 'Citi expects...' }),
+    false,
+  );
+  assert.equal(
+    isCitiReport({ source_url: 'https://citivelocity.com.evil.test/' }),
+    false,
+  );
+  assert.equal(matchesReportAsset('FX', 'fx'), true);
+  assert.equal(matchesReportAsset('FOREX', 'fx'), false);
 });
 
 test('BofA source filtering uses provenance rather than incidental body mentions', () => {

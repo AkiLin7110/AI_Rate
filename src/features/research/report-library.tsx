@@ -68,6 +68,7 @@ import { ReportThemesHeatmapCard } from './research-heatmap';
 import { ReportList } from './report-list';
 import {
   isBofaReport,
+  isCitiReport,
   matchesReportAsset,
   reportAssetLabel,
 } from './report-classification';
@@ -622,6 +623,7 @@ export function ReportsView({
           if (src === 'NOMURA' && sourceText.includes('nomura')) return true;
           if (src === 'ANZ' && sourceText.includes('anz')) return true;
           if (src === 'BOFA' && isBofaReport(r)) return true;
+          if (src === 'CITI' && isCitiReport(r)) return true;
           if (
             src === 'COMMENTARY' &&
             (textValue(r.report_type).toLowerCase().includes('commentary') ||

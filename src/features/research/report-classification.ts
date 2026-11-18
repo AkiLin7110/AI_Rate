@@ -38,3 +38,18 @@ export function isBofaReport(report: Record<string, unknown>) {
     return false;
   }
 }
+
+export function isCitiReport(report: Record<string, unknown>) {
+  if (/\bciti\b|\bcitigroup\b/i.test(textValue(report.source_name)))
+    return true;
+  if (textValue(report.id).startsWith('download-citi-')) return true;
+  try {
+    return [
+      'citivelocity.com',
+      'www.citivelocity.com',
+      'content.citivelocity.com',
+    ].includes(new URL(textValue(report.source_url)).hostname);
+  } catch {
+    return false;
+  }
+}

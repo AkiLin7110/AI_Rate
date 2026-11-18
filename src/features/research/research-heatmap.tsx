@@ -100,6 +100,7 @@ type BrokerSource =
   | 'MS'
   | 'NOMURA'
   | 'ANZ'
+  | 'CITI'
   | 'COMMENTARY';
 function brokerSource(value: string): BrokerSource {
   const source = value.toUpperCase();
@@ -111,6 +112,7 @@ function brokerSource(value: string): BrokerSource {
     'MS',
     'NOMURA',
     'ANZ',
+    'CITI',
     'COMMENTARY',
   ].includes(source)
     ? (source as BrokerSource)
@@ -165,6 +167,7 @@ export function ReportThemesHeatmapCard({
       | 'MS'
       | 'NOMURA'
       | 'ANZ'
+      | 'CITI'
       | 'COMMENTARY',
   ) => void;
   onNavigateToReport?: (reportId: string, themeTitle?: string) => void;
@@ -1900,7 +1903,9 @@ export function ReportThemesHeatmapCard({
                                 ? 'NOMURA'
                                 : b.id === 'anz'
                                   ? 'ANZ'
-                                  : 'ALL'
+                                  : b.id === 'citi'
+                                    ? 'CITI'
+                                    : 'ALL'
                     ) as
                       | 'ALL'
                       | 'BARCLAYS'
@@ -1909,6 +1914,7 @@ export function ReportThemesHeatmapCard({
                       | 'MS'
                       | 'NOMURA'
                       | 'ANZ'
+                      | 'CITI'
                       | 'COMMENTARY';
 
                     const borderColor = isSelected
@@ -2511,7 +2517,11 @@ export function ReportThemesHeatmapCard({
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
                     {[
-                      { id: 'all', label: '🌟 全部券商', sub: 'All 6 Brokers' },
+                      {
+                        id: 'all',
+                        label: '🌟 全部券商',
+                        sub: 'All registered brokers',
+                      },
                       {
                         id: 'barclays',
                         label: '🏛️ 巴克萊',
@@ -2526,6 +2536,7 @@ export function ReportThemesHeatmapCard({
                       },
                       { id: 'anz', label: '🌏 澳盛銀行', sub: 'ANZ Research' },
                       { id: 'hsbc', label: '🔴 滙豐全球', sub: 'HSBC Reach' },
+                      { id: 'citi', label: '🏦 花旗', sub: 'Citi Velocity' },
                     ].map((b) => {
                       const active = crawlerBroker === b.id;
                       const isDisabled =
@@ -2805,6 +2816,15 @@ export function ReportThemesHeatmapCard({
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {[
+                    {
+                      id: 'citi',
+                      name: 'Citi Velocity',
+                      zh: '花旗',
+                      icon: '🏦',
+                      engine: 'Edge／Citi 登入橋接',
+                      script: 'backend/crawlers/portal_worker.py --broker citi',
+                      desc: 'FX Wire／Quants 歸入 FX；僅收利率頁的 Global Desk Strategy 與 Rates Weekly。保存 Cookie 後沿用登入。',
+                    },
                     {
                       id: 'bofa',
                       name: 'BofA Global Research',

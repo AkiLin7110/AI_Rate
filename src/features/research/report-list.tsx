@@ -161,6 +161,7 @@ export function ReportList({
                 ['NOMURA', 'Nomura'],
                 ['ANZ', 'ANZ Research'],
                 ['BOFA', 'BofA'],
+                ['CITI', 'Citi'],
                 ['COMMENTARY', '即時短評'],
               ],
             },

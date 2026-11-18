@@ -10,6 +10,7 @@ const names: Record<string, string> = {
   anz: 'ANZ',
   hsbc: 'HSBC',
   bofa: 'BofA',
+  citi: 'Citi',
   all: '全部券商',
 };
 const stages: Record<string, string> = {

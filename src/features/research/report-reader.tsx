@@ -17,7 +17,11 @@ import { Button } from '@/shared/ui/button-control';
 import { API } from '@/shared/api-client';
 import { reportFrequency, textValue } from '@/shared/dashboard-helpers';
 import { MAX_READER_EXTRA_HEIGHT, useReaderLayout } from './reader-layout';
-import { reportAssetLabel, isBofaReport } from './report-classification';
+import {
+  reportAssetLabel,
+  isBofaReport,
+  isCitiReport,
+} from './report-classification';
 
 export const READER_WIDTH_KEY = 'rates.report-reader.list-ratio';
 export const cleanReportTitle = (title: unknown) =>
@@ -32,6 +36,7 @@ export function readerWidthBounds(width: number) {
 }
 
 export function reportSource(report: Record<string, unknown>) {
+  if (isCitiReport(report)) return { key: 'citi', label: 'Citi' };
   if (isBofaReport(report)) return { key: 'bofa', label: 'BofA' };
   const source =
     `${textValue(report.source_name)} ${textValue(report.source_url)} ${textValue(report.id)}`.toLowerCase();
