@@ -15,11 +15,15 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from backend.api.http_server import ApiHandler
+from backend.crawlers import bofa_edge, bofa_reports
 from backend.crawlers.bofa_edge import (
     EXTENSION_ORIGIN,
     SESSION_ENDPOINT,
+    receive_edge_cookies,
+    request_edge_session,
     save_edge_cookies,
 )
+from backend.crawlers.sync_state import CrawlFailure
 
 
 def cookie(**changes):
@@ -169,21 +173,163 @@ class BofaEdgeTests(unittest.TestCase):
             },
         )
 
-    def test_login_opens_normal_edge_and_waits_for_explicit_bridge_import(self):
-        from backend.crawlers.bofa_reports import login_bofa
-        from backend.crawlers.bofa_series import HOME_URL
+    def test_waiting_worker_accepts_only_single_use_matching_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            request_id = "a" * 48
+            bofa_edge._write_request(
+                root, dict(id=request_id, status="pending", expires=time.time() + 20)
+            )
+            for wrong in ["b" * 48, "非ASCII", ""]:
+                with self.assertRaises(ValueError):
+                    receive_edge_cookies(
+                        root, dict(cookies=[cookie()], request_id=wrong), busy=True
+                    )
+            with self.assertRaises(RuntimeError):
+                receive_edge_cookies(root, dict(cookies=[cookie()]))
+            self.assertEqual(
+                receive_edge_cookies(
+                    root, dict(request_id=request_id, action="ready"), busy=True
+                ),
+                {"status": "ready"},
+            )
+            self.assertFalse((root / "state/browser-state.json").exists())
+            response = receive_edge_cookies(
+                root, dict(cookies=[cookie()], request_id=request_id), busy=True
+            )
+            self.assertEqual(response["count"], 1)
+            with self.assertRaises(ValueError):
+                receive_edge_cookies(
+                    root, dict(cookies=[cookie()], request_id=request_id)
+                )
+            bofa_edge._write_request(
+                root, dict(id=request_id, status="pending", expires=time.time() - 1)
+            )
+            with self.assertRaises(ValueError):
+                receive_edge_cookies(
+                    root, dict(cookies=[cookie()], request_id=request_id)
+                )
 
+    def test_bridge_request_is_bounded_cleans_up_and_works_while_job_running(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def export(*args, **kwargs):
+                current = bofa_edge._read_request(root)
+                self.assertEqual(
+                    bofa_edge._request_path(root).stat().st_mode & 0o777, 0o600
+                )
+                receive_edge_cookies(
+                    root, dict(cookies=[cookie()], request_id=current["id"]), busy=True
+                )
+
+            with (
+                patch.object(
+                    bofa_edge,
+                    "edge_launch_options",
+                    return_value={"executable_path": "synthetic-edge"},
+                ),
+                patch.object(
+                    bofa_edge.subprocess, "Popen", side_effect=export
+                ) as opened,
+            ):
+                request_edge_session(root, timeout=1)
+                self.assertIn(
+                    EXTENSION_ORIGIN + "/connect.html#request=",
+                    opened.call_args.args[0][1],
+                )
+                self.assertFalse(bofa_edge._request_path(root).exists())
+            with (
+                patch.object(
+                    bofa_edge,
+                    "edge_launch_options",
+                    return_value={"executable_path": "synthetic-edge"},
+                ),
+                patch.object(bofa_edge.subprocess, "Popen"),
+            ):
+                with self.assertRaises(CrawlFailure) as caught:
+                    request_edge_session(root, timeout=0)
+                self.assertEqual(caught.exception.code, "auth_required")
+                self.assertFalse(bofa_edge._request_path(root).exists())
+
+    def test_session_reuse_and_automatic_recovery_require_real_validation(self):
+        for failures, expected, modes in [
+            ([], "saved", []),
+            (["auth_required"], "snapshot", ["snapshot"]),
+            (["auth_required", "auth_required"], "refresh", ["snapshot", "refresh"]),
+        ]:
+            with (
+                patch.object(
+                    bofa_reports,
+                    "verify_session",
+                    side_effect=[*[CrawlFailure(code) for code in failures], None],
+                ) as verify,
+                patch.object(bofa_reports, "request_edge_session") as request,
+            ):
+                self.assertEqual(
+                    bofa_reports.ensure_session(None, Path("unused")), expected
+                )
+                self.assertEqual(verify.call_count, len(failures) + 1)
+                self.assertEqual([c.args[1] for c in request.call_args_list], modes)
         with (
-            patch(
-                "backend.crawlers.bofa_reports.edge_launch_options",
-                return_value={"executable_path": "synthetic-edge"},
+            patch.object(
+                bofa_reports,
+                "verify_session",
+                side_effect=CrawlFailure("network_error"),
             ),
-            patch("subprocess.Popen") as opened,
+            patch.object(bofa_reports, "request_edge_session") as request,
         ):
-            result = login_bofa(Path("unused"))
-        self.assertEqual(opened.call_args.args[0], ["synthetic-edge", HOME_URL])
-        self.assertEqual(result["status"], "needs_login")
-        self.assertIn("Edge", result["issues"][0]["action"])
+            with self.assertRaises(CrawlFailure):
+                bofa_reports.ensure_session(None, Path("unused"))
+            request.assert_not_called()
+        with (
+            patch.object(
+                bofa_reports,
+                "verify_session",
+                side_effect=CrawlFailure("auth_required"),
+            ),
+            patch.object(bofa_reports, "request_edge_session") as request,
+        ):
+            with self.assertRaises(CrawlFailure):
+                bofa_reports.ensure_session(None, Path("unused"))
+            self.assertEqual(request.call_count, 2)
+
+    def test_login_success_follows_authentication_not_just_cookie_receipt(self):
+        with (
+            patch("playwright.sync_api.sync_playwright"),
+            patch.object(
+                bofa_reports, "ensure_session", return_value="snapshot"
+            ) as ensure,
+        ):
+            result = bofa_reports.login_bofa(Path("unused"))
+        self.assertEqual(result["status"], "success")
+        self.assertTrue(ensure.call_args.kwargs["sync_first"])
+        with (
+            patch("playwright.sync_api.sync_playwright"),
+            patch.object(
+                bofa_reports,
+                "ensure_session",
+                side_effect=CrawlFailure("auth_required"),
+            ),
+        ):
+            with self.assertRaises(CrawlFailure):
+                bofa_reports.login_bofa(Path("unused"))
+
+    def test_missing_or_timed_out_edge_snapshot_still_attempts_sso_refresh(self):
+        with (
+            patch.object(
+                bofa_reports,
+                "request_edge_session",
+                side_effect=[CrawlFailure("auth_required"), None],
+            ) as request,
+            patch.object(bofa_reports, "verify_session") as verify,
+        ):
+            method = bofa_reports.ensure_session(None, Path("unused"), sync_first=True)
+        self.assertEqual(method, "refresh")
+        self.assertEqual(
+            [c.args[1] for c in request.call_args_list], ["snapshot", "refresh"]
+        )
+        verify.assert_called_once()
 
 
 if __name__ == "__main__":

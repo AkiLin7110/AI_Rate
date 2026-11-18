@@ -83,6 +83,19 @@ def main():
             assert [c["name"] for c in saved[0]["cookies"]] == [
                 "synthetic-bofa-session"
             ]
+            # Same installed extension: no button or service worker is needed.
+            automatic = context.new_page()
+            request_id = "a" * 48
+            automatic.goto(
+                EXTENSION_ORIGIN + f"/connect.html#request={request_id}&mode=snapshot"
+            )
+            automatic.get_by_role("status").filter(
+                has_text="已自動同步 1 個 BofA Cookie"
+            ).wait_for(timeout=15000)
+            assert saved[-1]["request_id"] == request_id
+            assert "request=" not in automatic.url
+            automatic.close()
+            assert len(saved) == 2
             output = ROOT / "docs/qa/bofa"
             output.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(output / "edge-bridge-fixture.png"))
@@ -97,6 +110,7 @@ def main():
                             "unrelated cookie excluded",
                             "extension origin",
                             "local-only export",
+                            "automatic snapshot without button",
                         ],
                     }
                 )

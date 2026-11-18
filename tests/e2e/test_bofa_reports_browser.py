@@ -142,7 +142,7 @@ def main():
                 )
             finally:
                 if page:
-                    page.unroute_all(behavior="ignoreErrors")
+                    page.unroute_all(behavior="wait")
                 browser.close()
     finally:
         server.shutdown()
