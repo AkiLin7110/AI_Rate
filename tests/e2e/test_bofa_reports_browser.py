@@ -80,13 +80,13 @@ def main():
                     elif route.request.method != "GET":
                         route.abort()
                     else:
-                        response = route.fetch(
+                        # Forward the request itself. A second fetch/fulfill can
+                        # outlive React's cancelled startup requests on teardown.
+                        route.continue_(
                             url=api
                             + parsed.path
                             + ("?" + parsed.query if parsed.query else ""),
-                            timeout=60000,
                         )
-                        route.fulfill(response=response)
 
                 page.route("**/api/**", handle)
                 page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
