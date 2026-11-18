@@ -74,3 +74,25 @@ BofA 是使用者指定的例外：**只收 Liquid Insight → FX Swap（`fx_swa
 BofA 隔離測試：`./run.sh python -m unittest tests.unit.backend.test_bofa_crawler tests.unit.backend.test_bofa_edge_session -v`。涵蓋白名單／分類、私人參數移除、PDF 系列不符拒絕、同內容重跑去重、DOM 分頁、登入／涵蓋失敗、Cookie 重啟保存及橋接來源限制。
 
 已安裝 Edge 的環境可執行 `./run.sh python -m tests.e2e.test_bofa_edge_bridge_browser`：使用全新設定檔及合成 Cookie 驗證擴充功能，不接觸日常瀏覽資料。實站驗收仍需登入後完成兩系列自動下載及重跑核對，不能以 Edge 手動開啟 PDF 或合成頁面測試代替。
+
+## Citi 指定研究來源
+
+Citi 更新入口沿用每日券商更新、登入狀態、結果清單及重跑去重機制。只收錄：
+
+| 來源 | 資產分類 | 頻率 |
+| --- | --- | --- |
+| FX Wire / Quants 的 Recent Quant and Flows Publications | 外匯／EM（`fx`） | 依原文 |
+| Rates Overview → Global Desk Strategy | 債券利率（`bond`） | 依原文 |
+| Rates Overview → Rates Weekly | 債券利率（`bond`） | 週報 |
+
+FX 不包含一般新聞串流的其他文章；Rates 不包含 Videos、Knowledge Blocks 等其他區塊。使用實際頁面成員與官方發布中繼資料，保留可重新開啟的文章連結；移除帳號、追蹤參數及可能含帳號資訊的 rendition 路徑。
+
+登入使用已授權的 [Citi Edge 登入橋接](../integrations/brokers/citi/edge-bridge/README.md)。爬蟲以獨立 Edge 設定檔重用 Cookie；失效時要求重新登入，不讀取密碼資料庫。
+
+有官方原始 PDF 時下載並驗證 PDF；官方網頁型短評保存完整文字及發布時間。官方 PDF 連結回覆 404／410 的研究文章，可改由已登入的官方完整閱讀頁保存全文，標示「網頁原文已保存」，不製造 PDF、不顯示缺少 PDF 的重試提示。網頁快照另存 `.web.json`，以 `original_format=html` 區別附件；後續真正上傳 PDF 可切換格式。
+
+首次更新檢查最近 30 天；一般後續更新沿用成功游標與重疊視窗。Rates 依實際兩區塊及原生滾動分頁，FX 依指定 Quant／Flows 列表核對來源與時間邊界。只有覆蓋成立才推進游標；登入、權限、來源改版或下載失敗會保留成果及待處理明細。單一來源失敗不阻擋其他來源的可用成果，登入失效與限流則停止。封面日期優先，無封面日期的 Citi 文件採官方列表絕對發布時間；日界線以台北時區判斷。
+
+Citi 網頁原文只擷取出版本文、圖表文字、註腳與揭露段落，排除晚載入的作者側欄及相關文章。相同官方文章與發布日期維持同一筆資料；原文修訂更新本文並保留人工筆記，下載目錄仍保留各版完整快照。
+
+隔離驗證：`./run.sh python -m unittest tests.unit.backend.test_citi_session tests.unit.backend.test_citi_reports tests.unit.backend.test_citi_originals -v`。Edge 橋接與閱讀器：`./run.sh python -m tests.e2e.test_citi_edge_bridge_browser`、`./run.sh python -m tests.e2e.test_citi_reports_browser`。合成測試不代替實站驗收；實際更新須核對來源範圍、全文完整性與重跑新增數。
