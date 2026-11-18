@@ -2812,7 +2812,7 @@ export function ReportThemesHeatmapCard({
                       icon: '🏦',
                       engine: 'Edge／BofA 登入橋接',
                       script: 'backend/crawlers/portal_worker.py --broker bofa',
-                      desc: '僅更新 Liquid Insight（FX Swap）及 Global FX Weekly（FOREX）。以 Edge 的 BofA 登入橋接保存 Cookie，再執行更新。',
+                      desc: '僅更新 Liquid Insight（FX Swap）及 Global FX Weekly（FOREX）。自動沿用登入；失效時同步 Edge，並嘗試恢復 SSO 後接續抓取。',
                     },
                     {
                       id: 'barclays',

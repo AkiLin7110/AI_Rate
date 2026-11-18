@@ -13,6 +13,8 @@ const names: Record<string, string> = {
   all: '全部券商',
 };
 const stages: Record<string, string> = {
+  edge_session: '自動同步 Edge 登入',
+  edge_sso: '恢復 Edge 的 BofA SSO',
   browser: '啟動瀏覽器',
   login: '登入',
   listing: '讀取研究列表',
