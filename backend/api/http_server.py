@@ -2828,13 +2828,14 @@ class ApiHandler(BaseHTTPRequestHandler):
         print(f"[rates-api] {self.address_string()} {fmt % args}")
 
     def _origin(self) -> str:
-        from backend.crawlers.bofa_edge import EXTENSION_ORIGIN, SESSION_ENDPOINT
+        from backend.crawlers.edge_cookies import bridge_config
 
         if (
-            urlparse(getattr(self, "path", "")).path.rstrip("/") == SESSION_ENDPOINT
-            and self.headers.get("Origin") == EXTENSION_ORIGIN
-        ):
-            return EXTENSION_ORIGIN
+            bridge := bridge_config(
+                urlparse(getattr(self, "path", "")).path.rstrip("/")
+            )
+        ) and self.headers.get("Origin") == bridge["origin"]:
+            return bridge["origin"]
         return cors_origin(self.headers.get("Origin", ""))
 
     def _headers(
@@ -3472,18 +3473,18 @@ class ApiHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/")
         try:
-            from backend.crawlers.bofa_edge import EXTENSION_ORIGIN, SESSION_ENDPOINT
+            from backend.crawlers.edge_cookies import bridge_config
 
-            if path == SESSION_ENDPOINT:
+            if bridge := bridge_config(path):
                 # Keep authentication data out of idempotency/document payloads.
                 import ipaddress
 
                 if (
-                    self.headers.get("Origin") != EXTENSION_ORIGIN
+                    self.headers.get("Origin") != bridge["origin"]
                     or not ipaddress.ip_address(self.client_address[0]).is_loopback
                 ):
                     self._send(
-                        {"error": "只接受本機 BofA Edge 橋接擴充功能"},
+                        {"error": f"只接受本機 {bridge['label']} Edge 橋接擴充功能"},
                         403,
                         persist=False,
                     )
@@ -3491,10 +3492,18 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if not 0 < int(self.headers.get("Content-Length", "0")) <= 512 * 1024:
                     self._send({"error": "Cookie 資料大小不正確"}, 413, persist=False)
                     return
-                from backend.crawlers.crawler_jobs import receive_bofa_edge_session
+                from backend.crawlers.crawler_jobs import (
+                    receive_bofa_edge_session,
+                    receive_citi_edge_session,
+                )
 
                 try:
-                    result = receive_bofa_edge_session(self._body())
+                    receive = (
+                        receive_bofa_edge_session
+                        if bridge["broker"] == "bofa"
+                        else receive_citi_edge_session
+                    )
+                    result = receive(self._body())
                 except ValueError as exc:
                     self._send({"error": str(exc)}, 422, persist=False)
                     return

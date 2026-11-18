@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Rates Desk · Citi 登入橋接",
+  "version": "1.0.0",
+  "description": "僅將 Citi Velocity 的 Cookie 傳至本機 Rates Desk；不讀取密碼、歷史或其他網站資料。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp6QVSXHvFwVnW5+LB/FvBZzXY4haDmLkl2C3aS/9jmwhtUEX7+3POjhCHdYjRABPjAJgt4EgUvrq3uvtyuQJfMqybbBMShKDYFJrxXjhVQhcEJEEO1p93D9lf7t/xPLTJZCr1d57VurGLkLwq87c5/P18rPpto1DeOgyqlEtCzu+Td1hGB10I8xTIoOLrGSV9NLjQ+Qu/66jCcJcnazxQvkLjqc2YxR7I0BziFvbOxZNJrBbux2JsxwEtoZHwEz/0VsGaTZuExlxVU0aeQnB+s+jTa+Njjd9QeBobrqJ8xdzg08LDmyypBhcVtfeDgjcFyKyybaUQ0QO9c1nLqZDJwIDAQAB",
+  "permissions": ["cookies"],
+  "host_permissions": [
+    "https://citivelocity.com/*",
+    "https://www.citivelocity.com/*",
+    "https://content.citivelocity.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "保存 Citi Edge 登入"
+  }
+}
