@@ -246,6 +246,29 @@ class ExtractionSyncTest(unittest.TestCase):
         self.assertEqual(zh_outcome, "人工策略摘要")
         self.assertEqual(json.loads(zero)["extractor_version"], EXTRACTOR_VERSION)
 
+    def test_refresh_derived_analysis_can_preserve_every_existing_summary(self):
+        notes = dict(
+            key_points="Manual notes",
+            inference="Manual view",
+            outcome="Manual trade",
+            zh_key_points="人工重點",
+            zh_inference="人工觀點",
+            zh_outcome="人工策略",
+        )
+        self.insert(
+            "citi-original", zero_inference_json='{"extractor_version":1}', **notes
+        )
+        result = sync_all_existing_reports(
+            db_path=self.db, report_ids=["citi-original"], preserve_summaries=True
+        )
+        self.assertEqual(result["reports_enriched"], 1)
+        saved = self.query(
+            "SELECT " + ",".join(notes) + ",zero_inference_json FROM reports"
+        )[0]
+        self.assertEqual(saved[:-1], tuple(notes.values()))
+        self.assertEqual(json.loads(saved[-1])["extractor_version"], EXTRACTOR_VERSION)
+        self.assertTrue(self.query("SELECT id FROM trading_themes"))
+
     def test_backfill_only_processes_missing_or_outdated_reports(self):
         current = json.dumps({"extractor_version": EXTRACTOR_VERSION})
         self.insert("current", zero_inference_json=current)

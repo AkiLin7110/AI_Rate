@@ -957,12 +957,13 @@ def _previously_extracted(zero_inference_json: Any) -> bool:
 
 
 def sync_all_existing_reports(
-    force: bool = False, db_path=None, report_ids=None
+    force: bool = False, db_path=None, report_ids=None, preserve_summaries: bool = False
 ) -> Dict[str, Any]:
     """
     萃取研報四大維度與交易主題，寫入 reports 與 trading_themes。
     該研報原有的交易主題整批替換；摘要欄位若來自先前的自動萃取（或 force）即覆寫，
     否則只補空白欄位，保留人工填寫的摘要。
+    preserve_summaries=True 時不覆寫任何非空摘要（force 仍優先），衍生主題與證據照常更新。
     """
     now = _iso_now()
     themes_added = 0
@@ -1003,7 +1004,10 @@ def sync_all_existing_reports(
                 )
             themes_added += len(themes)
 
-            overwrite = force or _previously_extracted(rep.get("zero_inference_json"))
+            overwrite = force or (
+                not preserve_summaries
+                and _previously_extracted(rep.get("zero_inference_json"))
+            )
             assignments = ", ".join(
                 f"{k} = ?" if overwrite else f"{k} = COALESCE(NULLIF({k}, ''), ?)"
                 for k in _SUMMARY_COLUMNS
