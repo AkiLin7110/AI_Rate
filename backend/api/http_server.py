@@ -3206,6 +3206,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "report_type",
                         "pdf_filename",
                         "pdf_available",
+                        "original_format",
                     )
                     library = query.get("mode", [""])[0] == "library"
                     self._send(
@@ -3303,6 +3304,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send({"error": "Report not found"}, 404)
                 else:
                     rep_dict = dict(row)
+                    if rep_dict.get("original_format") == "html":
+                        self._send(
+                            {"error": "此篇為已保存的網頁原文，沒有 PDF 附件。"}, 404
+                        )
+                        return
                     pdf_filename = Path(
                         rep_dict.get("pdf_filename") or f"{report_id}.pdf"
                     ).name
@@ -4156,6 +4162,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                      published_date=excluded.published_date,
                      pdf_filename=CASE WHEN excluded.pdf_size>0 THEN excluded.pdf_filename ELSE reports.pdf_filename END,
                      pdf_size=CASE WHEN excluded.pdf_size>0 THEN excluded.pdf_size ELSE reports.pdf_size END,
+                     original_format=CASE WHEN excluded.pdf_size>0 THEN 'pdf' ELSE reports.original_format END,
                      econ_score=excluded.econ_score,strategy_score=excluded.strategy_score,theme_score=excluded.theme_score,
                      asset_class=excluded.asset_class,report_tier=excluded.report_tier,
                      parent_report_id=excluded.parent_report_id,child_reports_json=excluded.child_reports_json,

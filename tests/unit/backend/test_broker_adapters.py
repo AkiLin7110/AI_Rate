@@ -75,7 +75,7 @@ class BrokerAdapterTests(unittest.TestCase):
     def test_registry_only_advertises_current_worker(self):
         self.assertEqual(
             set(crawler_jobs.CRAWLER_REGISTRY),
-            {"barclays", "hsbc", "jpm", "ms", "nomura", "anz", "bofa"},
+            {"barclays", "hsbc", "jpm", "ms", "nomura", "anz", "bofa", "citi"},
         )
         for meta in crawler_jobs.CRAWLER_REGISTRY.values():
             self.assertEqual(meta["script"], "backend/crawlers/portal_worker.py")

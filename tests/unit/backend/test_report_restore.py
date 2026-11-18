@@ -25,6 +25,7 @@ import backend.storage.sqlite_store as database
 
 class ReportRestoreTests(unittest.TestCase):
     def setUp(self):
+        database.init_databases()
         self.temp = tempfile.TemporaryDirectory(prefix="report-restore-")
         self.folder = Path(self.temp.name)
         self.db = self.folder / "rates_workspace.sqlite3"
@@ -199,6 +200,33 @@ class ReportRestoreTests(unittest.TestCase):
         self.assertEqual(status, 201)
         self.assertEqual(updated["pdf_filename"], saved["pdf_filename"])
         self.assertEqual(updated["published_date"], "2026-10-10")
+
+    def test_attaching_real_pdf_replaces_web_original_format(self):
+        status, saved = self.call(
+            "/api/reports",
+            {
+                "id": "citi-format-test",
+                "title": "Synthetic Citi original",
+                "body": "Saved web original",
+            },
+        )
+        self.assertEqual(status, 201)
+        with database.connect(self.db) as conn:
+            conn.execute(
+                "UPDATE reports SET original_format='html' WHERE id='citi-format-test'"
+            )
+        self.assertEqual(self.call("/api/reports/citi-format-test/pdf")[0], 404)
+        status, updated = self.call(
+            "/api/reports",
+            {
+                **self.pdf(),
+                "id": "citi-format-test",
+                "title": "Synthetic Citi original",
+            },
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(updated["original_format"], "pdf")
+        self.assertEqual(self.call("/api/reports/citi-format-test/pdf")[0], 200)
 
     def test_invalid_pdf_and_idempotent_manual_save(self):
         self.assertEqual(

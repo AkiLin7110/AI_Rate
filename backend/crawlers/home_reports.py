@@ -24,6 +24,7 @@ from backend.crawlers.sync_state import (
 )
 
 HOME_URLS = {
+    "citi": "https://www.citivelocity.com/fxcp/#/wire-quants",
     "bofa": "https://markets.ml.com/researchlibrary/global-fx-strategy",
     "barclays": "https://live.barcap.com/BU/",
     "jpm": "https://markets.jpmorgan.com/jpmm/#homepage",
@@ -111,6 +112,10 @@ def barclays_pub_id(href):
 
 
 def source_identity(broker, href):
+    if broker == "citi":
+        from backend.crawlers.citi_sources import article_identity
+
+        return article_identity(href)
     if broker == "bofa":
         from backend.crawlers.bofa_series import report_identity
 
@@ -261,6 +266,10 @@ class HomeRun:
         self.scope = "home-v2:" + HOME_URLS[broker]
         if broker == "bofa":
             self.scope = "bofa-series-v2:Liquid Insight|Global FX Weekly"
+        if broker == "citi":
+            self.scope = (
+                "citi-feeds-v1:fx_wire_quants|global_desk_strategy|rates_weekly"
+            )
         self.window = window_for(
             broker, self.scope, self.started, args.target_date, args.keyword
         )
@@ -330,7 +339,12 @@ class HomeRun:
             ):
                 continue
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            if path.name != digest + ".pdf":
+            suffix = (
+                ".web.json"
+                if self.broker == "citi" and item.get("original_format") == "html"
+                else ".pdf"
+            )
+            if path.name != digest + suffix:
                 continue
             self.source_records[record["identity"]] = record
 
@@ -368,6 +382,10 @@ class HomeRun:
         temp.replace(path)
 
     def accept(self, row, content):
+        if self.broker == "citi" and isinstance(content, dict):
+            from backend.crawlers.citi_originals import accept_web_original
+
+            return accept_web_original(self, row, content)
         from backend.crawlers.portal_worker import (
             is_relevant_report,
             keyword_matches,
@@ -400,7 +418,9 @@ class HomeRun:
             )
             return
         published = verified_date(
-            content, "", row_date(row) if not row.get("listed_at") else ""
+            content,
+            "",
+            row_date(row) if self.broker == "citi" or not row.get("listed_at") else "",
         )
         if self.args.target_date and published != self.args.target_date:
             self.document(row, "skipped", "publication_date_filter")
@@ -437,6 +457,14 @@ class HomeRun:
                 version=row.get("version", ""),
                 listed_at=row.get("listed_at", ""),
                 asset_class=asset_class(row.get("asset_label", "")),
+                **(
+                    {
+                        "source_section": row.get("source_section"),
+                        "original_format": "pdf",
+                    }
+                    if self.broker == "citi"
+                    else {}
+                ),
             ),
         )
         # Verify before checkpointing; the coordinator imports these even on timeout.
@@ -1181,6 +1209,10 @@ def run_home(broker, root, args):
             from backend.crawlers.bofa_reports import run_bofa
 
             run_bofa(run)
+        elif broker == "citi":
+            from backend.crawlers.citi_reports import run_citi
+
+            run_citi(run)
         else:
             run_playwright(run)
     except Exception as exc:
@@ -1204,6 +1236,10 @@ def login_home(broker, root):
             from backend.crawlers.bofa_reports import login_bofa
 
             return login_bofa(root)
+        if broker == "citi":
+            from backend.crawlers.citi_reports import login_citi
+
+            return login_citi(root)
         if broker == "jpm":
             from backend.crawlers.portal_worker import BASE, load_module
 

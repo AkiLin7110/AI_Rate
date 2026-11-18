@@ -21,6 +21,19 @@ def utc_now() -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 BROKERS = {
+    "citi": {
+        "id": "citi",
+        "name": "Citi Velocity",
+        "source_name": "Citi",
+        "short_name": "Citi",
+        "brand_color": "#056DAE",
+        "brand_dark": "#002D72",
+        "badge_bg": "bg-blue-50 text-blue-700 border-blue-200",
+        "schedule": "手動更新",
+        "platform": "Citi Velocity",
+        "sync_mode": "FX Wire / Quants、Global Desk Strategy、Rates Weekly",
+        "expected_daily": 0,
+    },
     "bofa": {
         "id": "bofa",
         "name": "BofA Global Research",

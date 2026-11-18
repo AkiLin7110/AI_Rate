@@ -40,6 +40,13 @@ REPORTS_DIR = DATA_DIR / "uploads" / "reports"
 
 # 爬蟲引擎註冊清單 (支援各大外資券商)
 CRAWLER_REGISTRY: Dict[str, Dict[str, Any]] = {
+    "citi": {
+        "id": "citi",
+        "name": "Citi",
+        "name_zh": "花旗 (Citi Velocity)",
+        "engine": "Microsoft Edge / Citi Cookie Bridge",
+        "platform": "Citi Velocity",
+    },
     "bofa": {
         "id": "bofa",
         "name": "BofA",
@@ -106,6 +113,10 @@ CRAWLER_REGISTRY["bofa"].update(
     report_scope="bofa_selected_series",
     series=["Liquid Insight", "Global FX Weekly"],
     cadences=["weekly", "research"],
+)
+CRAWLER_REGISTRY["citi"].update(
+    report_scope="citi_selected_feeds",
+    series=["FX Wire / Quants", "Global Desk Strategy", "Rates Weekly"],
 )
 
 # 內存保留最近 25 次爬蟲執行紀錄
@@ -209,18 +220,25 @@ def _upsert_verified_reports(
             c.execute(
                 "ALTER TABLE reports ADD COLUMN asset_class TEXT NOT NULL DEFAULT 'bond'"
             )
+        if "original_format" not in report_columns:
+            c.execute(
+                "ALTER TABLE reports ADD COLUMN original_format TEXT NOT NULL DEFAULT ''"
+            )
         for item in reports:
             rep_id = item.get("id")
             if not rep_id:
                 continue
 
             # 檢查實體 PDF 檔案大小 (只看真實磁碟檔案，不使用 generator)
-            pdf_fname = item.get("pdf_filename") or f"{rep_id}.pdf"
+            web_original = item.get("original_format") == "html"
+            pdf_fname = (
+                "" if web_original else item.get("pdf_filename") or f"{rep_id}.pdf"
+            )
             real_pdf_path = REPORTS_DIR / pdf_fname
             pdf_sz = 0
-            if report_pdf_matches(real_pdf_path, pdf_fname):
+            if pdf_fname and report_pdf_matches(real_pdf_path, pdf_fname):
                 pdf_sz = real_pdf_path.stat().st_size
-            else:
+            elif not web_original:
                 # 檢查本機下載目錄
                 for alt in [
                     DATA_DIR
@@ -238,14 +256,41 @@ def _upsert_verified_reports(
             item["pdf_size"] = pdf_sz
 
             # 檢查既有記錄
-            c.execute("SELECT id FROM reports WHERE id=?", (rep_id,))
-            exists = c.fetchone() is not None
+            c.execute("SELECT id,body FROM reports WHERE id=?", (rep_id,))
+            previous = c.fetchone()
+            exists = previous is not None
             if exists and preserve_existing:
+                # A web article keeps its source identity when its original is
+                # revised; annotations remain untouched, and old hashed files
+                # remain available in the crawler's downloads directory.
+                if (
+                    rep_id.startswith("download-citi-")
+                    and item.get("original_format") == "html"
+                    and previous[1] != item.get("body", "")
+                ):
+                    version = (
+                        ",version=COALESCE(version,1)+1"
+                        if "version" in report_columns
+                        else ""
+                    )
+                    c.execute(
+                        "UPDATE reports SET body=?,updated_at=?"
+                        + version
+                        + " WHERE id=?",
+                        (item.get("body", ""), _iso_now(), rep_id),
+                    )
+                    updated += 1
+                    written.append(rep_id)
                 # Identical content is not a new report or a rewritten summary.
                 c.execute(
                     "UPDATE reports SET pdf_filename=?,pdf_size=? WHERE id=?",
                     (pdf_fname, pdf_sz, rep_id),
                 )
+                if item.get("original_format"):
+                    c.execute(
+                        "UPDATE reports SET original_format=? WHERE id=?",
+                        (item["original_format"], rep_id),
+                    )
                 continue
 
             zero_inf = item.get("zero_inference")
@@ -356,6 +401,11 @@ def _upsert_verified_reports(
                 )
                 added += 1
             written.append(rep_id)
+            if item.get("original_format"):
+                c.execute(
+                    "UPDATE reports SET original_format=? WHERE id=?",
+                    (item["original_format"], rep_id),
+                )
 
             if item.get("report_cadence"):
                 c.execute(
@@ -551,7 +601,13 @@ def validate_artifact(broker, item):
 
     path = Path(item.get("path", "")).resolve()
     allowed = (DATA_DIR / "crawlers" / broker / "downloads").resolve()
-    if not path.is_relative_to(allowed) or not report_pdf_matches(path, path.name):
+    if not path.is_relative_to(allowed) or not path.is_file():
+        raise ValueError("檔案不在下載目錄或不存在")
+    if broker == "citi" and item.get("original_format") == "html":
+        from backend.crawlers.citi_originals import validate_web_artifact
+
+        return validate_web_artifact(item)
+    if not report_pdf_matches(path, path.name):
         raise ValueError("檔案不在下載目錄或屬於已知錯檔")
     pdf_payload = _extract_pdf_text(path, max_pages=3)
     if not pdf_payload.get("page_count"):
@@ -571,6 +627,7 @@ def validate_artifact(broker, item):
         "anz": ["anzresearch"],
         "hsbc": ["hsbc"],
         "bofa": ["bofaglobalresearch", "bofasecurities", "bankofamerica"],
+        "citi": ["citigroup", "citifx", "citiresearch", "citivelocity"],
     }
     if not any(identity in normalized for identity in identities.get(broker, [])):
         raise ValueError("PDF 內容未找到對應券商身分")
@@ -637,6 +694,18 @@ def import_artifacts(
     from backend.crawlers.portal_worker import keyword_matches
 
     accepted, rejected = [], []
+    web_ids = {}
+    if broker == "citi":
+        from backend.crawlers.citi_sources import article_identity
+
+        with sqlite3.connect(str(SHARED_DB)) as conn:
+            columns = {r[1] for r in conn.execute("PRAGMA table_info(reports)")}
+            if "original_format" in columns:
+                for rep_id, url, published in conn.execute(
+                    "SELECT id,source_url,published_date FROM reports WHERE id LIKE 'download-citi-%' AND original_format='html' ORDER BY created_at,id"
+                ):
+                    if identity := article_identity(url):
+                        web_ids.setdefault((identity, published), rep_id)
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     for item in items:
         if not keyword_matches(item.get("title", ""), keyword):
@@ -646,7 +715,7 @@ def import_artifacts(
         try:
             from backend.crawlers.portal_worker import normalize_date
 
-            if broker == "bofa":
+            if broker in {"bofa", "citi"}:
                 from backend.crawlers.portal_worker import prepare_item
                 from backend.crawlers.sync_state import safe_url
 
@@ -658,7 +727,11 @@ def import_artifacts(
                 raise ValueError("缺少有效出版日期或日期在未來")
             path, digest, body = validate_artifact(broker, item)
             rep_id = "download-" + broker + "-" + digest[:24]
-            filename = rep_id + ".pdf"
+            original_format = item.get("original_format") or "pdf"
+            if broker == "citi" and original_format == "html":
+                source_key = (article_identity(item["source_url"]), published)
+                rep_id = web_ids.setdefault(source_key, rep_id)
+            filename = rep_id + (".web.json" if original_format == "html" else ".pdf")
             shutil.copy2(path, REPORTS_DIR / filename)
             accepted.append(
                 dict(
@@ -669,7 +742,8 @@ def import_artifacts(
                     source_name=CRAWLER_REGISTRY[broker]["name"],
                     source_url=item.get("source_url", ""),
                     body=body,
-                    pdf_filename=filename,
+                    pdf_filename="" if original_format == "html" else filename,
+                    original_format=original_format,
                     key_points="",
                     inference="",
                     outcome="",
@@ -677,12 +751,17 @@ def import_artifacts(
                     zh_inference="",
                     zh_outcome="",
                     tags=item.get("tags") or broker,
-                    report_type="Research",
+                    report_type=(
+                        "Commentary"
+                        if broker == "citi"
+                        and item.get("source_section") == "global_desk_strategy"
+                        else "Research"
+                    ),
                     report_tier=item.get("report_tier")
                     or ("weekly" if item.get("cadence") == "weekly" else "regular"),
                     report_cadence=item.get("cadence", ""),
                     asset_class=item.get("asset_class") or "bond",
-                    pdf_size=path.stat().st_size,
+                    pdf_size=0 if original_format == "html" else path.stat().st_size,
                 )
             )
         except Exception as exc:
@@ -691,7 +770,7 @@ def import_artifacts(
                 f"{item.get('title','未命名報告')}: {type(exc).__name__}"
                 + (f" / {detail}" if detail else "")
             )
-    # Content-derived IDs make repeated runs idempotent.
+    # PDF hashes and Citi web source identities make repeated runs idempotent.
     accepted = list({r["id"]: r for r in accepted}.values())
     added, updated, written = _upsert_verified_reports(
         accepted, preserve_existing=preserve_existing
@@ -702,8 +781,9 @@ def import_artifacts(
         from backend.research import theme_analysis
 
         try:
+            options = {"preserve_summaries": True} if broker == "citi" else {}
             theme_analysis.sync_all_existing_reports(
-                db_path=SHARED_DB, report_ids=written
+                db_path=SHARED_DB, report_ids=written, **options
             )
         except Exception:
             pass

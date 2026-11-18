@@ -179,6 +179,10 @@ def date_in_scope(raw_date, target_date="", today=None, lookback_days=14):
 def prepare_item(broker, item):
     item = dict(item)
     item["published_date"] = normalize_date(item.get("published_date"))
+    if broker == "citi":
+        from backend.crawlers.citi_sources import classify
+
+        item = classify(item)
     cadence = item.get("cadence") or report_cadence(broker, item.get("title", ""))
     if broker == "bofa":
         from backend.crawlers.bofa_series import SERIES, series_name
@@ -189,7 +193,10 @@ def prepare_item(broker, item):
         item["asset_class"] = SERIES[name]
         cadence = "weekly" if name == "Global FX Weekly" else ""
     item["cadence"] = cadence
-    if broker != "bofa" and "precious metals" in item.get("title", "").lower():
+    if (
+        broker not in {"bofa", "citi"}
+        and "precious metals" in item.get("title", "").lower()
+    ):
         item["asset_class"] = "multi_asset"
     item["report_tier"] = "weekly" if cadence == "weekly" else "regular"
     item["tags"] = ", ".join(filter(None, (broker, cadence)))
@@ -241,6 +248,10 @@ def _source_identity(broker, url):
     if not value:
         return ""
     parsed = urlsplit(value)
+    if broker == "citi":
+        from backend.crawlers.citi_sources import public_url
+
+        return public_url(value)
     if broker == "bofa":
         from backend.crawlers.bofa_series import public_report_url
 
@@ -638,6 +649,14 @@ def pdf_publication_date(content):
         parsed = normalize_date(line)
         if parsed:
             return parsed
+        # CitiFX Quant prints its cover date at the right of the series header.
+        # Match only that branded header, never a date mentioned in prose.
+        if "CitiFX Quant" in text[:200] and line.startswith("Market Commentary |"):
+            header_date = re.search(r"\s{2,}(\d{1,2} [A-Za-z]+ 20\d{2})$", line)
+            if header_date:
+                parsed = normalize_date(header_date.group(1))
+                if parsed:
+                    return parsed
     return ""
 
 

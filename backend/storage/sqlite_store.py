@@ -304,6 +304,7 @@ def init_databases() -> None:
             "zh_inference": "TEXT NOT NULL DEFAULT ''",
             "zh_outcome": "TEXT NOT NULL DEFAULT ''",
             "pdf_filename": "TEXT NOT NULL DEFAULT ''",
+            "original_format": "TEXT NOT NULL DEFAULT ''",
             "pdf_size": "INTEGER NOT NULL DEFAULT 0",
             "trading_themes_json": "TEXT NOT NULL DEFAULT '[]'",
             "source_url": "TEXT NOT NULL DEFAULT ''",

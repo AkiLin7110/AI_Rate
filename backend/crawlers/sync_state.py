@@ -14,6 +14,10 @@ from backend.settings import SHARED_DB
 def safe_url(value):
     try:
         parsed = urlsplit(str(value))
+        from backend.crawlers.citi_sources import public_url as citi_url
+
+        if url := citi_url(value):
+            return url
         from backend.crawlers.bofa_series import public_report_url
 
         if bofa_url := public_report_url(value):
@@ -169,6 +173,8 @@ def issue(
     message, action = MESSAGES.get(code, MESSAGES["internal_error"])
     if broker == "bofa" and code == "auth_required":
         action = "請確認 Edge 的 BofA 登入橋接已啟用；如網站要求密碼或 MFA，完成後按重試，系統會自動同步登入。"
+    if broker == "citi" and code == "auth_required":
+        action = "請在 Edge 登入 Citi Velocity，按 Citi 登入橋接保存 Cookie，再重試更新。"
     return {
         "broker_id": broker,
         "stage": stage,
