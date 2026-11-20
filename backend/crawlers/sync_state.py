@@ -14,6 +14,10 @@ from backend.settings import SHARED_DB
 def safe_url(value):
     try:
         parsed = urlsplit(str(value))
+        from backend.crawlers.bnp_sources import public_url as bnp_url
+
+        if url := bnp_url(value):
+            return url
         from backend.crawlers.citi_sources import public_url as citi_url
 
         if url := citi_url(value):
@@ -33,6 +37,11 @@ def safe_url(value):
 
 
 def safe_text(value):
+    value = re.sub(
+        r"\beyJ[A-Za-z0-9_-]{12,}(?:[.+][A-Za-z0-9_-]{12,})+",
+        "[SIGNED_REFERENCE]",
+        str(value),
+    )
     value = re.sub(
         r"(?im)\b(authorization|proxy-authorization|cookie|set-cookie)\s*[:=][^\r\n]*",
         r"\1=[REDACTED]",
@@ -173,8 +182,14 @@ def issue(
     message, action = MESSAGES.get(code, MESSAGES["internal_error"])
     if broker == "bofa" and code == "auth_required":
         action = "請確認 Edge 的 BofA 登入橋接已啟用；如網站要求密碼或 MFA，完成後按重試，系統會自動同步登入。"
+    if broker == "bnp" and code == "auth_required":
+        action = (
+            "請在 Edge 登入 BNP Markets360，按 BNP 登入橋接保存 Cookie，再重試更新。"
+        )
     if broker == "citi" and code == "auth_required":
-        action = "請在 Edge 登入 Citi Velocity，按 Citi 登入橋接保存 Cookie，再重試更新。"
+        action = (
+            "請在 Edge 登入 Citi Velocity，按 Citi 登入橋接保存 Cookie，再重試更新。"
+        )
     return {
         "broker_id": broker,
         "stage": stage,

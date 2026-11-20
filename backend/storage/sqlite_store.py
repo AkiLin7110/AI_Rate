@@ -305,6 +305,8 @@ def init_databases() -> None:
             "zh_outcome": "TEXT NOT NULL DEFAULT ''",
             "pdf_filename": "TEXT NOT NULL DEFAULT ''",
             "original_format": "TEXT NOT NULL DEFAULT ''",
+            "source_asset_classes_json": "TEXT NOT NULL DEFAULT '[]'",
+            "source_publication_types_json": "TEXT NOT NULL DEFAULT '[]'",
             "pdf_size": "INTEGER NOT NULL DEFAULT 0",
             "trading_themes_json": "TEXT NOT NULL DEFAULT '[]'",
             "source_url": "TEXT NOT NULL DEFAULT ''",
@@ -931,6 +933,8 @@ def decode_row(row: Dict[str, Any]) -> Dict[str, Any]:
         "snapshot_json",
         "result_json",
         "params_json",
+        "source_asset_classes_json",
+        "source_publication_types_json",
     ):
         if key in row and isinstance(row[key], str):
             try:

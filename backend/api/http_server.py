@@ -3207,6 +3207,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "pdf_filename",
                         "pdf_available",
                         "original_format",
+                        "source_asset_classes",
+                        "source_publication_types",
                     )
                     library = query.get("mode", [""])[0] == "library"
                     self._send(
@@ -3418,6 +3420,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "source_url",
                         "published_date",
                         "report_cadence",
+                        "source_asset_classes_json",
+                        "source_publication_types_json",
                         "body",
                         "key_points",
                         "inference",

@@ -224,10 +224,42 @@ def _upsert_verified_reports(
             c.execute(
                 "ALTER TABLE reports ADD COLUMN original_format TEXT NOT NULL DEFAULT ''"
             )
+        for name in ("source_asset_classes_json", "source_publication_types_json"):
+            if name not in report_columns:
+                c.execute(
+                    f"ALTER TABLE reports ADD COLUMN {name} TEXT NOT NULL DEFAULT '[]'"
+                )
         for item in reports:
             rep_id = item.get("id")
             if not rep_id:
                 continue
+            classification = None
+            classification_changed = False
+            if rep_id.startswith("download-bnp-"):
+                from backend.crawlers.bnp_sources import classify
+
+                classification = classify(item)
+                item.update(classification)
+                # Update official metadata even when the original PDF is unchanged.
+                values = (
+                    json.dumps(item["source_asset_classes"], ensure_ascii=False),
+                    json.dumps(item["source_publication_types"], ensure_ascii=False),
+                    item["asset_class"],
+                )
+                prior = c.execute(
+                    "SELECT source_asset_classes_json,source_publication_types_json,asset_class FROM reports WHERE id=?",
+                    (rep_id,),
+                ).fetchone()
+                classification_changed = prior is not None and tuple(prior) != values
+                if classification_changed:
+                    c.execute(
+                        "UPDATE trading_themes SET asset_class=? WHERE report_id=?",
+                        (item["asset_class"], rep_id),
+                    )
+                c.execute(
+                    "UPDATE reports SET source_asset_classes_json=?,source_publication_types_json=?,asset_class=? WHERE id=?",
+                    (*values, rep_id),
+                )
 
             # 檢查實體 PDF 檔案大小 (只看真實磁碟檔案，不使用 generator)
             web_original = item.get("original_format") == "html"
@@ -260,6 +292,12 @@ def _upsert_verified_reports(
             previous = c.fetchone()
             exists = previous is not None
             if exists and preserve_existing:
+                if classification_changed:
+                    updated += 1
+                    c.execute(
+                        "UPDATE reports SET updated_at=? WHERE id=?",
+                        (_iso_now(), rep_id),
+                    )
                 # A web article keeps its source identity when its original is
                 # revised; annotations remain untouched, and old hashed files
                 # remain available in the crawler's downloads directory.
@@ -401,6 +439,17 @@ def _upsert_verified_reports(
                 )
                 added += 1
             written.append(rep_id)
+            if classification is not None:
+                c.execute(
+                    "UPDATE reports SET source_asset_classes_json=?,source_publication_types_json=? WHERE id=?",
+                    (
+                        json.dumps(item["source_asset_classes"], ensure_ascii=False),
+                        json.dumps(
+                            item["source_publication_types"], ensure_ascii=False
+                        ),
+                        rep_id,
+                    ),
+                )
             if item.get("original_format"):
                 c.execute(
                     "UPDATE reports SET original_format=? WHERE id=?",
@@ -638,6 +687,7 @@ def validate_artifact(broker, item):
         "hsbc": ["hsbc"],
         "bofa": ["bofaglobalresearch", "bofasecurities", "bankofamerica"],
         "citi": ["citigroup", "citifx", "citiresearch", "citivelocity"],
+        "bnp": ["bnpparibas"],
     }
     if not any(identity in normalized for identity in identities.get(broker, [])):
         raise ValueError("PDF 內容未找到對應券商身分")
@@ -725,7 +775,7 @@ def import_artifacts(
         try:
             from backend.crawlers.portal_worker import normalize_date
 
-            if broker in {"bofa", "citi"}:
+            if broker in {"bofa", "citi", "bnp"}:
                 from backend.crawlers.portal_worker import prepare_item
                 from backend.crawlers.sync_state import safe_url
 
@@ -762,16 +812,31 @@ def import_artifacts(
                     zh_outcome="",
                     tags=item.get("tags") or broker,
                     report_type=(
-                        "Commentary"
-                        if broker == "citi"
-                        and item.get("source_section") == "global_desk_strategy"
-                        else "Research"
+                        item.get("report_type", "Research")
+                        if broker == "bnp"
+                        else (
+                            "Commentary"
+                            if broker == "citi"
+                            and item.get("source_section") == "global_desk_strategy"
+                            else "Research"
+                        )
                     ),
                     report_tier=item.get("report_tier")
                     or ("weekly" if item.get("cadence") == "weekly" else "regular"),
                     report_cadence=item.get("cadence", ""),
                     asset_class=item.get("asset_class") or "bond",
                     pdf_size=0 if original_format == "html" else path.stat().st_size,
+                    **(
+                        {
+                            field: item.get(field, [])
+                            for field in (
+                                "source_asset_classes",
+                                "source_publication_types",
+                            )
+                        }
+                        if broker == "bnp"
+                        else {}
+                    ),
                 )
             )
         except Exception as exc:
@@ -781,7 +846,16 @@ def import_artifacts(
                 + (f" / {detail}" if detail else "")
             )
     # PDF hashes and Citi web source identities make repeated runs idempotent.
-    accepted = list({r["id"]: r for r in accepted}.values())
+    if broker == "bnp":
+        from backend.crawlers.bnp_sources import merge_taxonomy
+
+        merged = {}
+        for report in accepted:
+            old = merged.get(report["id"])
+            merged[report["id"]] = merge_taxonomy(old, report) if old else report
+        accepted = list(merged.values())
+    else:
+        accepted = list({r["id"]: r for r in accepted}.values())
     added, updated, written = _upsert_verified_reports(
         accepted, preserve_existing=preserve_existing
     )
@@ -791,7 +865,7 @@ def import_artifacts(
         from backend.research import theme_analysis
 
         try:
-            options = {"preserve_summaries": True} if broker == "citi" else {}
+            options = {"preserve_summaries": True} if broker in {"citi", "bnp"} else {}
             theme_analysis.sync_all_existing_reports(
                 db_path=SHARED_DB, report_ids=written, **options
             )

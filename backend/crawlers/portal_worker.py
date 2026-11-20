@@ -183,6 +183,10 @@ def prepare_item(broker, item):
         from backend.crawlers.citi_sources import classify
 
         item = classify(item)
+    if broker == "bnp":
+        from backend.crawlers.bnp_sources import classify
+
+        item = classify(item)
     cadence = item.get("cadence") or report_cadence(broker, item.get("title", ""))
     if broker == "bofa":
         from backend.crawlers.bofa_series import SERIES, series_name
@@ -194,7 +198,7 @@ def prepare_item(broker, item):
         cadence = "weekly" if name == "Global FX Weekly" else ""
     item["cadence"] = cadence
     if (
-        broker not in {"bofa", "citi"}
+        broker not in {"bofa", "citi", "bnp"}
         and "precious metals" in item.get("title", "").lower()
     ):
         item["asset_class"] = "multi_asset"
