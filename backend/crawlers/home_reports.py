@@ -24,6 +24,7 @@ from backend.crawlers.sync_state import (
 )
 
 HOME_URLS = {
+    "bnp": "https://markets360.bnpparibas.com/contentportal/portal-content-service/markets360",
     "citi": "https://www.citivelocity.com/fxcp/#/wire-quants",
     "bofa": "https://markets.ml.com/researchlibrary/global-fx-strategy",
     "barclays": "https://live.barcap.com/BU/",
@@ -112,6 +113,11 @@ def barclays_pub_id(href):
 
 
 def source_identity(broker, href):
+    if broker == "bnp":
+        from backend.crawlers.bnp_sources import public_url
+
+        clean = public_url(href)
+        return "bnp-slink:" + clean.rsplit("/", 1)[-1] if "/evo/slink/" in clean else ""
     if broker == "citi":
         from backend.crawlers.citi_sources import article_identity
 
@@ -131,6 +137,8 @@ def source_identity(broker, href):
 
 
 def row_identity(broker, row):
+    if broker == "bnp" and re.fullmatch(r"bnp:\d+", str(row.get("article_id", ""))):
+        return row["article_id"]
     if broker == "bofa" and row.get("listing_id"):
         return row["listing_id"]
     return source_identity(broker, row.get("href", ""))
@@ -180,6 +188,13 @@ def row_signature(row):
         row.get("listed_at", ""),
         re.sub(r"\s+", " ", context).strip(),
     ]
+    if "source_asset_classes" in row or "source_publication_types" in row:
+        value.extend(
+            [
+                row.get("source_asset_classes", []),
+                row.get("source_publication_types", []),
+            ]
+        )
     return hashlib.sha256(json.dumps(value, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -270,6 +285,8 @@ class HomeRun:
             self.scope = (
                 "citi-feeds-v1:fx_wire_quants|global_desk_strategy|rates_weekly"
             )
+        if broker == "bnp":
+            self.scope = "bnp-research-v1:English|official-asset-class|publication-type"
         self.window = window_for(
             broker, self.scope, self.started, args.target_date, args.keyword
         )
@@ -420,7 +437,11 @@ class HomeRun:
         published = verified_date(
             content,
             "",
-            row_date(row) if self.broker == "citi" or not row.get("listed_at") else "",
+            (
+                row_date(row)
+                if self.broker in {"citi", "bnp"} or not row.get("listed_at")
+                else ""
+            ),
         )
         if self.args.target_date and published != self.args.target_date:
             self.document(row, "skipped", "publication_date_filter")
@@ -453,10 +474,30 @@ class HomeRun:
                 title=row["title"],
                 published_date=published,
                 source_url=safe_url(row.get("href", "")),
-                article_id=source_identity(self.broker, row.get("href", "")),
+                article_id=(
+                    row.get("article_id", "")
+                    if self.broker == "bnp"
+                    else source_identity(self.broker, row.get("href", ""))
+                ),
                 version=row.get("version", ""),
+                **(
+                    {"report_type": row.get("report_type", "Research")}
+                    if self.broker == "bnp"
+                    else {}
+                ),
                 listed_at=row.get("listed_at", ""),
                 asset_class=asset_class(row.get("asset_label", "")),
+                **(
+                    {
+                        field: row.get(field, [])
+                        for field in (
+                            "source_asset_classes",
+                            "source_publication_types",
+                        )
+                    }
+                    if self.broker == "bnp"
+                    else {}
+                ),
                 **(
                     {
                         "source_section": row.get("source_section"),
@@ -471,6 +512,14 @@ class HomeRun:
         from backend.crawlers.crawler_jobs import validate_artifact
 
         validate_artifact(self.broker, item)
+        if self.broker == "bnp":
+            from backend.crawlers.bnp_sources import merge_taxonomy
+
+            for existing in self.items:
+                if existing["path"] == item["path"]:
+                    existing.update(merge_taxonomy(existing, item))
+                    item = existing
+                    break
         if any(i["path"] == item["path"] for i in self.items):
             self.counts["duplicates"] += 1
             self.document(row, "duplicate", "same_pdf_hash", item)
@@ -1213,6 +1262,10 @@ def run_home(broker, root, args):
             from backend.crawlers.citi_reports import run_citi
 
             run_citi(run)
+        elif broker == "bnp":
+            from backend.crawlers.bnp_reports import run_bnp
+
+            run_bnp(run)
         else:
             run_playwright(run)
     except Exception as exc:
@@ -1240,6 +1293,10 @@ def login_home(broker, root):
             from backend.crawlers.citi_reports import login_citi
 
             return login_citi(root)
+        if broker == "bnp":
+            from backend.crawlers.bnp_reports import login_bnp
+
+            return login_bnp(root)
         if broker == "jpm":
             from backend.crawlers.portal_worker import BASE, load_module
 

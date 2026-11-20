@@ -40,6 +40,13 @@ REPORTS_DIR = DATA_DIR / "uploads" / "reports"
 
 # 爬蟲引擎註冊清單 (支援各大外資券商)
 CRAWLER_REGISTRY: Dict[str, Dict[str, Any]] = {
+    "bnp": {
+        "id": "bnp",
+        "name": "BNP",
+        "name_zh": "法國巴黎銀行 (Markets360)",
+        "engine": "Microsoft Edge / BNP Cookie Bridge",
+        "platform": "BNP Markets360",
+    },
     "citi": {
         "id": "citi",
         "name": "Citi",
@@ -117,6 +124,10 @@ CRAWLER_REGISTRY["bofa"].update(
 CRAWLER_REGISTRY["citi"].update(
     report_scope="citi_selected_feeds",
     series=["FX Wire / Quants", "Global Desk Strategy", "Rates Weekly"],
+)
+
+CRAWLER_REGISTRY["bnp"].update(
+    report_scope="bnp_official_taxonomy", languages=["English"]
 )
 
 # 內存保留最近 25 次爬蟲執行紀錄

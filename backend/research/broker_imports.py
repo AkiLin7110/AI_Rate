@@ -21,6 +21,19 @@ def utc_now() -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 BROKERS = {
+    "bnp": {
+        "id": "bnp",
+        "name": "BNP Markets360",
+        "source_name": "BNP",
+        "short_name": "BNP",
+        "brand_color": "#00965E",
+        "brand_dark": "#005B3A",
+        "badge_bg": "bg-emerald-50 text-emerald-700 border-emerald-200",
+        "schedule": "手動更新",
+        "platform": "BNP Markets360",
+        "sync_mode": "官方 Asset Class / Publication Type",
+        "expected_daily": 0,
+    },
     "citi": {
         "id": "citi",
         "name": "Citi Velocity",
