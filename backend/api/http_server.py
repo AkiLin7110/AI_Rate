@@ -3499,16 +3499,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send({"error": "Cookie 資料大小不正確"}, 413, persist=False)
                     return
                 from backend.crawlers.crawler_jobs import (
+                    receive_bnp_edge_session,
                     receive_bofa_edge_session,
                     receive_citi_edge_session,
                 )
 
                 try:
-                    receive = (
-                        receive_bofa_edge_session
-                        if bridge["broker"] == "bofa"
-                        else receive_citi_edge_session
-                    )
+                    receive = {
+                        "bofa": receive_bofa_edge_session,
+                        "citi": receive_citi_edge_session,
+                        "bnp": receive_bnp_edge_session,
+                    }[bridge["broker"]]
                     result = receive(self._body())
                 except ValueError as exc:
                     self._send({"error": str(exc)}, 422, persist=False)

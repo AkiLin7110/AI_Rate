@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Rates Desk · BNP 登入橋接",
+  "version": "1.0.0",
+  "description": "僅將 BNP Markets360 研究與登入網域 Cookie 傳至本機 Rates Desk；不讀取密碼、歷史或其他網站資料。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvUBjlhO1jFkYrsb3GMaPhWUFf650HVl+s5LM+1sWxtwkU2yI9Rgyfe+BP3HlKsBHhAutM7qrvKhA6j3rCXmyWpZ9lkxrKFzolfxmr1I2alWR7nGg2zv+ElmuOWITuvC6fgZ8IZfxAftUHQ8lUD+AWYY4cf3lwJY5jxJNZ/Sytevfh75tmn0iuW2NCgdbNf6sOY7eRGXM733hjbT/6OgndEz31Tz1MwkRRdSX1dgWfIWwW3oeLp2av2x2ObI8DJtIvEq99qeQmKHcPo2TkbNBUKYawbILGP3vjXtTkVzeBrhRWteUcv7BU4Gb4DkAmuOHvgtwRl60CR/9bc5SwklSPQIDAQAB",
+  "permissions": [
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://bnpparibas.com/*",
+    "https://markets360.bnpparibas.com/*",
+    "https://ssologin.bnpparibas.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "保存 BNP Edge 登入"
+  }
+}

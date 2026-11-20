@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" />
+  <title>BNP 登入橋接</title>
+  <link rel="stylesheet" href="popup.css" />
+  <main>
+    <h1>BNP → Rates Desk</h1>
+    <p>沿用 Edge 的 BNP 登入，交給本機爬蟲保存。</p>
+    <p>
+      只讀取 BNP 研究及登入網域 Cookie，僅傳至本機
+      <strong>127.0.0.1:8765</strong>。不讀取密碼、瀏覽紀錄或其他網站資料。
+    </p>
+    <p>
+      請先在 Edge 登入 BNP，再按下方按鈕。保存後仍須執行更新，確認登入與原始
+      PDF 可用。
+    </p>
+    <button id="save" type="button">保存 BNP 登入至本機</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="popup.mjs"></script>
+</html>

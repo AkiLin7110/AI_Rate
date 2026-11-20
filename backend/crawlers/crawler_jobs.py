@@ -506,6 +506,16 @@ def receive_citi_edge_session(payload):
         return save_edge_cookies(paths("citi"), payload)
 
 
+def receive_bnp_edge_session(payload):
+    from backend.crawlers.bnp_session import save_edge_cookies
+    from backend.crawlers.portal_worker import paths
+
+    with _LOCK:
+        if "bnp" in _BUSY or any(j.get("state") == "running" for j in _JOBS.values()):
+            raise RuntimeError("研報更新執行中，請完成後再匯入 BNP 登入狀態")
+        return save_edge_cookies(paths("bnp"), payload)
+
+
 WORKER_PYTHON = PYTHON_EXECUTABLE
 
 
