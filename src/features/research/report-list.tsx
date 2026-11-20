@@ -6,7 +6,7 @@ import { Input } from '@/shared/ui/input-control';
 import { API } from '@/shared/api-client';
 import { reportFrequency, textValue } from '@/shared/dashboard-helpers';
 import { cleanReportTitle, ReaderMenu, reportSource } from './report-reader';
-import { REPORT_ASSETS } from './report-classification';
+import { REPORT_ASSETS, officialLabels } from './report-classification';
 
 type Tier = 'ALL' | 'DAILY' | 'WEEKLY' | 'DEEP_DIVE';
 export function ReportList({
@@ -33,6 +33,12 @@ export function ReportList({
     sources: string[];
     onAsset: (value: string) => void;
     onSource: (value: string) => void;
+    officialAssets: string[];
+    officialTypes: string[];
+    officialAssetOptions: string[];
+    officialTypeOptions: string[];
+    onOfficialAsset: (value: string) => void;
+    onOfficialType: (value: string) => void;
   };
   selection: {
     ids: Set<string>;
@@ -50,7 +56,9 @@ export function ReportList({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const count =
     filters.assets.filter((value) => value !== 'ALL').length +
-    filters.sources.filter((value) => value !== 'ALL').length;
+    filters.sources.filter((value) => value !== 'ALL').length +
+    filters.officialAssets.filter((v) => v !== 'ALL').length +
+    filters.officialTypes.filter((v) => v !== 'ALL').length;
   return (
     <>
       <div className="reader-list-tools">
@@ -127,6 +135,8 @@ export function ReportList({
               onClick={() => {
                 filters.onAsset('ALL');
                 filters.onSource('ALL');
+                filters.onOfficialAsset('ALL');
+                filters.onOfficialType('ALL');
               }}
             >
               清除篩選
@@ -162,9 +172,36 @@ export function ReportList({
                 ['ANZ', 'ANZ Research'],
                 ['BOFA', 'BofA'],
                 ['CITI', 'Citi'],
+                ['BNP', 'BNP Paribas'],
                 ['COMMENTARY', '即時短評'],
               ],
             },
+            ...(filters.officialAssetOptions.length
+              ? [
+                  {
+                    label: '官方 Asset Class（可複選）',
+                    values: filters.officialAssets,
+                    toggle: filters.onOfficialAsset,
+                    options: [
+                      ['ALL', '全部官方資產'],
+                      ...filters.officialAssetOptions.map((v) => [v, v]),
+                    ],
+                  },
+                ]
+              : []),
+            ...(filters.officialTypeOptions.length
+              ? [
+                  {
+                    label: 'Publication Type（可複選）',
+                    values: filters.officialTypes,
+                    toggle: filters.onOfficialType,
+                    options: [
+                      ['ALL', '全部出版類型'],
+                      ...filters.officialTypeOptions.map((v) => [v, v]),
+                    ],
+                  },
+                ]
+              : []),
           ].map((group) => (
             <fieldset key={group.label}>
               <legend>{group.label}</legend>
@@ -263,6 +300,12 @@ export function ReportList({
                   )}
                 </span>
                 <span>{reportFrequency(report)}</span>
+                {officialLabels(report, 'source_asset_classes').map((v) => (
+                  <span key={'asset-' + v}>{v}</span>
+                ))}
+                {officialLabels(report, 'source_publication_types').map((v) => (
+                  <span key={'type-' + v}>{v}</span>
+                ))}
                 {Boolean(report.parent_report_id) && <span>關聯專題</span>}
                 {(typeof report.pdf_available === 'boolean'
                   ? report.pdf_available

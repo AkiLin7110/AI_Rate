@@ -69,6 +69,10 @@ import { ReportList } from './report-list';
 import {
   isBofaReport,
   isCitiReport,
+  isBnpReport,
+  officialLabels,
+  matchesOfficial,
+  toggleOfficial,
   matchesReportAsset,
   reportAssetLabel,
 } from './report-classification';
@@ -111,6 +115,26 @@ export function ReportsView({
   >('ALL');
   const [selectedAssets, setSelectedAssets] = useState<string[]>(['ALL']);
   const [selectedSources, setSelectedSources] = useState<string[]>(['ALL']);
+  const [officialAssets, setOfficialAssets] = useState<string[]>(['ALL']);
+  const [officialTypes, setOfficialTypes] = useState<string[]>(['ALL']);
+  const officialAssetOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          reports.flatMap((r) => officialLabels(r, 'source_asset_classes')),
+        ),
+      ].sort(),
+    [reports],
+  );
+  const officialTypeOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          reports.flatMap((r) => officialLabels(r, 'source_publication_types')),
+        ),
+      ].sort(),
+    [reports],
+  );
   const [heatmapTimeframe, setHeatmapTimeframe] = useState<'1w' | 'all'>('1w');
   const [activeSubTab, setActiveSubTab] = useState<
     'consensus' | 'themes' | 'database' | 'create' | 'crawler'
@@ -595,9 +619,14 @@ export function ReportsView({
         if (!matchesAsset) return false;
       }
 
+      if (
+        !matchesOfficial(r, 'source_asset_classes', officialAssets) ||
+        !matchesOfficial(r, 'source_publication_types', officialTypes)
+      )
+        return false;
       // 券商來源複選
       const text =
-        `${textValue(r.title)} ${textValue(r.tags)} ${textValue(r.source_name)} ${textValue(r.body)}`.toLowerCase();
+        `${textValue(r.title)} ${textValue(r.tags)} ${textValue(r.source_name)} ${textValue(r.body)} ${officialLabels(r, 'source_asset_classes').join(' ')} ${officialLabels(r, 'source_publication_types').join(' ')}`.toLowerCase();
       const sourceText =
         `${textValue(r.source_name)} ${textValue(r.source_url)} ${textValue(r.id)}`.toLowerCase();
       if (!selectedSources.includes('ALL')) {
@@ -624,6 +653,7 @@ export function ReportsView({
           if (src === 'ANZ' && sourceText.includes('anz')) return true;
           if (src === 'BOFA' && isBofaReport(r)) return true;
           if (src === 'CITI' && isCitiReport(r)) return true;
+          if (src === 'BNP' && isBnpReport(r)) return true;
           if (
             src === 'COMMENTARY' &&
             (textValue(r.report_type).toLowerCase().includes('commentary') ||
@@ -642,7 +672,15 @@ export function ReportsView({
         return false;
       return true;
     });
-  }, [reports, tierFilter, selectedAssets, selectedSources, reportSearchQuery]);
+  }, [
+    reports,
+    tierFilter,
+    selectedAssets,
+    selectedSources,
+    officialAssets,
+    officialTypes,
+    reportSearchQuery,
+  ]);
 
   const allFilteredSelected =
     filteredReports.length > 0 &&
@@ -1115,6 +1153,18 @@ export function ReportsView({
                 sources: selectedSources,
                 onAsset: toggleAssetFilter,
                 onSource: toggleSourceFilter,
+                officialAssets,
+                officialTypes,
+                officialAssetOptions,
+                officialTypeOptions,
+                onOfficialAsset: (value) =>
+                  setOfficialAssets((previous) =>
+                    toggleOfficial(previous, value),
+                  ),
+                onOfficialType: (value) =>
+                  setOfficialTypes((previous) =>
+                    toggleOfficial(previous, value),
+                  ),
               }}
               selection={{
                 ids: selectedReportIds,

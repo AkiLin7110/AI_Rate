@@ -21,6 +21,8 @@ import {
   reportAssetLabel,
   isBofaReport,
   isCitiReport,
+  isBnpReport,
+  officialLabels,
   isWebOriginal,
 } from './report-classification';
 
@@ -37,6 +39,7 @@ export function readerWidthBounds(width: number) {
 }
 
 export function reportSource(report: Record<string, unknown>) {
+  if (isBnpReport(report)) return { key: 'bnp', label: 'BNP Paribas' };
   if (isCitiReport(report)) return { key: 'citi', label: 'Citi' };
   if (isBofaReport(report)) return { key: 'bofa', label: 'BofA' };
   const source =
@@ -574,6 +577,24 @@ export function ReportHeading({
                   ],
                 ]),
             ['資產類別', reportAssetLabel(report.asset_class)],
+            ...(officialLabels(report, 'source_asset_classes').length
+              ? [
+                  [
+                    '官方 Asset Class',
+                    officialLabels(report, 'source_asset_classes').join('、'),
+                  ],
+                ]
+              : []),
+            ...(officialLabels(report, 'source_publication_types').length
+              ? [
+                  [
+                    'Publication Type',
+                    officialLabels(report, 'source_publication_types').join(
+                      '、',
+                    ),
+                  ],
+                ]
+              : []),
             ['標籤', textValue(report.tags, '無')],
           ].map(([label, value]) => (
             <div key={label}>

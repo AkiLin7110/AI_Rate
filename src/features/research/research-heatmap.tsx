@@ -100,6 +100,7 @@ type BrokerSource =
   | 'MS'
   | 'NOMURA'
   | 'ANZ'
+  | 'BNP'
   | 'CITI'
   | 'COMMENTARY';
 function brokerSource(value: string): BrokerSource {
@@ -112,6 +113,7 @@ function brokerSource(value: string): BrokerSource {
     'MS',
     'NOMURA',
     'ANZ',
+    'BNP',
     'CITI',
     'COMMENTARY',
   ].includes(source)
@@ -167,6 +169,7 @@ export function ReportThemesHeatmapCard({
       | 'MS'
       | 'NOMURA'
       | 'ANZ'
+      | 'BNP'
       | 'CITI'
       | 'COMMENTARY',
   ) => void;
@@ -1903,9 +1906,11 @@ export function ReportThemesHeatmapCard({
                                 ? 'NOMURA'
                                 : b.id === 'anz'
                                   ? 'ANZ'
-                                  : b.id === 'citi'
-                                    ? 'CITI'
-                                    : 'ALL'
+                                  : b.id === 'bnp'
+                                    ? 'BNP'
+                                    : b.id === 'citi'
+                                      ? 'CITI'
+                                      : 'ALL'
                     ) as
                       | 'ALL'
                       | 'BARCLAYS'
@@ -1914,6 +1919,7 @@ export function ReportThemesHeatmapCard({
                       | 'MS'
                       | 'NOMURA'
                       | 'ANZ'
+                      | 'BNP'
                       | 'CITI'
                       | 'COMMENTARY';
 
@@ -2537,6 +2543,7 @@ export function ReportThemesHeatmapCard({
                       { id: 'anz', label: '🌏 澳盛銀行', sub: 'ANZ Research' },
                       { id: 'hsbc', label: '🔴 滙豐全球', sub: 'HSBC Reach' },
                       { id: 'citi', label: '🏦 花旗', sub: 'Citi Velocity' },
+                      { id: 'bnp', label: '🏦 法巴', sub: 'BNP Markets360' },
                     ].map((b) => {
                       const active = crawlerBroker === b.id;
                       const isDisabled =
@@ -2818,6 +2825,15 @@ export function ReportThemesHeatmapCard({
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {[
+                    {
+                      id: 'bnp',
+                      name: 'BNP Markets360',
+                      zh: '法國巴黎銀行',
+                      icon: '🏦',
+                      engine: 'Edge／BNP 登入橋接',
+                      script: 'backend/crawlers/portal_worker.py --broker bnp',
+                      desc: '更新 Markets360 英文研究原始 PDF，保留官方 Asset Class 與 Publication Type，兩者可獨立篩選。保存 Cookie 後沿用登入。',
+                    },
                     {
                       id: 'citi',
                       name: 'Citi Velocity',
