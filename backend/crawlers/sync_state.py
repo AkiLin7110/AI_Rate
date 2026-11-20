@@ -114,6 +114,7 @@ def save_result(broker, result, job_id="", database=None):
         result.get("coverage_complete")
         and result.get("status") in {"success", "no_results"}
         and resolved
+        and window.get("cursor_safe", True)
     ):
         covered = window.get("end")
     # Authentication/navigation failures have not established a new source view.

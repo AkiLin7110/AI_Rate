@@ -171,7 +171,7 @@ def fetch_original(context, link):
 
 
 def scan_feed(run, context):
-    offset, seen = 0, set()
+    offset, seen, expected_total = 0, set(), None
     for _ in range(1000):
         run.stage = "listing" if not offset else "pagination"
         run.checkpoint()
@@ -192,14 +192,50 @@ def scan_feed(run, context):
                 raise ValueError()
         except (KeyError, TypeError, ValueError):
             raise CrawlFailure("response_changed") from None
+        if expected_total is not None and total != expected_total:
+            raise CrawlFailure("coverage_incomplete")
+        expected_total = total
         run.window["scope_resolved"] = True
+        if not records:
+            if offset < total:
+                raise CrawlFailure("coverage_incomplete")
+            omitted = max(0, total - len(seen))
+            run.window["source_coverage"] = dict(
+                research=dict(
+                    rows=len(seen),
+                    total=total,
+                    offset=offset,
+                    complete=True,
+                    not_returned=omitted,
+                    basis="official_returned_records_terminal_empty_page",
+                )
+            )
+            if omitted:
+                # Do not advance the global successful-coverage cursor past
+                # entries whose identity and availability remain unknown.
+                run.window["cursor_safe"] = False
+                run.issues.append(
+                    {
+                        **issue("bnp", "listing", "coverage_incomplete", skipped=True),
+                        "code": "source_omitted",
+                        "message": "官方索引總數與實際回傳數不同",
+                        "detail": f"官方索引 {total} 筆、實際回傳 {len(seen)} 筆；{omitted} 筆未回傳。本次僅涵蓋實際回傳清單，未推進完整回查起點。",
+                        "action": "可在 Markets360 核對未回傳的條目；未將它們計為下載成功。",
+                        "retryable": False,
+                    }
+                )
+            run.complete = True
+            run.checkpoint()
+            return
+        if offset >= total:
+            raise CrawlFailure("coverage_incomplete")
         rows, links = [], {}
         for record in records:
             row, link = document_row(record)
             rows.append(row)
             links[row["article_id"]] = link
         identities = {row["article_id"] for row in rows}
-        if records and not identities - seen:
+        if len(identities) != len(records) or identities & seen:
             raise CrawlFailure("coverage_incomplete")
         seen.update(identities)
         process_rows(
@@ -207,21 +243,14 @@ def scan_feed(run, context):
             {"rows": rows},
             lambda row: fetch_original(context, links[row["article_id"]]),
         )
-        # SHOW MORE CONTENT advances by returned records: first 45, then 48.
-        offset += len(records)
+        # API offsets index the unfiltered hit set. The native UI advances by
+        # visible length and repeats trailing records when the server omits hits.
+        # Observed: 0/48 have no overlap; 0/45 repeat three publications.
+        offset += 48
         run.window["source_coverage"] = dict(
-            research=dict(
-                rows=len(seen), total=total, offset=offset, complete=len(seen) >= total
-            )
+            research=dict(rows=len(seen), total=total, offset=offset, complete=False)
         )
         run.checkpoint()
-        if offset >= total:
-            if len(seen) < total:
-                raise CrawlFailure("coverage_incomplete")
-            run.complete = True
-            return
-        if not records:
-            raise CrawlFailure("coverage_incomplete")
     raise CrawlFailure("coverage_incomplete")
 
 
