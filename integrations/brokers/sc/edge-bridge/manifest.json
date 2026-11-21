@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Rates Desk · 渣打登入橋接",
+  "version": "1.0.0",
+  "description": "僅將渣打研究頁適用 Cookie 傳至本機 Rates Desk；不讀取密碼、歷史或其他網站資料。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtqNCC0YyZkmYA12sqYlNhWSE8MynKbqoe8oWq13XttyifHIkJPLoKdWeNhEu+VQl7Kixuu92HB2Oa+4G/vb5iKAP/KIQ6/MqTrBhJyKSWCRRYEJNpQky9DsoiBSWbpN4taoyxgEv2M9s+8cgRqA5WK/ZjN4UpCxRm0N+qCIsRDtVzmse+VPHYTvU2sF85KtZSO7JBkk5tTBGzE7n2spf4KENP2POpAlo9z0/xra1BzdHZB++BPgr5G+cKj3gluftn/eqqE6P28aeNK5zhJGw2TEvyeNwbORBp4WrbWOvcFkNtxJebOp31SxdBUeGnb7ij8T//5csC/0FUskT02mreQIDAQAB",
+  "permissions": ["cookies"],
+  "host_permissions": [
+    "https://sc.com/*",
+    "https://research.sc.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "保存渣打 Edge 登入"
+  }
+}

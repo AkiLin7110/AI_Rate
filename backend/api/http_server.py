@@ -3526,6 +3526,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     receive_bnp_edge_session,
                     receive_bofa_edge_session,
                     receive_citi_edge_session,
+                    receive_sc_edge_session,
                 )
 
                 try:
@@ -3533,6 +3534,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "bofa": receive_bofa_edge_session,
                         "citi": receive_citi_edge_session,
                         "bnp": receive_bnp_edge_session,
+                        "sc": receive_sc_edge_session,
                     }[bridge["broker"]]
                     result = receive(self._body())
                 except ValueError as exc:

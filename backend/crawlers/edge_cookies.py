@@ -86,12 +86,13 @@ def save_cookies(root, payload, *, hosts, label):
 
 
 def bridge_config(path):
-    from backend.crawlers import bnp_session, bofa_edge, citi_session
+    from backend.crawlers import bnp_session, bofa_edge, citi_session, sc_session
 
     for broker, label, module in [
         ("bofa", "BofA", bofa_edge),
         ("citi", "Citi", citi_session),
         ("bnp", "BNP", bnp_session),
+        ("sc", "渣打", sc_session),
     ]:
         if path == module.SESSION_ENDPOINT:
             return dict(

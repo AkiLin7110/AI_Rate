@@ -578,6 +578,16 @@ def receive_bnp_edge_session(payload):
         return save_edge_cookies(paths("bnp"), payload)
 
 
+def receive_sc_edge_session(payload):
+    from backend.crawlers.portal_worker import paths
+    from backend.crawlers.sc_session import save_edge_cookies
+
+    with _LOCK:
+        if "sc" in _BUSY or any(j.get("state") == "running" for j in _JOBS.values()):
+            raise RuntimeError("研報更新執行中，請完成後再匯入渣打登入狀態")
+        return save_edge_cookies(paths("sc"), payload)
+
+
 WORKER_PYTHON = PYTHON_EXECUTABLE
 
 
