@@ -167,6 +167,7 @@ PYTHON_TASKS = {
     "env:check": ["-m", "scripts.development.check_environment"],
     "research:extract": ["-m", "backend.research.theme_analysis"],
     "data:aud-flow": ["-m", "backend.market.aud_issuance_flow"],
+    "data:kangaroo-cal": ["-m", "backend.market.aud_kangaroo_calendar"],
     "lint:python": ["-m", "ruff", "check", *PYTHON_SOURCES],
     "format:python": ["-m", "black", *PYTHON_SOURCES],
 }
