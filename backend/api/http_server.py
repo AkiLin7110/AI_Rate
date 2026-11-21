@@ -3045,6 +3045,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                     )
                 except ValueError as exc:
                     self._send({"error": str(exc)}, 422)
+            elif path == "/api/fx-liquidity/aud-kangaroo-calendar":
+                from backend.market.aud_kangaroo_calendar import snapshot
+
+                try:
+                    self._send(
+                        snapshot({key: values[0] for key, values in query.items()})
+                    )
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
             elif path == "/api/data-quality/original-lineage":
                 archive = ROOT / "data/audits/original_894_lineage_20260927.json"
                 self._send(
@@ -3900,6 +3909,23 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._idempotent(
                     lambda: (manual_record("reviews", self._save_review(payload)), 201)
                 )
+            elif path == "/api/fx-liquidity/aud-kangaroo-calendar/deals":
+                from backend.market.aud_kangaroo_calendar import import_deals
+
+                text = payload.get("csv")
+                if not isinstance(text, str) or not 0 < len(text) <= 2_000_000:
+                    self._send({"error": "csv 必須是 2MB 以內的文字"}, 422)
+                    return
+                try:
+                    result = import_deals(
+                        text,
+                        str(payload.get("filename") or "upload.csv"),
+                        replace=payload.get("replace") is True,
+                    )
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
+                    return
+                self._send(result, persist=False)
             elif path == "/api/fx-liquidity/aud-issuance-flow/refresh":
                 if payload.get("confirm") is not True:
                     self._send(
