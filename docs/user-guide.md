@@ -73,13 +73,14 @@ Credit 沿用 Daily／Weekly／Monthly／3M 與各期間趨勢圖。OAS 原始�
 
 ## FX Swap 流動性
 
-側欄「FX Swap 流動性」整理《FX Swap 流動性研究｜五大美元貨幣對整合報告》（2026-11-10，研究用途、非即時可成交報價），分為七個分頁：五幣對總覽、CIP 定價試算、Local Funding Basis、Turn Premium、每日監控與情境診斷、晨會摘要模板、AUD 發債 Flow 回測。文字皆為原報告句子並附頁碼，不加入額外建議。
+側欄「FX Swap 流動性」整理《FX Swap 流動性研究｜五大美元貨幣對整合報告》（2026-11-10，研究用途、非即時可成交報價），分為八個分頁：五幣對總覽、CIP 定價試算、Local Funding Basis、Turn Premium、每日監控與情境診斷、晨會摘要模板、AUD 發債 Flow 回測、Kangaroo 事件 Calendar。文字皆為原報告句子並附頁碼，不加入額外建議。
 
 - CIP 試算採報告的單利近似：USD 腿 ACT/360，EUR 腿 ACT/360，GBP／AUD／NZD／SGD 腿 ACT/365F，1 pip = 0.0001。預設值為報告 p.9 的 90 天教學假設，下方表格即時重算五組案例並與報告數字核對。
 - Local Funding Basis = FX-implied 本幣融資利率 − 本幣 OIS，是報告自訂的監控指標，不是 Bloomberg／LSEG 的 CCS basis 報價。報價 points 會帶入所選幣對與天期的最新 Bloomberg 遠期點，EUR/USD、GBP/USD 的 Spot 帶入工作台匯市行情；短天期 OIS 尚未擷取，預設為報告教學假設，須以當日曲線覆寫。
 - Turn Premium 將報告的跨年例示年化 premium 換算成該區間的絕對 pips（USD 腿 ACT/360），USD/SGD 為負號。
 - 每日監控的勾選只保存在目前瀏覽器、每天重新開始，並標示哪些項目工作台已有資料、哪些尚未擷取。逐筆 RFQ 欄位僅列出報告建議，目前不保存。
 - 「AUD 發債 Flow 回測」採用報告 4.2（p.6）的 Offshore USD Funding 與 Kangaroo 相反 flow。因子 Net flow = 澳洲民營銀行國際市場外幣總發行 − 非澳洲居民國際市場 AUD 總發行（Kangaroo 代理），取自 BIS 債券統計季資料；z 值只用前 N 季，季末後預設 120 天才視為已公布並進場。Basis 由 Bloomberg 遠期點、SOFR OIS 與 AONIA OIS 計算 FX-implied AUD funding − AONIA OIS（1M、3M、6M、1Y），另附 CCS basis：SOFR 時期 ADBSQQ1／5／10（2021-10 起）與 LIBOR 時期 ADBS1／ADBS5（至 2022-07），兩者水準約差 20bp，分開回測不接續。規則為 z ≥ 門檻做多 basis、z ≤ −門檻做空，持有到下一季公布；損益只計 basis 變動減成本，不含 carry。表格同時列出「預測 IC」與「同期相關」：後者使用當時尚未公布的資料，只用來檢驗 4.2 的方向，不可交易。按「更新 BIS 與 Bloomberg 資料」會重新擷取（Bloomberg 須已連線）；也可執行 `./run.sh data:aud-flow capture`（Windows 為 `run.ps1`），資料存於 `data/aud_issuance_flow.sqlite3`。
+- 「Kangaroo 事件 Calendar」回測交易台自訂規則（不是報告原文）：NIM 出現 A$1.5B 以上 Kangaroo 定價，且定價日到交割日之間 AUD 1W 隱含利率 Z 跌破 −1.5σ，建立 Long Calendar Spread（Buy/Sell 1W vs. Sell/Buy 1M）；|Z| ≤ 0.2σ 平倉，最晚交割後 2 個營業日，且在 1W 腿到期前（進場後 6 個日曆日內）平倉。1W 隱含利率由 AUD1W 遠期點、spot 與 USD 1W SOFR OIS 計算；Z 基準可選 1W 隱含利率、減 AONIA 1W OIS，或 1W − 1M 隱含利率。損益以平倉日 1W／1M 遠期點插值重估，單位為 pips 並換算名目本金 USD，另列成本前數字與「僅 Z 訊號」對照組。Bloomberg API 無法查詢 NIM，須在 NIM（或 BSRCH）匯出 AUD、非澳洲發行人的交易並另存 CSV，於分頁上傳，或執行 `./run.sh data:kangaroo-cal import <檔案.csv>`；需要定價日、發行人、金額欄位，建議含交割日、幣別與國家。
 
 ## 回測與機會
 
