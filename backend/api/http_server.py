@@ -3909,6 +3909,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._idempotent(
                     lambda: (manual_record("reviews", self._save_review(payload)), 201)
                 )
+            elif path == "/api/fx-liquidity/aud-kangaroo-calendar/refresh-deals":
+                if payload.get("confirm") is not True:
+                    self._send(
+                        {"error": "confirm=true is required before Bloomberg access"},
+                        422,
+                    )
+                    return
+                from backend.market.aud_kangaroo_calendar import start_deal_capture
+
+                self._send({"capture": start_deal_capture()}, 202, persist=False)
             elif path == "/api/fx-liquidity/aud-kangaroo-calendar/deals":
                 from backend.market.aud_kangaroo_calendar import import_deals
 
