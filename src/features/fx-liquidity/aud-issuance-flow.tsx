@@ -83,7 +83,10 @@ export type FlowSnapshot = {
 };
 
 const TENOR_NOTE: Record<string, string> = {
-  'CCS 5Y': '長天期 CCS（LIBOR，至 2022-07）',
+  'SOFR CCS 10Y': 'CCS 10Y（SOFR，2021-10 起）',
+  'SOFR CCS 5Y': 'CCS 5Y（SOFR，2021-10 起）',
+  'SOFR CCS 1Y': 'CCS 1Y（SOFR，2021-10 起）',
+  'CCS 5Y': 'CCS 5Y（LIBOR，至 2022-07）',
   'CCS 1Y': 'CCS 1Y（LIBOR，至 2022-07）',
   '1Y': 'FX-implied 1Y',
   '6M': 'FX-implied 6M',
@@ -91,9 +94,19 @@ const TENOR_NOTE: Record<string, string> = {
   '1M': 'FX-implied 1M',
 };
 // Long end first: the report says issuance flow is closest to long-tenor CCS basis.
-const TENORS = ['CCS 5Y', 'CCS 1Y', '1Y', '6M', '3M', '1M'];
-// Validated categorical slots 1–3 (blue, orange, aqua).
-const SERIES = ['#2a78d6', '#eb6834', '#1baf7a'];
+const TENORS = [
+  'SOFR CCS 10Y',
+  'SOFR CCS 5Y',
+  'SOFR CCS 1Y',
+  'CCS 5Y',
+  'CCS 1Y',
+  '1Y',
+  '6M',
+  '3M',
+  '1M',
+];
+// Validated categorical slots 1–4 (blue, orange, aqua, yellow).
+const SERIES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'];
 
 const fmt = (value: number | null | undefined, digits = 1) =>
   value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
@@ -168,6 +181,7 @@ export function AudIssuanceFlow({ api }: { api: string }) {
       b1y: row.basis['1Y'] ?? null,
       b3m: row.basis['3M'] ?? null,
       ccs5y: row.basis['CCS 5Y'] ?? null,
+      sofr5y: row.basis['SOFR CCS 5Y'] ?? null,
     }));
   const selected = results[tenor];
   const latestBis = factors.at(-1);
@@ -219,8 +233,10 @@ export function AudIssuanceFlow({ api }: { api: string }) {
           </li>
           <li>
             Basis ＝ FX-implied AUD funding − AONIA OIS（Bloomberg 遠期點、SOFR
-            OIS、AONIA OIS；USD ACT/360、AUD ACT/365F），另附 LIBOR 時期 CCS
-            basis （ADBS1／ADBS5）。數值越高代表 AUD 資金越貴。
+            OIS、AONIA OIS；USD ACT/360、AUD ACT/365F），另附 CCS basis：SOFR
+            時期 ADBSQQ1／5／10（2021-10 起）與 LIBOR 時期 ADBS1／ADBS5（至
+            2022-07），兩者水準約差 20bp，分開回測不接續。數值越高代表 AUD
+            資金越貴。
           </li>
           <li>
             規則：z ≥ 門檻做多 basis、z ≤
@@ -402,6 +418,14 @@ export function AudIssuanceFlow({ api }: { api: string }) {
                   dataKey="ccs5y"
                   name="CCS 5Y（LIBOR）"
                   stroke={SERIES[0]}
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  connectNulls={false}
+                />
+                <Line
+                  dataKey="sofr5y"
+                  name="CCS 5Y（SOFR）"
+                  stroke={SERIES[3]}
                   strokeWidth={2}
                   dot={{ r: 3 }}
                   connectNulls={false}
