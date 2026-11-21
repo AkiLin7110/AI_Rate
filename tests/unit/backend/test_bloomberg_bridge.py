@@ -203,6 +203,42 @@ class ParallelsTests(unittest.TestCase):
                 [valid],
             )
 
+    def test_reference_uses_small_worker_and_validates_rows(self):
+        with patch.object(
+            bridge.subprocess, "run", return_value=self.response(rows=[])
+        ) as run:
+            bridge._execute(
+                "reference", self.config, securities=["A Index"], fields=["NAME"]
+            )
+        loader = run.call_args.args[0][-1][1:-1]
+        compressed = re.search(r"FromBase64String\('([^']+)'\)", loader)[1]
+        worker = gzip.decompress(base64.b64decode(compressed)).decode()
+        self.assertIn("ReferenceDataRequest", worker)
+        self.assertNotIn("HistoricalDataRequest", worker)
+        good = {"security": "A Index", "fields": {"NAME": "x"}, "invalid": "BAD"}
+        with patch.object(bridge, "_execute", return_value={"rows": [dict(good)]}):
+            self.assertEqual(
+                bridge.reference_rows(["A Index"], ["NAME", "BAD"])[0]["invalid"],
+                ["BAD"],
+            )
+        for rows in ([dict(good, security="B Index")], [dict(good, fields=None)], None):
+            with (
+                self.subTest(rows=rows),
+                patch.object(bridge, "_execute", return_value={"rows": rows}),
+            ):
+                with self.assertRaises(ValueError):
+                    bridge.reference_rows(["A Index"], ["NAME"])
+
+    def test_guest_command_over_measured_limit_fails_before_starting(self):
+        many = [f"/buid/CO{index:09d}" for index in range(400)]
+        with patch.object(bridge.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, "command-line"):
+                bridge._execute(
+                    "reference", self.config, securities=many, fields=["NAME"]
+                )
+        run.assert_not_called()
+        self.assertLessEqual(bridge._GUEST_COMMAND_LIMIT, 4000)
+
 
 class NativeAndPersistenceTests(unittest.TestCase):
     def test_native_sdk_failure_does_not_report_an_open_socket_as_connected(self):
