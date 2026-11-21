@@ -42,6 +42,15 @@ export type CalendarSnapshot = {
     first: string | null;
     last: string | null;
     largest: { pricing_date: string; issuer: string; amount_aud_mn: number }[];
+    from_bloomberg: number;
+    from_csv: number;
+    by_year: Record<string, { deals: number; qualifying: number }>;
+    capture: {
+      running?: boolean;
+      finished_at?: string;
+      error?: string;
+      summary?: { kangaroo: number; bonds: number };
+    };
   };
   series: {
     first: string | null;
@@ -68,7 +77,7 @@ const FIELDS = [
   ['cost_pips', '每筆來回成本（pips）'],
   ['notional_aud_mn', '名目本金（A$ mn）'],
 ] as const;
-type FieldKey = (typeof FIELDS)[number][0] | 'z_mode';
+type FieldKey = (typeof FIELDS)[number][0] | 'z_mode' | 'deal_source';
 
 const fmt = (value: number | null | undefined, digits = 2) =>
   value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
@@ -91,6 +100,7 @@ export function AudKangarooCalendar({ api }: { api: string }) {
     z_exit: '0.2',
     z_window: '60',
     z_mode: 'rate',
+    deal_source: 'all',
     hold_after_settle_bd: '2',
     default_settle_bd: '3',
     cost_pips: '0.2',
@@ -117,6 +127,18 @@ export function AudKangarooCalendar({ api }: { api: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+  const running = Boolean(data?.deals.capture?.running);
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => void load(), 5000);
+    return () => window.clearInterval(timer);
+  }, [running, load]);
+  const capture = () =>
+    apiRequest(api, '/fx-liquidity/aud-kangaroo-calendar/refresh-deals', {
+      confirm: true,
+    })
+      .then(() => load())
+      .catch((reason: Error) => setError(reason.message));
   const upload = async (file: File) => {
     try {
       const result = await apiRequest<{
@@ -175,22 +197,50 @@ export function AudKangarooCalendar({ api }: { api: string }) {
         </p>
       </Panel>
 
-      <Panel title="Kangaroo 交易資料（NIM 匯出）">
+      <Panel title="Kangaroo 交易資料">
         <p className="text-sm text-slate-700">
           {data
             ? data.deals.total
               ? `共 ${data.deals.total} 筆（${data.deals.first}～${data.deals.last}），符合規模門檻 ${data.deals.qualifying} 筆。`
-              : '尚未匯入 Kangaroo 交易，回測只顯示對照組。'
+              : '尚無 Kangaroo 交易，回測只顯示對照組。'
             : '讀取中…'}
         </p>
-        <p className="mt-1 text-xs text-slate-500">
-          Bloomberg API 無法查詢 NIM。請在 NIM &lt;GO&gt;（或 BSRCH）篩選 AUD
-          計價、非澳洲發行人 的交易並匯出 Excel，另存為 CSV
-          後上傳。需要欄位：定價日（Pricing Date）、發行人（Issuer）、
-          金額（Amount／Size），建議包含交割日（Settle
-          Date）、幣別與國家。金額可為 1.5B、1,500MM 或元。
+        {data && (
+          <p className="mt-1 text-xs text-slate-500">
+            來源：Bloomberg {data.deals.from_bloomberg} 筆、CSV 匯入{' '}
+            {data.deals.from_csv} 筆
+            {data.deals.capture?.finished_at
+              ? `；上次擷取 ${data.deals.capture.finished_at}`
+              : ''}
+            {data.deals.capture?.error
+              ? `；擷取失敗：${data.deals.capture.error}`
+              : ''}
+          </p>
+        )}
+        <p className="mt-2 text-xs text-slate-500">
+          NIM &lt;GO&gt; 畫面沒有 Bloomberg API 可直接查詢，因此改用相同的
+          Kangaroo 分類欄位：取 Bloomberg AusBond Composite（固定利率）與 Credit
+          FRN 指數成分債，篩選 IS_KANGAROO = Y 且以 AUD 計價者，以 ANNOUNCE_DT
+          為定價日、FIRST_SETTLE_DT 為交割日、AMT_ISSUED
+          為規模。限制：只涵蓋目前仍在指數內的債券（已到期的較早交易會缺漏），且
+          AMT_ISSUED 含之後的增發（tap），增發日期無法取得。
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          <button
+            type="button"
+            className={button}
+            disabled={running}
+            onClick={() => void capture()}
+          >
+            {running ? '擷取中…' : '從 Bloomberg 擷取 Kangaroo 交易'}
+          </button>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          也可上傳 NIM／BSRCH 匯出另存的
+          CSV（需定價日、發行人、金額，建議含交割日、幣別與國家；金額可為
+          1.5B、1,500MM 或元）。
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
           <input
             type="file"
             accept=".csv,text/csv"
@@ -212,6 +262,36 @@ export function AudKangarooCalendar({ api }: { api: string }) {
         </div>
         {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
         {error && <p className="mt-2 text-xs text-amber-700">{error}</p>}
+        {data && Object.keys(data.deals.by_year).length > 0 && (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-right text-xs">
+              <thead className="text-slate-500">
+                <tr>
+                  <th className="py-1 text-left font-medium">年度</th>
+                  {Object.keys(data.deals.by_year).map((year) => (
+                    <th key={year} className="font-medium">
+                      {year}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-t">
+                  <td className="py-1 text-left">交易數</td>
+                  {Object.entries(data.deals.by_year).map(([year, count]) => (
+                    <td key={year}>{count.deals}</td>
+                  ))}
+                </tr>
+                <tr className="border-t">
+                  <td className="py-1 text-left">達規模門檻</td>
+                  {Object.entries(data.deals.by_year).map(([year, count]) => (
+                    <td key={year}>{count.qualifying}</td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
         {data && data.deals.largest.length > 0 && (
           <table className="mt-3 w-full text-left text-xs">
             <thead className="text-slate-500">
@@ -260,6 +340,20 @@ export function AudKangarooCalendar({ api }: { api: string }) {
               />
             </label>
           ))}
+          <label className="text-xs text-slate-500">
+            交易來源
+            <select
+              className={`${input} mt-1`}
+              value={form.deal_source}
+              onChange={(event) =>
+                setForm({ ...form, deal_source: event.target.value })
+              }
+            >
+              <option value="all">全部</option>
+              <option value="bloomberg">Bloomberg（IS_KANGAROO）</option>
+              <option value="csv">CSV 匯入</option>
+            </select>
+          </label>
           <label className="text-xs text-slate-500">
             Z 基準
             <select
