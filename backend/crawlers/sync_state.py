@@ -14,6 +14,10 @@ from backend.settings import SHARED_DB
 def safe_url(value):
     try:
         parsed = urlsplit(str(value))
+        from backend.crawlers.sc_sources import public_url as sc_url
+
+        if url := sc_url(value):
+            return url
         from backend.crawlers.bnp_sources import public_url as bnp_url
 
         if url := bnp_url(value):
@@ -187,6 +191,8 @@ def issue(
         action = (
             "請在 Edge 登入 BNP Markets360，按 BNP 登入橋接保存 Cookie，再重試更新。"
         )
+    if broker == "sc" and code == "auth_required":
+        action = "請在 Edge 登入渣打 Research，按渣打登入橋接保存 Cookie，再重試更新。"
     if broker == "citi" and code == "auth_required":
         action = (
             "請在 Edge 登入 Citi Velocity，按 Citi 登入橋接保存 Cookie，再重試更新。"

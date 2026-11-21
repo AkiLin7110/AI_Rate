@@ -40,6 +40,13 @@ REPORTS_DIR = DATA_DIR / "uploads" / "reports"
 
 # 爬蟲引擎註冊清單 (支援各大外資券商)
 CRAWLER_REGISTRY: Dict[str, Dict[str, Any]] = {
+    "sc": {
+        "id": "sc",
+        "name": "Standard Chartered",
+        "name_zh": "渣打銀行 (Global Research)",
+        "engine": "Microsoft Edge / Standard Chartered Cookie Bridge",
+        "platform": "Standard Chartered Global Research",
+    },
     "bnp": {
         "id": "bnp",
         "name": "BNP",
@@ -128,6 +135,11 @@ CRAWLER_REGISTRY["citi"].update(
 
 CRAWLER_REGISTRY["bnp"].update(
     report_scope="bnp_official_taxonomy", languages=["English"]
+)
+CRAWLER_REGISTRY["sc"].update(
+    report_scope="sc_selected_feeds",
+    series=["FX", "Rates"],
+    languages=["ENG", "TRAD_CHN"],
 )
 
 # 內存保留最近 25 次爬蟲執行紀錄
@@ -246,8 +258,11 @@ def _upsert_verified_reports(
                 continue
             classification = None
             metadata_changed = False
-            if rep_id.startswith("download-bnp-"):
-                from backend.crawlers.bnp_sources import classify
+            if rep_id.startswith(("download-bnp-", "download-sc-")):
+                if rep_id.startswith("download-sc-"):
+                    from backend.crawlers.sc_sources import classify
+                else:
+                    from backend.crawlers.bnp_sources import classify
 
                 classification = classify(item)
                 item.update(classification)
@@ -301,7 +316,7 @@ def _upsert_verified_reports(
             item["pdf_size"] = pdf_sz
 
             # 檢查既有記錄
-            c.execute("SELECT id,body FROM reports WHERE id=?", (rep_id,))
+            c.execute("SELECT id,body,title FROM reports WHERE id=?", (rep_id,))
             previous = c.fetchone()
             exists = previous is not None
             if exists and preserve_existing:
@@ -332,6 +347,31 @@ def _upsert_verified_reports(
                     )
                     updated += 1
                     written.append(rep_id)
+                if rep_id.startswith("download-sc-"):
+                    from backend.crawlers.sc_sources import content_fingerprint
+
+                    if content_fingerprint(previous[1]) != content_fingerprint(
+                        item.get("body", "")
+                    ) or previous[2] != item.get("title", ""):
+                        version = (
+                            ",version=COALESCE(version,1)+1"
+                            if "version" in report_columns
+                            else ""
+                        )
+                        c.execute(
+                            "UPDATE reports SET body=?,title=?,updated_at=?"
+                            + version
+                            + " WHERE id=?",
+                            (
+                                item.get("body", ""),
+                                item.get("title", ""),
+                                _iso_now(),
+                                rep_id,
+                            ),
+                        )
+                        if not metadata_changed:
+                            updated += 1
+                        written.append(rep_id)
                 # Identical content is not a new report or a rewritten summary.
                 c.execute(
                     "UPDATE reports SET pdf_filename=?,pdf_size=? WHERE id=?",
@@ -711,6 +751,7 @@ def validate_artifact(broker, item):
         "bofa": ["bofaglobalresearch", "bofasecurities", "bankofamerica"],
         "citi": ["citigroup", "citifx", "citiresearch", "citivelocity"],
         "bnp": ["bnpparibas"],
+        "sc": ["standardchartered"],
     }
     if not any(identity in normalized for identity in identities.get(broker, [])):
         raise ValueError("PDF 內容未找到對應券商身分")
@@ -778,6 +819,16 @@ def import_artifacts(
 
     accepted, rejected = [], []
     web_ids = {}
+    sc_ids = {}
+    if broker == "sc":
+        from backend.crawlers.sc_sources import article_identity as sc_identity
+
+        with sqlite3.connect(str(SHARED_DB)) as conn:
+            for rep_id, url in conn.execute(
+                "SELECT id,source_url FROM reports WHERE id LIKE 'download-sc-%' ORDER BY created_at,id"
+            ):
+                if identity := sc_identity(url):
+                    sc_ids.setdefault(identity, rep_id)
     if broker == "citi":
         from backend.crawlers.citi_sources import article_identity
 
@@ -798,7 +849,7 @@ def import_artifacts(
         try:
             from backend.crawlers.portal_worker import normalize_date
 
-            if broker in {"bofa", "citi", "bnp"}:
+            if broker in {"bofa", "citi", "bnp", "sc"}:
                 from backend.crawlers.portal_worker import prepare_item
                 from backend.crawlers.sync_state import safe_url
 
@@ -810,6 +861,13 @@ def import_artifacts(
                 raise ValueError("缺少有效出版日期或日期在未來")
             path, digest, body = validate_artifact(broker, item)
             rep_id = "download-" + broker + "-" + digest[:24]
+            if broker == "sc":
+                identity = sc_identity(item.get("source_url", ""))
+                if not identity:
+                    raise ValueError("渣打報告缺少官方文章編號")
+                # Rendered PDFs contain a changing download watermark. Keep one
+                # library row per official article while retaining hashed files.
+                rep_id = sc_ids.setdefault(identity, rep_id)
             original_format = item.get("original_format") or "pdf"
             if broker == "citi" and original_format == "html":
                 source_key = (article_identity(item["source_url"]), published)
@@ -836,7 +894,7 @@ def import_artifacts(
                     tags=item.get("tags") or broker,
                     report_type=(
                         item.get("report_type", "Research")
-                        if broker == "bnp"
+                        if broker in {"bnp", "sc"}
                         else (
                             "Commentary"
                             if broker == "citi"
@@ -857,7 +915,7 @@ def import_artifacts(
                                 "source_publication_types",
                             )
                         }
-                        if broker == "bnp"
+                        if broker in {"bnp", "sc"}
                         else {}
                     ),
                 )
@@ -869,8 +927,13 @@ def import_artifacts(
                 + (f" / {detail}" if detail else "")
             )
     # PDF hashes and Citi web source identities make repeated runs idempotent.
-    if broker == "bnp":
-        from backend.crawlers.bnp_sources import merge_taxonomy
+    if broker in {"bnp", "sc"}:
+        if broker == "sc":
+            from backend.crawlers.sc_sources import (
+                merge_classification as merge_taxonomy,
+            )
+        else:
+            from backend.crawlers.bnp_sources import merge_taxonomy
 
         merged = {}
         for report in accepted:
@@ -888,7 +951,9 @@ def import_artifacts(
         from backend.research import theme_analysis
 
         try:
-            options = {"preserve_summaries": True} if broker in {"citi", "bnp"} else {}
+            options = (
+                {"preserve_summaries": True} if broker in {"citi", "bnp", "sc"} else {}
+            )
             theme_analysis.sync_all_existing_reports(
                 db_path=SHARED_DB, report_ids=written, **options
             )
@@ -1111,11 +1176,19 @@ def execute_single_crawler(
         if mode == "live" and items:
             # Only validated artifacts enter the scan inventory; keep earlier ones.
             valid_ids = {r["id"] for r in accepted}
+            sc_sources = set()
+            if broker == "sc":
+                from backend.crawlers.sc_sources import article_identity as sc_identity
+
+                sc_sources = {sc_identity(r.get("source_url", "")) for r in accepted}
             valid_items = []
             for item in items:
                 try:
                     _, digest, _ = validate_artifact(broker, item)
-                    if "download-" + broker + "-" + digest[:24] in valid_ids:
+                    if (
+                        broker == "sc"
+                        and sc_identity(item.get("source_url", "")) in sc_sources
+                    ) or "download-" + broker + "-" + digest[:24] in valid_ids:
                         valid_items.append(item)
                 except Exception:
                     pass

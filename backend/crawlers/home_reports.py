@@ -24,6 +24,7 @@ from backend.crawlers.sync_state import (
 )
 
 HOME_URLS = {
+    "sc": "https://research.sc.com/research/api/application/static/",
     "bnp": "https://markets360.bnpparibas.com/contentportal/portal-content-service/markets360",
     "citi": "https://www.citivelocity.com/fxcp/#/wire-quants",
     "bofa": "https://markets.ml.com/researchlibrary/global-fx-strategy",
@@ -113,6 +114,10 @@ def barclays_pub_id(href):
 
 
 def source_identity(broker, href):
+    if broker == "sc":
+        from backend.crawlers.sc_sources import article_identity
+
+        return article_identity(href)
     if broker == "bnp":
         from backend.crawlers.bnp_sources import public_url
 
@@ -289,6 +294,8 @@ class HomeRun:
             )
         if broker == "bnp":
             self.scope = "bnp-research-v1:English|official-asset-class|publication-type"
+        if broker == "sc":
+            self.scope = "sc-feeds-v1:FX|Rates|ENG|TRAD_CHN"
         self.window = window_for(
             broker, self.scope, self.started, args.target_date, args.keyword
         )
@@ -439,7 +446,7 @@ class HomeRun:
         date_fallback = (
             row_date(row) if self.broker == "citi" or not row.get("listed_at") else ""
         )
-        if self.broker == "bnp":
+        if self.broker in {"bnp", "sc"}:
             date_fallback = row.get("publication_date") or row_date(row)
         published = verified_date(content, "", date_fallback)
         if self.args.target_date and published != self.args.target_date:
@@ -475,13 +482,16 @@ class HomeRun:
                 source_url=safe_url(row.get("href", "")),
                 article_id=(
                     row.get("article_id", "")
-                    if self.broker == "bnp"
+                    if self.broker in {"bnp", "sc"}
                     else source_identity(self.broker, row.get("href", ""))
                 ),
                 version=row.get("version", ""),
                 **(
-                    {"report_type": row.get("report_type", "Research")}
-                    if self.broker == "bnp"
+                    {
+                        "report_type": row.get("report_type", "Research"),
+                        "source_section": row.get("source_section", ""),
+                    }
+                    if self.broker in {"bnp", "sc"}
                     else {}
                 ),
                 listed_at=row.get("listed_at", ""),
@@ -494,7 +504,7 @@ class HomeRun:
                             "source_publication_types",
                         )
                     }
-                    if self.broker == "bnp"
+                    if self.broker in {"bnp", "sc"}
                     else {}
                 ),
                 **(
@@ -511,8 +521,13 @@ class HomeRun:
         from backend.crawlers.crawler_jobs import validate_artifact
 
         validate_artifact(self.broker, item)
-        if self.broker == "bnp":
-            from backend.crawlers.bnp_sources import merge_taxonomy
+        if self.broker in {"bnp", "sc"}:
+            if self.broker == "sc":
+                from backend.crawlers.sc_sources import (
+                    merge_classification as merge_taxonomy,
+                )
+            else:
+                from backend.crawlers.bnp_sources import merge_taxonomy
 
             for existing in self.items:
                 if existing["path"] == item["path"]:
@@ -792,7 +807,7 @@ def process_rows(run, snapshot, fetch):
         run.seen.add(key)
         run.counts["discovered"] += 1
         run.document(row, "pending")
-        kind = excluded_kind(row["title"])
+        kind = row.get("excluded_kind") or excluded_kind(row["title"])
         if kind:
             run.document(row, "skipped", kind)
             run.counts["skipped"] += 1
@@ -1265,6 +1280,10 @@ def run_home(broker, root, args):
             from backend.crawlers.bnp_reports import run_bnp
 
             run_bnp(run)
+        elif broker == "sc":
+            from backend.crawlers.sc_reports import run_sc
+
+            run_sc(run)
         else:
             run_playwright(run)
     except Exception as exc:
@@ -1296,6 +1315,10 @@ def login_home(broker, root):
             from backend.crawlers.bnp_reports import login_bnp
 
             return login_bnp(root)
+        if broker == "sc":
+            from backend.crawlers.sc_reports import login_sc
+
+            return login_sc(root)
         if broker == "jpm":
             from backend.crawlers.portal_worker import BASE, load_module
 
