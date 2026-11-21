@@ -14,6 +14,7 @@ import shutil
 import threading
 import time
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -472,6 +473,11 @@ def score_report_for_rates(r: dict) -> int:
     """評估研報是否屬於利率/宏觀策略（Rates Desk 優先篩選與權重評分）"""
     title = (r.get("title") or "").lower()
     body = (r.get("body") or "")[:1500].lower()
+    return _score_rates_text(title, body)
+
+
+@lru_cache(maxsize=4096)
+def _score_rates_text(title: str, body: str) -> int:
     score = 0
 
     rates_macro_terms = [
@@ -600,6 +606,11 @@ def is_rates_strategy_flagship(r: dict) -> bool:
     tags = (r.get("tags") or "").strip()
     tier = (r.get("report_tier") or "").strip().lower()
 
+    return _rates_flagship_text(title, body_head, rep_type, tags, tier)
+
+
+@lru_cache(maxsize=4096)
+def _rates_flagship_text(title, body_head, rep_type, tags, tier):
     if tier == "flagship":
         return True
     combined = f"{title} {rep_type} {tags}"
