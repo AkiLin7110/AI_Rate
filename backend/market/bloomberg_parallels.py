@@ -25,6 +25,10 @@ from backend.settings import RUNTIME_DIR
 _MARKER = "RATES_BBG_JSON:"
 _DEFAULT_DLL = r"C:\blp\API\Office Tools\Bloomberglp.Blpapi.dll"
 _WORKER = Path(__file__).with_name("bloomberg_worker.ps1")
+_REFERENCE_WORKER = Path(__file__).with_name("bloomberg_reference_worker.ps1")
+# Measured 2026-11-22: a guest command of ~4.3k characters never starts
+# (prlctl exec hangs until timeout) while ~3.8k works, so fail fast below that.
+_GUEST_COMMAND_LIMIT = 4000
 _worker_lock = threading.Lock()
 _status_lock = threading.Lock()
 _status_cache: tuple[tuple[str, str], float, dict] | None = None
@@ -57,7 +61,8 @@ def _execute(operation: str, config: dict, **parameters: Any) -> dict:
         raise RuntimeError("找不到 Parallels，請先安裝並啟動 Windows 與 Bloomberg。")
     payload = dict(operation=operation, dll_path=config["dll_path"], **parameters)
     encoded_payload = base64.b64encode(json.dumps(payload).encode()).decode()
-    script = f"$payloadBase64='{encoded_payload}'\n" + _WORKER.read_text(
+    worker = _REFERENCE_WORKER if operation == "reference" else _WORKER
+    script = f"$payloadBase64='{encoded_payload}'\n" + worker.read_text(
         encoding="utf-8"
     )
     compressed = base64.b64encode(gzip.compress(script.encode("utf-8"))).decode()
@@ -71,7 +76,7 @@ def _execute(operation: str, config: dict, **parameters: Any) -> dict:
     # Keep the whole loader quoted when prlctl joins guest arguments. It contains
     # no double quotes or user text; the JSON is inside the compressed payload.
     quoted_loader = f'"{loader}"'
-    if len(quoted_loader) > 7600:
+    if len(quoted_loader) > _GUEST_COMMAND_LIMIT:
         raise ValueError("Bloomberg request exceeds the Windows command-line limit")
     command = [
         executable,
@@ -259,4 +264,26 @@ def historical_rows(
         seen.add(row["ticker"].upper())
     if seen != expected:
         raise ValueError("Bloomberg returned incomplete ticker coverage")
+    return rows
+
+
+def reference_rows(securities: list[str], fields: list[str]) -> list[dict]:
+    """Static reference data: [{security, fields, invalid, error?}] per security."""
+    response = _execute(
+        "reference", configuration(), securities=securities, fields=fields
+    )
+    rows = response.get("rows")
+    if not isinstance(rows, list):
+        raise ValueError("Bloomberg returned no reference data")
+    expected = {security.upper() for security in securities}
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("security"), str)
+            or row["security"].upper() not in expected
+            or not isinstance(row.get("fields"), dict)
+        ):
+            raise ValueError("Invalid Bloomberg reference row")
+        invalid = row.get("invalid") or []
+        row["invalid"] = [invalid] if isinstance(invalid, str) else list(invalid)
     return rows

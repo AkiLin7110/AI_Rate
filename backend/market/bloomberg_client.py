@@ -291,6 +291,50 @@ def _historical_rows(
     return observations
 
 
+BULK_REFERENCE_FIELDS = {"INDX_MEMBERS"}
+
+
+def _reference_rows(securities: list[str], fields: list[str]) -> list[dict]:
+    """Reference (BDP/BDS) data in the Parallels bridge's row shape."""
+    if sys.platform == "darwin":
+        from backend.market.bloomberg_parallels import reference_rows
+
+        return reference_rows(securities, fields)
+    blp = _get_blp()
+    rows = {
+        security: dict(security=security, fields={}, invalid=[])
+        for security in securities
+    }
+    scalar = [field for field in fields if field not in BULK_REFERENCE_FIELDS]
+    if scalar:
+        frame = blp.bdp(tickers=securities, flds=scalar)
+        columns = {str(column).upper(): column for column in frame.columns}
+        for field in scalar:
+            column = columns.get(field.upper())
+            for security, row in rows.items():
+                value = (
+                    frame.at[security, column]
+                    if column is not None and security in frame.index
+                    else None
+                )
+                if value is None or (isinstance(value, float) and math.isnan(value)):
+                    row["invalid"].append(field)
+                else:
+                    row["fields"][field] = str(value)
+    for field in fields:
+        if field not in BULK_REFERENCE_FIELDS:
+            continue
+        frame = blp.bds(tickers=securities, flds=field)
+        for security, row in rows.items():
+            part = frame.loc[[security]] if security in frame.index else None
+            row["fields"][field] = (
+                []
+                if part is None
+                else part.reset_index(drop=True).astype(str).to_dict("records")
+            )
+    return list(rows.values())
+
+
 def _latest_observation(country: str, series_ids: Iterable[str]) -> str | None:
     ids = list(series_ids)
     if not ids:
