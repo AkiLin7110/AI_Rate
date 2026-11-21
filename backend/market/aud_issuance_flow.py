@@ -13,7 +13,8 @@ Sources
   * Issuers resident outside Australia, international markets, AUD, gross
     issues -> non-resident AUD issuance (Kangaroo proxy).
 - Bloomberg daily: AUD spot, forward points, SOFR OIS, AONIA OIS, BBSW and the
-  legacy LIBOR-era AUD/USD CCS basis (ADBS, ends 2022-07).
+  AUD/USD CCS basis: SOFR-era ADBSQQ (from 2021-10) and the legacy LIBOR-era
+  ADBS (ends 2022-07). Both rise when AUD funding becomes more expensive.
 
 The FX-implied AUD funding basis uses the same simple-interest convention as
 src/features/fx-liquidity/fx-liquidity-math.ts (USD ACT/360, AUD ACT/365F).
@@ -76,6 +77,9 @@ BBG_SERIES = {
     "ADBB3M Index": "AUD BBSW 3M",
     "ADBS1 Curncy": "AUD/USD CCS basis 1Y（LIBOR，至 2022-07）",
     "ADBS5 Curncy": "AUD/USD CCS basis 5Y（LIBOR，至 2022-07）",
+    "ADBSQQ1 Curncy": "AUD/USD CCS basis 1Y（SOFR，2021-10 起）",
+    "ADBSQQ5 Curncy": "AUD/USD CCS basis 5Y（SOFR，2021-10 起）",
+    "ADBSQQ10 Curncy": "AUD/USD CCS basis 10Y（SOFR，2021-10 起）",
 }
 # FX-implied basis tenors: forward points, USD OIS, AUD OIS, days.
 IMPLIED_TENORS = {
@@ -84,8 +88,26 @@ IMPLIED_TENORS = {
     "6M": ("AUD6M Curncy", "USOSFRF Curncy", "ADSOF Curncy", 180),
     "1Y": ("AUD12M Curncy", "USOSFR1 Curncy", "ADSO1 Curncy", 365),
 }
-CCS_TENORS = {"CCS 1Y": "ADBS1 Curncy", "CCS 5Y": "ADBS5 Curncy"}
-TENOR_ORDER = ("1M", "3M", "6M", "1Y", "CCS 1Y", "CCS 5Y")
+# SOFR and LIBOR CCS differ by ~20bp in level over their overlap, so they are
+# kept as separate tenors rather than spliced into one history.
+CCS_TENORS = {
+    "CCS 1Y": "ADBS1 Curncy",
+    "CCS 5Y": "ADBS5 Curncy",
+    "SOFR CCS 1Y": "ADBSQQ1 Curncy",
+    "SOFR CCS 5Y": "ADBSQQ5 Curncy",
+    "SOFR CCS 10Y": "ADBSQQ10 Curncy",
+}
+TENOR_ORDER = (
+    "1M",
+    "3M",
+    "6M",
+    "1Y",
+    "SOFR CCS 1Y",
+    "SOFR CCS 5Y",
+    "SOFR CCS 10Y",
+    "CCS 1Y",
+    "CCS 5Y",
+)
 PIP = 1e-4
 DEFAULTS = dict(threshold=1.0, cost_bp=0.5, window=8, lag_days=120)
 
