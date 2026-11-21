@@ -79,7 +79,7 @@ Credit 沿用 Daily／Weekly／Monthly／3M 與各期間趨勢圖。OAS 原始�
 - Local Funding Basis = FX-implied 本幣融資利率 − 本幣 OIS，是報告自訂的監控指標，不是 Bloomberg／LSEG 的 CCS basis 報價。報價 points 會帶入所選幣對與天期的最新 Bloomberg 遠期點，EUR/USD、GBP/USD 的 Spot 帶入工作台匯市行情；短天期 OIS 尚未擷取，預設為報告教學假設，須以當日曲線覆寫。
 - Turn Premium 將報告的跨年例示年化 premium 換算成該區間的絕對 pips（USD 腿 ACT/360），USD/SGD 為負號。
 - 每日監控的勾選只保存在目前瀏覽器、每天重新開始，並標示哪些項目工作台已有資料、哪些尚未擷取。逐筆 RFQ 欄位僅列出報告建議，目前不保存。
-- 「AUD 發債 Flow 回測」採用報告 4.2（p.6）的 Offshore USD Funding 與 Kangaroo 相反 flow。因子 Net flow = 澳洲民營銀行國際市場外幣總發行 − 非澳洲居民國際市場 AUD 總發行（Kangaroo 代理），取自 BIS 債券統計季資料；z 值只用前 N 季，季末後預設 120 天才視為已公布並進場。Basis 由 Bloomberg 遠期點、SOFR OIS 與 AONIA OIS 計算 FX-implied AUD funding − AONIA OIS（1M、3M、6M、1Y），另附 LIBOR 時期 CCS basis（ADBS1／ADBS5，至 2022-07）。規則為 z ≥ 門檻做多 basis、z ≤ −門檻做空，持有到下一季公布；損益只計 basis 變動減成本，不含 carry。表格同時列出「預測 IC」與「同期相關」：後者使用當時尚未公布的資料，只用來檢驗 4.2 的方向，不可交易。按「更新 BIS 與 Bloomberg 資料」會重新擷取（Bloomberg 須已連線）；也可執行 `./run.sh data:aud-flow capture`（Windows 為 `run.ps1`），資料存於 `data/aud_issuance_flow.sqlite3`。
+- 「AUD 發債 Flow 回測」採用報告 4.2（p.6）的 Offshore USD Funding 與 Kangaroo 相反 flow。因子 Net flow = 澳洲民營銀行國際市場外幣總發行 − 非澳洲居民國際市場 AUD 總發行（Kangaroo 代理），取自 BIS 債券統計季資料；z 值只用前 N 季，季末後預設 120 天才視為已公布並進場。Basis 由 Bloomberg 遠期點、SOFR OIS 與 AONIA OIS 計算 FX-implied AUD funding − AONIA OIS（1M、3M、6M、1Y），另附 CCS basis：SOFR 時期 ADBSQQ1／5／10（2021-10 起）與 LIBOR 時期 ADBS1／ADBS5（至 2022-07），兩者水準約差 20bp，分開回測不接續。規則為 z ≥ 門檻做多 basis、z ≤ −門檻做空，持有到下一季公布；損益只計 basis 變動減成本，不含 carry。表格同時列出「預測 IC」與「同期相關」：後者使用當時尚未公布的資料，只用來檢驗 4.2 的方向，不可交易。按「更新 BIS 與 Bloomberg 資料」會重新擷取（Bloomberg 須已連線）；也可執行 `./run.sh data:aud-flow capture`（Windows 為 `run.ps1`），資料存於 `data/aud_issuance_flow.sqlite3`。
 
 ## 回測與機會
 
