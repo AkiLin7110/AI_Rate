@@ -12,6 +12,7 @@ const names: Record<string, string> = {
   bofa: 'BofA',
   citi: 'Citi',
   bnp: 'BNP Paribas',
+  sc: '渣打',
   all: '全部券商',
 };
 const stages: Record<string, string> = {

@@ -70,6 +70,7 @@ import {
   isBofaReport,
   isCitiReport,
   isBnpReport,
+  isScReport,
   officialLabels,
   matchesOfficial,
   toggleOfficial,
@@ -614,7 +615,7 @@ export function ReportsView({
       // 資產類別複選
       if (!selectedAssets.includes('ALL')) {
         const matchesAsset = selectedAssets.some((asset) =>
-          matchesReportAsset(asset, r.asset_class),
+          matchesReportAsset(asset, r.asset_class, r),
         );
         if (!matchesAsset) return false;
       }
@@ -654,6 +655,7 @@ export function ReportsView({
           if (src === 'BOFA' && isBofaReport(r)) return true;
           if (src === 'CITI' && isCitiReport(r)) return true;
           if (src === 'BNP' && isBnpReport(r)) return true;
+          if (src === 'SC' && isScReport(r)) return true;
           if (
             src === 'COMMENTARY' &&
             (textValue(r.report_type).toLowerCase().includes('commentary') ||

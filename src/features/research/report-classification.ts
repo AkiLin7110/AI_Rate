@@ -10,7 +10,17 @@ export const REPORT_ASSETS = [
   ['MULTI', 'multi_asset', '跨資產'],
 ] as const;
 
-export function matchesReportAsset(asset: string, value: unknown) {
+export function matchesReportAsset(
+  asset: string,
+  value: unknown,
+  report?: Record<string, unknown>,
+) {
+  if (report && isScReport(report)) {
+    const labels = officialLabels(report, 'source_asset_classes');
+    if (asset === 'FX' && labels.includes('FX')) return true;
+    if (asset === 'BOND' && labels.some((v) => v === 'Rate' || v === 'Rates'))
+      return true;
+  }
   const code = textValue(value, 'bond').toLowerCase();
   return (
     asset === 'ALL' ||
@@ -118,4 +128,15 @@ export function toggleOfficial(selected: string[], value: string) {
   const next = selected.filter((v) => v !== 'ALL' && v !== value);
   if (!selected.includes(value)) next.push(value);
   return next.length ? next : ['ALL'];
+}
+
+export function isScReport(report: Record<string, unknown>) {
+  if (/\bstandard\s+chartered\b|渣打/i.test(textValue(report.source_name)))
+    return true;
+  if (textValue(report.id).startsWith('download-sc-')) return true;
+  try {
+    return new URL(textValue(report.source_url)).hostname === 'research.sc.com';
+  } catch {
+    return false;
+  }
 }

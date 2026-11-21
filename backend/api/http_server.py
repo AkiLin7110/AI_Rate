@@ -900,6 +900,8 @@ def build_report_themes_heatmap(timeframe: str = "1w") -> Dict[str, Any]:
 
     def identify_broker(text: str) -> str:
         t = (text or "").lower()
+        if "standard chartered" in t or "渣打" in t or "download-sc-" in t:
+            return "sc"
         if "barclays" in t:
             return "barclays"
         if "hsbc" in t:

@@ -21,6 +21,19 @@ def utc_now() -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 BROKERS = {
+    "sc": {
+        "id": "sc",
+        "name": "Standard Chartered Global Research",
+        "source_name": "Standard Chartered",
+        "short_name": "渣打",
+        "brand_color": "#008738",
+        "brand_dark": "#0072AA",
+        "badge_bg": "bg-emerald-50 text-emerald-700 border-emerald-200",
+        "schedule": "手動更新",
+        "platform": "Standard Chartered Research",
+        "sync_mode": "FX / Rates",
+        "expected_daily": 0,
+    },
     "bnp": {
         "id": "bnp",
         "name": "BNP Markets360",

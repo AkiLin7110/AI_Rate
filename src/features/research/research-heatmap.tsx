@@ -100,6 +100,7 @@ type BrokerSource =
   | 'MS'
   | 'NOMURA'
   | 'ANZ'
+  | 'SC'
   | 'BNP'
   | 'CITI'
   | 'COMMENTARY';
@@ -113,6 +114,7 @@ function brokerSource(value: string): BrokerSource {
     'MS',
     'NOMURA',
     'ANZ',
+    'SC',
     'BNP',
     'CITI',
     'COMMENTARY',
@@ -169,6 +171,7 @@ export function ReportThemesHeatmapCard({
       | 'MS'
       | 'NOMURA'
       | 'ANZ'
+      | 'SC'
       | 'BNP'
       | 'CITI'
       | 'COMMENTARY',
@@ -1906,11 +1909,13 @@ export function ReportThemesHeatmapCard({
                                 ? 'NOMURA'
                                 : b.id === 'anz'
                                   ? 'ANZ'
-                                  : b.id === 'bnp'
-                                    ? 'BNP'
-                                    : b.id === 'citi'
-                                      ? 'CITI'
-                                      : 'ALL'
+                                  : b.id === 'sc'
+                                    ? 'SC'
+                                    : b.id === 'bnp'
+                                      ? 'BNP'
+                                      : b.id === 'citi'
+                                        ? 'CITI'
+                                        : 'ALL'
                     ) as
                       | 'ALL'
                       | 'BARCLAYS'
@@ -1919,6 +1924,7 @@ export function ReportThemesHeatmapCard({
                       | 'MS'
                       | 'NOMURA'
                       | 'ANZ'
+                      | 'SC'
                       | 'BNP'
                       | 'CITI'
                       | 'COMMENTARY';
@@ -2544,6 +2550,7 @@ export function ReportThemesHeatmapCard({
                       { id: 'hsbc', label: '🔴 滙豐全球', sub: 'HSBC Reach' },
                       { id: 'citi', label: '🏦 花旗', sub: 'Citi Velocity' },
                       { id: 'bnp', label: '🏦 法巴', sub: 'BNP Markets360' },
+                      { id: 'sc', label: '🏦 渣打', sub: 'Standard Chartered' },
                     ].map((b) => {
                       const active = crawlerBroker === b.id;
                       const isDisabled =
@@ -2825,6 +2832,15 @@ export function ReportThemesHeatmapCard({
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {[
+                    {
+                      id: 'sc',
+                      name: 'Standard Chartered Research',
+                      zh: '渣打',
+                      icon: '🏦',
+                      engine: 'Edge／渣打登入橋接',
+                      script: 'backend/crawlers/portal_worker.py --broker sc',
+                      desc: '更新渣打 FX 與 Rates 指定來源的原始報告，分別歸入外匯與債券利率；跨來源原檔保留兩個分類，Cookie 僅保存在本機。',
+                    },
                     {
                       id: 'bnp',
                       name: 'BNP Markets360',

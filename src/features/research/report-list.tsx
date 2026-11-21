@@ -173,6 +173,7 @@ export function ReportList({
                 ['BOFA', 'BofA'],
                 ['CITI', 'Citi'],
                 ['BNP', 'BNP Paribas'],
+                ['SC', '渣打'],
                 ['COMMENTARY', '即時短評'],
               ],
             },

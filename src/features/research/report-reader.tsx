@@ -22,6 +22,7 @@ import {
   isBofaReport,
   isCitiReport,
   isBnpReport,
+  isScReport,
   officialLabels,
   isWebOriginal,
 } from './report-classification';
@@ -40,6 +41,7 @@ export function readerWidthBounds(width: number) {
 
 export function reportSource(report: Record<string, unknown>) {
   if (isBnpReport(report)) return { key: 'bnp', label: 'BNP Paribas' };
+  if (isScReport(report)) return { key: 'sc', label: 'Standard Chartered' };
   if (isCitiReport(report)) return { key: 'citi', label: 'Citi' };
   if (isBofaReport(report)) return { key: 'bofa', label: 'BofA' };
   const source =
