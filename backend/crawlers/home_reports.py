@@ -195,6 +195,8 @@ def row_signature(row):
                 row.get("source_publication_types", []),
             ]
         )
+    if "publication_date" in row:
+        value.append(row["publication_date"])
     return hashlib.sha256(json.dumps(value, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -434,15 +436,12 @@ class HomeRun:
                 }
             )
             return
-        published = verified_date(
-            content,
-            "",
-            (
-                row_date(row)
-                if self.broker in {"citi", "bnp"} or not row.get("listed_at")
-                else ""
-            ),
+        date_fallback = (
+            row_date(row) if self.broker == "citi" or not row.get("listed_at") else ""
         )
+        if self.broker == "bnp":
+            date_fallback = row.get("publication_date") or row_date(row)
+        published = verified_date(content, "", date_fallback)
         if self.args.target_date and published != self.args.target_date:
             self.document(row, "skipped", "publication_date_filter")
             self.counts["skipped"] += 1

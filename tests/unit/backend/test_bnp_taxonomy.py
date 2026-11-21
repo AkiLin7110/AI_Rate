@@ -176,6 +176,19 @@ class BNPTaxonomyTests(unittest.TestCase):
             self.assertEqual(second[:2], (0, 1))
             third = jobs._upsert_verified_reports([changed], preserve_existing=True)
             self.assertEqual(third[:2], (0, 0))
+            corrected_date = {**changed, "published_date": "2026-11-19"}
+            self.assertEqual(
+                jobs._upsert_verified_reports([corrected_date], preserve_existing=True)[
+                    :2
+                ],
+                (0, 1),
+            )
+            self.assertEqual(
+                jobs._upsert_verified_reports([corrected_date], preserve_existing=True)[
+                    :2
+                ],
+                (0, 0),
+            )
             from backend.storage.sqlite_store import decode_row
 
             with sqlite3.connect(fixture.db) as conn:
@@ -190,6 +203,7 @@ class BNPTaxonomyTests(unittest.TestCase):
                     dict(conn.execute("SELECT * FROM reports").fetchone())
                 )
             self.assertEqual(saved["asset_class"], "fx")
+            self.assertEqual(saved["published_date"], "2026-11-19")
             self.assertEqual(
                 saved["source_publication_types"][0]["label"], "DATA WATCH"
             )

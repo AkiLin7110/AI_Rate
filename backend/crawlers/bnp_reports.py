@@ -57,6 +57,7 @@ def document_row(record):
                 ),
                 href=public_url(link),
                 listed_at=stamp.astimezone(timezone.utc).isoformat(),
+                publication_date=stamp.date().isoformat(),
                 context=stamp.isoformat(),
                 **labels,
             ),

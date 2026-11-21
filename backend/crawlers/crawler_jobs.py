@@ -245,30 +245,32 @@ def _upsert_verified_reports(
             if not rep_id:
                 continue
             classification = None
-            classification_changed = False
+            metadata_changed = False
             if rep_id.startswith("download-bnp-"):
                 from backend.crawlers.bnp_sources import classify
 
                 classification = classify(item)
                 item.update(classification)
                 # Update official metadata even when the original PDF is unchanged.
+                prior = c.execute(
+                    "SELECT source_asset_classes_json,source_publication_types_json,asset_class,published_date FROM reports WHERE id=?",
+                    (rep_id,),
+                ).fetchone()
+                published = item.get("published_date") or (prior[3] if prior else "")
                 values = (
                     json.dumps(item["source_asset_classes"], ensure_ascii=False),
                     json.dumps(item["source_publication_types"], ensure_ascii=False),
                     item["asset_class"],
+                    published,
                 )
-                prior = c.execute(
-                    "SELECT source_asset_classes_json,source_publication_types_json,asset_class FROM reports WHERE id=?",
-                    (rep_id,),
-                ).fetchone()
-                classification_changed = prior is not None and tuple(prior) != values
-                if classification_changed:
+                metadata_changed = prior is not None and tuple(prior) != values
+                if metadata_changed:
                     c.execute(
                         "UPDATE trading_themes SET asset_class=? WHERE report_id=?",
                         (item["asset_class"], rep_id),
                     )
                 c.execute(
-                    "UPDATE reports SET source_asset_classes_json=?,source_publication_types_json=?,asset_class=? WHERE id=?",
+                    "UPDATE reports SET source_asset_classes_json=?,source_publication_types_json=?,asset_class=?,published_date=? WHERE id=?",
                     (*values, rep_id),
                 )
 
@@ -303,7 +305,7 @@ def _upsert_verified_reports(
             previous = c.fetchone()
             exists = previous is not None
             if exists and preserve_existing:
-                if classification_changed:
+                if metadata_changed:
                     updated += 1
                     c.execute(
                         "UPDATE reports SET updated_at=? WHERE id=?",
