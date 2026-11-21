@@ -395,3 +395,30 @@ export const morningBrief: Record<string, string> = {
 };
 export const briefConclusion =
   'EUR：看 USD 資金與歐元銀行；GBP：看 Gilt Repo／BoE；AUD：看銀行發債 + Kangaroo + Super / carry；NZD：看 RBNZ cash + swap ops；SGD：看 MAS + SORA。每一個 pair 都須以 OIS-adjusted basis 配合 dealer executable depth 驗證。';
+
+// Section 4.2 (p.6) verbatim, with the 4.1 rows for the two issuance factors.
+export const audIssuanceFlow = {
+  heading: '4.2 Offshore USD Funding 與 Kangaroo 相反 flow',
+  page: 'p.6',
+  refs: [
+    'R7 RBA｜The Road to Australian Dollar Funding',
+    'R8 RBA｜How Important is the Corporate AUD Bond Market? (2026/10)',
+    'R9 RBA｜Bank Funding and the Recent Tightening of Monetary Policy',
+  ],
+  paragraphs: [
+    '澳洲銀行發行美元等外幣債後，通常透過 Cross-Currency Swap 將所得轉換為 AUD，形成結構性 AUD funding demand。相對地，境外機構發行以澳幣計價的 Kangaroo Bonds、再將 AUD 換回原幣，可能形成對手盤。RBA 2026 年 10 月研究認為 Kangaroo 發行增加使長端供需趨向平衡。［R7–R9］',
+    '發債 flow 首先更貼近長天期 CCS 的 basis；短天期 FX Swap 受到的影響通常經由銀行 Treasury 資金調度、dealer hedge、借貸到期集中或暫時資金缺口傳導，不能直接把長端發債規模當作 1W 成交量。',
+  ],
+  factors: [
+    [
+      'Bank offshore bonds',
+      '澳洲銀行發 USD 等外幣債換回 AUD',
+      'Offshore issuance、AUD CCS basis',
+    ],
+    [
+      'Kangaroo bonds',
+      '境外發行人發 AUD 債再換回外幣',
+      'AUD bond issuance、long-end basis',
+    ],
+  ],
+} as const;
