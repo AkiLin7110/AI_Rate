@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   BookOpenText,
   CalendarDays,
   ChartNoAxesCombined,
@@ -51,6 +52,7 @@ export const navItems = [
   ['international', ShieldAlert, '國際政治與互動'],
   ['market', Landmark, '國家市場地圖'],
   ['products', ChartNoAxesCombined, '商品反應'],
+  ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],
   ['daily-anomalies', ChartNoAxesCombined, '每日異常掃描'],
   ['backtest', ChartNoAxesCombined, '回測與機會'],
   ['positions', WalletCards, '目前部位'],

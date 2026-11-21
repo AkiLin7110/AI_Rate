@@ -42,6 +42,7 @@ export function TraderWorkspaceView({
   onReportThemesConsumed,
   tradingTarget,
   onNavigateTrade,
+  onOpenFxLiquidity,
 }: {
   view: string;
   data: Workspace | null;
@@ -57,6 +58,7 @@ export function TraderWorkspaceView({
   onReportThemesConsumed?: () => void;
   tradingTarget?: TradingTarget | null;
   onNavigateTrade?: (target: TradingTarget) => void;
+  onOpenFxLiquidity?: (pair: string) => void;
 }) {
   const [country, setCountry] = useState('US');
   const [tab, setTab] = useState('overview');
@@ -109,7 +111,8 @@ export function TraderWorkspaceView({
       />
     );
 
-  if (view === 'products') return <ProductReactions api={api} />;
+  if (view === 'products')
+    return <ProductReactions api={api} onOpenFxLiquidity={onOpenFxLiquidity} />;
   if (!data)
     return loading ? (
       <output className="block desk-panel rounded-xl border bg-white p-6 text-sm text-slate-600">
