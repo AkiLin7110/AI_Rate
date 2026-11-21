@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { apiRequest } from '@/shared/api-client';
 import { button, input, Panel } from '@/shared/workspace-helpers';
 import { AudIssuanceFlow } from './aud-issuance-flow';
+import { AudKangarooCalendar } from './aud-kangaroo-calendar';
 import type { ProductData, ProductRow } from '../products/product-types';
 import {
   forwardOutright,
@@ -42,6 +43,7 @@ const tabs = [
   ['monitor', '每日監控 · 情境診斷'],
   ['brief', '晨會摘要模板'],
   ['aud-flow', 'AUD 發債 Flow 回測'],
+  ['kangaroo-cal', 'Kangaroo 事件 Calendar'],
 ] as const;
 type TabKey = (typeof tabs)[number][0];
 
@@ -1090,6 +1092,7 @@ export function FxLiquidityView({
         )}
         {tab === 'brief' && <MorningBrief forwards={forwards} />}
         {tab === 'aud-flow' && <AudIssuanceFlow api={api} />}
+        {tab === 'kangaroo-cal' && <AudKangarooCalendar api={api} />}
       </div>
       <p className="text-xs text-slate-400">{researchSource.notice}</p>
     </div>
