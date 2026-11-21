@@ -185,6 +185,104 @@ class KangarooCalendarTests(unittest.TestCase):
         self.assertEqual(spread["params"]["z_mode"], "spread")
         self.assertIsNotNone(calendar["series"]["latest_z"])
 
+    def test_bloomberg_capture_keeps_is_kangaroo_aud_bonds_and_shrinks_batches(self):
+        bonds = {
+            "COA": dict(
+                SECURITY_DES="KFW 4 01/16/30",
+                ISSUER="KFW",
+                IS_KANGAROO="Y",
+                CRNCY="AUD",
+                AMT_ISSUED="3000000000",
+                ANNOUNCE_DT="2025-01-08",
+                FIRST_SETTLE_DT="2025-01-16",
+            ),
+            "COB": dict(
+                SECURITY_DES="ACGB 2 11/21/28",
+                IS_KANGAROO="N",
+                CRNCY="AUD",
+                AMT_ISSUED="4e10",
+                ANNOUNCE_DT="2017-02-21",
+            ),
+            "COC": dict(
+                SECURITY_DES="EIB USD",
+                IS_KANGAROO="Y",
+                CRNCY="USD",
+                AMT_ISSUED="1e9",
+                ANNOUNCE_DT="2024-01-01",
+            ),
+            "COD": dict(
+                SECURITY_DES="NIB FRN",
+                ISSUER="NIB",
+                IS_KANGAROO="Y",
+                CRNCY="AUD",
+                AMT_ISSUED="500000000",
+                ANNOUNCE_DT="2024-05-02",
+                FIRST_SETTLE_DT="2024-05-09",
+            ),
+        }
+        calls = dict(batches=[], flaky=1)
+
+        def fetch(securities, fields):
+            if securities in (["BACM0 Index"], ["BAFRN0 Index"]):
+                ids = (
+                    ["COA", "COB"]
+                    if securities[0] == "BACM0 Index"
+                    else ["COB", "COC", "COD"]
+                )
+                return [
+                    dict(
+                        security=securities[0],
+                        fields=dict(INDX_MEMBERS=[{"Member": i} for i in ids]),
+                        invalid=[],
+                    )
+                ]
+            if len(securities) > 2:
+                raise ValueError(
+                    "Bloomberg request exceeds the Windows command-line limit"
+                )
+            if calls["flaky"]:
+                calls["flaky"] -= 1
+                raise RuntimeError("bridge dropped this payload")
+            calls["batches"].append(list(securities))
+            return [
+                dict(security=s, fields=bonds[s.split("/")[-1]], invalid=[])
+                for s in securities
+            ]
+
+        with tempfile.TemporaryDirectory() as folder:
+            with (
+                patch.object(flow, "DATABASE_DIR", Path(folder)),
+                patch.object(cal.time, "sleep"),
+            ):
+                cal.import_deals(NIM_CSV, "nim.csv")
+                summary = cal.capture_bloomberg_deals(fetch)
+                again = cal.capture_bloomberg_deals(fetch)
+                deals = cal.load_deals()
+                with patch.object(
+                    flow, "load_observations", return_value=dict(bis={}, bloomberg={})
+                ):
+                    only = cal.snapshot({"deal_source": "bloomberg"})
+        self.assertEqual(
+            summary,
+            dict(members={"BACM0 Index": 2, "BAFRN0 Index": 3}, bonds=4, kangaroo=2),
+        )
+        self.assertEqual(again["kangaroo"], 2)
+        self.assertTrue(all(len(batch) <= 2 for batch in calls["batches"]))
+        sourced = [
+            d for d in deals if d["source_file"].startswith(cal.BLOOMBERG_SOURCE)
+        ]
+        self.assertEqual(len(sourced), 2)
+        self.assertEqual(len(deals), 5)
+        kfw = next(d for d in sourced if d["issuer"].startswith("KFW"))
+        self.assertEqual(
+            (kfw["pricing_date"], kfw["settlement_date"], kfw["amount_aud_mn"]),
+            ("2025-01-08", "2025-01-16", 3000),
+        )
+        self.assertEqual((only["deals"]["total"], only["deals"]["qualifying"]), (2, 1))
+        self.assertEqual(only["deals"]["by_year"]["2025"], dict(deals=1, qualifying=1))
+        with self.assertRaises(ValueError):
+            cal.clean_params({"deal_source": "nim"})
+
 
 if __name__ == "__main__":
     unittest.main()
