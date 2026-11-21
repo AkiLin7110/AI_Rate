@@ -17,7 +17,10 @@ test('calendar tab states the desk rule, NIM import and control group', () => {
   assert.match(html, /±0\.2σ/);
   assert.match(html, /不是研究報告原文/);
   assert.match(html, /aria-label="上傳 Kangaroo 交易 CSV"/);
-  assert.match(html, /Bloomberg API 無法查詢 NIM/);
+  assert.match(html, /IS_KANGAROO = Y/);
+  assert.match(html, /從 Bloomberg 擷取 Kangaroo 交易/);
+  assert.match(html, /含之後的增發（tap）/);
+  assert.match(html, /Bloomberg（IS_KANGAROO）/);
   assert.match(html, /1W 隱含利率 − AONIA 1W OIS/);
 });
 
