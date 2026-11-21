@@ -108,3 +108,5 @@ FX 分類為外匯／EM（`fx`），Rates 為債券利率（`bond`）。跨列�
 下載官方原檔，驗證 PDF 格式、Standard Chartered 身分、標題與出版日期；登入頁、錯誤頁不算成功。日期採封面優先，無封面日期時採官方 UTC 發布日，避免台北午夜造成日期錯位。重跑保留人工摘要與筆記，更新官方分類。閱讀器「更新券商報告」僅觸發渣打。
 
 隔離測試：`./run.sh python -m unittest tests.unit.backend.test_sc_session tests.unit.backend.test_sc_sources tests.unit.backend.test_sc_reports`。瀏覽器驗證：`./run.sh python -m tests.e2e.test_sc_reports_browser`、`./run.sh python -m tests.e2e.test_sc_edge_bridge_browser`；橋接測試只使用全新 Edge 設定檔和合成 Cookie。
+
+2026-11-22 實站驗收：以既有 Edge 橋接重新保存 9 個 Cookie 後，兩個獨立爬蟲工作程序連續完成一般增量更新。每次 FX、Rates 各回傳 5 筆，來源覆蓋完整；取得並驗證 6 份不同文章原檔，入庫結果均為新增 0、更新 0、重複 6、失敗 0。研報庫維持 74 筆、官方文章無重複，原有分類及筆記未變；從真實 API 開啟 FX 6 頁與 Rates 8 頁原始 PDF，均回覆 HTTP 200。修正下載時間浮水印後的真實增量去重與保存登入跨程序沿用，已通過外部驗收。
