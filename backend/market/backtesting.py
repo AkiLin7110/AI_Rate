@@ -102,6 +102,9 @@ def catalog(history_loader=None):
                 "EUR/USD": ["EA", "US"],
                 "GBP/USD": ["UK", "US"],
                 "USD/JPY": ["US", "JP"],
+                "AUD/USD": ["US", "AU"],
+                "NZD/USD": ["US", "NZ"],
+                "USD/SGD": ["US", "SG"],
             }[item["fx_pair"]]
         if item["asset_class"] == "credit":
             item["countries"] = (

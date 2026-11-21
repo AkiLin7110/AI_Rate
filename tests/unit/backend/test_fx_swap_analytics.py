@@ -163,8 +163,12 @@ class FxSwapAnalyticsTests(unittest.TestCase):
             patch.object(daily, "dated_reports", return_value=([], "ok", False)),
         ):
             items = [x for x in bt.catalog() if x["kind"] == "fx_swap"]
-            self.assertEqual(len(items), 15)
-            for country, count in (("US", 15), ("UK", 5), ("DE", 5)):
+            self.assertEqual(len(items), 30)
+            self.assertEqual(
+                {x["fx_pair"]: x["evidence_countries"] for x in items}["USD/SGD"],
+                ["US", "SG"],
+            )
+            for country, count in (("US", 30), ("UK", 5), ("DE", 5)):
                 r = bt.run_backtest(
                     {
                         **self.p,
@@ -185,7 +189,7 @@ class FxSwapAnalyticsTests(unittest.TestCase):
                 )
             r = daily.scan({"as_of": rows[-1]["observation_date"]})
             fx = [x for x in r["results"] if x["instrument"]["kind"] == "fx_swap"]
-            self.assertEqual(len(fx), 15)
+            self.assertEqual(len(fx), 30)
             self.assertTrue(all(x["is_anomaly"] and x["unit"] == "points" for x in fx))
 
     def test_source_leads_require_forward_points_and_correct_pair_countries(self):

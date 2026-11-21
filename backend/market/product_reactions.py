@@ -191,6 +191,11 @@ def fx_swap_instruments():
         ("EA", "EUR/USD", "EUR", ["US", "EA", "DE", "FR", "IT", "ES"], 4),
         ("UK", "GBP/USD", "GBP", ["US", "UK"], 4),
         ("US", "USD/JPY", "JPY", ["US"], 2),
+        # USD-funding pairs from the five-pair FX Swap liquidity research.
+        # No AU/NZ/SG market databases exist, so they live with the USD leg.
+        ("US", "AUD/USD", "AUD", ["US"], 4),
+        ("US", "NZD/USD", "NZD", ["US"], 4),
+        ("US", "USD/SGD", "SGD", ["US"], 4),
     ):
         for tenor, alias in (
             ("1W", "1W"),

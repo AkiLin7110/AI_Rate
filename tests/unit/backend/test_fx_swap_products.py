@@ -38,15 +38,19 @@ class FxSwapProductTests(unittest.TestCase):
 
     def test_catalog_uses_verified_tenors_and_one_year_alias(self):
         items = products.fx_swap_instruments()
-        self.assertEqual(len(items), 15)
-        self.assertEqual(len({i["series_id"] for i in items}), 15)
+        self.assertEqual(len(items), 30)
+        self.assertEqual(len({i["series_id"] for i in items}), 30)
         for item in items:
             self.assertEqual(item["unit"], "points")
             self.assertEqual(item["field"], "PX_LAST")
             if item["tenor"] == "1Y":
                 self.assertIn("12M Curncy", item["ticker"])
         for country, pairs, count in (
-            ("US", {"EUR/USD", "GBP/USD", "USD/JPY"}, 15),
+            (
+                "US",
+                {"EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "NZD/USD", "USD/SGD"},
+                30,
+            ),
             ("UK", {"GBP/USD"}, 5),
             ("EA", {"EUR/USD"}, 5),
             ("DE", {"EUR/USD"}, 5),
@@ -57,6 +61,31 @@ class FxSwapProductTests(unittest.TestCase):
             selected = [i for i in items if country in i["markets"]]
             self.assertEqual({i["fx_pair"] for i in selected}, pairs)
             self.assertEqual(len(selected), count)
+
+    def test_research_pairs_use_bloomberg_forward_tickers_with_usd_leg(self):
+        by_pair = {}
+        for item in products.fx_swap_instruments():
+            by_pair.setdefault(item["fx_pair"], []).append(item)
+        for pair, prefix in (
+            ("AUD/USD", "AUD"),
+            ("NZD/USD", "NZD"),
+            ("USD/SGD", "SGD"),
+        ):
+            items = by_pair[pair]
+            self.assertEqual(
+                [i["ticker"] for i in items],
+                [f"{prefix}{t} Curncy" for t in ("1W", "1M", "3M", "6M", "12M")],
+            )
+            for item in items:
+                # No AU/NZ/SG market databases exist; the USD leg hosts them.
+                self.assertEqual(item["country"], "US")
+                self.assertEqual(item["markets"], ["US"])
+                self.assertEqual(item["forward_scale"], 4)
+                self.assertTrue(
+                    item["series_id"].startswith(
+                        f"PRODUCT_FXSWAP_{pair.replace('/', '')}_"
+                    )
+                )
 
     def test_negative_points_use_absolute_differences_for_all_periods(self):
         item = products.fx_swap_instruments()[0]
@@ -100,7 +129,7 @@ class FxSwapProductTests(unittest.TestCase):
             if i["asset_class"] == "fx_swap"
             and i["series_id"].startswith("PRODUCT_FXSWAP_")
         ]
-        self.assertEqual(len(registered), 15)
+        self.assertEqual(len(registered), 30)
         item = products.fx_swap_instruments()[0]
         with connect(products.COUNTRY_DIR / "market_ea.sqlite3") as conn:
             for day, value, source, receipt in (
@@ -122,7 +151,7 @@ class FxSwapProductTests(unittest.TestCase):
         self.assertEqual(row["changes"]["daily"]["value"], 8)
         with patch("backend.market.backtesting._history", return_value=[]):
             forwards = [i for i in catalog() if i["asset_class"] == "fx_swap"]
-            self.assertEqual(len(forwards), 15)
+            self.assertEqual(len(forwards), 30)
             self.assertTrue(
                 all(i["unit"] == "points" and i["kind"] == "fx_swap" for i in forwards)
             )

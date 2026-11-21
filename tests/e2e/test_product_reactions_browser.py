@@ -329,7 +329,7 @@ def main():
                 fx = page.get_by_role("region", name="FX Swap 市場", exact=True)
                 expect(seven).to_have_count(0)
                 expect(credit).to_have_count(0)
-                expect(fx.locator("tbody tr")).to_have_count(15)
+                expect(fx.locator("tbody tr")).to_have_count(30)
                 row = fx.get_by_role("row").filter(
                     has=page.get_by_role(
                         "rowheader", name="USD/JPY FX Swap 1M", exact=False
@@ -355,7 +355,7 @@ def main():
                     expect(fx.locator("tbody tr")).to_have_count(5)
                     expect(fx.locator("tbody")).to_contain_text(currency)
                 markets.get_by_role("button", name="全部市場", exact=True).click()
-                expect(fx.locator("tbody tr")).to_have_count(15)
+                expect(fx.locator("tbody tr")).to_have_count(30)
                 payloads = []
 
                 def refresh_fx(job_id, payload):
@@ -399,7 +399,7 @@ def main():
                             markets=7,
                             credit_regions={"US": 5, "EA": 6, "UK": 2},
                             periods=4,
-                            fx_swap_instruments=15,
+                            fx_swap_instruments=30,
                             offline_refresh=True,
                             mobile=True,
                             errors=errors,
