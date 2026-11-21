@@ -3034,6 +3034,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.product_reactions import product_reactions
 
                 self._send(product_reactions())
+            elif path == "/api/fx-liquidity/aud-issuance-flow":
+                from backend.market.aud_issuance_flow import snapshot
+
+                try:
+                    self._send(
+                        snapshot({key: values[0] for key, values in query.items()})
+                    )
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
             elif path == "/api/data-quality/original-lineage":
                 archive = ROOT / "data/audits/original_894_lineage_20260927.json"
                 self._send(
@@ -3887,6 +3896,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._idempotent(
                     lambda: (manual_record("reviews", self._save_review(payload)), 201)
                 )
+            elif path == "/api/fx-liquidity/aud-issuance-flow/refresh":
+                if payload.get("confirm") is not True:
+                    self._send(
+                        {"error": "confirm=true is required before Bloomberg access"},
+                        422,
+                    )
+                    return
+                from backend.market.aud_issuance_flow import start_capture
+
+                self._send({"capture": start_capture()}, 202, persist=False)
             elif path == "/api/products/refresh":
                 if payload.get("confirm") is not True:
                     self._send(
