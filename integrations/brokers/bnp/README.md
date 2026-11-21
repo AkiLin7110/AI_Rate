@@ -1,6 +1,6 @@
 # BNP Markets360
 
-爬蟲入口為 `backend/crawlers/portal_worker.py --broker bnp`，由「報告與 Commentary」的爬蟲面板手動更新。登入方式與安裝範圍見 [Edge 登入橋接](edge-bridge/README.md)。Cookie 僅保存於本機，登入失效或要求 MFA 時須回到 Edge 完成登入，再保存一次。
+爬蟲入口為 `backend/crawlers/portal_worker.py --broker bnp`，由「報告與 Commentary」的爬蟲面板手動更新。登入方式與安裝範圍見 [Edge 登入橋接](edge-bridge/README.md)。登入檢查以官方研究 API 回應判定，不必等待入口畫面載入。Cookie 僅保存於本機，登入失效或要求 MFA 時須回到 Edge 完成登入，再保存一次。
 
 從官方 Markets360 研究介面取得英文研究與 Commentary，預設首次回查 30 天，成功後回查上次完成時間並重疊兩天。指定出版日期會擴大查詢至前一天及本次更新時間，再核對原始 PDF 的出版日期，以涵蓋跨日與延後上架。封面日期優先；無可辨識封面日期時採官方發布時區的日期，避免轉成台北隔日。
 

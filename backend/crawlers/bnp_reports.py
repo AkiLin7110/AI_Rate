@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 import subprocess
-import time
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
@@ -67,49 +66,6 @@ def document_row(record):
         raise CrawlFailure("response_changed") from None
 
 
-class FeedCapture:
-    def __init__(self):
-        self.query = None
-        self.error = None
-
-    def response(self, response):
-        parsed = urlsplit(response.url)
-        if parsed.hostname != "markets360.bnpparibas.com" or parsed.path != FEED_PATH:
-            return
-        try:
-            check_response(response)
-            data = response.json()
-            if not isinstance(data.get("researchDocuments"), list):
-                raise CrawlFailure("response_changed")
-            query = response.request.post_data_json
-            # Build our own request below. No user-specific request state is saved.
-            if not isinstance(query, dict) or query.get("domain") != "RESEARCH":
-                raise CrawlFailure("response_changed")
-            self.query = True
-        except Exception as exc:
-            self.error = (
-                exc
-                if isinstance(exc, CrawlFailure)
-                else CrawlFailure("response_changed")
-            )
-
-
-def ready(page, capture, timeout=60):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if capture.error:
-            raise capture.error
-        if (
-            urlsplit(page.url).hostname == "ssologin.bnpparibas.com"
-            or page.locator('input[type="password"]:visible').count()
-        ):
-            raise CrawlFailure("auth_required")
-        if capture.query:
-            return
-        page.wait_for_timeout(300)
-    raise CrawlFailure("page_changed")
-
-
 def query_for(run, offset):
     # Explicit dates freeze membership; featured cards are not date-ordered.
     start = run.window["start"]
@@ -122,6 +78,10 @@ def query_for(run, offset):
         start = datetime.combine(
             day - timedelta(days=1), datetime.min.time(), zone
         ).isoformat()
+    return feed_query(start, end, offset)
+
+
+def feed_query(start, end, offset=0):
     return dict(
         domain="RESEARCH",
         searchText=None,
@@ -171,28 +131,36 @@ def fetch_original(context, link):
     raise CrawlFailure("pdf_missing")
 
 
+def feed_packet(context, query):
+    response = context.request.put(FEED_URL, data=query, timeout=45000)
+    check_response(response)
+    if (
+        urlsplit(getattr(response, "url", FEED_URL)).hostname
+        == "ssologin.bnpparibas.com"
+    ):
+        raise CrawlFailure("auth_required")
+    try:
+        data = response.json()
+        total, records = data["totalHit"], data["researchDocuments"]
+        if (
+            isinstance(total, bool)
+            or not isinstance(total, int)
+            or total < 0
+            or not isinstance(records, list)
+            or len(records) > 48
+        ):
+            raise ValueError()
+    except (KeyError, TypeError, ValueError):
+        raise CrawlFailure("response_changed") from None
+    return total, records
+
+
 def scan_feed(run, context):
     offset, seen, expected_total = 0, set(), None
     for _ in range(1000):
         run.stage = "listing" if not offset else "pagination"
         run.checkpoint()
-        response = context.request.put(
-            FEED_URL, data=query_for(run, offset), timeout=45000
-        )
-        check_response(response)
-        try:
-            data = response.json()
-            total, records = data["totalHit"], data["researchDocuments"]
-            if (
-                isinstance(total, bool)
-                or not isinstance(total, int)
-                or total < 0
-                or not isinstance(records, list)
-                or len(records) > 48
-            ):
-                raise ValueError()
-        except (KeyError, TypeError, ValueError):
-            raise CrawlFailure("response_changed") from None
+        total, records = feed_packet(context, query_for(run, offset))
         if expected_total is not None and total != expected_total:
             raise CrawlFailure("coverage_incomplete")
         expected_total = total
@@ -271,11 +239,6 @@ def run_bnp(run):
             profile_name="edge-profile",
         ) as context,
     ):
-        page = context.new_page()
-        capture = FeedCapture()
-        page.on("response", capture.response)
-        page.goto(HOME_URL, wait_until="commit", timeout=30000)
-        ready(page, capture)
         scan_feed(run, context)
 
 
@@ -295,11 +258,7 @@ def login_bnp(root):
                 profile_name="edge-profile",
             ) as context,
         ):
-            page = context.new_page()
-            capture = FeedCapture()
-            page.on("response", capture.response)
-            page.goto(HOME_URL, wait_until="commit", timeout=30000)
-            ready(page, capture)
+            feed_packet(context, feed_query("now-3y/d", None))
         return dict(
             status="success",
             message="BNP 登入已驗證並保存，可更新 Markets360 研究。",

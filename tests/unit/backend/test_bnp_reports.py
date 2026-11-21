@@ -40,6 +40,40 @@ def response(records, total):
 
 
 class BNPReportsTests(unittest.TestCase):
+    def test_crawl_and_login_use_authenticated_feed_without_portal_rendering(self):
+        from contextlib import nullcontext
+
+        from backend.crawlers.bnp_reports import login_bnp, run_bnp
+
+        ctx = SimpleNamespace(request=Mock())
+        ctx.request.put.return_value = response([], 0)
+        run = self.make_run()
+        run.root = "synthetic-profile"
+        run.restore_progress = Mock()
+        with (
+            patch(
+                "playwright.sync_api.sync_playwright", return_value=nullcontext(Mock())
+            ),
+            patch(
+                "backend.crawlers.portal_worker.persistent",
+                side_effect=lambda *a, **k: nullcontext(ctx),
+            ),
+            patch("backend.crawlers.bnp_reports.edge_launch_options", return_value={}),
+        ):
+            run_bnp(run)
+            self.assertTrue(run.complete)
+            self.assertEqual(login_bnp(run.root)["status"], "success")
+        self.assertEqual(ctx.request.put.call_count, 2)
+
+    def test_feed_login_redirect_is_needs_login_not_malformed_data(self):
+        ctx = SimpleNamespace(request=Mock())
+        ctx.request.put.return_value = SimpleNamespace(
+            status=200, url="https://ssologin.bnpparibas.com/"
+        )
+        with self.assertRaises(CrawlFailure) as exc:
+            scan_feed(self.make_run(), ctx)
+        self.assertEqual(exc.exception.code, "auth_required")
+
     def test_metadata_whitelist_keeps_official_membership_without_personal_slink(self):
         row, link = document_row(record())
         self.assertEqual(row["article_id"], "bnp:1")
