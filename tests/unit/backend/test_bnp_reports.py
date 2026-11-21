@@ -223,6 +223,19 @@ class BNPReportsTests(unittest.TestCase):
             fetch_original(ctx, "private-link")
         self.assertEqual(ctx.request.get.call_count, 2)
 
+    def test_socket_read_timeout_is_classified_and_retried(self):
+        from backend.crawlers.sync_state import exception_code
+
+        error = RuntimeError("APIRequestContext.get: read ETIMEDOUT")
+        self.assertEqual(exception_code(error), "timeout")
+        ctx = SimpleNamespace(request=Mock())
+        ctx.request.get.side_effect = [
+            error,
+            SimpleNamespace(status=200, url=HOME_URL, body=lambda: b"%PDF-original"),
+        ]
+        self.assertEqual(fetch_original(ctx, "private-link"), b"%PDF-original")
+        self.assertEqual(ctx.request.get.call_count, 2)
+
     def test_temporary_publisher_unavailability_retries_without_accepting_error_page(
         self,
     ):

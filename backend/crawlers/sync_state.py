@@ -220,7 +220,7 @@ def exception_code(exc):
     name, text = type(exc).__name__.lower(), str(exc).lower()
     if "certificate" in text or "cert_" in text or "ssl" in text:
         return "certificate_error"
-    if "timeout" in name:
+    if "timeout" in name or "etimedout" in text:
         return "timeout"
     if any(
         s in name + text
