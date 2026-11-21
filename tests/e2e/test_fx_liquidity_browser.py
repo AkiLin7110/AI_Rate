@@ -1,0 +1,162 @@
+"""FX Swap liquidity page: research card link, live-point prefill and calculators."""
+
+from tests.support.database_sandbox import ensure_test_database
+
+ensure_test_database()
+
+import json
+import re
+import threading
+from datetime import date, timedelta
+from http.server import ThreadingHTTPServer
+from urllib.parse import urlparse
+
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import expect, sync_playwright
+
+from backend.api.http_server import ApiHandler
+from backend.runtime import browser_launch_options
+from backend.settings import COUNTRY_DIR, ROOT
+from backend.storage.sqlite_store import connect, init_databases
+
+
+def main():
+    init_databases()
+    day = date.today() - timedelta(days=1)
+    while day.weekday() > 4:
+        day -= timedelta(days=1)
+    previous = day - timedelta(days=1 if day.weekday() else 3)
+    series = "PRODUCT_FXSWAP_AUDUSD_3M"
+    with connect(COUNTRY_DIR / "market_us.sqlite3") as conn:
+        conn.execute("DELETE FROM observations WHERE series_id=?", (series,))
+        conn.executemany(
+            "INSERT INTO observations(series_id,observation_date,value,source,source_run_id,received_at) VALUES(?,?,?,?,?,?)",
+            [
+                (
+                    series,
+                    d.isoformat(),
+                    v,
+                    "bloomberg",
+                    "fx-liquidity-fixture",
+                    d.isoformat(),
+                )
+                for d, v in ((previous, -8.5), (day, -7.05))
+            ],
+        )
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    output = ROOT / "docs/qa/fx-liquidity"
+    output.mkdir(parents=True, exist_ok=True)
+    errors = []
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(**browser_launch_options(), headless=True)
+            page = browser.new_page(viewport={"width": 1512, "height": 1080})
+            page.on("pageerror", lambda e: errors.append(str(e)))
+
+            def proxy(route):
+                parsed = urlparse(route.request.url)
+                response = route.fetch(
+                    url=base
+                    + parsed.path
+                    + ("?" + parsed.query if parsed.query else ""),
+                    timeout=180000,
+                )
+                try:
+                    route.fulfill(response=response)
+                except PlaywrightError:
+                    # The app aborts superseded requests when switching views.
+                    pass
+
+            page.route("**/api/**", proxy)
+            try:
+                page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
+                page.get_by_role("button", name="商品反應", exact=True).first.click()
+                page.get_by_role("navigation", name="商品分類", exact=True).get_by_role(
+                    "button", name="FX Swap 市場", exact=True
+                ).click()
+                fx = page.get_by_role("region", name="FX Swap 市場", exact=True)
+                expect(fx.locator("tbody tr")).to_have_count(30, timeout=60000)
+                expect(fx).to_contain_text("USD/SGD 的本幣位於報價後端")
+                note = fx.get_by_role("complementary", name="FX Swap 研究重點")
+                expect(note).to_contain_text("EUR Desk 快速判讀")
+                pair = fx.get_by_role("combobox", name="FX Swap 幣對")
+                pair.select_option("AUD/USD")
+                expect(fx.locator("tbody tr")).to_have_count(5)
+                expect(note).to_contain_text("AUD Desk 快速判讀")
+                row = fx.get_by_role("row").filter(
+                    has=page.get_by_role(
+                        "rowheader", name="AUD/USD FX Swap 3M", exact=False
+                    )
+                )
+                expect(row).to_contain_text("-7.05 點")
+                expect(row).to_contain_text("+1.45 點")
+                pair.select_option("USD/JPY")
+                expect(fx.get_by_role("complementary")).to_have_count(0)
+                pair.select_option("AUD/USD")
+                page.screenshot(path=str(output / "products-note.png"))
+                note.get_by_role(
+                    "button", name="開啟 FX Swap 流動性 ›", exact=True
+                ).click()
+                expect(
+                    page.get_by_role("heading", name="FX Swap 流動性", exact=True)
+                ).to_be_visible()
+                expect(
+                    page.get_by_role("heading", name="AUD/USD", exact=True)
+                ).to_be_visible()
+                tabs = page.get_by_role("tablist", name="FX Swap 流動性分頁")
+                tabs.get_by_role("tab", name="CIP 定價試算", exact=True).click()
+                expect(page.get_by_text("一致", exact=True)).to_have_count(5)
+                tabs.get_by_role("tab", name="Local Funding Basis", exact=True).click()
+                expect(page.get_by_label("報價 points（pips）")).to_have_value("-7.05")
+                expect(page.get_by_text("Bloomberg AUD/USD FX Swap 3M")).to_be_visible()
+                # Report teaching OIS reproduces the fair -7.05 → zero basis.
+                expect(page.get_by_text("+0.0 bp", exact=True)).to_be_visible()
+                page.get_by_label("報價 points（pips）").fill("-12.05")
+                expect(page.get_by_text("+31.6 bp", exact=True)).to_be_visible()
+                page.get_by_label("Basis 天期").select_option("1M")
+                expect(page.get_by_text("尚無 Bloomberg 遠期點")).to_be_visible()
+                tabs.get_by_role("tab", name="Turn Premium", exact=True).click()
+                expect(page.get_by_text("跨年資金 premium")).to_be_visible()
+                tabs.get_by_role("tab", name="每日監控 · 情境診斷", exact=True).click()
+                expect(page.get_by_text("AUD basis ↑、USD Repo 正常")).to_be_visible()
+                expect(page.get_by_text("GBP GC−SONIA ↑、FX basis 穩定")).to_have_count(
+                    0
+                )
+                tabs.get_by_role("tab", name="晨會摘要模板", exact=True).click()
+                brief = page.get_by_label("晨會摘要", exact=True)
+                expect(brief).to_have_value(re.compile("USD/SGD：1M points"))
+                page.screenshot(path=str(output / "liquidity-desktop.png"))
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_function(
+                    "document.documentElement.scrollWidth <= innerWidth"
+                )
+                page.screenshot(path=str(output / "liquidity-mobile.png"))
+                assert not errors, errors
+                (output / "results.json").write_text(
+                    json.dumps(
+                        dict(
+                            fx_swap_rows=30,
+                            desk_note=True,
+                            cross_link=True,
+                            cip_matches=5,
+                            basis_prefill=-7.05,
+                            mobile=True,
+                            errors=errors,
+                        ),
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+            finally:
+                page.unroute_all(behavior="ignoreErrors")
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
