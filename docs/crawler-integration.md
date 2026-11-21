@@ -96,3 +96,15 @@ FX 不包含一般新聞串流的其他文章；Rates 不包含 Videos、Knowled
 Citi 網頁原文只擷取出版本文、圖表文字、註腳與揭露段落，排除晚載入的作者側欄及相關文章。相同官方文章與發布日期維持同一筆資料；原文修訂更新本文並保留人工筆記，下載目錄仍保留各版完整快照。
 
 隔離驗證：`./run.sh python -m unittest tests.unit.backend.test_citi_session tests.unit.backend.test_citi_reports tests.unit.backend.test_citi_originals -v`。Edge 橋接與閱讀器：`./run.sh python -m tests.e2e.test_citi_edge_bridge_browser`、`./run.sh python -m tests.e2e.test_citi_reports_browser`。合成測試不代替實站驗收；實際更新須核對來源範圍、全文完整性與重跑新增數。
+
+## 渣打 FX／Rates
+
+渣打（Standard Chartered）更新官方 [FX](https://research.sc.com/research/api/application/static/fx) 與 [Rates](https://research.sc.com/research/api/application/static/rates) 的 View All 清單。沿用清單原生英文／繁體中文篩選，依官方發布時間排序、凍結回查窗口並使用官方 continuation marker 分頁；不保留 marker、作者聯絡資料或權限欄位。首次回查 30 天，後續重疊兩天；頁面重複、總數改變、日期／排序不符或提前空頁，均不推進成功游標。
+
+FX 分類為外匯／EM（`fx`），Rates 為債券利率（`bond`）。跨列於兩來源的報告保留 FX、Rate 兩個來源分類，可從任一資產篩選找到同一份報告。渣打 PDF 每次下載含不同時間浮水印，因此研報庫依官方文章編號去重，下載目錄仍以雜湊保存各版原檔；只忽略已確認的下載浮水印來比較內容修訂，正文變更仍更新並保留人工筆記。Publication Type 另行保存。Webinar、Video Views、Podcast 略過並列明原因；Top Weekly Reads 依官方原生查詢排除。
+
+使用已授權的[渣打 Edge 登入橋接](../integrations/brokers/sc/edge-bridge/README.md)保存 `research.sc.com` 適用 Cookie（包含 `.sc.com` 共享 Cookie），不讀取密碼或僅根網站適用的 Cookie。爬蟲使用獨立 Edge 設定檔；登入驗證須實際讀取兩來源。官方 HTTP 200 的登入失效 JSON 亦會提示重新登入。Cookie、PDF、資料庫與測試產物均不納入 Git。
+
+下載官方原檔，驗證 PDF 格式、Standard Chartered 身分、標題與出版日期；登入頁、錯誤頁不算成功。日期採封面優先，無封面日期時採官方 UTC 發布日，避免台北午夜造成日期錯位。重跑保留人工摘要與筆記，更新官方分類。閱讀器「更新券商報告」僅觸發渣打。
+
+隔離測試：`./run.sh python -m unittest tests.unit.backend.test_sc_session tests.unit.backend.test_sc_sources tests.unit.backend.test_sc_reports`。瀏覽器驗證：`./run.sh python -m tests.e2e.test_sc_reports_browser`、`./run.sh python -m tests.e2e.test_sc_edge_bridge_browser`；橋接測試只使用全新 Edge 設定檔和合成 Cookie。
