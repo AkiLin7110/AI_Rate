@@ -5,6 +5,8 @@ import {
   pollRefreshJob,
 } from '@/shared/api-client';
 import { button, countryNames, Panel } from '@/shared/workspace-helpers';
+import { FxDeskNote } from '@/features/fx-liquidity/fx-desk-note';
+import { researchPairFor } from '@/features/fx-liquidity/fx-liquidity-research';
 import {
   productPeriods,
   type ProductData,
@@ -294,12 +296,28 @@ export function CreditMarkets({
   );
 }
 
-export function FxSwapMarkets({ items }: { items: ProductRow[] }) {
+export function FxSwapMarkets({
+  items,
+  onOpenLiquidity,
+}: {
+  items: ProductRow[];
+  onOpenLiquidity?: (pair: string) => void;
+}) {
   const [pair, setPair] = useState('all');
-  const pairs = [...new Set(items.map((item) => item.fx_pair).filter(Boolean))];
+  const pairs = [
+    ...new Set(items.map((item) => item.fx_pair).filter(Boolean)),
+  ] as string[];
+  const [notePair, setNotePair] = useState('');
   const matching = items.filter(
     (item) => pair === 'all' || item.fx_pair === pair,
   );
+  const researched = pairs.filter((value) => researchPairFor(value));
+  const shownNote =
+    pair !== 'all'
+      ? pair
+      : researched.includes(notePair)
+        ? notePair
+        : researched[0];
   return (
     <section aria-label="FX Swap 市場">
       <Panel title="FX Swap 市場 · 遠期點">
@@ -310,6 +328,13 @@ export function FxSwapMarkets({ items }: { items: ProductRow[] }) {
         <p className="mt-2 text-xs text-slate-500">
           不同幣對點數尺度不同；這裡未換算年化利率、即期匯率報酬或跨幣別 Basis。
         </p>
+        {pairs.includes('USD/SGD') &&
+          (pair === 'all' || pair === 'USD/SGD') && (
+            <p className="mt-1 text-xs text-amber-700">
+              USD/SGD 的本幣位於報價後端，必須反向解讀 points：SGD 變貴 →
+              USD/SGD points 上行；USD 變貴 → points 下行。
+            </p>
+          )}
         <label className="my-3 flex items-center gap-2 text-sm">
           幣對
           <select
@@ -327,7 +352,25 @@ export function FxSwapMarkets({ items }: { items: ProductRow[] }) {
           </select>
         </label>
         {matching.length ? (
-          <ProductTable items={matching} />
+          <div
+            className={
+              researched.length
+                ? 'grid gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]'
+                : ''
+            }
+          >
+            {shownNote && (
+              <FxDeskNote
+                pair={shownNote}
+                available={pair === 'all' ? researched : [pair]}
+                onSelectPair={setNotePair}
+                onOpenLiquidity={onOpenLiquidity}
+              />
+            )}
+            <div className="min-w-0 2xl:order-first">
+              <ProductTable items={matching} />
+            </div>
+          </div>
         ) : (
           <p className="text-sm text-amber-700">
             此市場尚無 FX Swap 商品清單，請重新讀取或切換市場。
@@ -338,7 +381,13 @@ export function FxSwapMarkets({ items }: { items: ProductRow[] }) {
   );
 }
 
-export function ProductReactions({ api }: { api: string }) {
+export function ProductReactions({
+  api,
+  onOpenFxLiquidity,
+}: {
+  api: string;
+  onOpenFxLiquidity?: (pair: string) => void;
+}) {
   const mutate = useMemo(() => createMutationClient(api), [api]);
   const [data, setData] = useState<ProductData | null>(null);
   const [country, setCountry] = useState('US');
@@ -656,6 +705,7 @@ export function ProductReactions({ api }: { api: string }) {
           <FxSwapMarkets
             key={`fx-swap:${country}`}
             items={matching.filter((item) => item.asset_class === 'fx_swap')}
+            onOpenLiquidity={onOpenFxLiquidity}
           />
         )}
       {data &&
