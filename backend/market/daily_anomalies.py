@@ -30,6 +30,7 @@ MARKET_TERMS = {
     "JP": r"japan|japanese|\bboj\b|\bjgb\b|日本|日圓",
     "AU": r"australia|australian|\brba\b|澳洲|澳大利亞",
     "NZ": r"new zealand|\brbnz\b|紐西蘭|新西兰",
+    "SG": r"singapore|monetary authority of singapore|\bsora\b|新加坡",
 }
 
 

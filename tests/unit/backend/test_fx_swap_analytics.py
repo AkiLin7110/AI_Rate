@@ -215,6 +215,25 @@ class FxSwapAnalyticsTests(unittest.TestCase):
             daily.source_context(self.item, [row], "2026-09-30")["status"], "no_match"
         )
 
+    def test_singapore_leads_need_singapore_pair_countries(self):
+        row = dict(
+            id="sg",
+            title="SGD funding",
+            report_type="BBG News",
+            source_name="test",
+            source_url="https://example.org/sgd",
+            published_date="2026-09-30T10:00:00",
+            body="Singapore FX swap forward points fell as SGD funding liquidity eased.",
+        )
+        sgd = {**self.item, "evidence_countries": ["US", "SG"]}
+        self.assertEqual(
+            daily.source_context(sgd, [row], "2026-09-30")["status"], "leads"
+        )
+        self.assertEqual(
+            daily.source_context(self.item, [row], "2026-09-30")["status"],
+            "no_match",
+        )
+
     def test_point_parameter_validation(self):
         for key in ("threshold_points", "point_cost"):
             with self.assertRaises(ValueError):
