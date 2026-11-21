@@ -13,8 +13,12 @@ implied AUD rate rises relative to 1M - the reversal after Kangaroo issuers
 stop selling AUD through the swap. Marked to market with the exit day's
 forward-point curve interpolated to the remaining broken dates.
 
-NIM has no Bloomberg API query, so deals come from a CSV saved from the NIM
-(or BSRCH) export and imported with ``import_deals``.
+Deals: NIM <GO> screens have no Bloomberg API request, so the same Kangaroo
+classification is read from bond reference data instead: members of the
+Bloomberg AusBond Composite (fixed) and Credit FRN indices with IS_KANGAROO=Y
+and AUD currency, dated by ANNOUNCE_DT and FIRST_SETTLE_DT. Limits: only bonds
+still in the indices (matured deals are missing) and AMT_ISSUED includes later
+taps. A CSV saved from a NIM/BSRCH export can be imported with ``import_deals``.
 """
 
 from __future__ import annotations
@@ -25,6 +29,8 @@ import math
 import re
 import statistics
 import sys
+import threading
+import time
 from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
@@ -39,6 +45,7 @@ DEFAULTS = dict(
     z_exit=0.2,
     z_window=60,
     z_mode="rate",
+    deal_source="all",
     hold_after_settle_bd=2,
     default_settle_bd=3,
     cost_pips=0.2,
@@ -55,6 +62,11 @@ RANGES = dict(
     notional_aud_mn=(1, 10000),
 )
 INTEGER_PARAMS = {"z_window", "hold_after_settle_bd", "default_settle_bd"}
+DEAL_SOURCES = {
+    "all": "全部",
+    "bloomberg": "Bloomberg（IS_KANGAROO）",
+    "csv": "CSV 匯入",
+}
 Z_MODES = {
     "rate": "1W FX-implied AUD 利率",
     "spread": "1W FX-implied AUD 利率 − AONIA 1W OIS",
@@ -68,6 +80,21 @@ COLUMN_HINTS = {
     "currency": ("currency", "crncy", "ccy", "幣別"),
     "country": ("country", "cntry", "國家"),
 }
+
+
+KANGAROO_INDICES = ("BACM0 Index", "BAFRN0 Index")
+DEAL_FIELDS = [
+    "SECURITY_DES",
+    "ISSUER",
+    "IS_KANGAROO",
+    "CRNCY",
+    "AMT_ISSUED",
+    "ANNOUNCE_DT",
+    "FIRST_SETTLE_DT",
+]
+BLOOMBERG_SOURCE = "bloomberg:"
+_capture_lock = threading.Lock()
+_capture_state: dict = {"running": False}
 
 
 # --------------------------------------------------------------------------- #
@@ -229,6 +256,124 @@ def import_deals(
         )
         total = conn.execute("SELECT COUNT(*) FROM kangaroo_deals").fetchone()[0]
     return dict(imported=len(deals), skipped=skipped, total=total)
+
+
+def _reference(fetch, securities: list[str], fields: list[str]) -> list[dict]:
+    """Retry with a reordered request: the Parallels bridge can reject one
+    specific encoded payload every time, while the same data in another order
+    goes through. Rows are keyed by security, so order does not matter."""
+    last: Exception | None = None
+    for attempt in range(4):
+        shift = attempt % max(len(securities), 1)
+        ordered = securities[shift:] + securities[:shift]
+        try:
+            return fetch(ordered, fields if attempt % 2 == 0 else fields[::-1])
+        except ValueError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - the Parallels bridge is flaky
+            last = exc
+            time.sleep(1)
+    raise RuntimeError(str(last).splitlines()[0][:200])
+
+
+def bloomberg_kangaroo_deals(fetch=None) -> tuple[list[dict], dict]:
+    """Kangaroo AUD bonds from AusBond index members' reference data."""
+    if fetch is None:
+        from backend.market.bloomberg_client import _reference_rows as fetch
+    ids: set[str] = set()
+    members_by_index = {}
+    for index in KANGAROO_INDICES:
+        row = _reference(fetch, [index], ["INDX_MEMBERS"])[0]
+        members = row["fields"].get("INDX_MEMBERS") or []
+        found = {str(next(iter(m.values()))) for m in members if m}
+        members_by_index[index] = len(found)
+        ids |= found
+    if not ids:
+        raise ValueError("Bloomberg 沒有回傳 AusBond 指數成分")
+    ordered, bonds, batch, start = sorted(ids), [], 40, 0
+    while start < len(ordered):
+        chunk = ordered[start : start + batch]
+        try:
+            bonds += _reference(fetch, ["/buid/" + x for x in chunk], DEAL_FIELDS)
+        except ValueError as exc:
+            if "command-line" in str(exc) and batch > 1:
+                batch //= 2
+                continue
+            raise
+        start += len(chunk)
+    deals = []
+    for bond in bonds:
+        fields = bond.get("fields", {})
+        if fields.get("IS_KANGAROO") != "Y" or fields.get("CRNCY") != "AUD":
+            continue
+        try:
+            pricing = parse_date(fields.get("ANNOUNCE_DT", ""))
+            settlement = parse_date(fields.get("FIRST_SETTLE_DT", ""))
+            amount = float(fields["AMT_ISSUED"]) / 1e6
+        except (KeyError, TypeError, ValueError):
+            continue
+        if pricing is None:
+            continue
+        deals.append(
+            dict(
+                pricing_date=pricing,
+                settlement_date=settlement,
+                issuer=f"{fields.get('SECURITY_DES', '')}｜{fields.get('ISSUER', '')}",
+                amount_aud_mn=amount,
+                source_file=BLOOMBERG_SOURCE + bond["security"],
+            )
+        )
+    return deals, dict(members=members_by_index, bonds=len(bonds), kangaroo=len(deals))
+
+
+def capture_bloomberg_deals(fetch=None, path: Path | None = None) -> dict:
+    deals, summary = bloomberg_kangaroo_deals(fetch)
+    received = flow._utc_now()
+    with closing(flow._connect(path)) as conn, conn:
+        _ensure_table(conn)
+        conn.execute(
+            "DELETE FROM kangaroo_deals WHERE source_file LIKE ?",
+            (BLOOMBERG_SOURCE + "%",),
+        )
+        conn.executemany(
+            "INSERT OR REPLACE INTO kangaroo_deals VALUES (?,?,?,?,?,?)",
+            [
+                (
+                    d["pricing_date"],
+                    d["settlement_date"],
+                    d["issuer"],
+                    d["amount_aud_mn"],
+                    d["source_file"],
+                    received,
+                )
+                for d in deals
+            ],
+        )
+    return summary
+
+
+def start_deal_capture() -> dict:
+    with _capture_lock:
+        if _capture_state.get("running"):
+            return dict(_capture_state)
+        _capture_state.clear()
+        _capture_state.update(running=True, started_at=flow._utc_now())
+
+    def work() -> None:
+        try:
+            result = dict(summary=capture_bloomberg_deals())
+        except Exception as exc:  # noqa: BLE001 - reported to the page
+            result = dict(error=str(exc)[:200])
+        with _capture_lock:
+            _capture_state.update(running=False, finished_at=flow._utc_now(), **result)
+
+    threading.Thread(target=work, daemon=True).start()
+    return dict(_capture_state)
+
+
+def deal_capture_status() -> dict:
+    with _capture_lock:
+        return dict(_capture_state)
 
 
 def load_deals(path: Path | None = None) -> list[dict]:
@@ -430,6 +575,11 @@ def clean_params(params: dict | None) -> dict:
         if not math.isfinite(value) or not low <= value <= high:
             raise ValueError(f"{key} 必須介於 {low:g} 與 {high:g}")
         merged[key] = int(value) if key in INTEGER_PARAMS else value
+    source = (params or {}).get("deal_source")
+    if source not in (None, ""):
+        if source not in DEAL_SOURCES:
+            raise ValueError("deal_source 必須是 all、bloomberg 或 csv")
+        merged["deal_source"] = source
     mode = (params or {}).get("z_mode")
     if mode not in (None, ""):
         if mode not in Z_MODES:
@@ -440,7 +590,15 @@ def clean_params(params: dict | None) -> dict:
 
 def snapshot(params: dict | None = None, path: Path | None = None) -> dict:
     settings = clean_params(params)
-    deals = load_deals(path)
+    stored = load_deals(path)
+    from_bloomberg = [
+        d for d in stored if d["source_file"].startswith(BLOOMBERG_SOURCE)
+    ]
+    deals = {
+        "all": stored,
+        "bloomberg": from_bloomberg,
+        "csv": [d for d in stored if not d["source_file"].startswith(BLOOMBERG_SOURCE)],
+    }[settings["deal_source"]]
     bloomberg = flow.load_observations(path)["bloomberg"]
     rows = daily_series(bloomberg, settings["z_mode"], settings["z_window"])
     qualifying = [
@@ -469,7 +627,18 @@ def snapshot(params: dict | None = None, path: Path | None = None) -> dict:
             first=deals[0]["pricing_date"] if deals else None,
             last=deals[-1]["pricing_date"] if deals else None,
             largest=sorted(deals, key=lambda d: -d["amount_aud_mn"])[:5],
+            from_bloomberg=len(from_bloomberg),
+            from_csv=len(stored) - len(from_bloomberg),
+            by_year={
+                year: dict(
+                    deals=sum(d["pricing_date"][:4] == year for d in deals),
+                    qualifying=sum(d["pricing_date"][:4] == year for d in qualifying),
+                )
+                for year in sorted({d["pricing_date"][:4] for d in deals})
+            },
+            capture=deal_capture_status(),
         ),
+        deal_sources=DEAL_SOURCES,
         series=dict(
             first=rows[0]["date"] if rows else None,
             last=latest["date"] if latest else None,
@@ -496,6 +665,9 @@ def main(argv: Iterable[str] | None = None) -> int:
         )
         print(result)
         return 0
+    if args and args[0] == "capture":
+        print(capture_bloomberg_deals())
+        return 0
     if args and args[0] == "report":
         report = snapshot(dict(arg.split("=", 1) for arg in args[1:] if "=" in arg))
         print(
@@ -507,7 +679,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         )
         return 0
     print(
-        "usage: aud_kangaroo_calendar import <file.csv> [--replace] | report [key=value ...]",
+        "usage: aud_kangaroo_calendar capture | import <file.csv> [--replace] | report [key=value ...]",
         file=sys.stderr,
     )
     return 2
