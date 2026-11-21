@@ -213,6 +213,10 @@ class AudIssuanceFlowTests(unittest.TestCase):
         self.assertEqual(len(report["factors"]), 16)
         self.assertIn("3M", report["results"])
         self.assertNotIn("CCS 5Y", report["results"])
+        # SOFR-era CCS is a separate tenor, never spliced onto LIBOR history.
+        self.assertIn("SOFR CCS 5Y", report["results"])
+        self.assertIn("CCS 1Y", report["results"])
+        self.assertEqual(flow.CCS_TENORS["SOFR CCS 5Y"], "ADBSQQ5 Curncy")
         self.assertTrue(report["factors"][-1]["basis"]["3M"] is not None)
         self.assertEqual(report["params"]["window"], 4)
 
