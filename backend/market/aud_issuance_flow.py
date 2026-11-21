@@ -62,14 +62,17 @@ BIS_LABELS = {
 BBG_START = "2018-01-02"
 BBG_SERIES = {
     "AUD Curncy": "AUD/USD spot",
+    "AUD1W Curncy": "AUD/USD 1W 遠期點",
     "AUD1M Curncy": "AUD/USD 1M 遠期點",
     "AUD3M Curncy": "AUD/USD 3M 遠期點",
     "AUD6M Curncy": "AUD/USD 6M 遠期點",
     "AUD12M Curncy": "AUD/USD 1Y 遠期點",
+    "USOSFR1Z Curncy": "USD SOFR OIS 1W",
     "USOSFRA Curncy": "USD SOFR OIS 1M",
     "USOSFRC Curncy": "USD SOFR OIS 3M",
     "USOSFRF Curncy": "USD SOFR OIS 6M",
     "USOSFR1 Curncy": "USD SOFR OIS 1Y",
+    "ADSO1Z Curncy": "AUD AONIA OIS 1W",
     "ADSOA Curncy": "AUD AONIA OIS 1M",
     "ADSOC Curncy": "AUD AONIA OIS 3M",
     "ADSOF Curncy": "AUD AONIA OIS 6M",
