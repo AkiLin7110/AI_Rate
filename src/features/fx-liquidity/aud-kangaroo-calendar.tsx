@@ -4,6 +4,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '@/shared/api-client';
 import { button, input, Panel } from '@/shared/workspace-helpers';
+import {
+  CAPITAL_DEFAULTS,
+  CalendarBacktestDetail,
+  type CapitalFieldKey,
+  type CapitalView,
+} from './calendar-capital';
 
 type Metrics = {
   trades: number;
@@ -41,6 +47,7 @@ type Result = {
   window_days: number | null;
   metrics: Metrics;
   trades: Trade[];
+  capital: CapitalView;
 };
 export type CalendarSnapshot = {
   params: Record<string, number | string>;
@@ -76,7 +83,11 @@ const FIELDS = [
   ['min_size_bn', 'Kangaroo 最低規模（A$ bn）'],
   ['default_settle_bd', '缺交割日時 T+（營業日）'],
 ] as const;
-type FieldKey = (typeof FIELDS)[number][0] | 'sides' | 'deal_source';
+type FieldKey =
+  | (typeof FIELDS)[number][0]
+  | 'sides'
+  | 'deal_source'
+  | CapitalFieldKey;
 const DEFAULT_FORM: Record<FieldKey, string> = {
   start: '2024-01-01',
   end: '',
@@ -91,6 +102,7 @@ const DEFAULT_FORM: Record<FieldKey, string> = {
   default_settle_bd: '3',
   sides: 'both',
   deal_source: 'all',
+  ...CAPITAL_DEFAULTS,
 };
 
 const fmt = (value: number | null | undefined, digits = 2) =>
@@ -337,52 +349,31 @@ export function AudKangarooCalendar({ api }: { api: string }) {
           <p className="mt-2 text-xs text-slate-500">
             Kangaroo 條件：符合規模 {data.kangaroo.qualifying_deals}{' '}
             筆交易，可進場日 {data.kangaroo.window_days ?? 0}{' '}
-            列。點選列切換下方交易明細。
+            列。點選列切換下方完整回測。
           </p>
         </Panel>
       )}
 
-      {selected && selected.trades.length > 0 && (
-        <Panel
-          title={`交易明細：${view === 'result' ? '原版規則' : '加 Kangaroo 條件'}`}
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-right text-xs">
-              <thead className="text-slate-500">
-                <tr>
-                  <th className="py-1 text-left font-medium">進場</th>
-                  <th className="text-left font-medium">出場</th>
-                  <th className="font-medium">方向</th>
-                  <th className="font-medium">進場 Z</th>
-                  <th className="font-medium">出場 Z</th>
-                  <th className="font-medium">價差 bp</th>
-                  <th className="font-medium">持有</th>
-                  <th className="font-medium">淨 bp</th>
-                  <th className="font-medium">損益</th>
-                  <th className="font-medium">原因</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selected.trades.map((trade) => (
-                  <tr key={trade.entry_date} className="border-t">
-                    <td className="py-1.5 text-left">{trade.entry_date}</td>
-                    <td className="text-left">{trade.exit_date}</td>
-                    <td>{trade.direction}</td>
-                    <td>{fmt(trade.entry_z)}</td>
-                    <td>{fmt(trade.exit_z)}</td>
-                    <td>
-                      {fmt(trade.entry_spread, 1)} → {fmt(trade.exit_spread, 1)}
-                    </td>
-                    <td>{trade.hold_days} 列</td>
-                    <td>{fmt(trade.net_bps)}</td>
-                    <td>{aud(trade.pnl_aud)}</td>
-                    <td>{trade.exit_reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
+      {selected && (
+        <details className="min-w-0 rounded-2xl border bg-white">
+          <summary className="cursor-pointer p-4 font-semibold">
+            展開完整回測與本金模擬 ·{' '}
+            {view === 'result' ? '原版規則' : '加 Kangaroo 條件'}
+          </summary>
+          <CalendarBacktestDetail
+            label={
+              view === 'result'
+                ? '原版規則（FX Swap_AUD 策略一）'
+                : '加 Kangaroo 定價窗條件'
+            }
+            trades={selected.trades}
+            winRate={selected.metrics.win_rate}
+            capital={selected.capital}
+            form={form}
+            onFormChange={(key, value) => setForm({ ...form, [key]: value })}
+            onApply={() => setQuery(form)}
+          />
+        </details>
       )}
 
       <Panel title="Kangaroo 交易資料">
