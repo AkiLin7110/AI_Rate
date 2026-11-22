@@ -198,6 +198,10 @@ class KangarooCalendarTests(unittest.TestCase):
             {"start": "2024/01/01"},
             {"z_exit": "2", "z_entry": "1.5"},
             {"z_stop": "1"},
+            {"reduce_z": "0.1"},
+            {"reduce_z": "1.6"},
+            {"add_fraction": "-1"},
+            {"max_multiple": "0.5"},
         ):
             with self.assertRaises(ValueError):
                 cal.clean_params(bad)
@@ -229,6 +233,62 @@ class KangarooCalendarTests(unittest.TestCase):
             all(days[40] <= t["entry_date"] <= days[45] for t in filtered["trades"])
         )
         self.assertEqual(report["params"]["cost_bp"], 0.8)
+        for group in (base, filtered):
+            capital = group["capital"]
+            self.assertAlmostEqual(
+                capital["without_adjust"]["net_pnl"], group["metrics"]["total_pnl"]
+            )
+            self.assertEqual(len(capital["chart"]), group["rows"])
+            self.assertAlmostEqual(
+                capital["chart"][-1]["with_adjust"], capital["with_adjust"]["net_pnl"]
+            )
+
+    def test_capital_scales_in_and_out_on_the_same_trades(self):
+        unit = 1e-4 * 20e6 * 7 / 365
+        # LONG at z -1.6, stretch to -2.2 (add), -2.4 (no second add: cap 2x),
+        # recover to -0.5 (reduce half), REVERT at -0.1.
+        rows = rows_with(
+            [-1.6, -2.2, -2.4, -0.5, -0.1],
+            spreads=[0.0, -2.0, -3.0, 1.0, 2.0],
+        )
+        trades = cal.run_desk(rows, PARAMS)
+        self.assertEqual(len(trades), 1)
+        plain = cal.simulate_capital(rows, trades, PARAMS, adjust=False)
+        self.assertAlmostEqual(plain["net_pnl"], trades[0]["pnl_aud"])
+        self.assertAlmostEqual(plain["net_pnl"], (2.0 - 0.8) * unit)
+        result = cal.simulate_capital(rows, trades, PARAMS)
+        kinds = [t["kind"] for t in result["trades"][0]["tranches"]]
+        self.assertEqual(kinds, ["initial", "add", "reduce"])
+        self.assertEqual(result["add_count"], 1)
+        self.assertEqual(result["reduce_count"], 1)
+        self.assertEqual(result["peak_capital"], 40e6)
+        self.assertEqual(result["trades"][0]["closing_capital"], 20e6)
+        # lot A (entry 0) and lot B (entry -2), 1x each; costs on both lots;
+        # half realised at 1.0, the other half closed at 2.0.
+        expected = (
+            -0.8 * 2
+            + 0.5 * ((1.0 - 0.0) + (1.0 + 2.0))
+            + 0.5 * ((2.0 - 0.0) + (2.0 + 2.0))
+        ) * unit
+        self.assertAlmostEqual(result["net_pnl"], expected)
+        self.assertAlmostEqual(result["equity"][-1], expected)
+        # Day 3 marked to market: realised cost plus open lots at -3.0.
+        self.assertAlmostEqual(
+            result["equity"][2], (-1.6 + (-3.0 - 0.0) + (-3.0 + 2.0)) * unit
+        )
+        self.assertGreater(result["max_drawdown"], plain["max_drawdown"])
+        disabled = cal.simulate_capital(
+            rows, trades, dict(PARAMS, add_fraction=0, reduce_fraction=0)
+        )
+        self.assertAlmostEqual(disabled["net_pnl"], plain["net_pnl"])
+        short_rows = rows_with([1.6, 2.2, 0.1], spreads=[0.0, 2.0, -1.0])
+        short = cal.simulate_capital(
+            short_rows, cal.run_desk(short_rows, PARAMS), PARAMS
+        )
+        self.assertEqual(short["add_count"], 1)
+        self.assertAlmostEqual(
+            short["net_pnl"], (-1.6 + (0.0 + 1.0) + (2.0 + 1.0)) * unit
+        )
 
     def test_compare_reference_reads_the_package_files(self):
         days = weekdays(date(2024, 1, 1), 120)
