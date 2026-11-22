@@ -67,6 +67,7 @@ BBG_SERIES = {
     "AUD3M Curncy": "AUD/USD 3M 遠期點",
     "AUD6M Curncy": "AUD/USD 6M 遠期點",
     "AUD12M Curncy": "AUD/USD 1Y 遠期點",
+    "SOFRRATE Index": "USD SOFR overnight",
     "USOSFR1Z Curncy": "USD SOFR OIS 1W",
     "USOSFRA Curncy": "USD SOFR OIS 1M",
     "USOSFRC Curncy": "USD SOFR OIS 3M",
