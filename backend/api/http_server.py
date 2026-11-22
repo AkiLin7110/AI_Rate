@@ -3036,6 +3036,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.product_reactions import product_reactions
 
                 self._send(product_reactions())
+            elif path == "/api/fx-liquidity/monitor":
+                from backend.market.fx_liquidity_monitor import snapshot
+
+                self._send(snapshot())
             elif path == "/api/fx-liquidity/aud-issuance-flow":
                 from backend.market.aud_issuance_flow import snapshot
 
@@ -3936,6 +3940,24 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send({"error": str(exc)}, 422)
                     return
                 self._send(result, persist=False)
+            elif path == "/api/fx-liquidity/monitor/refresh":
+                if payload.get("confirm") is not True:
+                    self._send(
+                        {"error": "confirm=true is required before Bloomberg access"},
+                        422,
+                    )
+                    return
+                from backend.market.fx_liquidity_monitor import start_capture
+
+                self._send(
+                    {
+                        "capture": start_capture(
+                            include_bloomberg=payload.get("bloomberg") is not False
+                        )
+                    },
+                    202,
+                    persist=False,
+                )
             elif path == "/api/fx-liquidity/aud-issuance-flow/refresh":
                 if payload.get("confirm") is not True:
                     self._send(
