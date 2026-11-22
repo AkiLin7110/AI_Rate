@@ -168,6 +168,7 @@ PYTHON_TASKS = {
     "research:extract": ["-m", "backend.research.theme_analysis"],
     "data:aud-flow": ["-m", "backend.market.aud_issuance_flow"],
     "data:kangaroo-cal": ["-m", "backend.market.aud_kangaroo_calendar"],
+    "data:fx-monitor": ["-m", "backend.market.fx_liquidity_monitor"],
     "lint:python": ["-m", "ruff", "check", *PYTHON_SOURCES],
     "format:python": ["-m", "black", *PYTHON_SOURCES],
 }
