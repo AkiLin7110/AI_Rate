@@ -50,6 +50,23 @@
 - Kangaroo 條件下樣本只剩 13 筆（只做 LONG 為 7 筆），勝率較高但不足以推論。
 - 拉長到 2018 年後 Sharpe 降到 1.84、停損 19 筆，2024 年後的結果明顯好於長期。
 
+## 完整回測與本金模擬（加減碼）
+
+依使用者要求，比照回測工作台的「展開完整回測與本金模擬」，在結果表下方加入可展開區塊（`src/features/fx-liquidity/calendar-capital.tsx`，後端 `simulate_capital`、`capital_view`）。
+
+- 進出場沿用 `run_desk` 的交易，不改日期與順序。持有中（進場後、出場前）每日收盤：Z 回到 `reduce_z` 以內時，各批同比例減碼 `reduce_fraction` 並實現該部分損益（每筆一次）；否則 Z 每比進場 Z 再擴大 `add_step_z`，加碼 `add_fraction` × 初始本金，直到 `max_multiple` × 初始本金；減碼後不再加碼。每批開倉時扣來回成本。
+- 參數檢查：減碼比例 > 0 時須 平倉 Z < 減碼 Z < 進場 Z。
+- 不加減碼時與原版逐筆相同；在工作台資料上無加減碼 +A$12,756，與結果表一致。
+
+| 組別（預設：間距 0.5σ、加碼 1 倍、上限 2 倍、減碼 \|Z\| 0.75、50%） | 無加減碼 | 有加減碼 | 加碼／減碼／停損 | 逐日最大回撤（無 → 有） |
+|---|---|---|---|---|
+| 原版規則 2024-01～2026-11 | +A$12,756 | +A$13,146 | 5／22／1 | A$1,768 → A$2,100 |
+| 加 Kangaroo 定價窗條件 | +A$2,344 | +A$2,803 | 1／9／0 | A$490 → A$479 |
+| 原版規則 2018-01～2026-11 | +A$29,821 | +A$28,958 | 14／62／19 | A$5,517 → A$6,070 |
+
+- 2024 年後加減碼略增損益，但 2018 年後反而減少、回撤加大，停損前加碼會放大虧損；加碼後最高投入 A$40M。
+- 逐日最大回撤含持倉評價，與結果表只看平倉累積的最大回撤（A$1,557）口徑不同。
+
 ## Kangaroo 交易資料
 
 - NIM <GO> 畫面沒有 API 請求可查詢，改用相同分類欄位：取 `BACM0 Index`（AusBond Composite，910 檔）與 `BAFRN0 Index`（AusBond Credit FRN，292 檔）的 `INDX_MEMBERS`，讀 `IS_KANGAROO`、`CRNCY`、`AMT_ISSUED`、`ANNOUNCE_DT`、`FIRST_SETTLE_DT`，保留 IS_KANGAROO = Y 且 AUD 計價者共 441 筆（2016-06～2026-10），A$1.5B 以上 41 筆。
@@ -58,6 +75,8 @@
 - Bloomberg 通道：新增 `bloomberg_reference_worker.ps1` 與 `reference` 操作；實測 Parallels 客體指令約 4.3k 字元時會卡到逾時，上限改為 4,000，超過時自動縮小批次。
 
 ## 驗證
+
+- 加減碼：`test_capital_scales_in_and_out_on_the_same_trades` 以手算核對 LONG 加碼一次（達 2 倍上限後不再加）、減碼一半與剩餘部位平倉的損益、持倉中的逐日評價、停用時等於原版，以及 SHORT 加碼；snapshot 檢查兩組的無加減碼損益等於結果表、圖表列數與期末值；參數檢查新增減碼 Z 與倍數範圍。前端新增 2 個案例（本金模式內容與圖表事件）。瀏覽器以隔離資料庫核對：本金模式 +A$13,146／+A$12,756、切換固定單位 55 筆、減碼比例改 0 重新模擬後減碼 0 次、切換 Kangaroo 組 13 筆、無橫向溢出。
 
 - `tests/unit/backend/test_aud_kangaroo_calendar.py` 10 個案例：價差公式重現原資料 2024-02-28 的 −10.830085208104201 bp 並確認 F/S 方向；平日列、假日沿用、起日前不沿用、SOFR 末日沿用與 20 列 Z；進出場順序（REVERT、STOP、TIME、末列平倉）、出場後下一列再進場、損益公式、方向與 Kangaroo 篩選；指標定義（勝率、獲利因子、最大回撤、Sharpe、保證金報酬）；參數檢查；snapshot 同時回傳原版與 Kangaroo 組；`compare_reference` 讀取原資料夾格式；以及既有的金額日期解析、CSV 匯入與 Bloomberg 擷取案例。
 - 完整 `./run.sh test:backend` 663 個測試通過。
