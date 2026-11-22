@@ -66,6 +66,11 @@ DEFAULTS = dict(
     min_size_bn=1.5,
     default_settle_bd=3,
     deal_source="all",
+    add_step_z=0.5,
+    add_fraction=1.0,
+    max_multiple=2.0,
+    reduce_z=0.75,
+    reduce_fraction=0.5,
 )
 RANGES = dict(
     z_window=(5, 250),
@@ -77,6 +82,11 @@ RANGES = dict(
     notional_aud_mn=(1, 10000),
     min_size_bn=(0.0, 20.0),
     default_settle_bd=(0, 10),
+    add_step_z=(0.1, 10.0),
+    add_fraction=(0.0, 5.0),
+    max_multiple=(1.0, 10.0),
+    reduce_z=(0.0, 5.0),
+    reduce_fraction=(0.0, 1.0),
 )
 INTEGER_PARAMS = {"z_window", "max_hold", "default_settle_bd"}
 CHOICES = dict(
@@ -568,6 +578,154 @@ def desk_metrics(trades: list[dict], rows: list[dict], notional_aud_mn: float) -
     )
 
 
+def simulate_capital(
+    rows: list[dict], trades: list[dict], params: dict, adjust: bool = True
+) -> dict:
+    """Capital path for the same trades, optionally scaling in and out.
+
+    Entries, exits and their order come from ``run_desk`` unchanged. While a
+    trade is open (rows after entry, before exit), at the close:
+    - reduce: once z recovers to within ``reduce_z`` on the trade's side,
+      close ``reduce_fraction`` of every tranche and realise that part;
+    - add: otherwise, each time z stretches another ``add_step_z`` beyond the
+      entry z, add ``add_fraction`` x initial capital, up to ``max_multiple``
+      x initial; no adds after a reduction.
+    Each tranche pays the round-trip cost when it is opened and earns
+    direction x spread change x 1e-4 x capital x 7/365, as in the desk rule.
+    Without adjustments the result equals the desk trades exactly.
+    """
+    index = {row["date"]: k for k, row in enumerate(rows)}
+    base = params["notional_aud_mn"] * 1e6
+    ceiling = base * params["max_multiple"]
+    scale = 1e-4 * 7 / 365
+    cost = params["cost_bp"]
+    equity = [0.0] * len(rows)
+    realized, filled, out = 0.0, 0, []
+    for trade in trades:
+        i, j = index[trade["entry_date"]], index[trade["exit_date"]]
+        side = 1 if trade["direction"] == "LONG" else -1
+        for k in range(filled, i):
+            equity[k] = realized
+        entry = rows[i]
+        tranches = [
+            dict(
+                date=entry["date"],
+                kind="initial",
+                capital=base,
+                spread=entry["spread"],
+                z=entry["z"],
+            )
+        ]
+        open_lots = [[entry["spread"], base]]
+        booked = -cost * base * scale
+        adds, reduced, peak = 0, False, base
+
+        def mark(k: int) -> float:
+            spread = rows[k]["spread"]
+            return sum(side * (spread - s) * c for s, c in open_lots) * scale
+
+        equity[i] = realized + booked
+        for k in range(i + 1, j):
+            z = rows[k]["z"]
+            if adjust and z is not None:
+                invested = sum(c for _, c in open_lots)
+                if (
+                    params["reduce_fraction"] > 0
+                    and not reduced
+                    and side * z >= -params["reduce_z"]
+                ):
+                    part = params["reduce_fraction"]
+                    booked += part * mark(k)
+                    open_lots = [[s, c * (1 - part)] for s, c in open_lots]
+                    reduced = True
+                    tranches.append(
+                        dict(
+                            date=rows[k]["date"],
+                            kind="reduce",
+                            capital=-part * invested,
+                            spread=rows[k]["spread"],
+                            z=z,
+                        )
+                    )
+                elif (
+                    params["add_fraction"] > 0
+                    and not reduced
+                    and entry["z"] is not None
+                    and side * z
+                    <= -(abs(entry["z"]) + params["add_step_z"] * (adds + 1))
+                    and invested < ceiling - 1e-6
+                ):
+                    amount = min(base * params["add_fraction"], ceiling - invested)
+                    open_lots.append([rows[k]["spread"], amount])
+                    booked -= cost * amount * scale
+                    adds += 1
+                    peak = max(peak, invested + amount)
+                    tranches.append(
+                        dict(
+                            date=rows[k]["date"],
+                            kind="add",
+                            capital=amount,
+                            spread=rows[k]["spread"],
+                            z=z,
+                        )
+                    )
+            equity[k] = realized + booked + mark(k)
+        closing_capital = sum(c for _, c in open_lots)
+        booked += mark(j)
+        realized += booked
+        equity[j] = realized
+        filled = j + 1
+        out.append(
+            dict(
+                entry_date=trade["entry_date"],
+                exit_date=trade["exit_date"],
+                direction=trade["direction"],
+                exit_reason=trade["exit_reason"],
+                hold_days=trade["hold_days"],
+                tranches=tranches,
+                closing_capital=closing_capital,
+                peak_capital=peak,
+                net_pnl=booked,
+                return_pct=booked / peak * 100,
+                desk_pnl=trade["pnl_aud"],
+            )
+        )
+    for k in range(filled, len(rows)):
+        equity[k] = realized
+    top = drawdown = 0.0
+    for value in equity:
+        top = max(top, value)
+        drawdown = max(drawdown, top - value)
+    return dict(
+        net_pnl=realized,
+        max_drawdown=drawdown,
+        add_count=sum(t["kind"] == "add" for x in out for t in x["tranches"]),
+        reduce_count=sum(t["kind"] == "reduce" for x in out for t in x["tranches"]),
+        stop_count=sum(x["exit_reason"] == "STOP" for x in out),
+        peak_capital=max((x["peak_capital"] for x in out), default=0.0),
+        trades=out,
+        equity=equity,
+    )
+
+
+def capital_view(rows: list[dict], trades: list[dict], params: dict) -> dict:
+    adjusted = simulate_capital(rows, trades, params)
+    plain = simulate_capital(rows, trades, params, adjust=False)
+    chart = [
+        dict(
+            date=row["date"],
+            spread=row["spread"],
+            z=row["z"],
+            with_adjust=adjusted["equity"][k],
+            without_adjust=plain["equity"][k],
+        )
+        for k, row in enumerate(rows)
+    ]
+    for scenario in (adjusted, plain):
+        del scenario["equity"]
+    return dict(with_adjust=adjusted, without_adjust=plain, chart=chart)
+
+
 def clean_params(params: dict | None) -> dict:
     merged = dict(DEFAULTS)
     raw_params = params or {}
@@ -597,6 +755,10 @@ def clean_params(params: dict | None) -> dict:
                 raise ValueError(f"{key} 必須是 YYYY-MM-DD") from None
     if merged["z_exit"] >= merged["z_entry"] or merged["z_stop"] <= merged["z_entry"]:
         raise ValueError("必須滿足 平倉 Z < 進場 Z < 停損 Z")
+    if merged["reduce_fraction"] > 0 and not (
+        merged["z_exit"] < merged["reduce_z"] < merged["z_entry"]
+    ):
+        raise ValueError("減碼時必須滿足 平倉 Z < 減碼 Z < 進場 Z")
     return merged
 
 
@@ -624,6 +786,7 @@ def backtest(
         window_days=len(allowed) if allowed is not None else None,
         metrics=desk_metrics(trades, rows, params["notional_aud_mn"]),
         trades=trades,
+        capital=capital_view(rows, trades, params),
     )
 
 
