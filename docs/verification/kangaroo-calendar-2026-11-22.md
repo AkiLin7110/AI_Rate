@@ -1,62 +1,70 @@
-# Kangaroo 事件 AUD 1W／1M Calendar Spread 回測：2026-11-22
+# AUD 1W／1M Calendar Spread 回測（複製 FX Swap_AUD 策略一）：2026-11-22
 
 ## 範圍
 
-依使用者指定的交易台規則（不是研究報告原文），在 FX Swap 流動性頁新增第八個分頁「Kangaroo 事件 Calendar」：
+使用者要求「Kangaroo 事件 Calendar」分頁的回測內容與交易台資料夾 `FX SWAP/FX Swap_AUD`（`AUD_FX_Swap_Backtest_Report.html`、`trades_strategy1.csv`、`backtest_summary.csv`）的策略一「1W/1M 日曆價差均值回歸」相同，並找出先前結果差距的原因。該資料夾沒有回測程式碼，規則由 `aud_historical_data.csv` 與 `trades_strategy1.csv` 反推，並逐筆核對。
 
-- 監控訊號：NIM <GO> 出現 A$1.5B 以上 Kangaroo 定價，且 AUD 1W 隱含利率 Z-Score 跌破 −1.5σ 時，建立 Long Calendar Spread（Buy/Sell 1W vs. Sell/Buy 1M）。
-- 平倉：持有至交割日後 1～2 天（平均 T+4 營業日），Z-Score 收斂至 ±0.2σ 內即平倉。
+## 反推出的規則（現為分頁預設）
 
-## 實作契約
+- 每個平日一列，從 2024-01-01 起，假日沿用前值；SOFR 晚一天公布，最後一天沿用前值。
+- 隱含利率 i(d) = ((F/S) × (1 + SOFR 隔夜 × d/360) − 1) × 365/d，F = S + 遠期點/10000；1W 與 1M 都用 SOFR 隔夜，d = 7、30；價差 =（i(7) − i(30)）× 100 bp。與報告樣本的誤差小於 1e-13。
+- Z = 最近 20 列（含當日）價差的標準分數，樣本標準差。
+- 收盤 Z ≤ −1.5 做 LONG、Z ≥ +1.5 做 SHORT，一次一組；出場後從下一列重新檢查。之後各列依序：Z 越過 ∓3 為 STOP，回到 ≥ −0.2（LONG）／≤ +0.2（SHORT）為 REVERT，滿 6 列為 TIME，最後一列強制平倉。
+- 淨 bp = 方向 × 價差變動 − 0.8；損益 A$ = 淨 bp × 0.0001 × A$20M × 7/365。
+- Sharpe = 每筆損益平均 ÷ 母體標準差 × √(252 ÷ 平均持有列數)（得 3.8314）；保證金年化報酬以本金 10% 計（0.21%）。
 
-- 觸發窗：定價日到交割日之間第一個 Z ≤ −1.5 的營業日收盤進場；缺交割日時以定價日 T+3 營業日代替（可調）。同一時間只持有一組部位，重疊事件記為「持倉中略過」。
-- 平倉：之後第一個 |Z| ≤ 0.2 的營業日；否則交割日後 2 個營業日；若會超過進場後 6 個日曆日（1W 腿到期），提前在最後一個不超過的營業日平倉。
-- 1W 隱含利率 = AUD spot、`AUD1W Curncy` 遠期點與 `USOSFR1Z Curncy`（USD 1W SOFR OIS），AUD ACT/365F、USD ACT/360。Z 以前 60 個營業日計算、不含當日。Z 基準有三種：1W 隱含利率（預設，依使用者描述）、減 `ADSO1Z Curncy`（AONIA 1W OIS），以及 1W − 1M 隱含利率（1M 使用 `AUD1M`、`USOSFRA`）。
-- 部位等同從 1W 到 1M 的遠期 AUD 放款，1W 隱含利率相對 1M 回升時獲利。損益 =（進場 1W 點 − 1M 點）−（平倉日曲線在剩餘 7−h 與 30−h 天的插值點差），以 spot、1W、1M 三點線性插值；spot 變動在兩腿互相抵銷。單位為每 1 AUD 的 pips，名目損益 = pips × 0.0001 × 名目本金（預設 A$100mn）。預設每筆來回成本 0.2 pips，另列成本前數字。
-- 對照組：相同進出場規則，但不要求 Kangaroo 定價，每個 Z ≤ −1.5 的營業日都是候選事件。
+在原資料夾的資料上執行，55 筆交易的進出場日、方向、出場原因與損益（誤差 < 1e-6）全部相同；摘要 55 筆、勝率 70.9%、A$12,696、獲利因子 4.32、最大回撤 A$1,557、平均 4.5 列、Sharpe 3.83 與 `backtest_summary.csv` 一致。可用 `./run.sh data:kangaroo-cal compare "FX SWAP/FX Swap_AUD"` 重跑。報告 HTML 的「58 筆、A$12,249、Sharpe 3.93」與 `backtest_data.json` 相同，但與 CSV 的 55 筆不同，屬另一次執行的結果。
 
-## 資料
+## 先前結果差距的原因
 
-- Bloomberg 新增擷取 `AUD1W Curncy`、`USOSFR1Z Curncy`、`ADSO1Z Curncy`（2018-01～2026-11-20），與既有 spot、`AUD1M`、`USOSFRA` 一起存於 `data/aud_issuance_flow.sqlite3`。
-- **Kangaroo 交易（Bloomberg）**：NIM <GO> 畫面沒有 API 請求可查詢，改用相同分類欄位。取 `BACM0 Index`（AusBond Composite，910 檔）與 `BAFRN0 Index`（AusBond Credit FRN，292 檔）的 `INDX_MEMBERS`，對 1,202 檔債券以 ReferenceDataRequest 讀 `IS_KANGAROO`、`CRNCY`、`AMT_ISSUED`、`ANNOUNCE_DT`、`FIRST_SETTLE_DT`、`SECURITY_DES`、`ISSUER`，保留 IS_KANGAROO = Y 且 AUD 計價者共 441 筆（2016-06～2026-10），以 ANNOUNCE_DT 為定價日、FIRST_SETTLE_DT 為交割日。逐年筆數：2016 10、2017 36、2018 25、2019 10、2020 9、2021 19、2022 25、2023 58、2024 74、2025 89、2026 86；達 A$1.5B 共 41 筆。
-- 經 Bloomberg 測試：`AMT_OUTSTANDING` 沒有歷史序列，`INDX_MWEIGHT_HIST` 對此指數不適用，首發規模與增發日期欄位（ISSUE_AMT、REOPEN_DT 等十餘個候選）都不存在。因此有兩個限制：只涵蓋目前仍在指數內的債券（較早且已到期的交易缺漏，2019–2021 筆數明顯偏少），以及 AMT_ISSUED 含之後的 tap，規模門檻可能納入首發未達 A$1.5B 的債券。
-- **Bloomberg 通道修正**：新增 `bloomberg_reference_worker.ps1` 與 `reference` 操作（Parallels 與原生 Windows `bdp`／`bds`）。實測 Parallels 客體指令約 4.3k 字元時 `prlctl exec` 不會啟動而一路等到逾時（約 3.8k 正常），原本 7,600 的檢查無法攔截；改為 4,000 並讓參考資料使用較小的獨立腳本，Kangaroo 擷取遇到超長時自動把批次減半。同一編碼請求偶爾會被固定拒絕，重試時改變證券與欄位順序。原生 Windows `bdp`／`bds` 路徑尚未在 Windows 實機驗證。
-- 仍可上傳 NIM／BSRCH 匯出的 CSV（`data:kangaroo-cal import`）；回測可選全部、Bloomberg 或 CSV 來源。匯入器依欄名辨識定價日、交割日、金額、發行人、幣別、國家，排除非 AUD 與澳洲發行人；金額接受 1.5B、1,500MM 或元，日期接受 ISO、mm/dd/yyyy（不合法時改讀 dd/mm/yyyy）與 dd-Mon-yyyy。
+| 項目 | FX Swap_AUD 策略一 | 先前分頁版本 |
+|---|---|---|
+| 進場條件 | 只看 Z，**不需要 Kangaroo 交易**（NIM 條件只寫在執行手冊） | 必須在 A$1.5B 以上 Kangaroo 定價到交割之間 |
+| 訊號 | 1W − 1M 價差的 Z，20 列 | 預設 1W 利率水準的 Z，60 列 |
+| 方向 | 雙向（LONG 28、SHORT 27） | 只做 LONG |
+| 隱含利率 | F/S、1W 與 1M 都用 SOFR 隔夜 | S/F、各天期 SOFR OIS |
+| 出場 | REVERT −0.2／+0.2、TIME 6 列、STOP ±3 | \|Z\| ≤ 0.2、交割後 2 個營業日、6 個日曆日上限 |
+| 損益 | 價差 bp 變動 × 7/365 × A$20M | 遠期點重估（pips）× A$100M |
+| 成本 | 0.8 bp × 7/365 × A$20M ≈ 每筆 A$31（約 0.01 pips） | 每筆 0.2 pips（A$20M 約 A$600），約 20 倍 |
+| 期間 | 2024-01～2026-11 | 2018～2026-11 |
 
-## 對照組結果（僅 Z 訊號，2018-04～2026-11）
+影響最大的是前兩項與成本：不要求 Kangaroo 使交易從 9 筆變成 55 筆；成本相差約 20 倍，足以讓淨損益正負翻轉。
 
-| Z 基準 | 交易 | 勝率 | 成本前 pips | 淨 pips（0.2） | t 值（淨／成本前） | 平均持有 |
+另外兩點需注意：
+
+- AUD/USD 以 AUD 為基準貨幣，真正的 AUD 隱含利率應使用 S/F。F/S 公式算出的價差與實際 AUD 1W−1M 資金價差方向相反（2024-02-28：−10.83 bp 對 +10.73 bp），所以報告中的 LONG 實際上是在 AUD 1W 資金相對 1M 變貴時進場、賭它回落，與「Buy/Sell 1W vs. Sell/Buy 1M」標籤的方向相反。雙向策略的總損益不受影響，分頁沿用原公式以保持一致，並註明此點。
+- 損益公式只計 1W 腿（× 7/365）。1M 利率同時變動時，實際部位價值為（Δi(7) × 7 − Δi(30) × 30）/365 × 本金，與 Δ價差 × 7/365 不同。
+
+## 以工作台 Bloomberg 資料執行相同規則
+
+工作台資料庫的 AUD spot、AUD1W、AUD1M 與原資料夾 755 天完全相同，只有 2026-11-20 不同（原資料為盤中值，工作台為收盤）；新增擷取的 `SOFRRATE Index` 719 天完全相同。
+
+| 組別 | 交易（L／S） | 勝率 | 累積損益 | 最大回撤 | 獲利因子 | Sharpe |
 |---|---|---|---|---|---|---|
-| 1W 隱含利率 | 89 | 33% | +8.72 | −9.08 | −1.84／+1.76 | 3.7 營業日 |
-| 1W − AONIA 1W OIS | 87 | 36% | +13.01 | −4.39 | −0.90／+2.68 | 3.5 營業日 |
-| 1W − 1M 隱含利率 | 76 | 51% | +16.06 | +0.86 | +0.18／+3.28 | 3.5 營業日 |
+| 原版規則 2024-01～2026-11 | 55（28／27） | 70.9% | +A$12,756 | A$1,557 | 4.33 | 3.85 |
+| 加 Kangaroo 定價窗條件 | 13（7／6） | 84.6% | +A$2,344 | A$296 | 6.82 | 5.89 |
+| 加 Kangaroo、只做 LONG（執行手冊） | 7 | 85.7% | +A$1,167 | A$296 | 4.95 | 4.61 |
+| 原版規則 2018-04～2026-11 | 178（90／88） | 66.9% | +A$29,821 | A$5,009 | 2.02 | 1.84 |
 
-- 1W 隱含利率在低點後確有回升，但每筆成本前只有約 0.1～0.2 pips（A$100mn 約 US$1,000～2,100），與 0.2 pips 的來回成本相當。
-- 預設 1W 利率 Z 會受 1M 同向變動抵銷：實測一筆 2019-10 的樣本中 1W 隱含利率上升 21bp，但 1M 上升更多，calendar 虧損 0.5 pips；因此加入與部位損益同一曲線段的 1W − 1M 基準，其成本前 t 值最高。
-- 多數交易因 1W 腿到期前必須平倉而結束（55～79 筆），收斂平倉 10～21 筆，平均持有 3.5～3.7 營業日，與規則描述的 T+4 相近。
+- 與原資料夾只差最後一筆（盤中與收盤），A$12,756 對 A$12,696。
+- Kangaroo 條件下樣本只剩 13 筆（只做 LONG 為 7 筆），勝率較高但不足以推論。
+- 拉長到 2018 年後 Sharpe 降到 1.84、停損 19 筆，2024 年後的結果明顯好於長期。
 
-## Kangaroo 條件組結果（Bloomberg 交易，A$1.5B 以上 41 筆）
+## Kangaroo 交易資料
 
-| Z 基準 | 交易 | 勝率 | 成本前 pips | 淨 pips（0.2） | t 值（淨） | 對照組每筆成本前 |
-|---|---|---|---|---|---|---|
-| 1W 隱含利率（規格） | 9 | 22% | +0.16 | −1.64 | −2.55 | +0.098 |
-| 1W − AONIA 1W OIS | 9 | 44% | +1.22 | −0.58 | −0.75 | +0.150 |
-| 1W − 1M 隱含利率 | 9 | 56% | +2.40 | +0.60 | +0.97 | +0.211 |
-
-- 41 筆中 26～29 筆在定價到交割之間沒有出現 Z ≤ −1.5，3～6 筆因已有部位略過；只有 9 筆成交，樣本太小。
-- 規格的 1W 利率 Z：Kangaroo 條件下每筆成本前約 +0.02 pips，低於對照組 +0.10，事件條件沒有額外效果。
-- 1W − 1M 基準：9 筆成本前全部獲利（每筆 +0.27 pips、t 3.87），略高於對照組 +0.21，但扣 0.2 pips 後只剩每筆 +0.07。門檻降為 A$1B 時 16 筆、淨 +1.95 pips、t 1.50。
-- 結論：Kangaroo 事件後 1W 對 1M 的回升存在，但幅度與一般 Z 低點相近，且接近來回成本；是否可交易取決於實際 1W／1M 報價價差。
+- NIM <GO> 畫面沒有 API 請求可查詢，改用相同分類欄位：取 `BACM0 Index`（AusBond Composite，910 檔）與 `BAFRN0 Index`（AusBond Credit FRN，292 檔）的 `INDX_MEMBERS`，讀 `IS_KANGAROO`、`CRNCY`、`AMT_ISSUED`、`ANNOUNCE_DT`、`FIRST_SETTLE_DT`，保留 IS_KANGAROO = Y 且 AUD 計價者共 441 筆（2016-06～2026-10），A$1.5B 以上 41 筆。
+- 限制：只涵蓋目前仍在指數內的債券（已到期的較早交易缺漏），AMT_ISSUED 含之後的 tap；`AMT_OUTSTANDING` 無歷史、`INDX_MWEIGHT_HIST` 不適用、首發規模與增發日期欄位不存在。
+- 仍可上傳 NIM／BSRCH 匯出的 CSV，並以「Kangaroo 交易來源」選擇。
+- Bloomberg 通道：新增 `bloomberg_reference_worker.ps1` 與 `reference` 操作；實測 Parallels 客體指令約 4.3k 字元時會卡到逾時，上限改為 4,000，超過時自動縮小批次。
 
 ## 驗證
 
-- 加入 Bloomberg 擷取後：`test_aud_kangaroo_calendar` 新增擷取案例（IS_KANGAROO 與幣別篩選、批次減半、重排重試、重複擷取只取代 Bloomberg 列、交易來源與逐年統計），`test_bloomberg_bridge` 新增參考資料腳本與 4,000 字元上限案例；完整 `./run.sh test:backend` 661 個測試通過，前端 182 個通過；以隔離 API 與 Vite 確認 441 筆、逐年表、結果與交易明細顯示正常，refresh 缺 confirm 回 422。
-- `tests/unit/backend/test_aud_kangaroo_calendar.py` 7 個案例：金額與日期解析、NIM 樣式 CSV 只保留非澳洲 AUD 交易且缺欄位與交割早於定價會報錯、1W 利率上升時 calendar 獲利且曲線不變為零、CIP 公允點數反推利率、定價到交割窗內進場與 Z 收斂平倉及扣成本、1W 到期前平倉與持倉中略過及未觸發、參數範圍、匯入與 snapshot 往返（三種 Z 基準）。既有 AUD 發債 Flow 6 個測試仍通過。完整 `./run.sh test:backend` 658 個測試全數通過（在加入 1W − 1M 基準前執行；加入後新測試檔重跑通過）。
-- `tests/unit/frontend/test_aud_kangaroo_calendar.ts` 3 個案例；前端 182 個測試、typecheck、lint、build 通過；本次檔案 oxfmt、ruff、black 通過。
-- 以隔離資料庫啟動 API（8766）與 Vite（3000）：GET 回傳結果，`z_mode=level` 回 422，缺欄位 CSV 回 422；在隔離資料庫匯入 4 筆測試用樣本後，結果表、平倉原因與交易明細正常顯示，無橫向溢出；樣本隨隔離資料庫刪除，未寫入正式資料庫。
+- `tests/unit/backend/test_aud_kangaroo_calendar.py` 10 個案例：價差公式重現原資料 2024-02-28 的 −10.830085208104201 bp 並確認 F/S 方向；平日列、假日沿用、起日前不沿用、SOFR 末日沿用與 20 列 Z；進出場順序（REVERT、STOP、TIME、末列平倉）、出場後下一列再進場、損益公式、方向與 Kangaroo 篩選；指標定義（勝率、獲利因子、最大回撤、Sharpe、保證金報酬）；參數檢查；snapshot 同時回傳原版與 Kangaroo 組；`compare_reference` 讀取原資料夾格式；以及既有的金額日期解析、CSV 匯入與 Bloomberg 擷取案例。
+- 完整 `./run.sh test:backend` 663 個測試通過。
+- `tests/unit/frontend/test_aud_kangaroo_calendar.ts` 3 個案例；前端 182 個測試、typecheck、lint、build 通過。
+- 以隔離資料庫啟動 API 與 Vite：分頁顯示 55 筆、+A$12,756、Sharpe 3.85 與 Kangaroo 組 13 筆，交易明細與原資料夾相同；平倉 Z ≥ 進場 Z 回 422；無橫向溢出。
 
 ## 尚未完成
 
-- 若要補齊已到期交易與 tap 日期，需 NIM／BSRCH 匯出 CSV（或在 BSRCH 存檔搜尋後改由 API 的 //blp/exrsvc 讀取，已確認此服務可連線）。
-- 實際成交成本未驗證；0.2 pips 為預設假設，結果對成本高度敏感。
-- 正式服務（8765）未重啟，新分頁須重啟後才會出現。
+- 損益與成本沿用原資料夾的口徑（只計 1W 腿、每筆約 A$31 成本），尚未換成實際報價價差與兩腿重估；若要評估可交易性，需交易台提供 1W／1M 實際買賣價差。
+- 正式服務（8765）未重啟，新版分頁須重啟後才會出現。
