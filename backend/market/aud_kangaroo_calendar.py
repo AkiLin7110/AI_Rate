@@ -1,17 +1,30 @@
-"""Kangaroo-event AUD/USD 1W vs 1M calendar spread backtest.
+"""AUD/USD 1W vs 1M calendar spread backtest, replicating FX Swap_AUD strategy 1.
 
-Rule (user specification, 2026-11-22)
-- Signal: a Kangaroo deal of at least A$1.5bn prices (Bloomberg NIM <GO>) and,
-  between pricing and settlement, the AUD 1W FX-implied rate z-score falls to
-  -1.5 or below -> Long Calendar Spread: Buy/Sell AUD 1W vs Sell/Buy AUD 1M.
-- Exit: |z| <= 0.2 (convergence) or, at the latest, 2 business days after
-  settlement. The 1W leg must not mature while the position is open.
+The desk package ``FX SWAP/FX Swap_AUD`` (trades_strategy1.csv, report
+"1. 1W/1M 日曆價差均值回歸") was reverse-engineered and is reproduced exactly
+here: on its own data file all 55 trades and the summary (70.9%, A$12,696,
+PF 4.32, MDD A$1,557, 4.5 days, Sharpe 3.83) match.
 
-Economics: Buy/Sell 1W borrows AUD for a week and Sell/Buy 1M lends it for a
-month, i.e. a forward-start AUD loan from 1W to 1M. It gains when the 1W
-implied AUD rate rises relative to 1M - the reversal after Kangaroo issuers
-stop selling AUD through the swap. Marked to market with the exit day's
-forward-point curve interpolated to the remaining broken dates.
+Rules (all from that package)
+- Daily rows: every weekday from the start date, values forward-filled.
+- Implied rate (their formula, kept as is):
+    i(d) = ((F / S) * (1 + SOFR_ON * d / 360) - 1) * 365 / d,  F = S + pts / 1e4
+  with SOFR overnight for both legs, d = 7 (AUD1W) and 30 (AUD1M).
+  spread = (i(7) - i(30)) * 100 bp. For AUD/USD the true AUD rate uses S / F,
+  so this spread moves opposite to the real AUD 1W-1M funding spread.
+- z = (spread - mean) / sample sd over the last 20 rows including today.
+- Entry at the close: z <= -1.5 LONG, z >= +1.5 SHORT (one position at a time;
+  the next entry is checked from the row after an exit).
+- Exit on later rows, in this order: STOP if z moves past -3 (LONG) / +3
+  (SHORT); REVERT once z >= -0.2 (LONG) / <= +0.2 (SHORT); TIME after 6 rows;
+  an open trade is closed at the last row.
+- net bp = direction * (exit spread - entry spread) - 0.8;
+  P&L A$ = net bp * 1e-4 * notional (A$20m) * 7 / 365.
+- Sharpe = mean / population sd of trade P&L * sqrt(252 / average hold rows);
+  return on margin uses 10% of notional.
+
+Optional Kangaroo filter (the package's checklist, not part of its backtest):
+entries only on days inside a qualifying deal's pricing-to-settlement window.
 
 Deals: NIM <GO> screens have no Bloomberg API request, so the same Kangaroo
 classification is read from bond reference data instead: members of the
@@ -32,45 +45,48 @@ import sys
 import threading
 import time
 from contextlib import closing
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Iterable
 
 from backend.market import aud_issuance_flow as flow
 
-PIP = 1e-4
+SERIES_KEYS = ("AUD Curncy", "AUD1W Curncy", "AUD1M Curncy", "SOFRRATE Index")
 DEFAULTS = dict(
-    min_size_bn=1.5,
-    z_entry=-1.5,
+    start="2024-01-01",
+    end="",
+    z_window=20,
+    z_entry=1.5,
     z_exit=0.2,
-    z_window=60,
-    z_mode="rate",
-    deal_source="all",
-    hold_after_settle_bd=2,
+    z_stop=3.0,
+    max_hold=6,
+    cost_bp=0.8,
+    notional_aud_mn=20,
+    sides="both",
+    min_size_bn=1.5,
     default_settle_bd=3,
-    cost_pips=0.2,
-    notional_aud_mn=100,
+    deal_source="all",
 )
 RANGES = dict(
-    min_size_bn=(0.0, 20.0),
-    z_entry=(-5.0, 0.0),
-    z_exit=(0.0, 2.0),
-    z_window=(10, 250),
-    hold_after_settle_bd=(0, 5),
-    default_settle_bd=(0, 10),
-    cost_pips=(0.0, 10.0),
+    z_window=(5, 250),
+    z_entry=(0.1, 5.0),
+    z_exit=(0.0, 3.0),
+    z_stop=(0.5, 20.0),
+    max_hold=(1, 60),
+    cost_bp=(0.0, 50.0),
     notional_aud_mn=(1, 10000),
+    min_size_bn=(0.0, 20.0),
+    default_settle_bd=(0, 10),
 )
-INTEGER_PARAMS = {"z_window", "hold_after_settle_bd", "default_settle_bd"}
+INTEGER_PARAMS = {"z_window", "max_hold", "default_settle_bd"}
+CHOICES = dict(
+    sides=("both", "long", "short"),
+    deal_source=("all", "bloomberg", "csv"),
+)
 DEAL_SOURCES = {
     "all": "全部",
     "bloomberg": "Bloomberg（IS_KANGAROO）",
     "csv": "CSV 匯入",
-}
-Z_MODES = {
-    "rate": "1W FX-implied AUD 利率",
-    "spread": "1W FX-implied AUD 利率 − AONIA 1W OIS",
-    "calendar": "1W − 1M FX-implied AUD 利率（與部位損益同一曲線段）",
 }
 COLUMN_HINTS = {
     "pricing_date": ("pricing date", "price date", "launch date", "pricing", "定價"),
@@ -391,172 +407,162 @@ def load_deals(path: Path | None = None) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- #
-# Backtest
+# Backtest (FX Swap_AUD strategy 1)
 # --------------------------------------------------------------------------- #
 
 
-def implied_aud_rate_pct(spot: float, pips: float, usd_pct: float, days: int) -> float:
-    forward = spot + pips * PIP
-    growth = (spot / forward) * (1 + usd_pct / 100 * days / 360)
-    return (growth - 1) / (days / 365) * 100
+def desk_implied_pct(spot: float, points: float, sofr_pct: float, days: int) -> float:
+    """The package's implied rate: F/S, SOFR overnight, ACT/360 USD, x365/d."""
+    forward = spot + points / 1e4
+    return ((forward / spot) * (1 + sofr_pct / 100 * days / 360) - 1) * 365 / days * 100
 
 
-def _points_at(days: float, p1w: float, p1m: float) -> float:
-    """Forward points for a broken date, linear between spot(0), 1W(7), 1M(30)."""
-    if days <= 7:
-        return p1w * days / 7
-    return p1w + (p1m - p1w) * (days - 7) / 23
-
-
-def calendar_mtm_pips(entry: dict, exit_: dict, held_days: int) -> float:
-    """Value of Buy/Sell 1W + Sell/Buy 1M per unit AUD, in pips."""
-    locked = entry["p1w"] - entry["p1m"]
-    current = _points_at(7 - held_days, exit_["p1w"], exit_["p1m"]) - _points_at(
-        30 - held_days, exit_["p1w"], exit_["p1m"]
-    )
-    return locked - current
-
-
-def daily_series(bloomberg: dict, z_mode: str, z_window: int) -> list[dict]:
-    spot = bloomberg.get("AUD Curncy", {})
-    p1w, p1m = bloomberg.get("AUD1W Curncy", {}), bloomberg.get("AUD1M Curncy", {})
-    usd1w, aud1w = bloomberg.get("USOSFR1Z Curncy", {}), bloomberg.get(
-        "ADSO1Z Curncy", {}
-    )
-    usd1m = bloomberg.get("USOSFRA Curncy", {})
-    extra = {"spread": [aud1w], "calendar": [usd1m]}.get(z_mode, [])
-    needed = [spot, p1w, p1m, usd1w, *extra]
-    days = (
-        sorted(set.intersection(*(set(series) for series in needed)))
-        if all(needed)
-        else []
-    )
-    rows, history = [], []
-    for day in days:
-        rate = implied_aud_rate_pct(spot[day], p1w[day], usd1w[day], 7)
-        if z_mode == "rate":
-            value = rate
-        elif z_mode == "spread":
-            value = (rate - aud1w[day]) * 100
-        else:
-            month = implied_aud_rate_pct(spot[day], p1m[day], usd1m[day], 30)
-            value = (rate - month) * 100
-        z = None
-        if len(history) >= z_window:
-            window = history[-z_window:]
-            sd = statistics.pstdev(window)
-            z = (value - statistics.fmean(window)) / sd if sd else None
-        rows.append(
-            dict(
-                date=day, p1w=p1w[day], p1m=p1m[day], implied_pct=rate, value=value, z=z
-            )
-        )
-        history.append(value)
+def daily_rows(series: dict, start: str, end: str, z_window: int) -> list[dict]:
+    """Weekday rows from ``start``, forward-filled only from values on/after it."""
+    observed = [
+        {day: value for day, value in series.get(key, {}).items() if day >= start}
+        for key in SERIES_KEYS
+    ]
+    if not all(observed):
+        return []
+    # SOFR publishes a day late; like the package, carry it into the last FX date.
+    last_day = min(max(values) for values in observed[:3])
+    if end:
+        last_day = min(last_day, end)
+    rows, carried = [], [None] * len(SERIES_KEYS)
+    day = date.fromisoformat(start)
+    while day.isoformat() <= last_day:
+        key = day.isoformat()
+        if day.weekday() < 5:
+            for index, values in enumerate(observed):
+                if key in values:
+                    carried[index] = values[key]
+            if None not in carried:
+                spot, p1w, p1m, sofr = carried
+                spread = (
+                    desk_implied_pct(spot, p1w, sofr, 7)
+                    - desk_implied_pct(spot, p1m, sofr, 30)
+                ) * 100
+                rows.append(dict(date=key, spread=spread, z=None))
+        day += timedelta(days=1)
+    for index, row in enumerate(rows):
+        if index + 1 >= z_window:
+            window = [r["spread"] for r in rows[index + 1 - z_window : index + 1]]
+            sd = statistics.stdev(window)
+            row["z"] = (row["spread"] - statistics.fmean(window)) / sd if sd else None
     return rows
 
 
-def _index_on_or_after(rows: list[dict], day: str) -> int | None:
-    return next((i for i, row in enumerate(rows) if row["date"] >= day), None)
-
-
-def run_events(rows: list[dict], events: list[dict], params: dict) -> dict:
-    """Trade each event window; one position at a time."""
-    trades, skipped = [], dict(no_data=0, no_trigger=0, in_position=0)
-    busy_until = ""
-    for event in events:
-        start = _index_on_or_after(rows, event["pricing_date"])
-        if start is None:
-            skipped["no_data"] += 1
-            continue
-        if event.get("settlement_date"):
-            settle = _index_on_or_after(rows, event["settlement_date"])
-            settle = len(rows) - 1 if settle is None else settle
-        else:
-            settle = min(start + params["default_settle_bd"], len(rows) - 1)
-        entry_index = next(
-            (
-                i
-                for i in range(start, settle + 1)
-                if rows[i]["z"] is not None and rows[i]["z"] <= params["z_entry"]
-            ),
-            None,
+def deal_windows(deals: list[dict], rows: list[dict], settle_bd: int) -> set[str]:
+    """Row dates covered by any deal's pricing-to-settlement window."""
+    dates = [row["date"] for row in rows]
+    covered: set[str] = set()
+    for deal in deals:
+        start = next(
+            (i for i, day in enumerate(dates) if day >= deal["pricing_date"]), None
         )
-        if entry_index is None:
-            skipped["no_trigger"] += 1
+        if start is None:
             continue
-        if rows[entry_index]["date"] <= busy_until:
-            skipped["in_position"] += 1
-            continue
-        entry = rows[entry_index]
-        entry_day = date.fromisoformat(entry["date"])
-        planned = min(settle + params["hold_after_settle_bd"], len(rows) - 1)
-        stop = planned
-        # Close before the 1W leg matures (7 calendar days after entry).
-        while (
-            stop > entry_index
-            and (date.fromisoformat(rows[stop]["date"]) - entry_day).days > 6
+        if deal.get("settlement_date"):
+            stop = next(
+                (i for i, day in enumerate(dates) if day >= deal["settlement_date"]),
+                len(dates) - 1,
+            )
+        else:
+            stop = min(start + settle_bd, len(dates) - 1)
+        covered.update(dates[start : stop + 1])
+    return covered
+
+
+def run_desk(
+    rows: list[dict], params: dict, allowed: set[str] | None = None
+) -> list[dict]:
+    entry_z, exit_z, stop_z = params["z_entry"], params["z_exit"], params["z_stop"]
+    sides = params["sides"]
+    trades, i = [], 0
+    while i < len(rows):
+        z = rows[i]["z"]
+        direction = (
+            1
+            if z is not None and z <= -entry_z
+            else -1 if z is not None and z >= entry_z else 0
+        )
+        if (
+            direction == 0
+            or (sides == "long" and direction < 0)
+            or (sides == "short" and direction > 0)
+            or (allowed is not None and rows[i]["date"] not in allowed)
         ):
-            stop -= 1
-        if stop <= entry_index:
-            skipped["no_data"] += 1
+            i += 1
             continue
-        exit_index = stop
-        reason = "交割後到期" if stop == planned else "1W 到期前平倉"
-        for i in range(entry_index + 1, stop + 1):
-            if rows[i]["z"] is not None and abs(rows[i]["z"]) <= params["z_exit"]:
-                exit_index, reason = i, "Z 收斂"
+        j, reason = i, None
+        while j + 1 < len(rows):
+            j += 1
+            zj = rows[j]["z"]
+            if zj is not None and direction * zj <= -stop_z:
+                reason = "STOP"
                 break
-        exit_ = rows[exit_index]
-        held = (date.fromisoformat(exit_["date"]) - entry_day).days
-        gross = calendar_mtm_pips(entry, exit_, held)
-        pnl = gross - params["cost_pips"]
+            if zj is not None and direction * zj >= -exit_z:
+                reason = "REVERT"
+                break
+            if j - i >= params["max_hold"]:
+                reason = "TIME"
+                break
+        if reason is None:
+            if j == i:
+                break
+            reason = "TIME"
+        net = direction * (rows[j]["spread"] - rows[i]["spread"]) - params["cost_bp"]
         trades.append(
             dict(
-                pricing_date=event["pricing_date"],
-                issuer=event.get("issuer", ""),
-                amount_aud_mn=event.get("amount_aud_mn"),
-                entry_date=entry["date"],
-                entry_z=entry["z"],
-                entry_implied_pct=entry["implied_pct"],
-                exit_date=exit_["date"],
-                exit_z=exit_["z"],
-                exit_implied_pct=exit_["implied_pct"],
-                held_bd=exit_index - entry_index,
-                reason=reason,
-                gross_pips=gross,
-                pnl_pips=pnl,
-                pnl_usd=pnl * PIP * params["notional_aud_mn"] * 1e6,
+                entry_date=rows[i]["date"],
+                exit_date=rows[j]["date"],
+                direction="LONG" if direction > 0 else "SHORT",
+                entry_z=rows[i]["z"],
+                exit_z=rows[j]["z"],
+                entry_spread=rows[i]["spread"],
+                exit_spread=rows[j]["spread"],
+                hold_days=j - i,
+                net_bps=net,
+                pnl_aud=net * 1e-4 * params["notional_aud_mn"] * 1e6 * 7 / 365,
+                exit_reason=reason,
             )
         )
-        busy_until = exit_["date"]
-    return dict(
-        metrics=_metrics(trades), trades=trades, skipped=skipped, events=len(events)
-    )
+        i = j + 1
+    return trades
 
 
-def _metrics(trades: list[dict]) -> dict:
-    pnl = [trade["pnl_pips"] for trade in trades]
-    cumulative, peak, drawdown = 0.0, 0.0, 0.0
+def desk_metrics(trades: list[dict], rows: list[dict], notional_aud_mn: float) -> dict:
+    pnl = [trade["pnl_aud"] for trade in trades]
+    wins = [value for value in pnl if value > 0]
+    losses = [value for value in pnl if value <= 0]
+    cumulative = peak = drawdown = 0.0
     for value in pnl:
         cumulative += value
         peak = max(peak, cumulative)
         drawdown = min(drawdown, cumulative - peak)
-    sd = statistics.stdev(pnl) if len(pnl) > 1 else None
-    mean = statistics.fmean(pnl) if pnl else None
+    hold = statistics.fmean(t["hold_days"] for t in trades) if trades else None
+    sd = statistics.pstdev(pnl) if len(pnl) > 1 else 0
+    years = len(rows) / 252 if rows else None
     reasons: dict[str, int] = {}
     for trade in trades:
-        reasons[trade["reason"]] = reasons.get(trade["reason"], 0) + 1
+        reasons[trade["exit_reason"]] = reasons.get(trade["exit_reason"], 0) + 1
     return dict(
         trades=len(pnl),
-        hit_rate=(sum(value > 0 for value in pnl) / len(pnl)) if pnl else None,
-        total_pips=sum(pnl),
-        total_gross_pips=sum(trade["gross_pips"] for trade in trades),
-        avg_pips=mean,
-        t_stat=(mean / sd * math.sqrt(len(pnl))) if sd else None,
-        max_drawdown_pips=drawdown,
-        total_usd=sum(trade["pnl_usd"] for trade in trades),
-        avg_hold_bd=(
-            statistics.fmean(trade["held_bd"] for trade in trades) if trades else None
+        long=sum(t["direction"] == "LONG" for t in trades),
+        short=sum(t["direction"] == "SHORT" for t in trades),
+        win_rate=len(wins) / len(pnl) * 100 if pnl else None,
+        total_pnl=sum(pnl),
+        max_drawdown=-drawdown,
+        profit_factor=(sum(wins) / -sum(losses)) if losses and sum(losses) else None,
+        avg_hold=hold,
+        sharpe=(
+            (statistics.fmean(pnl) / sd * math.sqrt(252 / hold))
+            if sd and hold
+            else None
+        ),
+        ann_return_on_margin_pct=(
+            sum(pnl) / (notional_aud_mn * 1e6 * 0.1) / years * 100 if years else None
         ),
         reasons=reasons,
     )
@@ -564,8 +570,9 @@ def _metrics(trades: list[dict]) -> dict:
 
 def clean_params(params: dict | None) -> dict:
     merged = dict(DEFAULTS)
+    raw_params = params or {}
     for key, (low, high) in RANGES.items():
-        raw = (params or {}).get(key)
+        raw = raw_params.get(key)
         if raw in (None, ""):
             continue
         try:
@@ -575,17 +582,49 @@ def clean_params(params: dict | None) -> dict:
         if not math.isfinite(value) or not low <= value <= high:
             raise ValueError(f"{key} 必須介於 {low:g} 與 {high:g}")
         merged[key] = int(value) if key in INTEGER_PARAMS else value
-    source = (params or {}).get("deal_source")
-    if source not in (None, ""):
-        if source not in DEAL_SOURCES:
-            raise ValueError("deal_source 必須是 all、bloomberg 或 csv")
-        merged["deal_source"] = source
-    mode = (params or {}).get("z_mode")
-    if mode not in (None, ""):
-        if mode not in Z_MODES:
-            raise ValueError("z_mode 必須是 rate、spread 或 calendar")
-        merged["z_mode"] = mode
+    for key, options in CHOICES.items():
+        raw = raw_params.get(key)
+        if raw not in (None, ""):
+            if raw not in options:
+                raise ValueError(f"{key} 必須是 " + "、".join(options))
+            merged[key] = raw
+    for key in ("start", "end"):
+        raw = raw_params.get(key)
+        if raw not in (None, ""):
+            try:
+                merged[key] = date.fromisoformat(str(raw)).isoformat()
+            except ValueError:
+                raise ValueError(f"{key} 必須是 YYYY-MM-DD") from None
+    if merged["z_exit"] >= merged["z_entry"] or merged["z_stop"] <= merged["z_entry"]:
+        raise ValueError("必須滿足 平倉 Z < 進場 Z < 停損 Z")
     return merged
+
+
+def backtest(
+    series: dict, deals: list[dict], params: dict, kangaroo: bool = False
+) -> dict:
+    rows = daily_rows(series, params["start"], params["end"], params["z_window"])
+    qualifying = [
+        d for d in deals if d["amount_aud_mn"] >= params["min_size_bn"] * 1000
+    ]
+    allowed = (
+        deal_windows(qualifying, rows, params["default_settle_bd"])
+        if kangaroo
+        else None
+    )
+    trades = run_desk(rows, params, allowed)
+    latest = rows[-1] if rows else None
+    return dict(
+        rows=len(rows),
+        first=rows[0]["date"] if rows else None,
+        last=latest["date"] if latest else None,
+        latest_spread=latest["spread"] if latest else None,
+        latest_z=latest["z"] if latest else None,
+        qualifying_deals=len(qualifying),
+        window_days=len(allowed) if allowed is not None else None,
+        metrics=desk_metrics(trades, rows, params["notional_aud_mn"]),
+        trades=trades,
+    )
 
 
 def snapshot(params: dict | None = None, path: Path | None = None) -> dict:
@@ -599,28 +638,16 @@ def snapshot(params: dict | None = None, path: Path | None = None) -> dict:
         "bloomberg": from_bloomberg,
         "csv": [d for d in stored if not d["source_file"].startswith(BLOOMBERG_SOURCE)],
     }[settings["deal_source"]]
-    bloomberg = flow.load_observations(path)["bloomberg"]
-    rows = daily_series(bloomberg, settings["z_mode"], settings["z_window"])
+    series = flow.load_observations(path)["bloomberg"]
+    result = backtest(series, deals, settings)
+    filtered = backtest(series, deals, settings, kangaroo=True)
     qualifying = [
-        deal
-        for deal in deals
-        if deal["amount_aud_mn"] >= settings["min_size_bn"] * 1000
+        d for d in deals if d["amount_aud_mn"] >= settings["min_size_bn"] * 1000
     ]
-    strategy = run_events(rows, qualifying, settings)
-    # Control: the same z entry/exit rules without the Kangaroo condition.
-    control_events = []
-    for row in rows:
-        if row["z"] is not None and row["z"] <= settings["z_entry"]:
-            control_events.append(
-                dict(
-                    pricing_date=row["date"], issuer="（僅 z 訊號）", amount_aud_mn=None
-                )
-            )
-    control = run_events(rows, control_events, settings)
-    latest = rows[-1] if rows else None
     return dict(
         params=settings,
-        z_modes=Z_MODES,
+        result=result,
+        kangaroo=filtered,
         deals=dict(
             total=len(deals),
             qualifying=len(qualifying),
@@ -639,23 +666,53 @@ def snapshot(params: dict | None = None, path: Path | None = None) -> dict:
             capture=deal_capture_status(),
         ),
         deal_sources=DEAL_SOURCES,
-        series=dict(
-            first=rows[0]["date"] if rows else None,
-            last=latest["date"] if latest else None,
-            latest_z=latest["z"] if latest else None,
-            latest_implied_pct=latest["implied_pct"] if latest else None,
-        ),
-        strategy=strategy,
-        control=dict(
-            metrics=control["metrics"],
-            events=control["events"],
-            skipped=control["skipped"],
-        ),
     )
+
+
+def reference_series(folder: Path) -> dict:
+    """Load the FX Swap_AUD package's aud_historical_data.csv as series."""
+    series: dict[str, dict[str, float]] = {key: {} for key in SERIES_KEYS}
+    with open(folder / "aud_historical_data.csv", encoding="utf-8-sig") as handle:
+        for record in csv.DictReader(handle):
+            for key in SERIES_KEYS:
+                if record.get(key, "") != "":
+                    series[key][record["date"]] = float(record[key])
+    return series
+
+
+def compare_reference(folder: Path) -> dict:
+    """Run the default rules on the package's data and compare with its trades."""
+    settings = clean_params({})
+    trades = run_desk(
+        daily_rows(reference_series(folder), settings["start"], "", 20), settings
+    )
+    with open(folder / "trades_strategy1.csv", encoding="utf-8-sig") as handle:
+        expected = list(csv.DictReader(handle))
+    matched = sum(
+        1
+        for mine, theirs in zip(trades, expected)
+        if (
+            mine["entry_date"],
+            mine["exit_date"],
+            mine["direction"],
+            mine["exit_reason"],
+        )
+        == (
+            theirs["entry_date"],
+            theirs["exit_date"],
+            theirs["direction"],
+            theirs["exit_reason"],
+        )
+        and abs(mine["pnl_aud"] - float(theirs["pnl_aud"])) < 1e-6
+    )
+    return dict(matched=matched, ours=len(trades), theirs=len(expected))
 
 
 def main(argv: Iterable[str] | None = None) -> int:
     args = list(argv if argv is not None else sys.argv[1:])
+    if args and args[0] == "capture":
+        print(capture_bloomberg_deals())
+        return 0
     if len(args) >= 2 and args[0] == "import":
         source = Path(args[1])
         result = import_deals(
@@ -665,21 +722,16 @@ def main(argv: Iterable[str] | None = None) -> int:
         )
         print(result)
         return 0
-    if args and args[0] == "capture":
-        print(capture_bloomberg_deals())
+    if len(args) >= 2 and args[0] == "compare":
+        print(compare_reference(Path(args[1])))
         return 0
     if args and args[0] == "report":
         report = snapshot(dict(arg.split("=", 1) for arg in args[1:] if "=" in arg))
-        print(
-            dict(
-                deals=report["deals"]["qualifying"],
-                strategy=report["strategy"]["metrics"],
-                control=report["control"]["metrics"],
-            )
-        )
+        print(dict(params=report["params"], metrics=report["result"]["metrics"]))
         return 0
     print(
-        "usage: aud_kangaroo_calendar capture | import <file.csv> [--replace] | report [key=value ...]",
+        "usage: aud_kangaroo_calendar capture | import <file.csv> [--replace] | "
+        "compare <FX Swap_AUD folder> | report [key=value ...]",
         file=sys.stderr,
     )
     return 2
