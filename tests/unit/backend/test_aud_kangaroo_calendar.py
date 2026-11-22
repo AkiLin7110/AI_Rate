@@ -1,9 +1,13 @@
-"""Kangaroo-event AUD 1W vs 1M calendar spread backtest."""
+"""AUD 1W vs 1M calendar spread backtest replicating FX Swap_AUD strategy 1."""
 
 from tests.support.database_sandbox import ensure_test_database
 
 ensure_test_database()
 
+import csv
+import math
+import random
+import statistics
 import tempfile
 import unittest
 from datetime import date, timedelta
@@ -32,14 +36,24 @@ def weekdays(start, count):
     return result
 
 
-def rows_with(z_values, start=date(2025, 3, 3)):
+def rows_with(z_values, spreads=None, start=date(2025, 3, 3)):
+    spreads = spreads or [0.0] * len(z_values)
     return [
-        dict(date=day, p1w=-1.0, p1m=-4.0, implied_pct=4.0, value=0.0, z=z)
-        for day, z in zip(weekdays(start, len(z_values)), z_values)
+        dict(date=day, spread=spread, z=z)
+        for day, z, spread in zip(weekdays(start, len(z_values)), z_values, spreads)
     ]
 
 
-PARAMS = dict(cal.DEFAULTS)
+def market(days, spot=0.65, p1w=-1.0, p1m=-4.0, sofr=4.0):
+    return {
+        "AUD Curncy": {d: spot for d in days},
+        "AUD1W Curncy": {d: p1w + (i % 5) * 0.1 for i, d in enumerate(days)},
+        "AUD1M Curncy": {d: p1m for d in days},
+        "SOFRRATE Index": {d: sofr for d in days},
+    }
+
+
+PARAMS = cal.clean_params({})
 
 
 class KangarooCalendarTests(unittest.TestCase):
@@ -70,120 +84,177 @@ class KangarooCalendarTests(unittest.TestCase):
                 "Issuer,Pricing Date,Settle Date,Amount\nKfW,2025-11-10,2025-11-03,1B\n"
             )
 
-    def test_long_calendar_gains_when_1w_implied_rate_rises(self):
-        entry = dict(p1w=-1.0, p1m=-4.0)
-        self.assertAlmostEqual(cal.calendar_mtm_pips(entry, entry, 0), 0)
-        # A higher AUD 1W rate means more negative 1W points for AUD/USD.
-        richer = dict(p1w=-1.5, p1m=-4.0)
+    def test_spread_uses_the_package_formula_and_sign(self):
+        # 2024-02-28 row of the package's data and trade log: -10.830085208104201 bp.
+        spread = (
+            cal.desk_implied_pct(0.6496, 1.38, 5.31, 7)
+            - cal.desk_implied_pct(0.6496, 6.47, 5.31, 30)
+        ) * 100
+        self.assertAlmostEqual(spread, -10.830085208104201, places=9)
+        # F/S: more positive points read as a higher "implied" rate, the opposite
+        # of the true AUD rate for AUD/USD (S/F).
         self.assertGreater(
-            cal.calendar_mtm_pips(entry, richer, 3),
-            cal.calendar_mtm_pips(entry, entry, 3),
-        )
-        # Implied rate inverts CIP: fair points at 4.5% AUD / 4.0% USD give 4.5%.
-        spot = 0.65
-        fair = spot * (1 + 0.04 * 7 / 360) / (1 + 0.045 * 7 / 365)
-        self.assertAlmostEqual(
-            cal.implied_aud_rate_pct(spot, (fair - spot) / cal.PIP, 4.0, 7),
-            4.5,
-            places=9,
+            cal.desk_implied_pct(0.65, 2.0, 4.0, 7),
+            cal.desk_implied_pct(0.65, 1.0, 4.0, 7),
         )
 
-    def test_entry_waits_for_z_between_pricing_and_settlement_then_converges(self):
-        rows = rows_with([0.0, -0.5, -1.6, -1.0, 0.1, 0.0, 0.0, 0.0, 0.0])
-        event = dict(
-            pricing_date=rows[0]["date"],
-            settlement_date=rows[3]["date"],
-            issuer="KfW",
-            amount_aud_mn=2000,
+    def test_daily_rows_weekdays_forward_fill_start_cutoff_and_z(self):
+        days = weekdays(date(2025, 1, 1), 30)
+        series = market(days)
+        series["SOFRRATE Index"]["2024-12-31"] = 9.0  # before start: never carried
+        del series["SOFRRATE Index"][days[0]]
+        del series["AUD1W Curncy"][days[5]]  # holiday gap: carried forward
+        del series["SOFRRATE Index"][days[-1]]  # SOFR lags a day at the end
+        rows = cal.daily_rows(series, days[0], "", 20)
+        self.assertEqual(rows[0]["date"], days[1])
+        self.assertEqual(rows[-1]["date"], days[-1])
+        self.assertEqual(len(rows), 29)
+        window = [r["spread"] for r in rows[:20]]
+        expected = (rows[19]["spread"] - statistics.fmean(window)) / statistics.stdev(
+            window
         )
-        result = cal.run_events(rows, [event], PARAMS)
-        trade = result["trades"][0]
-        self.assertEqual(trade["entry_date"], rows[2]["date"])
-        self.assertEqual(trade["exit_date"], rows[4]["date"])
-        self.assertEqual(trade["reason"], "Z 收斂")
-        self.assertEqual(trade["held_bd"], 2)
-        self.assertAlmostEqual(
-            trade["pnl_pips"], trade["gross_pips"] - PARAMS["cost_pips"]
-        )
-        self.assertAlmostEqual(trade["pnl_usd"], trade["pnl_pips"] * 1e-4 * 100e6)
+        self.assertIsNone(rows[18]["z"])
+        self.assertAlmostEqual(rows[19]["z"], expected)
+        self.assertEqual(len(cal.daily_rows(series, days[0], days[10], 5)), 10)
 
-    def test_time_stop_one_week_cap_and_skips(self):
-        # Monday entry, settlement Friday: settlement + 2bd would pass the 1W leg.
-        rows = rows_with([-2.0, -1.8, -1.7, -1.6, -1.6, -1.6, -1.6, -1.6, -1.6, -1.6])
-        events = [
-            dict(
-                pricing_date=rows[0]["date"],
-                settlement_date=rows[4]["date"],
-                issuer="A",
-                amount_aud_mn=2000,
-            ),
-            dict(
-                pricing_date=rows[1]["date"],
-                settlement_date=rows[2]["date"],
-                issuer="B",
-                amount_aud_mn=2000,
-            ),
+    def test_entry_exit_order_and_pnl_follow_the_package(self):
+        z = [
+            -1.6,
+            -1.0,
+            -0.1,
+            0.0,
+            1.7,
+            2.5,
+            3.1,
+            0.0,
+            -1.5,
+            -1.4,
+            -1.3,
+            -1.2,
+            -1.1,
+            -1.0,
+            -0.9,
+            -2.0,
+            -1.8,
         ]
-        result = cal.run_events(rows, events, PARAMS)
-        trade = result["trades"][0]
-        held_days = (
-            date.fromisoformat(trade["exit_date"])
-            - date.fromisoformat(trade["entry_date"])
-        ).days
-        self.assertLessEqual(held_days, 6)
-        self.assertEqual(trade["reason"], "1W 到期前平倉")
-        self.assertEqual(result["skipped"]["in_position"], 1)
-        quiet = cal.run_events(rows_with([0.0] * 6), events[:1], PARAMS)
-        self.assertEqual(quiet["skipped"]["no_trigger"], 1)
+        spreads = [float(i) for i in range(len(z))]
+        rows = rows_with(z, spreads)
+        trades = cal.run_desk(rows, PARAMS)
+        self.assertEqual(
+            [(t["direction"], t["hold_days"], t["exit_reason"]) for t in trades],
+            [
+                ("LONG", 2, "REVERT"),
+                ("SHORT", 2, "STOP"),
+                ("LONG", 6, "TIME"),
+                ("LONG", 1, "TIME"),
+            ],
+        )
+        first, short = trades[0], trades[1]
+        self.assertAlmostEqual(first["net_bps"], (2.0 - 0.0) - 0.8)
+        self.assertAlmostEqual(short["net_bps"], -(6.0 - 4.0) - 0.8)
+        self.assertAlmostEqual(
+            first["pnl_aud"], first["net_bps"] * 1e-4 * 20e6 * 7 / 365
+        )
+        # The entry after a stop is checked from the next row, not the exit row.
+        self.assertEqual(trades[2]["entry_date"], rows[8]["date"])
+        self.assertEqual(
+            [t["direction"] for t in cal.run_desk(rows, dict(PARAMS, sides="short"))],
+            ["SHORT"],
+        )
+        allowed = {rows[4]["date"]}
+        self.assertEqual(len(cal.run_desk(rows, PARAMS, allowed)), 1)
+
+    def test_metrics_match_package_definitions(self):
+        trades = [
+            dict(pnl_aud=p, hold_days=h, direction=d, exit_reason=r)
+            for p, h, d, r in (
+                (100, 2, "LONG", "REVERT"),
+                (-50, 6, "SHORT", "TIME"),
+                (200, 4, "LONG", "REVERT"),
+            )
+        ]
+        rows = [{}] * 252
+        m = cal.desk_metrics(trades, rows, 20)
+        self.assertEqual((m["trades"], m["long"], m["short"]), (3, 2, 1))
+        self.assertAlmostEqual(m["win_rate"], 200 / 3)
+        self.assertAlmostEqual(m["profit_factor"], 6.0)
+        self.assertAlmostEqual(m["max_drawdown"], 50)
+        pnl = [100, -50, 200]
+        self.assertAlmostEqual(
+            m["sharpe"],
+            statistics.fmean(pnl) / statistics.pstdev(pnl) * math.sqrt(252 / 4),
+        )
+        self.assertAlmostEqual(m["ann_return_on_margin_pct"], 250 / 2e6 * 100)
+        self.assertEqual(m["reasons"], {"REVERT": 2, "TIME": 1})
 
     def test_parameters_are_validated(self):
         self.assertEqual(
-            cal.clean_params({"z_mode": "spread", "z_window": "20"})["z_window"], 20
+            cal.clean_params({"z_window": "30", "start": "2018-01-02"})["z_window"], 30
         )
         for bad in (
-            {"z_mode": "level"},
-            {"z_entry": "1"},
-            {"cost_pips": "x"},
-            {"z_window": "5"},
+            {"sides": "up"},
+            {"z_entry": "x"},
+            {"z_window": "2"},
+            {"start": "2024/01/01"},
+            {"z_exit": "2", "z_entry": "1.5"},
+            {"z_stop": "1"},
         ):
             with self.assertRaises(ValueError):
                 cal.clean_params(bad)
 
-    def test_import_and_snapshot_round_trip(self):
-        days = weekdays(date(2025, 1, 1), 260)
-
-        def series(value):
-            return {day: value + (i % 7) * 0.01 for i, day in enumerate(days)}
-
-        bloomberg = {
-            "AUD Curncy": series(0.65),
-            "AUD1W Curncy": {
-                day: -1.0 - (2.0 if day == "2025-11-04" else 0) for day in days
-            },
-            "AUD1M Curncy": series(-4.0),
-            "USOSFR1Z Curncy": series(4.0),
-            "USOSFRA Curncy": series(4.1),
-            "ADSO1Z Curncy": series(4.4),
-        }
+    def test_snapshot_reports_original_and_kangaroo_filtered_results(self):
+        days = weekdays(date(2024, 1, 1), 160)
+        series = market(days)
+        rng = random.Random(7)
+        for day in days:
+            series["AUD1W Curncy"][day] = -1.0 + rng.gauss(0, 1)
         with tempfile.TemporaryDirectory() as folder:
             with patch.object(flow, "DATABASE_DIR", Path(folder)):
-                first = cal.import_deals(NIM_CSV, "nim.csv")
-                again = cal.import_deals(NIM_CSV, "nim.csv")
+                csv_text = (
+                    "Issuer,Pricing Date,Settle Date,Amount\n"
+                    f"KfW,{days[40]},{days[45]},2B\n"
+                )
+                cal.import_deals(csv_text, "deals.csv")
                 with patch.object(
                     flow,
                     "load_observations",
-                    return_value=dict(bis={}, bloomberg=bloomberg),
+                    return_value=dict(bis={}, bloomberg=series),
                 ):
-                    report = cal.snapshot({"z_window": "20"})
-                    spread = cal.snapshot({"z_window": "20", "z_mode": "spread"})
-                    calendar = cal.snapshot({"z_window": "20", "z_mode": "calendar"})
-        self.assertEqual((first["imported"], again["total"]), (3, 3))
-        self.assertEqual(report["deals"]["qualifying"], 2)
-        self.assertEqual(report["strategy"]["events"], 2)
-        self.assertIn("metrics", report["control"])
-        self.assertEqual(report["series"]["last"], days[-1])
-        self.assertEqual(spread["params"]["z_mode"], "spread")
-        self.assertIsNotNone(calendar["series"]["latest_z"])
+                    report = cal.snapshot({})
+        base, filtered = report["result"], report["kangaroo"]
+        self.assertGreater(base["metrics"]["trades"], filtered["metrics"]["trades"])
+        self.assertEqual(filtered["qualifying_deals"], 1)
+        self.assertEqual(filtered["window_days"], 6)
+        self.assertTrue(
+            all(days[40] <= t["entry_date"] <= days[45] for t in filtered["trades"])
+        )
+        self.assertEqual(report["params"]["cost_bp"], 0.8)
+
+    def test_compare_reference_reads_the_package_files(self):
+        days = weekdays(date(2024, 1, 1), 120)
+        series = market(days)
+        rng = random.Random(7)
+        for day in days:
+            series["AUD1W Curncy"][day] = -1.0 + rng.gauss(0, 1)
+        trades = cal.run_desk(cal.daily_rows(series, "2024-01-01", "", 20), PARAMS)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with open(root / "aud_historical_data.csv", "w", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(["date", *cal.SERIES_KEYS])
+                for day in days:
+                    writer.writerow(
+                        [day, *(series[key][day] for key in cal.SERIES_KEYS)]
+                    )
+            with open(root / "trades_strategy1.csv", "w", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(trades[0]))
+                writer.writeheader()
+                writer.writerows(trades)
+            result = cal.compare_reference(root)
+        self.assertEqual(
+            result, dict(matched=len(trades), ours=len(trades), theirs=len(trades))
+        )
+        self.assertGreater(len(trades), 3)
 
     def test_bloomberg_capture_keeps_is_kangaroo_aud_bonds_and_shrinks_batches(self):
         bonds = {
