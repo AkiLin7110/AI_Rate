@@ -3,6 +3,15 @@ import { apiRequest } from '@/shared/api-client';
 import { button, input, Panel } from '@/shared/workspace-helpers';
 import { AudIssuanceFlow } from './aud-issuance-flow';
 import { AudKangarooCalendar } from './aud-kangaroo-calendar';
+import {
+  checklistStatus,
+  MetricRows,
+  MonitorDataStatus,
+  OfficialOperationsPanel,
+  pairKey,
+  scenarioLinks,
+  useMonitorData,
+} from './monitor-data';
 import type { ProductData, ProductRow } from '../products/product-types';
 import {
   forwardOutright,
@@ -754,12 +763,17 @@ const writeStore = (key: string, value: string) => {
 };
 
 function Monitor({
+  api,
   forwards,
   initialPair,
 }: {
+  api: string;
   forwards: ProductRow[];
   initialPair: string;
 }) {
+  const monitor = useMonitorData(api);
+  const snapshot = monitor.data;
+  const metrics = snapshot?.metrics ?? {};
   const day = new Date().toLocaleDateString('sv-SE', {
     timeZone: 'Asia/Taipei',
   });
@@ -778,7 +792,8 @@ function Monitor({
     ois: '短天期 OIS 尚未擷取',
     basis: '由 Local Funding Basis 分頁試算',
     rfq: '需逐筆 RFQ 紀錄',
-    missing: '尚未擷取',
+    usdrepo: '尚未擷取',
+    localrepo: '尚未擷取',
     turn: '見 Turn Premium 分頁',
     research: '見報告與 Commentary',
   };
@@ -817,7 +832,7 @@ function Monitor({
                 <span className="block text-xs text-slate-500">{question}</span>
               </span>
               <span className="max-w-44 shrink-0 text-right text-[11px] text-slate-500">
-                {status[source]}
+                {checklistStatus(source, snapshot, status[source])}
               </span>
             </label>
           ))}
@@ -841,23 +856,82 @@ function Monitor({
             .filter(
               ([, , , pairs]) => filter === 'all' || pairs.includes(filter),
             )
-            .map(([seen, first, verify]) => (
-              <details
-                key={seen}
-                className="border-b py-2 text-sm last:border-0"
-              >
-                <summary className="cursor-pointer font-medium">{seen}</summary>
-                <dl className="mt-1 pl-4">
-                  <dt className="text-xs text-slate-500">第一優先解釋</dt>
-                  <dd>{first}</dd>
-                  <dt className="mt-1 text-xs text-slate-500">如何驗證</dt>
-                  <dd>{verify}</dd>
-                </dl>
-              </details>
-            ))}
+            .map(([seen, first, verify, pairs]) => {
+              const link = scenarioLinks[seen];
+              const scoped = filter === 'all' ? pairs : [filter];
+              return (
+                <details
+                  key={seen}
+                  className="border-b py-2 text-sm last:border-0"
+                >
+                  <summary className="cursor-pointer font-medium">
+                    {seen}
+                  </summary>
+                  <dl className="mt-1 pl-4">
+                    <dt className="text-xs text-slate-500">第一優先解釋</dt>
+                    <dd>{first}</dd>
+                    <dt className="mt-1 text-xs text-slate-500">如何驗證</dt>
+                    <dd>{verify}</dd>
+                    {link && (
+                      <>
+                        <dt className="mt-2 text-xs text-slate-500">
+                          串接資料（Bloomberg／官方）
+                        </dt>
+                        <dd>
+                          {snapshot ? (
+                            <MetricRows
+                              keys={link.keys(scoped)}
+                              metrics={metrics}
+                            />
+                          ) : (
+                            <span className="text-xs text-slate-400">
+                              尚未載入資料
+                            </span>
+                          )}
+                          {link.gaps && (
+                            <p className="mt-1 text-[11px] text-amber-700">
+                              未自動化：{link.gaps}
+                            </p>
+                          )}
+                        </dd>
+                      </>
+                    )}
+                  </dl>
+                </details>
+              );
+            })}
           <p className="mt-2 text-xs text-slate-400">［p.11］</p>
         </Panel>
       </div>
+      <Panel title="資料串接 · 指標總表">
+        <p className="-mt-2 mb-2 text-xs text-slate-500">
+          價格與利率取自
+          Bloomberg（日資料）；政府與央行的操作、發債與購債取自官方 API。利差以
+          bp 表示、Δ 為與前 1／5／20 筆觀測的差，1 年 z
+          以近一年觀測計算。幣對篩選與右上情境診斷共用。
+        </p>
+        <MonitorDataStatus {...monitor} />
+        <div className="mt-3">
+          <MetricRows
+            metrics={metrics}
+            keys={Object.keys(metrics).filter((key) =>
+              filter === 'all'
+                ? !key.startsWith('usd.') &&
+                  /\.(basis_1M|basis_3M|ois_spread_3M|overnight_policy|term_spread)$/.test(
+                    key,
+                  )
+                : key.startsWith(`${pairKey(filter)}.`),
+            )}
+          />
+          {!snapshot && (
+            <p className="mt-2 text-xs text-slate-500">
+              尚無資料；請按「更新 Bloomberg 與官方資料」（Bloomberg
+              須已連線），或「只更新官方資料」。
+            </p>
+          )}
+        </div>
+      </Panel>
+      <OfficialOperationsPanel data={snapshot} />
       <Panel title="建議紀錄的逐筆 RFQ 欄位">
         <div className="flex flex-wrap gap-1.5">
           {rfqFields.map((field) => (
@@ -1088,7 +1162,7 @@ export function FxLiquidityView({
         )}
         {tab === 'turn' && <TurnPremium key={pair.pair} initial={pair} />}
         {tab === 'monitor' && (
-          <Monitor forwards={forwards} initialPair={pair.pair} />
+          <Monitor api={api} forwards={forwards} initialPair={pair.pair} />
         )}
         {tab === 'brief' && <MorningBrief forwards={forwards} />}
         {tab === 'aud-flow' && <AudIssuanceFlow api={api} />}

@@ -287,12 +287,12 @@ export const monitorItems = [
     '是否真正缺乏 executable liquidity？',
     'rfq',
   ],
-  ['P2', 'USD GC Repo、SOFR–IORB', '美元現金／抵押融資是否趨緊？', 'missing'],
+  ['P2', 'USD GC Repo、SOFR–IORB', '美元現金／抵押融資是否趨緊？', 'usdrepo'],
   [
     'P2',
     'Local Repo、Bank term spread',
     '本幣 cash、期限與信用溢價？',
-    'missing',
+    'localrepo',
   ],
   [
     'P2',
