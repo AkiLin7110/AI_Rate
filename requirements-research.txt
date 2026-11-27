@@ -1,0 +1,5 @@
+# Optional FX swap research runner; isolated from the dashboard dependencies.
+-r requirements.txt
+numpy==2.5.5
+scipy==1.18.1
+QuantLib==1.44
