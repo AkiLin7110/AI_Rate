@@ -53,7 +53,9 @@ def configuration() -> dict[str, str]:
     return result
 
 
-def _execute(operation: str, config: dict, **parameters: Any) -> dict:
+def _execute(
+    operation: str, config: dict, *, compact_worker: bool = False, **parameters: Any
+) -> dict:
     if os.environ.get("RATES_TESTING") == "1":
         raise RuntimeError("Live Bloomberg access is disabled during automated tests")
     executable = shutil.which("prlctl")
@@ -62,9 +64,17 @@ def _execute(operation: str, config: dict, **parameters: Any) -> dict:
     payload = dict(operation=operation, dll_path=config["dll_path"], **parameters)
     encoded_payload = base64.b64encode(json.dumps(payload).encode()).decode()
     worker = _REFERENCE_WORKER if operation == "reference" else _WORKER
-    script = f"$payloadBase64='{encoded_payload}'\n" + worker.read_text(
-        encoding="utf-8"
-    )
+    source = worker.read_text(encoding="utf-8")
+    if compact_worker:
+        # The research backfill needs more securities per request. Whole-line
+        # comments/blank lines have no PowerShell semantics, but push the
+        # compressed command into Parallels' empirically fragile ~3.9k range.
+        source = "\n".join(
+            line
+            for line in source.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        )
+    script = f"$payloadBase64='{encoded_payload}'\n" + source
     compressed = base64.b64encode(gzip.compress(script.encode("utf-8"))).decode()
     # Parallels may invoke cmd.exe, whose limit is smaller than CreateProcess's.
     # Expand only our trusted worker code; user parameters remain base64 JSON.

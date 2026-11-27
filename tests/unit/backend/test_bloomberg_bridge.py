@@ -97,6 +97,46 @@ class ParallelsTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "逾時"):
                 bridge._execute("status", self.config)
 
+    def test_compact_history_preserves_payload_and_removes_only_whole_line_comments(
+        self,
+    ):
+        arguments = dict(
+            tickers=["EUR Curncy", "EUR1M Curncy"],
+            field="PX_LAST",
+            start="2020-01-01",
+            end="2026-11-26",
+            trading_days_only=True,
+        )
+        commands = []
+        with patch.object(
+            bridge.subprocess,
+            "run",
+            side_effect=lambda command, **kwargs: (
+                commands.append(command) or self.response()
+            ),
+        ):
+            bridge._execute("history", self.config, **arguments)
+            bridge._execute("history", self.config, compact_worker=True, **arguments)
+        decoded = []
+        for command in commands:
+            compressed = re.search(r"FromBase64String\('([^']+)'\)", command[-1])[1]
+            decoded.append(gzip.decompress(base64.b64decode(compressed)).decode())
+        for text in decoded:
+            payload = re.search(r"payloadBase64='([^']+)'", text)[1]
+            self.assertEqual(
+                json.loads(base64.b64decode(payload))["start"], "2020-01-01"
+            )
+            self.assertNotIn("compact_worker", json.loads(base64.b64decode(payload)))
+        self.assertLess(len(commands[1][-1]), len(commands[0][-1]) - 200)
+        self.assertEqual(
+            decoded[1].splitlines()[1:],
+            [
+                line
+                for line in decoded[0].splitlines()[1:]
+                if line.strip() and not line.lstrip().startswith("#")
+            ],
+        )
+
     def test_readiness_failure_is_reported_and_releases_worker_for_retry(self):
         message = "Bloomberg 工作階段初始化逾時（SessionStarted）"
         with patch.object(
