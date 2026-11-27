@@ -35,6 +35,7 @@ storageState*.json
 *.db-shm
 
 # Broker research, positions and office documents (licensed or confidential)
+/FX SWAP/
 *.pdf
 *.csv
 *.xlsx
