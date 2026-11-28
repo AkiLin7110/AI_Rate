@@ -22,6 +22,9 @@
 - `currency_contrasts.csv`：直接檢定兩幣別係數差異。
 - `replicated_candidates.csv`：前後兩段同向、皆通過 FDR 與事件群集門檻的對比。
 - `rolling.csv`：只用過去樣本決定方向的年度條件均值診斷，非貨幣損益。
+- `report.view.json`：本頁顯示的核實狀態，以及原計算、核實回條、renderer與HTML雜湊。
+
+已完成統計後，可用`./run.sh research:fx-swap refresh-report`更新原HTML，不重算係數或改寫`report.json`／CSV。`research:fx-verify report`亦會同步更新原研究頁的「尚未通過的交易與因果資料門檻」，顯示日期／曲線抽樣進展、ISDA／CSA狀態及交換日／計息天數的查詢說明。只載入`source_report_sha256`與原計算JSON一致的核實回條；不同版本或無法核對時顯示提示，不套用舊狀態。
 
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
