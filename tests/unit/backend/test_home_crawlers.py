@@ -708,6 +708,8 @@ class HomeDOMTests(unittest.TestCase):
             with (
                 patch.object(sync, "SHARED_DB", root / "sync.sqlite3"),
                 patch.object(crawler_jobs, "DATA_DIR", root),
+                # Keep the feed fixtures inside the initial 30-day crawl window.
+                patch.object(home, "datetime", wraps=home.datetime) as clock,
                 patch("backend.crawlers.portal_worker.persistent", fake_context),
                 patch("playwright.sync_api.sync_playwright", lambda: fake_context()),
                 patch("playwright.sync_api.Page.wait_for_timeout"),
@@ -717,6 +719,9 @@ class HomeDOMTests(unittest.TestCase):
                 # Article-page PDF links remain the fallback when the API has none.
                 patch.object(home, "barclays_pdf_links", return_value=[]),
             ):
+                clock.now.return_value = home.datetime.fromisoformat(
+                    "2026-10-23T07:00:00+00:00"
+                )
                 run = home.HomeRun("barclays", downloads.parent, args)
                 home.run_playwright(run)
                 result = run.result()
