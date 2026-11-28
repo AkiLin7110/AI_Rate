@@ -87,6 +87,7 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
     nzd_research = snapshot.get("nzd_research", {})
     cost_assumption = snapshot.get("cost_assumption", {})
     aud_research = snapshot.get("aud_research", {})
+    local_ops = snapshot.get("local_operations", {})
     for row in gates:
         if row["item"] == "歷史 near/far value dates" and date_rows:
             mismatches = sum(not r["matches_model"] for r in date_rows)
@@ -139,6 +140,11 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
                 status="可得時間採發債日收盤假設；部分宇宙事件已整理",
                 reason=f"依使用者指示，發債日收盤視為已知，從嚴使用日期晚於發債日的第一筆AUD報價。名單{aud_research['source_rows']}筆中{aud_research['aligned_securities']}筆對齊為{aud_research['binary_events']}個二元事件，不回填當前金額。已到期／離開指數與逐次增額仍未補齊，實際換匯方向未核實。",
             )
+        elif row["item"] == "GBP／SGD 本地操作事件" and local_ops:
+            row.update(
+                status="官方逐筆日期已取得；階段與限定工具現金流已拆分",
+                reason=f"BoE {local_ops['boe_operations']}次銷售操作分交易結果／交割；MAS {local_ops['mas_bills']}筆票券分拍賣／發行／到期，另合併同日票券現金流代理。逐筆公告及精確發布時刻未齊備，未把票券淨額當作MAS FX swap或全系統淨注入；GBP repo／LDI仍待識別。",
+            )
     if contracts:
         signed = (
             contracts.get("isda_signed") is True and contracts.get("csa_signed") is True
@@ -157,6 +163,42 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             ),
         )
     return gates
+
+
+def render_local_operations(snapshot: dict | None) -> str:
+    ops = (snapshot or {}).get("local_operations", {})
+    if not ops:
+        return ""
+    text = f"""<details open id='local-operations'><summary><strong>GBP／SGD：公告、交易及交割分開</strong></summary>
+    <p>已取得BoE官方銷售原檔{ops['boe_bond_rows']}列債券，彙整{ops['boe_operations']}次操作（{ops['boe_first']}至{ops['boe_last']}）；MAS官方下載{ops['mas_bills']}筆票券（發行日{ops['mas_first']}至{ops['mas_last']}）。共整理{ops['phase_events']}個階段事件及{ops['cashflow_legs']}筆現金流。原檔與來源雜湊保留，不把下載失敗的HTML當作工作簿。</p>
+    <p><strong>GBP：</strong>公告可能先影響預期；交易／拍賣結果帶來成交資訊；交割才交換資金。原檔直接列Operation date及Settlement date，逐日合計各債券sales proceeds，交割日對市場為負。Nominal及APF存量的initial purchase proceeds另有定義，不能拿存量差額當作同日實付現金。<a href='https://www.bankofengland.co.uk/markets/bank-of-england-market-operations-guide/results-and-usage-data'>BoE資料說明</a>。</p>
+    <p>另列2026-09-17官方暫停拍賣公告作獨立事件，沒有把舊拍賣頻率延伸到現在；其餘逐次日程公告仍列缺口。此資料只涵蓋APF銷售，不代表全系統準備金變化，也未識別gilt repo、SONIA、共同美元因素或LDI保證金／避險流。<a href='https://www.bankofengland.co.uk/markets/market-notices/2026/asset-purchase-facility-gilt-sales-market-notice-17-september-2026'>BoE暫停公告</a>。</p>
+    <p><strong>SGD：</strong>逐筆保留Auction／Issue／Maturity date，按檔內實際日期，不用固定T+3重建歷史。發行現金代理＝Auction Amount×Cut-off Price／100，對市場為負；到期本金代理為正，按同日合併。Auction Amount尚非獨立核實的實際配售／付款紀錄，因此這是限定MAS bills的現金流代理；缺價格則相關淨額留空，不把已知部分冒充完整淨額。MAS bills為無票息、統一價格拍賣；其他SGS、MAS FRN、政府收支、repo及FX swap未包含，system net injection維持空值。<a href='https://eservices.mas.gov.sg/statistics/masbills/MASBillsAuctions.aspx'>MAS原始欄位</a> · <a href='https://www.mas.gov.sg/bonds-and-bills/mas-bills-information-for-institutions'>產品與拍賣說明</a>。</p>
+    <p>CSV的term欄不直接當週數，實際期間由發行與到期日相減。逐筆公告日期沒有以當前公告提前一日規則回填。歷史精確發布時刻仍缺，候選對齊只用階段日與最早資訊日之後的spot報價日期代理，verified trade signal維持false；未自動匯入原研究或宣稱央行操作因果。</p>"""
+    for label, rows in (
+        ("GBP銷售交割", ops["recent_gbp"]),
+        ("SGD票券發行／到期代理", ops["recent_sgd"]),
+    ):
+        text += f"<p>{label}，截至{ops['as_of']}（百萬本幣）：</p><div class='scroll'><table><tr><th>交割日</th><th>流入</th><th>流出</th><th>涵蓋工具淨額</th><th>範圍</th></tr>"
+        for row in rows:
+            values = [
+                row["cash_date"],
+                row["gross_injection_m"],
+                row["gross_drain_m"],
+                row["net_covered_cashflow_m"],
+                row["scope"],
+            ]
+            text += (
+                "<tr>"
+                + "".join(
+                    f"<td>{html.escape('—' if v is None else str(v))}</td>"
+                    for v in values
+                )
+                + "</tr>"
+            )
+        text += "</table></div>"
+    text += """<p><a href='local-operation-events.csv'>分階段事件</a> · <a href='local-operation-cashflows.csv'>交割與到期現金流</a> · <a href='local-operation-daily.csv'>同日合併</a> · <a href='local-operation-gaps.csv'>公告／時點缺口</a> · <a href='boe-sales-operations.csv'>BoE操作彙整</a> · <a href='mas-bills.csv'>MAS逐票券資料</a> · <a href='evidence/local-operations-evidence.json'>來源與核實回條</a></p></details>"""
+    return text
 
 
 def render_pnl_method(snapshot: dict | None) -> str:
@@ -567,6 +609,7 @@ def render_report(
     text += render_spread_cost_method(snapshot)
     text += render_nzd_method(snapshot)
     text += render_aud_method(snapshot)
+    text += render_local_operations(snapshot)
     text += render_pnl_method(snapshot)
     text += "<p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"
     text += (

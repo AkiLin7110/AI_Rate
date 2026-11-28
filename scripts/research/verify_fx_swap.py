@@ -9,8 +9,10 @@ import json
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from backend.market import fx_swap_aud_events as aud
+from backend.market import fx_swap_local_operations as local_ops
 from backend.market import fx_swap_nzd as nzd
 from backend.market import fx_swap_research_data as data
 from backend.market import fx_swap_verification as verification
@@ -20,6 +22,7 @@ from scripts.research.run_fx_swap_study import (
     render_aud_method,
     render_curve_method,
     render_execution_method,
+    render_local_operations,
     render_nzd_method,
     render_pnl_method,
     render_spread_cost_method,
@@ -102,6 +105,7 @@ def render_report(report: dict, path: Path):
     text += "<section>" + render_spread_cost_method(report) + "</section>"
     text += "<section>" + render_nzd_method(report) + "</section>"
     text += "<section>" + render_aud_method(report) + "</section>"
+    text += "<section>" + render_local_operations(report) + "</section>"
     text += "<section>" + render_pnl_method(report) + "</section>"
     rows = report["date_comparison"]["rows"]
     text += f"<section><h2>Bloomberg回溯日期計算</h2><p>共{len(rows)}筆。這些是指定reference date的回算結果，並非當年存檔。模型不一致{sum(not r['matches_model'] for r in rows)}筆。</p>"
@@ -167,7 +171,13 @@ def render_report(report: dict, path: Path):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "command", choices=("dates", "curves", "nzd", "aud", "costs", "report")
+        "command",
+        choices=("dates", "curves", "nzd", "aud", "operations", "costs", "report"),
+    )
+    p.add_argument("--boe-file", type=Path)
+    p.add_argument("--mas-file", type=Path)
+    p.add_argument(
+        "--as-of", default=datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
     )
     p.add_argument(
         "--aud-database", type=Path, default=DATABASE_DIR / "aud_issuance_flow.sqlite3"
@@ -187,7 +197,22 @@ def main(argv=None):
             SOURCE_ROOT
         ) and not path.resolve().is_relative_to(SOURCE_ROOT / ".runtime"):
             p.error("Evidence outputs must be under .runtime or outside the repository")
-    if args.command == "aud":
+    if args.command == "operations":
+        if args.boe_file is None or args.mas_file is None:
+            p.error(
+                "operations requires --boe-file and --mas-file from official downloads"
+            )
+        result = local_ops.import_sources(
+            args.receipts,
+            args.boe_file,
+            args.mas_file,
+            data.load_quotes(args.database),
+            args.as_of,
+        )
+        print(
+            json.dumps(local_ops.summary(result), ensure_ascii=False, allow_nan=False)
+        )
+    elif args.command == "aud":
         result = aud.capture(
             args.receipts, args.aud_database, data.load_quotes(args.database)
         )
@@ -250,6 +275,7 @@ def main(argv=None):
                 SOURCE_ROOT / "backend/market/fx_swap_curves.py",
                 SOURCE_ROOT / "backend/market/fx_swap_costs.py",
                 SOURCE_ROOT / "backend/market/fx_swap_aud_events.py",
+                SOURCE_ROOT / "backend/market/fx_swap_local_operations.py",
                 SOURCE_ROOT / "backend/market/fx_swap_pnl.py",
                 SOURCE_ROOT / "backend/market/fx_swap_execution.py",
                 SOURCE_ROOT / "backend/market/fx_swap_nzd.py",
@@ -293,6 +319,16 @@ def main(argv=None):
             encoding="utf-8",
         )
         aud_data = aud.load_evidence(args.receipts)
+        local_data = local_ops.load_evidence(args.receipts)
+        for name, key in (
+            ("local-operation-events.csv", "events"),
+            ("local-operation-cashflows.csv", "cashflows"),
+            ("local-operation-daily.csv", "daily_cashflows"),
+            ("local-operation-gaps.csv", "gaps"),
+            ("boe-sales-operations.csv", "boe_operations"),
+            ("mas-bills.csv", "mas_bills"),
+        ):
+            export_csv(args.output / name, local_data.get(key, []))
         for name, key in (
             ("aud-events.csv", "events"),
             ("aud-security-events.csv", "security_events"),

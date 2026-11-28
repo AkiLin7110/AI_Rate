@@ -19,6 +19,7 @@ from backend.market import fx_swap_costs as costs
 from backend.market import fx_swap_curves as curves
 from backend.market import fx_swap_event_study as study
 from backend.market import fx_swap_execution as execution
+from backend.market import fx_swap_local_operations as local_ops
 from backend.market import fx_swap_nzd as nzd
 from backend.market import fx_swap_pnl as pnl
 from backend.market import fx_swap_research_data as data
@@ -449,8 +450,16 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
     nzd_research = nzd.summary(nzd_data)
     aud_inventory = read("aud-inventory.json")
     aud_research = aud.summary(aud.load_evidence(receipts))
+    local_operations = local_ops.summary(local_ops.load_evidence(receipts))
     artifacts = []
-    for path in sorted([*receipts.glob("*.json"), *receipts.glob("nzd/*.xlsx")]):
+    for path in sorted(
+        [
+            *receipts.glob("*.json"),
+            *receipts.glob("nzd/*.xlsx"),
+            *receipts.glob("ops-*.xlsx"),
+            *receipts.glob("ops-*.csv"),
+        ]
+    ):
         artifacts.append(
             dict(
                 file=str(path.relative_to(receipts)),
@@ -629,19 +638,38 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         dict(
             item="GBP／SGD",
             data_status=(
-                "官方定義已核實；歷史檔未完整取得"
-                if {"boe_apf", "mas_bills"} <= set(definitions)
-                else "未核實"
+                "官方逐筆日期已取得；發布時點及全系統流量待核實"
+                if local_operations
+                else (
+                    "官方定義已核實；歷史檔未完整取得"
+                    if {"boe_apf", "mas_bills"} <= set(definitions)
+                    else "未核實"
+                )
             ),
             evidence=(
-                "BoE與MAS官方定義查核回條；尚無完整逐日事件輸入"
-                if {"boe_apf", "mas_bills"} <= set(definitions)
-                else "沒有完整官方定義查核回條"
+                f"BoE {local_operations['boe_operations']}次操作／{local_operations['boe_bond_rows']}列債券、MAS {local_operations['mas_bills']}筆票券，拆成{local_operations['phase_events']}個階段事件；合併同日限定工具現金流。"
+                if local_operations
+                else (
+                    "BoE與MAS官方定義查核回條；尚無完整逐日事件輸入"
+                    if {"boe_apf", "mas_bills"} <= set(definitions)
+                    else "沒有完整官方定義查核回條"
+                )
             ),
-            missing="完整歷史事件、發布版本；GBP repo／LDI與MAS有方向操作證據",
+            missing=(
+                "完整公告及歷史精確發布時刻；GBP repo／LDI流與MAS其他操作，未把票券淨額當全系統或FX淨操作"
+                if local_operations
+                else "完整歷史事件、發布版本；GBP repo／LDI與MAS有方向操作證據"
+            ),
             trade_status="未成立",
             causal_status="未成立",
-            evidence_files=["official-definitions.json", "downloads.json"],
+            evidence_files=(
+                [
+                    "local-operations-evidence.json",
+                    *[r["file"] for r in local_operations["source_files"]],
+                ]
+                if local_operations
+                else ["official-definitions.json", "downloads.json"]
+            ),
         ),
     ]
     findings = []
@@ -733,6 +761,7 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         spread_costs=spread_costs,
         nzd_research=nzd_research,
         aud_research=aud_research,
+        local_operations=local_operations,
         pnl_method=pnl.method_example(),
         eur_candidates=candidates,
         net_pnl=None,
