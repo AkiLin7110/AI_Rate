@@ -7,6 +7,7 @@ import hashlib
 import html
 import json
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 
 from backend.market import fx_swap_nzd as nzd
@@ -18,6 +19,7 @@ from scripts.research.run_fx_swap_study import (
     render_curve_method,
     render_execution_method,
     render_nzd_method,
+    render_spread_cost_method,
 )
 from scripts.research.run_fx_swap_study import (
     render_report as render_study_report,
@@ -59,10 +61,17 @@ def render_report(report: dict, path: Path):
         )
 
     text = """<!doctype html><html lang='zh-Hant'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>FX Swap 核實證據</title><style>body{font:16px/1.7 system-ui;background:#f3f6f9;color:#183249;max-width:1200px;margin:24px auto;padding:20px}section{background:white;padding:22px;margin:20px 0;border-radius:12px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:1100px;font-size:13px}td,th{padding:10px;text-align:left;border-bottom:1px solid #dbe2e8;vertical-align:top}th{background:#e9f0f6}.note{border-left:5px solid #b97a1b;padding:16px;background:#fff8e8}code{overflow-wrap:anywhere}</style><h1>FX Swap 核實證據</h1>"""
+    warning = (
+        "成交與成本依使用者指示作情境估算；原合約毛損益、日期及曲線仍有缺口，沒有已證實的淨獲利或因果效果。"
+        if report.get("cost_assumption", {}).get("enabled")
+        else "歷史存檔日期、CSA曲線及真實成交成本尚未齊備。扣成本交易與因果解釋皆未成立；沒有計算可成交淨收益。"
+    )
     text += (
         "<p>"
         + html.escape(report["created_at"])
-        + "</p><div class='note'>歷史存檔日期、CSA曲線及真實成交成本尚未齊備。扣成本交易與因果解釋皆未成立；沒有計算可成交淨收益。</div>"
+        + "</p><div class='note'>"
+        + warning
+        + "</div>"
     )
     text += (
         "<section><h2>逐項證據與三層狀態</h2>"
@@ -87,6 +96,7 @@ def render_report(report: dict, path: Path):
     )
     text += "<section>" + render_curve_method(report) + "</section>"
     text += "<section>" + render_execution_method(report) + "</section>"
+    text += "<section>" + render_spread_cost_method(report) + "</section>"
     text += "<section>" + render_nzd_method(report) + "</section>"
     rows = report["date_comparison"]["rows"]
     text += f"<section><h2>Bloomberg回溯日期計算</h2><p>共{len(rows)}筆。這些是指定reference date的回算結果，並非當年存檔。模型不一致{sum(not r['matches_model'] for r in rows)}筆。</p>"
@@ -108,9 +118,13 @@ def render_report(report: dict, path: Path):
     )
     text += "<section><h2>EUR候選交易帳</h2><p>比較係數不是交易。"
     text += (
-        "成交採使用者授權假設；候選尚缺抵押、曲線、融資及成本輸入，net PnL保持空值。"
-        if report.get("execution_assumption", {}).get("enabled")
-        else "候選尚缺執行、抵押、曲線、融資及成本證據，net PnL保持空值。"
+        "成交採使用者授權假設；候選尚缺抵押、曲線及原合約毛損益。成本已改採價差估算，net PnL保持空值。"
+        if report.get("cost_assumption", {}).get("enabled")
+        else (
+            "成交採使用者授權假設；候選尚缺抵押、曲線、融資及成本輸入，net PnL保持空值。"
+            if report.get("execution_assumption", {}).get("enabled")
+            else "候選尚缺執行、抵押、曲線、融資及成本證據，net PnL保持空值。"
+        )
     )
     text += "</p>"
     text += (
@@ -147,7 +161,7 @@ def render_report(report: dict, path: Path):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=("dates", "curves", "nzd", "report"))
+    p.add_argument("command", choices=("dates", "curves", "nzd", "costs", "report"))
     p.add_argument("--d12-file", type=Path)
     p.add_argument("--d10-file", type=Path)
     p.add_argument("--database", type=Path, default=data.DEFAULT_DATABASE)
@@ -163,7 +177,19 @@ def main(argv=None):
             SOURCE_ROOT
         ) and not path.resolve().is_relative_to(SOURCE_ROOT / ".runtime"):
             p.error("Evidence outputs must be under .runtime or outside the repository")
-    if args.command == "dates":
+    if args.command == "costs":
+        args.receipts.mkdir(parents=True, exist_ok=True)
+        receipt = dict(
+            enabled=True,
+            source="user_request",
+            assumption="round_trip_bid_ask_spread_only",
+            confirmed_at=datetime.now(timezone.utc).isoformat(),
+        )
+        (args.receipts / "cost-assumption.json").write_text(
+            json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        print(json.dumps(receipt))
+    elif args.command == "dates":
         result = verification.capture_dates(
             args.receipts, progress=lambda r: print(json.dumps(r), flush=True)
         )
@@ -207,11 +233,13 @@ def main(argv=None):
             for path in [
                 SOURCE_ROOT / "backend/market/fx_swap_verification.py",
                 SOURCE_ROOT / "backend/market/fx_swap_curves.py",
+                SOURCE_ROOT / "backend/market/fx_swap_costs.py",
                 SOURCE_ROOT / "backend/market/fx_swap_execution.py",
                 SOURCE_ROOT / "backend/market/fx_swap_nzd.py",
                 SOURCE_ROOT / "backend/market/bloomberg_verification_worker.ps1",
                 SOURCE_ROOT / "backend/market/bloomberg_parallels.py",
                 SOURCE_ROOT / "scripts/research/verify_fx_swap.py",
+                SOURCE_ROOT / "scripts/research/run_fx_swap_study.py",
             ]
         }
         evidence_output = args.output / "evidence"
@@ -238,6 +266,15 @@ def main(argv=None):
         export_csv(args.output / "curve-gaps.csv", result["matched_curves"]["gaps"])
         export_csv(args.output / "assumed-fills.csv", result["assumed_fills"]["rows"])
         export_csv(args.output / "execution-gaps.csv", result["assumed_fills"]["gaps"])
+        export_csv(args.output / "spread-costs.csv", result["spread_costs"]["rows"])
+        export_csv(
+            args.output / "spread-cost-summary.csv", result["spread_costs"]["summary"]
+        )
+        export_csv(args.output / "spread-cost-gaps.csv", result["spread_costs"]["gaps"])
+        (args.output / "cost-assumption.json").write_text(
+            json.dumps(result["cost_assumption"], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
         nzd_data = nzd.load_evidence(args.receipts)
         for name, rows in (
             ("nzd-daily.csv", nzd_data.get("daily", [])),

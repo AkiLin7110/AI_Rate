@@ -14,6 +14,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from backend.market import fx_swap_costs as costs
 from backend.market import fx_swap_curves as curves
 from backend.market import fx_swap_event_study as study
 from backend.market import fx_swap_execution as execution
@@ -411,6 +412,14 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
     assumed_fills = execution.execution_samples(
         execution_assumption, comparison["rows"], quotes
     )
+    cost_assumption = costs.cost_policy(read("cost-assumption.json"))
+    if cost_assumption["enabled"]:
+        execution_assumption["funding_roll_capital"] = (
+            "excluded_from_spread_only_estimate_not_verified_zero"
+        )
+    spread_costs = costs.cost_samples(
+        cost_assumption, execution_assumption, comparison["rows"], quotes
+    )
     nzd_data = nzd.load_evidence(receipts)
     nzd_research = nzd.summary(nzd_data)
     aud_inventory = read("aud-inventory.json")
@@ -470,10 +479,23 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         ),
         dict(
             item="成交與成本",
-            data_status="研究假設成交；成本未核實" if assumed else "未核實",
+            data_status=(
+                "研究假設成交；以進出場價差估算成本"
+                if assumed and cost_assumption["enabled"]
+                else "研究假設成交；成本未核實" if assumed else "未核實"
+            ),
             execution_gate_status="assumed_pass" if assumed else "unverified",
+            cost_gate_status=(
+                "spread_only_assumed" if cost_assumption["enabled"] else "unverified"
+            ),
             evidence=(
-                f"使用者授權按bid／ask全額成交、無拒單／額外滑價；已生成{assumed_fills['baseline_fills']}筆基準假設成交。真實成交未核實。"
+                f"使用者授權按bid／ask全額成交、無拒單／額外滑價；已生成{assumed_fills['baseline_fills']}筆基準假設成交。"
+                + (
+                    f"成本以進出場各半個價差估算，{spread_costs['baseline_samples']}組基準預算，另列2／3倍情境。"
+                    if cost_assumption["enabled"]
+                    else ""
+                )
+                + "真實成交未核實。"
                 if assumed
                 else (
                     "使用者尚無可提供的RFQ、成交確認及融資／費用原始紀錄"
@@ -482,13 +504,18 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
                 )
             ),
             missing=(
-                "融資現金帳、roll／避險／資本成本；RFQ規模及接受紀錄不再阻擋本研究情境"
-                if assumed
-                else "可成交時間／規模／方向、融資現金帳與成本"
+                "原合約毛損益及剩餘日期估值；融資／roll／資本等費用依使用者指示不納入本輪價差估算"
+                if assumed and cost_assumption["enabled"]
+                else (
+                    "融資現金帳、roll／避險／資本成本；RFQ規模及接受紀錄不再阻擋本研究情境"
+                    if assumed
+                    else "可成交時間／規模／方向、融資現金帳與成本"
+                )
             ),
             trade_status="未成立",
             causal_status="未成立",
             evidence_files=(["execution-assumption.json"] if assumed else [])
+            + (["cost-assumption.json"] if cost_assumption["enabled"] else [])
             + (["internal-records.json"] if internal_absent else []),
         ),
         dict(
@@ -616,12 +643,21 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
             ledger_status="blocked_missing_inputs",
             net_pnl_quote=None,
             execution_assumed=assumed,
+            cost_status=(
+                "spread_only_estimate_enabled"
+                if cost_assumption["enabled"]
+                else "missing_cost_inputs"
+            ),
             required_inputs=[
                 *([] if assumed else ["execution_source"]),
                 "csa_source",
                 "curve_source",
-                "funding_source",
-                "cost_source",
+                *(
+                    []
+                    if cost_assumption["enabled"]
+                    else ["funding_source", "cost_source"]
+                ),
+                "original_contract_mid_gross_pnl",
             ],
         )
         for i, r in enumerate(study_report.get("replicated_candidates", []))
@@ -645,6 +681,8 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         matched_curves=matched_curves,
         execution_assumption=execution_assumption,
         assumed_fills=assumed_fills,
+        cost_assumption=cost_assumption,
+        spread_costs=spread_costs,
         nzd_research=nzd_research,
         eur_candidates=candidates,
         net_pnl=None,

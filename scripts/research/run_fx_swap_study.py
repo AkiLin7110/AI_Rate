@@ -85,6 +85,7 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
     contracts = snapshot.get("contract_status", {})
     execution_assumption = snapshot.get("execution_assumption", {})
     nzd_research = snapshot.get("nzd_research", {})
+    cost_assumption = snapshot.get("cost_assumption", {})
     for row in gates:
         if row["item"] == "歷史 near/far value dates" and date_rows:
             mismatches = sum(not r["matches_model"] for r in date_rows)
@@ -123,6 +124,14 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             row.update(
                 status="部分核實（日／月歷史檔已取得）",
                 reason=f"已經官方瀏覽器下載取得D12日資料{nzd_research['daily_rows']:,}筆及D10月資料{nzd_research['monthly_rows']}筆，保留雜湊及來源位置。D12總FX swaps仍為雙向總額；D10有淨方向但屬月頻。歷史發布時刻、日頻FX淨交割方向及跨來源差異仍待核實。",
+            )
+        elif row["item"] == "實際資金、roll、資本成本及淨 PnL" and cost_assumption.get(
+            "enabled"
+        ):
+            samples = snapshot.get("spread_costs", {})
+            row.update(
+                status="成本改採買賣價差估算；合約毛損益仍待配對",
+                reason=f"依使用者指示，只扣進出場各半個swap points價差，已估算{samples.get('baseline_samples', 0)}組基準成本，另測2／3倍價差；融資、roll、資本及其他費用不納入本輪估算。仍須原合約毛損益，不能把basis係數或新1M報價變動直接視為淨獲利。",
             )
     if contracts:
         signed = (
@@ -239,8 +248,49 @@ def render_execution_method(snapshot: dict | None) -> str:
                 "<tr>" + "".join(f"<td>{html.escape(v)}</td>" for v in values) + "</tr>"
             )
         text += "</table></div>"
-    text += """<p><strong>目前判定：</strong>成交可行性在研究情境中假設通過；真實成交證據仍未核實。融資、roll、避險與資本成本沒有一併假設為0，故還不能據此宣稱完整扣成本獲利或因果效果。使用既有F再反向交易的價差核對亦非跨日策略PnL；後續策略訊號須早於可用成交報價，平倉須匹配原合約剩餘日期。</p>
+    if (snapshot or {}).get("cost_assumption", {}).get("enabled"):
+        text += "<p><strong>成本處理已更新：</strong>依使用者指示，初步研究只扣買賣價差，其他費用不納入估算；詳見下方成本區塊。若已使用bid／ask現金流計算損益，不再扣同一份價差。</p>"
+    else:
+        text += "<p>融資、roll、避險與資本成本沒有一併假設為0，完整成本仍待補齊。</p>"
+    text += """<p><strong>目前判定：</strong>成交可行性在研究情境中假設通過；真實成交證據仍未核實。使用既有F再反向交易的價差核對亦非跨日策略PnL；後續策略訊號須早於可用成交報價，平倉須匹配原合約剩餘日期。</p>
     <p><a href='execution-assumption.json'>成交假設</a> · <a href='assumed-fills.csv'>兩方向與價差情境現金流</a> · <a href='execution-gaps.csv'>報價缺口</a></p></details>"""
+    return text
+
+
+def render_spread_cost_method(snapshot: dict | None) -> str:
+    policy = (snapshot or {}).get("cost_assumption", {})
+    if not policy.get("enabled"):
+        return ""
+    samples = (snapshot or {}).get("spread_costs", {})
+    text = """<details open id='spread-costs'><summary><strong>扣成本交易：以買賣價差估算</strong></summary>
+    <p>依使用者指示，成本採進出場買賣價差估算。價差成本＝基準幣本金×0.0001×（進場ask−bid＋出場ask−bid）／2；扣價差後估計損益＝原合約mid毛損益−價差成本。這是進出場相對mid各半個價差，不是每次各扣一個完整價差；若直接使用bid／ask估值現金流，價差已含在其中，不能再扣一次。</p>
+    <p>每筆以100萬基準幣標準化。EUR／GBP／AUD／NZD成本以USD表示；USD/SGD則以SGD表示，不能把兩種幣別直接相加。例：進場價差2點、出場4點，來回成本3點＝300報價幣；若原合約mid毛利500，扣價差估計為200。此例是算術說明。</p>
+    <p>只納入swap points進出場價差。融資、roll、資本、抵押、額外避險及費用在本輪估算中排除，相當於估算式中設0，沒有證明實際費用為0。價差分別測1／2／3倍，並保留缺價與倒掛缺口。</p>"""
+    text += f"<p>已檢查{samples.get('attempted', 0)}組日期／持有期，取得{samples.get('baseline_samples', 0)}組基準來回成本；含三種價差情境{len(samples.get('rows', []))}筆，缺口{len(samples.get('gaps', []))}組。此為指定日期的成本抽樣，沒有選取策略進出場或把筆數當成獨立交易。</p>"
+    text += "<p><strong>出場價差是估計代理：</strong>按聯合銀行日曆前推1／3／5／10日，使用目標當日同tenor的價差估算平倉成本；不補前值，也不把同tenor的新遠匯價格當成原合約價格。若模型出場spot日期已達原far，標記需roll或另用broken-date處理，相關額外價差仍不納入。目標日價差為事後成本預算，不能當作進場時已知資訊。</p>"
+    columns = [
+        ("pair", "幣對"),
+        ("tenor", "期限"),
+        ("horizon", "持有營業日"),
+        ("samples", "成本樣本"),
+        ("median_cost_pips", "中位來回成本（點）"),
+        ("median_cost_quote", "中位來回成本（報價幣）"),
+        ("quote_currency", "幣別"),
+        ("requires_roll_samples", "需roll／另訂日期樣本"),
+    ]
+    text += (
+        "<div class='scroll'><table><tr>"
+        + "".join(f"<th>{label}</th>" for _, label in columns)
+        + "</tr>"
+    )
+    for row in samples.get("summary", []):
+        values = [
+            f"{row[k]:.4f}" if isinstance(row[k], float) else str(row[k])
+            for k, _ in columns
+        ]
+        text += "<tr>" + "".join(f"<td>{html.escape(v)}</td>" for v in values) + "</tr>"
+    text += """</table></div><p><strong>判定：</strong>成本方法已採用價差估算，不再因缺實際費用紀錄阻擋初步研究。現有候選只有basis變動係數，缺原合約mid毛損益時，扣價差後估計損益保持空值；取得毛損益後才扣上述成本。成本門檻採估算，不會自動使交易獲利或因果解釋成立。</p>
+    <p><a href='cost-assumption.json'>成本假設</a> · <a href='spread-costs.csv'>來回價差成本</a> · <a href='spread-cost-summary.csv'>成本摘要</a> · <a href='spread-cost-gaps.csv'>成本缺口</a></p></details>"""
     return text
 
 
@@ -470,6 +520,7 @@ def render_report(
     <p>日期核實使用交割日曆；年化與利息使用日曆天數。全期間回算及真實合約逐筆確認仍待補齊。</p></details>"""
     text += render_curve_method(snapshot)
     text += render_execution_method(snapshot)
+    text += render_spread_cost_method(snapshot)
     text += render_nzd_method(snapshot)
     text += "<p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"
     text += (
