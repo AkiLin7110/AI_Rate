@@ -81,6 +81,7 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
     dates = snapshot.get("date_comparison", {})
     date_rows = dates.get("rows", [])
     curves = snapshot.get("curve_samples", {}).get("rows", [])
+    matched = snapshot.get("matched_curves", {})
     contracts = snapshot.get("contract_status", {})
     for row in gates:
         if row["item"] == "歷史 near/far value dates" and date_rows:
@@ -94,9 +95,19 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             )
         elif row["item"] == "同到期 OIS／CSA 折現曲線" and curves:
             row.update(
-                status="部分核實（歷史OIS樣本）",
+                status=(
+                    "部分核實（日期配對／CSA情境試算）"
+                    if matched.get("matched")
+                    else "部分核實（歷史OIS樣本）"
+                ),
                 reason=(
-                    f"已取得EUR／USD合計{len(curves):,}筆歷史獨立OIS曲線節點；尚缺全期間同起訖日、同步報價及CSA／FX basis一致估值對帳。"
+                    f"已取得EUR／USD合計{len(curves):,}筆歷史獨立OIS曲線節點；"
+                    + (
+                        f"{matched['matched']}組已配對near→far折現比率，另{matched['blocked']}組缺資料；USD現金／SOFR為試算假設。"
+                        if matched.get("matched")
+                        else ""
+                    )
+                    + "尚缺全期間覆蓋、同步報價、實際CSA條款及獨立估值對帳。"
                 ),
             )
     if contracts:
@@ -117,6 +128,68 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             ),
         )
     return gates
+
+
+def render_curve_method(snapshot: dict | None) -> str:
+    """Explain the actual date join and assumed CSA without promoting evidence."""
+    matched = (snapshot or {}).get("matched_curves", {})
+    text = """<details open id='curve-matching'><summary><strong>同到期OIS／CSA曲線：為什麼取得利率仍不夠，現在如何處理</strong></summary>
+    <p>1M通常是工具的期限標籤，OIS報價可能是整段隔夜複利的平價交換利率，不是任意日期都可直接套用的零息利率。FX swap先確定Near／Far，再從同估值日的完整曲線取兩個日期的折現因子。已取得的Bloomberg折現節點可直接作日期插值；若只有par quotes，必須按各工具起訖日、固定／浮動腿日曆與計息慣例建立曲線，不能把一個1M報價複製成整條曲線。</p>
+    <p><strong>配對方式：</strong>每個估值日t，先取D(t,Near)及D(t,Far)，再算期間折現比率R＝D(t,Far)／D(t,Near)。等價單利率＝(1/R−1)／τ；τ按該利率慣例取實際日曆天數／360或365。這是折現因子的等價區間利率，並非重建每日隔夜fixing。</p>
+    <p>現在採log-linear DF插值，保留實際near／far日期；沒有節點覆蓋就列缺口，不外插、不補前值。同日期且DF完全一致的不同期限標籤合併運算，原始回條保留；同日期DF衝突則拒絕。負利率可產生大於1的DF，不強迫曲線遞減。每次日後重估仍須取當日曲線上的原合約剩餘日期，不能換成新的1M合約。</p>
+    <p><strong>CSA基準試算：</strong>USD現金抵押、抵押利息SOFR、每日雙向VM、零門檻；MTA＝0、補繳延遲＝0及現金haircut＝0為理想化模型設定，IM／IA尚未建模，不表示實際沒有。單一抵押幣別、不含抵押品選擇權。這是使用者授權的研究情境，並非已簽CSA的實際條款，也不能斷言是最多合約採用的完整組合。已簽署狀態保留，實際適用範圍及條款仍待核實。</p>
+    <p>ISDA於2026/4/29公布的調查顯示，現金占2025年底樣本已收取VM的67.6%；這是金額占比，沒有證明USD／SOFR的CSA合約數或FX swap市場占比。<a href='https://www.isda.org/2026/04/29/isda-margin-survey-shows-leading-derivatives-firms-collected-record-1-6-trillion-of-margin-in-2025/'>ISDA原文</a>。若實際USD抵押利息為EFFR，應改用相應曲線；多幣別／非現金抵押、MTA與補繳延遲須另估敏感度，不能一律沿用SOFR。歷史期間也不能假設所有CSA已同步轉換。</p>
+    <p><strong>跨幣別處理：</strong>獨立EUR OIS不是USD抵押下的EUR折現曲線。若S是交割於Near的EUR/USD匯率、F是同Near／Far的遠匯，USD抵押情境的EUR期間DF比率＝USD期間DF比率×F/S；USD/SGD方向則為USD期間DF比率×S/F。以此和本幣獨立OIS的同日期區間利率比較，才分離出指示性funding basis。此期間比率仍缺估值日到Near的跨幣別錨點，不能冒充整條CSA曲線。<a href='https://arxiv.org/abs/1508.06339'>抵押與跨幣別曲線研究</a>。</p>"""
+    if matched:
+        text += (
+            f"<p><strong>本次執行：</strong>檢查{matched['attempted']}組日期，"
+            f"{matched['matched']}組取得兩幣同日期區間DF，"
+            f"其中{matched['fx_matched']}組有同日FX報價可試算，"
+            f"{matched['blocked']}組缺曲線或日期覆蓋。"
+            "每日PX_LAST尚未核實同步時點，故結果為指示性診斷。</p>"
+        )
+        columns = [
+            ("day", "曲線／交易日"),
+            ("tenor", "天期"),
+            ("near", "Near"),
+            ("far", "Far"),
+            ("days", "日曆天數"),
+            ("local_ois_rate_pct", "本幣OIS區間利率%"),
+            ("usd_ois_rate_pct", "USD OIS區間利率%"),
+            ("local_funding_basis_bp", "情境basis bp"),
+        ]
+        text += (
+            "<div class='scroll'><table><tr>"
+            + "".join(f"<th>{label}</th>" for _, label in columns)
+            + "</tr>"
+        )
+        for row in matched.get("rows", [])[:12]:
+            cells = []
+            for key, _ in columns:
+                value = row.get(key)
+                cells.append(
+                    "—"
+                    if value is None
+                    else f"{value:.6f}" if isinstance(value, float) else str(value)
+                )
+            text += (
+                "<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in cells) + "</tr>"
+            )
+        text += "</table></div><p><a href='matched-curves.csv'>完整日期配對、near／far DF與來源</a> · <a href='curve-gaps.csv'>尚缺曲線清單</a> · <a href='csa-scenario.json'>CSA試算假設</a></p>"
+        example = next(
+            (r for r in reversed(matched.get("rows", [])) if r["tenor"] == "1M"), None
+        )
+        if example:
+            usd, local = example["usd_ois"], example["local_ois"]
+            text += (
+                f"<p>實際樣本例：{html.escape(example['day'])}的{html.escape(example['pair'])} 1M，"
+                f"Near＝{html.escape(example['near'])}、Far＝{html.escape(example['far'])}，共{example['days']}天。"
+                f"USD的D(t,Near)＝{usd['near']['df']:.8f}、D(t,Far)＝{usd['far']['df']:.8f}，"
+                f"相除為{usd['interval_df']:.10f}，對應區間等價單利率{usd['simple_rate'] * 100:.6f}%。"
+                f"EUR同樣配對後為{local['simple_rate'] * 100:.6f}%。這避免把從t起算的1M利率直接套到near→far。</p>"
+            )
+    text += """<p><strong>驗收界線：</strong>日期配對與數學核對可以完成；使用輸入F校準後再還原同一F只屬自我核對，不是獨立估值驗證。仍須同步行情、實際CSA、ON／TN錨點、足夠期限節點與另一估值來源，並核對交易及成本。曲線試算不代表扣成本交易或因果解釋成立。</p></details>"""
+    return text
 
 
 def render_report(
@@ -280,8 +353,9 @@ def render_report(
         )
     text += """<p><strong>計息期間的日曆天數＝Far date－Near date。</strong>中間週末與假日包含在內。Excel若B2是near、C2是far，用<code>=C2-B2</code>；不用NETWORKDAYS計算期間。</p>
     <p>若相減為34天，ACT/360年化期間為34/360，ACT/365F為34/365。360／365是年化分母，與兩次交換之間的天數分開；實際依利率／融資工具的計息慣例。FX swap的日期、金額及近遠端匯率仍依合約條件。</p>
-    <p>日期核實使用交割日曆；年化與利息使用日曆天數。全期間回算及真實合約逐筆確認仍待補齊。</p></details>
-    <p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"""
+    <p>日期核實使用交割日曆；年化與利息使用日曆天數。全期間回算及真實合約逐筆確認仍待補齊。</p></details>"""
+    text += render_curve_method(snapshot)
+    text += "<p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"
     text += (
         "<section><h2>方法與限制</h2><ul>"
         + "".join(f"<li>{html.escape(v)}</li>" for v in report["methodology"])

@@ -14,6 +14,7 @@ from backend.market import fx_swap_verification as verification
 from backend.settings import ROOT, SOURCE_ROOT
 from scripts.research.run_fx_swap_study import (
     export_csv,
+    render_curve_method,
 )
 from scripts.research.run_fx_swap_study import (
     render_report as render_study_report,
@@ -81,6 +82,7 @@ def render_report(report: dict, path: Path):
         + table(report["verified_findings"], ["finding", "scope", "evidence_files"])
         + "</section>"
     )
+    text += "<section>" + render_curve_method(report) + "</section>"
     rows = report["date_comparison"]["rows"]
     text += f"<section><h2>Bloomberg回溯日期計算</h2><p>共{len(rows)}筆。這些是指定reference date的回算結果，並非當年存檔。模型不一致{sum(not r['matches_model'] for r in rows)}筆。</p>"
     text += (
@@ -184,6 +186,7 @@ def main(argv=None):
             ).hexdigest()
             for path in [
                 SOURCE_ROOT / "backend/market/fx_swap_verification.py",
+                SOURCE_ROOT / "backend/market/fx_swap_curves.py",
                 SOURCE_ROOT / "backend/market/bloomberg_verification_worker.ps1",
                 SOURCE_ROOT / "backend/market/bloomberg_parallels.py",
                 SOURCE_ROOT / "scripts/research/verify_fx_swap.py",
@@ -205,6 +208,12 @@ def main(argv=None):
         export_csv(args.output / "eur-ledger.csv", result["eur_candidates"])
         export_csv(
             args.output / "curve-samples.csv", result["curve_samples"].get("rows", [])
+        )
+        export_csv(args.output / "matched-curves.csv", result["matched_curves"]["rows"])
+        export_csv(args.output / "curve-gaps.csv", result["matched_curves"]["gaps"])
+        (args.output / "csa-scenario.json").write_text(
+            json.dumps(result["csa_scenario"], ensure_ascii=False, indent=2),
+            encoding="utf-8",
         )
         render_report(result, args.output / "verification.html")
         render_study_report(json.loads(source.read_text()), args.output / "report.html")

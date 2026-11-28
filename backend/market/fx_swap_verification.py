@@ -14,6 +14,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from backend.market import fx_swap_curves as curves
 from backend.market import fx_swap_event_study as study
 from backend.market import fx_swap_research_data as data
 
@@ -379,6 +380,9 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         read("discount-field-search.json").get("response", {}).get("messages")
     )
     curve_samples = read("curve-samples.json")
+    matched_curves = curves.match_samples(
+        comparison["rows"], curve_samples.get("rows", []), data.load_quotes(database)
+    )
     aud_inventory = read("aud-inventory.json")
     artifacts = []
     for path in sorted(receipts.glob("*.json")):
@@ -407,7 +411,8 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
             item="曲線",
             data_status="部分核實" if curve_help else "未核實",
             evidence=(
-                f"已取得Bloomberg欄位說明及{len(curve_samples.get('rows',[]))}筆歷史獨立OIS曲線節點；尚非CSA一致的FX曲線"
+                f"已取得Bloomberg欄位說明及{len(curve_samples.get('rows',[]))}筆歷史獨立OIS曲線節點；"
+                f"{matched_curves['matched']}組已按near／far配對，{matched_curves['fx_matched']}組可作USD抵押情境診斷；尚非已核實CSA估值"
                 if curve_help
                 else "沒有曲線欄位核實回條"
             ),
@@ -570,6 +575,8 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         evidence_artifacts=artifacts,
         definition_sources=list(definitions.values()),
         contract_status=contracts,
+        csa_scenario=curves.research_csa(),
+        matched_curves=matched_curves,
         eur_candidates=candidates,
         net_pnl=None,
         causal_checks=[
