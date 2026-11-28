@@ -9,6 +9,7 @@
 ./run.sh research:fx-verify curves
 ./run.sh research:fx-verify nzd --d12-file /path/to/hd12.xlsx --d10-file /path/to/hd10.xlsx
 ./run.sh research:fx-verify costs
+./run.sh research:fx-verify aud
 ./run.sh research:fx-verify report
 ```
 
@@ -16,6 +17,7 @@
 - `curves`：以2020-03-16及2026-06-26為曲線日，取`YCSW0514 Index`及`YCSW0490 Index`的`INTEREST_RATE_CURVE_ANALYTICS`。保存日期、term、zero rate及discount factor；以1D節點校驗日期override。負利率下DF可以大於1，不強制遞減。
 - `nzd`：唯讀解析從RBNZ官方頁取得的D12、D10原檔，保存不可混淆的日餘額／雙向總額、月度淨額及SRF本金流代理。原檔按SHA256保存於`receipts/nzd/`，記錄來源sheet／row與保守發布規則；不改寫原研究事件資料表。
 - `costs`：在使用者明確要求以價差估算成本時，保存`cost-assumption.json`研究設定；單獨啟用此設定不代表成交假設也已啟用。
+- `aud`：依使用者指定「發債日收盤已知」整理既有Kangaroo名單，唯讀讀取`--aud-database`（預設`data/aud_issuance_flow.sqlite3`），保存原列雜湊、收盤假設、逐債日期及部分宇宙二元事件；不改寫舊資料庫或原研究事件表。
 - `report`：在原研究輸出旁建立`verification.html/json`、日期比對CSV、曲線樣本CSV、EUR候選缺口CSV與`evidence/`回條副本。保留輸入／回條／程式SHA256，原事件研究結果不改寫。
 
 ## 同起訖日OIS及CSA基準試算
@@ -93,6 +95,10 @@ SRF收到NZD的交割日為負、到期歸還本金為正，不含利息，不�
 
 `report`同步輸出`nzd-daily.csv`、`nzd-monthly.csv`、`nzd-srf-principal.csv`、`nzd-reconciliation.csv`、`nzd-calendar-differences.csv`及可點閱的原檔。0、空白、-、..不混為0；混合Excel日期／文字日期可解析，未知格式、欄位或非有限值拒絕。當前日曆與相鄰官方觀測有38組不同，不直接宣稱缺日。330個月末跨來源比較中14個月超過NZD100萬元檢查容差，2020年後有2024-12一個月差異約36.2733百萬元；原值保留並加註待查。這些差異不是已證明的資料錯誤。
 
-AUD既有存續名單須補已到期、增額、歷史公告版本與換匯證據。BoE銷售交易日與APF存量交割日分列；SGD票券公告、拍賣、發行及到期分列，缺有方向的操作資料時不推論MAS進場。
+AUD依使用者指示，採「發債日收盤已知」，可得時間不再阻擋本輪事件整理；按日期嚴格晚於發債日的第一筆AUD spot PX_LAST報價對齊，不能在同日收盤進場。使用現有FIRST_SETTLE_DT所對應的首次交割日作發債日代理；原pricing_date實際由ANNOUNCE_DT填入，因此另標公告，pricing本身保持未核實。時區Australia/Sydney，不編造精確收盤時刻；歷史known-at未獨立核實。
+
+441筆快照中360筆對齊為231個二元事件，81筆早於樣本，不移到樣本首日。合併同一候選報價日的事件為value=1，不以當前AMT_ISSUED加權，不推定逐次增額或有方向換匯流量。已到期／離開指數的債券仍未完整補回，二元化不能消除存續偏誤。`report`輸出`aud-events.csv`、`aud-security-events.csv`及`aud-event-gaps.csv`，並更新原頁`#aud-issuance`；事件表尚未自動匯入原研究或計算新策略績效。詳見[AUD事件核實](verification/fx-swap-aud-close-events-2026-11-29.md)。
+
+BoE銷售交易日與APF存量交割日分列；SGD票券公告、拍賣、發行及到期分列，缺有方向的操作資料時不推論MAS進場。
 
 來源：[Bloomberg API欄位與request說明](https://data.bloomberglp.com/professional/sites/4/BLPAPI-Core-Developer-Guide.pdf)、[Bloomberg SOFR曲線490](https://assets.bbhub.io/professional/sites/10/LIBOR-Fallback-and-Transition-FAQ-July-2021.pdf)、[RBNZ D12](https://www.rbnz.govt.nz/statistics/series/reserve-bank/standing-facilities)、[BoE操作結果](https://www.bankofengland.co.uk/markets/bank-of-england-market-operations-guide/results-and-usage-data)、[MAS bill拍賣欄位](https://eservices.mas.gov.sg/statistics/masbills/MASBillsAuctions.aspx)。

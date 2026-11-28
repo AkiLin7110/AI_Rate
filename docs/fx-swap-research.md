@@ -34,6 +34,8 @@ NZD已支援以`research:fx-verify nzd`匯入官方D12／D10原檔，再由`repo
 
 成本依使用者指示可用`research:fx-verify costs`啟用進出場買賣價差估算，`report`更新原頁成本區塊及來回成本CSV；融資／roll／資本等費用排除。現有basis係數不直接轉成貨幣損益，原合約mid毛損益未取得時仍列缺口。詳見[價差成本方法](fx-swap-verification.md#僅以買賣價差估算成本)。
 
+AUD可用`research:fx-verify aud`依「發債日收盤已知」假設整理事件，再執行`report`更新原頁。原名單的ANNOUNCE_DT與FIRST_SETTLE_DT分開，現有金額不作歷史單次發行量；以部分存續宇宙的二元事件輸出，不自動匯入原研究或宣稱換匯方向。詳見[AUD事件核實](verification/fx-swap-aud-close-events-2026-11-29.md)。
+
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
 ## 資料與日期契約
