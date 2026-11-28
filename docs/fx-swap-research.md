@@ -28,6 +28,8 @@
 
 曲線核實另執行near／far日期DF比率配對，輸出`matched-curves.csv`及`curve-gaps.csv`；USD現金／SOFR、每日雙向VM的基準假設獨立存為`csa-scenario.json`，與實際已簽CSA的條款分開。方法與驗收邊界見[同起訖日OIS及CSA基準試算](fx-swap-verification.md#同起訖日ois及csa基準試算)。配對樣本不會回填原事件研究或自動產生淨損益。
 
+使用者已授權先假設Dealer bid／ask可全額成交，原頁Dealer門檻改為研究假設通過。啟用需明確本機授權回條，輸出兩方向及1／2／3倍價差的`assumed-fills.csv`，缺價不填造；原計算`panel.executable=false`保留真實成交未核實的原始含義，研究假設另記，不改寫原統計。詳見[假設成交方法](fx-swap-verification.md#假設可依dealer-bidask成交)。
+
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
 ## 資料與日期契約

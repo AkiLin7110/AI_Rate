@@ -35,6 +35,8 @@ Bridge以獨立、唯讀worker處理欄位說明、欄位搜尋、帶override參
 
 ## 不能省略的證據
 
+下表為「真實資料／成交核實」標準。使用者已另外授權研究先假設可按bid／ask成交；該研究情境依下一節放行成交假設，不以缺RFQ或對手接受紀錄阻擋，仍與真實成交核實分開。
+
 | 階段 | 可接受的證據 | 仍不足以通過的證據 |
 |---|---|---|
 | 日期 | 指定reference date的原始回條、歷史規則版本及獨立確認；納入交易的日期需逐筆可追溯 | 當前metadata或僅少數樣本與模型相同 |
@@ -44,6 +46,20 @@ Bridge以獨立、唯讀worker處理欄位說明、欄位搜尋、帶override參
 | 因果成立 | 公告／操作／交割及known-at分開、共同美元因子、直接幣別對比、前趨勢／placebo及可辯護的外生識別 | 政策操作與basis同時變動，或一幣顯著而另一幣不顯著 |
 
 `REFERENCE_DATE`回算的交割日屬當前vendor規則的回溯計算，不能改稱歷史存檔。獨立OIS曲線分析資料可確認歷史折現節點的取得途徑，不能單獨證明實際CSA合約的公平價值。
+
+## 假設可依Dealer bid／ask成交
+
+使用者指示「無法考證他是否可以成交，先預設會成交」。本機回條`execution-assumption.json`記錄明確授權、時間及啟用狀態；未提供此回條的研究不自動啟用。原研究頁Dealer門檻改為「研究假設通過」，不改稱已核實成交。
+
+- 基準為有效買賣價全額成交、拒單率0、額外滑價0；每日spot及points報價視為共同快照，規模容量不另限制。這些皆為研究假設，不會送出訂單。
+- 近端買／遠端賣基準幣用points bid，近端賣／遠端買用ask。USD/SGD基準幣為USD、報價幣為SGD，不能把SGD現金流直接當USD損益。
+- 同基準本金matched swap使用共同near匯率reference；spot bid／ask中點僅用作reference，far依reference加上選定points。沒有用points mid成交，也沒有把near當作獨立現貨交易再收一次spot spread。額外現貨避險、不同本金或其他交易仍須另計成本。
+- 價差已嵌入far現金流；相對points mid的價差成本欄只是診斷，不重複扣費。以mid為中心放大1／2／3倍價差，示範本金100萬基準幣只作標準化，非真實下單或容量證明。
+- 缺價、倒掛、非有限價格或不合法日期仍拒絕，不以mid、PX_LAST或前值補成成交。策略訊號需早於可用成交報價；跨日平倉仍須匹配原合約剩餘日期，不以當日新1M替代。
+
+`report`輸出`execution-assumption.json`、`assumed-fills.csv`及`execution-gaps.csv`。`ledger_mark(record, execution_assumption=policy)`可在明示情境下略過原始`execution_source`要求，保留成本、融資現金帳、抵押及曲線等其餘輸入檢查；返回`execution_assumed=true`、`execution_verified=false`，不自動宣稱策略獲利。成本資料缺失不當作0。
+
+原先無法由買賣價證明成交，是因價格未必帶有有效金額、時段及對手接受；部分電子市場另有接受／拒絕流程，見[FX Global Code原則17](https://www.globalfxc.org/uploads/fx_global.pdf)。本輪依使用者授權直接採成交假設繼續；該真實證據缺口不再阻擋研究情境。
 
 ## EUR交易帳的機械核對
 
