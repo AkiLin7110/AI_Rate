@@ -1,0 +1,75 @@
+# 五幣別 FX Swap 事件研究
+
+此研究 runner 執行 EUR/USD、GBP/USD、AUD/USD、NZD/USD、USD/SGD 的跨幣別比較，獨立於既有 Dashboard、AUD 套件重現回測與正式部位資料。新行情只寫入忽略追蹤的 `data/fx_swap_research.sqlite3`。
+
+## 執行與輸出
+
+安裝可選的研究依賴，再擷取、檢查及分析：
+
+```sh
+./run.sh python -m pip install -r requirements-research.txt
+./run.sh research:fx-swap capture --start 2020-01-01 --end 2026-11-26
+./run.sh research:fx-swap audit
+./run.sh research:fx-swap run --start 2020-01-01 --end 2026-11-26
+```
+
+省略 `--end` 時，以紐約收盤已結束的工作日為上限。預設輸出為 `.runtime/workspace/docs/research/fx-swap-five-pairs/`：
+
+- `report.html`：可閱讀的執行結果、樣本及資料缺口。
+- `report.json`：完整係數、區間、FDR、阻擋原因、依賴版本、輸入與程式 SHA256。
+- `panel.csv`：逐幣別／天期／日期的原始輸入與正規化 basis。
+- `event_results.csv`：事件×幣別係數及獨立事件群集數。
+- `currency_contrasts.csv`：直接檢定兩幣別係數差異。
+- `replicated_candidates.csv`：前後兩段同向、皆通過 FDR 與事件群集門檻的對比。
+- `rolling.csv`：只用過去樣本決定方向的年度條件均值診斷，非貨幣損益。
+
+`--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
+
+## 資料與日期契約
+
+Bloomberg 每筆請求保留起訖日期、security、field、不補值設定、擷取時間、回應雜湊與錯誤。成功的相同請求可續用；失敗 batch 按 security 拆分。傳輸重試只改 nonce，不移動起始日期。當前 reference metadata 不會寫成歷史行情。
+
+報告的輸入 SHA256 同時涵蓋行情、匯入交割日與事件資料，不能只以行情雜湊代表全部研究輸入。
+
+取 spot、1W／1M／3M points 的 `PX_LAST/PX_BID/PX_ASK`；USD 及本幣同天期 OIS；SOFR、EFFR、TGCR；DXY 與 VIX。SGD 沒有已核實的 1W OIS，該組 basis 不估計。不使用政策利率替代缺失 OIS，也不合併 LIBOR 與 SOFR 的 CCS 曲線。
+
+主分析不補行情。`--seed-saved` 可另匯入舊資料庫的 raw observations 作探索診斷，但其原請求未保存，明確標記 `legacy_request_not_archived`。新擷取應優先於舊資料；不能藉 seed 擴大嚴格可成交樣本。
+
+有歷史 value dates 時使用匯入值；否則採 QuantLib 的本幣／USD Settlement 聯合假日、T+2、Modified Following、EOM 重建。重建日期是**模型**，不是經 vendor 核對的歷史結算日期。FX 現金流、OIS 起訖日與 CSA 尚未完全配對時，只輸出指示性 basis 診斷。
+
+本幣在前的四組以 `S/F` 反推本幣利率；USD/SGD 用 `F/S`。USD／EUR ACT/360，其他本幣 ACT/365F。實際天數取 near 到 far，而非固定 30／90 天。短 OIS 報價以單利近似使用，不能冒稱完整多曲線 bootstrap。
+
+## 預先指定的統計
+
+- 天期：1W、1M、3M；反應期：1、3、5、10 個雙邊銀行營業日。若精確目標日沒有行情，剔除，不取下一筆替代。
+- 事件：合約跨月底、季底、年底、六月底、三月底的 premium window；美元指數正向衝擊（相對過去60筆報酬，超過1個樣本標準差）。暖機不足不當成非事件。
+- 幣別截距、事件×幣別，以及雙邊 OIS 變動、DXY 變動、VIX、上一可得 fixing 的 SOFR−EFFR 與可識別日曆控制。SOFR／EFFR 在次一工作日發布，不能用當日尚未發布值作進場資訊。
+- 以共同日期聚合 regression scores，再做 Newey–West；lag 至少10，亦涵蓋各幣別假日造成的實際反應期重疊。這同時處理同日跨幣別相關與重疊持有期。
+- 直接檢定兩幣別事件係數之差。不能以「一幣顯著、另一幣不顯著」推論兩者不同。
+- 固定 seed 的共同時間區塊 bootstrap，區塊至少20日／兩倍 HAC lag；原始事件均值區間與控制後回歸係數區間分列。
+- 對全部可估計的幣別／事件／天期／反應期／切分與直接對比共同做 Benjamini–Hochberg FDR。
+- 同一 premium window 的連續報價只算一個事件群集；相鄰 pulse 也保守合併。少於8個群集不列入主要差異候選，即使 p／q 很小。8只是最低門檻，不保證檢定力。
+- 2020–2023 與2024起各自重新估計，作時間樣本驗證；這不是凍結訓練係數的預測。另列年度條件均值方向診斷，只用測試年前資料，並列訓練事件群集數。它不使用成本、不代表策略收益。
+
+結果是條件關聯，不是外生因果衝擊；不同市場收盤時區、日曆重建與利率曲線近似限制仍存在。相同方向必須在獨立年份與不同持有期重現，並通過交易資料門檻，才值得進一步做策略測試。
+
+發布時間依據：[NYFed reference rates 說明](https://www.newyorkfed.org/markets/reference-rates/additional-information-about-reference-rates)。日曆規則依據：[QuantLib 官方日曆介紹](https://www.quantlib.org/slides/dima-ql-intro-1.pdf)。NZD 現金資料及發布說明：[RBNZ D12](https://www.rbnz.govt.nz/statistics/series/reserve-bank/standing-facilities)。
+
+## 匯入經核實的歷史資料
+
+```sh
+./run.sh research:fx-swap import-dates --file /absolute/path/value-dates.csv
+./run.sh research:fx-swap import-events --file /absolute/path/events.csv
+```
+
+Value dates CSV 欄位：`pair,day,tenor,near_date,far_date,source_url`。每列須有來源、合法日期且 day ≤ near < far。
+
+事件 CSV 欄位：`event_id,event_type,pair,event_date,available_date,value,source_url`。研究 effective-date 反應，對齊至 `max(event_date,available_date)` 之後的首個 source-pair 報價日；其他幣別同日接受相同事件脈衝以便比較。保留 value 的正負與幅度，係數為每輸入單位的 bp；須在 event_type／來源中清楚說明單位。不能把今日擷取時間當作歷史發布時間，也不能把雙向承作總額當淨注入。
+
+## 貨幣損益門檻
+
+`contract_pv_quote` 按原合約日期重估尚未交割的 base／quote 現金流，另加已融資且已計息的 near-leg 現金帳，扣除同一報告幣別成本。它要求呼叫端提供與抵押條件一致、包含 FX basis 的殘餘日期折現因子。只給兩條普通 OIS 曲線並不充分。
+
+本次 runner 沒有經核實的原合約／RFQ／現金帳／資金及資本成本，因此 `net_pnl_status=blocked_missing_inputs`。交易次數、淨損益、勝率、Sharpe、最大回撤、同時占用本金與損益兩平成本保持 null。不能把 basis 變動乘名目額，或把 trade-PnL Sharpe 當作已融資投資組合績效。
+
+若要取得可成交策略結論，尚須補：歷史 near/far、殘餘期限曲線、可成交 bid/ask／size／時間戳、事件 known-at、實際 funding／roll／capital cost，並建立逐日現金帳與避險成交帳。現有 AUD 套件重現與 Dashboard 未改用此模型。
