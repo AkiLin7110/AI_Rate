@@ -170,6 +170,7 @@ PYTHON_TASKS = {
     "data:kangaroo-cal": ["-m", "backend.market.aud_kangaroo_calendar"],
     "data:fx-monitor": ["-m", "backend.market.fx_liquidity_monitor"],
     "research:fx-swap": ["-m", "scripts.research.run_fx_swap_study"],
+    "research:fx-verify": ["-m", "scripts.research.verify_fx_swap"],
     "lint:python": ["-m", "ruff", "check", *PYTHON_SOURCES],
     "format:python": ["-m", "black", *PYTHON_SOURCES],
 }
