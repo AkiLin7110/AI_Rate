@@ -17,6 +17,7 @@ from pathlib import Path
 from backend.market import fx_swap_curves as curves
 from backend.market import fx_swap_event_study as study
 from backend.market import fx_swap_execution as execution
+from backend.market import fx_swap_nzd as nzd
 from backend.market import fx_swap_research_data as data
 
 SAMPLE_DAYS = (
@@ -410,12 +411,14 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
     assumed_fills = execution.execution_samples(
         execution_assumption, comparison["rows"], quotes
     )
+    nzd_data = nzd.load_evidence(receipts)
+    nzd_research = nzd.summary(nzd_data)
     aud_inventory = read("aud-inventory.json")
     artifacts = []
-    for path in sorted(receipts.glob("*.json")):
+    for path in sorted([*receipts.glob("*.json"), *receipts.glob("nzd/*.xlsx")]):
         artifacts.append(
             dict(
-                file=path.name,
+                file=str(path.relative_to(receipts)),
                 bytes=path.stat().st_size,
                 sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             )
@@ -491,17 +494,38 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         dict(
             item="NZD現金",
             data_status=(
-                "定義已核實；歷史資料未取得" if "rbnz_d12" in definitions else "未核實"
+                "日／月歷史檔已取得；時點及日頻FX淨方向待核實"
+                if nzd_research
+                else (
+                    "定義已核實；歷史資料未取得"
+                    if "rbnz_d12" in definitions
+                    else "未核實"
+                )
             ),
             evidence=(
-                "RBNZ D12官方定義與下載回條；尚無完整歷史序列"
-                if "rbnz_d12" in definitions
-                else "沒有官方定義查核回條"
+                f"D12日資料{nzd_research['daily_rows']}筆、D10月資料{nzd_research['monthly_rows']}筆、SRF本金流{nzd_research['srf_principal_legs']}腿；均附來源雜湊與日期。"
+                if nzd_research
+                else (
+                    "RBNZ D12官方定義與下載回條；尚無完整歷史序列"
+                    if "rbnz_d12" in definitions
+                    else "沒有官方定義查核回條"
+                )
             ),
-            missing="日現金序列、歷史known-at及有方向的淨操作",
+            missing=(
+                "歷史發布時刻／vintage、日頻FX swap有向交割／到期資料及跨來源差異解釋；月度淨額不展開為逐日操作"
+                if nzd_research
+                else "日現金序列、歷史known-at及有方向的淨操作"
+            ),
             trade_status="未成立",
             causal_status="未成立",
-            evidence_files=["official-definitions.json", "downloads.json"],
+            evidence_files=(
+                [
+                    "nzd-evidence.json",
+                    *[s["file"] for s in nzd_research["source_files"]],
+                ]
+                if nzd_research
+                else ["official-definitions.json", "downloads.json"]
+            ),
         ),
         dict(
             item="AUD發債",
@@ -621,6 +645,7 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         matched_curves=matched_curves,
         execution_assumption=execution_assumption,
         assumed_fills=assumed_fills,
+        nzd_research=nzd_research,
         eur_candidates=candidates,
         net_pnl=None,
         causal_checks=[

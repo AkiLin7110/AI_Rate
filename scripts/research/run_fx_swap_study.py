@@ -84,6 +84,7 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
     matched = snapshot.get("matched_curves", {})
     contracts = snapshot.get("contract_status", {})
     execution_assumption = snapshot.get("execution_assumption", {})
+    nzd_research = snapshot.get("nzd_research", {})
     for row in gates:
         if row["item"] == "歷史 near/far value dates" and date_rows:
             mismatches = sum(not r["matches_model"] for r in date_rows)
@@ -118,6 +119,11 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
                 status="研究假設通過（按bid／ask全額成交）",
                 reason="依使用者指示，基準情境預設全額成交、拒單率0、額外滑價0，日報價視為共同快照。RFQ規模、有效期及接受紀錄不再作本輪研究阻擋；缺價或倒掛報價仍不填造。真實成交保持未核實，另列1／2／3倍價差敏感度。",
             )
+        elif row["item"] == "NZD settlement cash／淨注入事件" and nzd_research:
+            row.update(
+                status="部分核實（日／月歷史檔已取得）",
+                reason=f"已經官方瀏覽器下載取得D12日資料{nzd_research['daily_rows']:,}筆及D10月資料{nzd_research['monthly_rows']}筆，保留雜湊及來源位置。D12總FX swaps仍為雙向總額；D10有淨方向但屬月頻。歷史發布時刻、日頻FX淨交割方向及跨來源差異仍待核實。",
+            )
     if contracts:
         signed = (
             contracts.get("isda_signed") is True and contracts.get("csa_signed") is True
@@ -136,6 +142,71 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             ),
         )
     return gates
+
+
+def render_nzd_method(snapshot: dict | None) -> str:
+    nzd = (snapshot or {}).get("nzd_research", {})
+    if not nzd:
+        return ""
+    text = f"""<details open id='nzd-liquidity'><summary><strong>NZD settlement cash／淨注入：取得資料與訊號解讀修正</strong></summary>
+    <p><strong>下載途徑已修復：</strong>直接HTTP仍有403／逾時，已透過一般瀏覽器下載官方D12及D10 XLSX，檔案結構與欄位檢查通過，原檔及SHA256保留。取得D12日資料{nzd['daily_rows']:,}筆（{nzd['daily_first']}至{nzd['daily_last']}）、D10月資料{nzd['monthly_rows']}筆（{nzd['monthly_first']}至{nzd['monthly_last']}）；原研究2020年起分別有{nzd['research_daily_rows']:,}筆及{nzd['research_monthly_rows']}個月。沒有把網頁錯誤頁當成XLSX。</p>
+    <p><strong>三種量分開：</strong>D12 settlement cash是日終餘額，cash change只代表相鄰觀測間餘額變化；Total FX swaps是買／賣NZD的雙向總額，日頻net FX injection保持空值。日餘額筆數不等於總額欄可用筆數：總FX swaps欄有{nzd['daily_rows'] - nzd['gross_fx_missing_rows']:,}筆數值、{nzd['gross_fx_missing_rows']:,}筆缺值，沒有把早期缺列補成0。D10的Net FX swaps and basis swaps有正負方向，但只表示月度現金影響，包含basis swaps及到期等效果，不能拆成當月逐日新交易或回填到交易當日。<a href='https://www.rbnz.govt.nz/statistics/series/reserve-bank/standing-facilities'>D12定義</a> · <a href='https://www.rbnz.govt.nz/statistics/series/reserve-bank/influences-on-settlement-cash'>D10定義</a>。</p>
+    <p><strong>交割現金方向：</strong>應按實際交割日計算「央行支付的NZD減去收到的NZD」，近端及遠端、各自實際金額均須列入，不能只按交易日加總。現有D12的FX swaps欄缺這些拆分，故不推定日頻淨方向。另從Standing Repurchase Facility逐筆交易／交割／到期日建立{nzd['srf_principal_legs']}腿本金現金流代理：RBNZ收到NZD的交割日為負、到期歸還NZD為正。只涵蓋原檔所列正分配歷史，近期缺列不能視作0。不含利息，且此設施不是FX swap，這些腿也不是全系統淨注入。<a href='https://www.rbnz.govt.nz/financial-markets/domestic-markets/our-monetary-policy-implementation-framework/key-facilities'>設施方向說明</a>。</p>
+    <p><strong>發布時間與交易時間分開：</strong>D12依官方次一銀行日規則，D10依次月最後工作日規則。歷史精確時刻未取得，因此目前以QuantLib Wellington日曆推算發布日，再延到其後一個銀行日00:00（Pacific/Auckland）作保守可得時間代理，包含夏令時間；該欄不是歷史發布證據。只有超過此代理時點的候選才可作探索性分析，verified trade signal維持false。原始下載是當前vintage，D10修訂亦不能當作當年已知資料。</p>
+    <p>例如月度資料要檢驗「公布後市場反應」，事件日應是公布日，不能使用所屬月份的日期進場；若研究實際注入對當月basis的影響，則是另一種事後關聯研究，須取得有方向的操作交割資料及額外識別。</p>
+    <p><strong>資料核對：</strong>全歷史有{nzd['calendar_differences']}組官方相鄰觀測日與當前日曆不同，未直接判成資料缺日。D12月末餘額對D10月末餘額核對{nzd['reconciliations']}個月，{nzd['rounding_exceptions']}個月差異超過NZD 100萬元的檢查容差；2020年後有{len(nzd['research_rounding_exceptions'])}個月。差異月份均加註待查，原值不修改。0、空白、-、..分別保留，未全部填成0。</p>"""
+
+    def table(rows, columns):
+        return (
+            "<div class='scroll'><table><tr>"
+            + "".join(f"<th>{label}</th>" for _, label in columns)
+            + "</tr>"
+            + "".join(
+                "<tr>"
+                + "".join(
+                    "<td>"
+                    + html.escape("—" if r.get(key) is None else str(r[key]))
+                    + "</td>"
+                    for key, _ in columns
+                )
+                + "</tr>"
+                for r in rows
+            )
+            + "</table></div>"
+        )
+
+    text += "<p>最近日資料（單位：NZD百萬元）：</p>" + table(
+        nzd["latest_daily"],
+        [
+            ("observation_date", "觀測日"),
+            ("settlement_cash_m", "日終現金"),
+            ("cash_change_m", "相鄰餘額變化"),
+            ("total_fx_swaps_gross_m", "雙向FX總額"),
+            ("net_fx_injection_m", "日頻FX淨注入"),
+            ("conservative_available_at", "保守可得時間代理"),
+        ],
+    )
+    text += "<p>最近月度淨額（單位：NZD百萬元）：</p>" + table(
+        nzd["latest_monthly"],
+        [
+            ("period", "所屬月份"),
+            ("net_fx_and_basis_swaps_m", "FX及basis swap淨影響"),
+            ("publication_day_rule", "推算發布日"),
+            ("conservative_available_at", "保守可得時間代理"),
+        ],
+    )
+    if nzd["research_rounding_exceptions"]:
+        text += "<p>2020年後仍待解釋的跨來源差異：</p>" + table(
+            nzd["research_rounding_exceptions"],
+            [
+                ("period", "月份"),
+                ("d12_date", "D12月末觀測日"),
+                ("difference_nzd_m", "D12減D10（NZD百萬元）"),
+            ],
+        )
+    text += """<p><strong>因果判定：</strong>餘額變化可能受政府收支、債券與票券交割、其他央行工具等共同影響；央行操作也可能是在回應市場壓力。後續需分開公告／交割／到期，控制美元共同因子、OIS與日曆，並做前趨勢、placebo及直接跨幣別差異檢驗。資料取得與時序整理完成，不代表扣成本交易或央行操作因果成立。</p>
+    <p><a href='nzd-daily.csv'>D12日資料</a> · <a href='nzd-monthly.csv'>D10月度淨額</a> · <a href='nzd-srf-principal.csv'>SRF本金流代理</a> · <a href='nzd-reconciliation.csv'>跨來源核對</a> · <a href='nzd-calendar-differences.csv'>日曆差異</a> · <a href='evidence/nzd-evidence.json'>完整來源與時序</a></p></details>"""
+    return text
 
 
 def render_execution_method(snapshot: dict | None) -> str:
@@ -399,6 +470,7 @@ def render_report(
     <p>日期核實使用交割日曆；年化與利息使用日曆天數。全期間回算及真實合約逐筆確認仍待補齊。</p></details>"""
     text += render_curve_method(snapshot)
     text += render_execution_method(snapshot)
+    text += render_nzd_method(snapshot)
     text += "<p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"
     text += (
         "<section><h2>方法與限制</h2><ul>"

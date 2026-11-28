@@ -9,6 +9,7 @@ import json
 import shutil
 from pathlib import Path
 
+from backend.market import fx_swap_nzd as nzd
 from backend.market import fx_swap_research_data as data
 from backend.market import fx_swap_verification as verification
 from backend.settings import ROOT, SOURCE_ROOT
@@ -16,6 +17,7 @@ from scripts.research.run_fx_swap_study import (
     export_csv,
     render_curve_method,
     render_execution_method,
+    render_nzd_method,
 )
 from scripts.research.run_fx_swap_study import (
     render_report as render_study_report,
@@ -85,6 +87,7 @@ def render_report(report: dict, path: Path):
     )
     text += "<section>" + render_curve_method(report) + "</section>"
     text += "<section>" + render_execution_method(report) + "</section>"
+    text += "<section>" + render_nzd_method(report) + "</section>"
     rows = report["date_comparison"]["rows"]
     text += f"<section><h2>Bloomberg回溯日期計算</h2><p>共{len(rows)}筆。這些是指定reference date的回算結果，並非當年存檔。模型不一致{sum(not r['matches_model'] for r in rows)}筆。</p>"
     text += (
@@ -144,7 +147,9 @@ def render_report(report: dict, path: Path):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=("dates", "curves", "report"))
+    p.add_argument("command", choices=("dates", "curves", "nzd", "report"))
+    p.add_argument("--d12-file", type=Path)
+    p.add_argument("--d10-file", type=Path)
     p.add_argument("--database", type=Path, default=data.DEFAULT_DATABASE)
     p.add_argument(
         "--receipts", type=Path, default=SOURCE_ROOT / ".runtime/logs/fx-verification"
@@ -180,6 +185,13 @@ def main(argv=None):
                 dict(nodes=len(result["rows"]), failures=len(result["failures"]))
             )
         )
+    elif args.command == "nzd":
+        if args.d12_file is None or args.d10_file is None:
+            p.error(
+                "nzd requires --d12-file and --d10-file from official RBNZ downloads"
+            )
+        result = nzd.import_workbooks(args.receipts, args.d12_file, args.d10_file)
+        print(json.dumps(nzd.summary(result), ensure_ascii=False, allow_nan=False))
     else:
         source = args.output / "report.json"
         if not source.is_file():
@@ -196,6 +208,7 @@ def main(argv=None):
                 SOURCE_ROOT / "backend/market/fx_swap_verification.py",
                 SOURCE_ROOT / "backend/market/fx_swap_curves.py",
                 SOURCE_ROOT / "backend/market/fx_swap_execution.py",
+                SOURCE_ROOT / "backend/market/fx_swap_nzd.py",
                 SOURCE_ROOT / "backend/market/bloomberg_verification_worker.ps1",
                 SOURCE_ROOT / "backend/market/bloomberg_parallels.py",
                 SOURCE_ROOT / "scripts/research/verify_fx_swap.py",
@@ -204,6 +217,9 @@ def main(argv=None):
         evidence_output = args.output / "evidence"
         evidence_output.mkdir(exist_ok=True)
         for artifact in result["evidence_artifacts"]:
+            (evidence_output / artifact["file"]).parent.mkdir(
+                parents=True, exist_ok=True
+            )
             shutil.copy2(
                 args.receipts / artifact["file"], evidence_output / artifact["file"]
             )
@@ -222,6 +238,21 @@ def main(argv=None):
         export_csv(args.output / "curve-gaps.csv", result["matched_curves"]["gaps"])
         export_csv(args.output / "assumed-fills.csv", result["assumed_fills"]["rows"])
         export_csv(args.output / "execution-gaps.csv", result["assumed_fills"]["gaps"])
+        nzd_data = nzd.load_evidence(args.receipts)
+        for name, rows in (
+            ("nzd-daily.csv", nzd_data.get("daily", [])),
+            ("nzd-monthly.csv", nzd_data.get("monthly", [])),
+            ("nzd-srf-principal.csv", nzd_data.get("srf_principal_flows", [])),
+            (
+                "nzd-reconciliation.csv",
+                nzd_data.get("audit", {}).get("monthly_cash_reconciliation", []),
+            ),
+            (
+                "nzd-calendar-differences.csv",
+                nzd_data.get("audit", {}).get("daily_calendar_differences", []),
+            ),
+        ):
+            export_csv(args.output / name, rows)
         (args.output / "execution-assumption.json").write_text(
             json.dumps(result["execution_assumption"], ensure_ascii=False, indent=2),
             encoding="utf-8",
