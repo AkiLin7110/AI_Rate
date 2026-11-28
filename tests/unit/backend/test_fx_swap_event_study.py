@@ -7,9 +7,11 @@ from tests.support.database_sandbox import ensure_test_database
 ensure_test_database()
 
 import importlib.util
+import json
 import math
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -123,6 +125,102 @@ class PricingTests(unittest.TestCase):
 
 @unittest.skipUnless(SCIENTIFIC, "Optional requirements-research.txt is not installed")
 class StatisticalTests(unittest.TestCase):
+    def test_full_event_pipeline_recovers_known_cross_currency_effect(self):
+        import numpy as np
+
+        rng = np.random.default_rng(7110)
+        panel = []
+        for pair, effect in [("EUR/USD", 4.0), ("AUD/USD", 1.0)]:
+            cal = study.joint_calendar(pair)
+            days = [
+                (date(2022, 1, 1) + timedelta(days=i)).isoformat()
+                for i in range(900)
+                if cal.isBusinessDay(
+                    study._ql_date((date(2022, 1, 1) + timedelta(days=i)).isoformat())
+                )
+            ]
+            basis = 0.0
+            for i, day in enumerate(days):
+                event = int(i % 9 == 0)
+                panel.append(
+                    dict(
+                        pair=pair,
+                        tenor="1W",
+                        day=day,
+                        basis=basis,
+                        test_event=event,
+                        dollar_return=float(rng.normal()),
+                        vix=20 + float(rng.normal()),
+                        usd_cash_spread=float(rng.normal()),
+                        d_local_ois=float(rng.normal()),
+                        d_usd_ois=float(rng.normal()),
+                        month_turn=0,
+                        quarter_turn=0,
+                        year_turn=0,
+                    )
+                )
+                basis += effect * event + float(rng.normal(scale=0.2))
+        with (
+            patch.object(study, "EVENTS", ("test_event",)),
+            patch.object(study, "HORIZONS", (1,)),
+        ):
+            result = study.event_study(panel, repetitions=99)
+        contrast = next(r for r in result["currency_contrasts"] if r["split"] == "all")
+        self.assertAlmostEqual(contrast["effect_bp"], 3.0, delta=0.1)
+        self.assertLess(contrast["ci95"][0], 3.0)
+        self.assertGreater(contrast["ci95"][1], 3.0)
+        self.assertLess(contrast["fdr_q"], 0.01)
+        self.assertTrue(contrast["sufficient_episodes"])
+
+    def test_report_preserves_missing_pnl_and_hashes_event_and_date_inputs(self):
+        from scripts.research.run_fx_swap_study import run_report
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            database = root / "research.sqlite3"
+            first = run_report(
+                database, root / "output", "2022-01-01", "2024-12-31", 99
+            )
+            self.assertEqual(first["status"], "blocked_no_complete_panel")
+            self.assertTrue(all(v is None for v in first["performance"].values()))
+            self.assertEqual(first["net_pnl_status"], "blocked_missing_inputs")
+            with closing(data.connect(database)) as conn, conn:
+                conn.execute(
+                    "INSERT INTO events VALUES(?,?,?,?,?,?,?)",
+                    (
+                        "fixture",
+                        "cash",
+                        "AUD/USD",
+                        "2023-01-02",
+                        "2023-01-03",
+                        -10,
+                        "https://example.invalid/fixture",
+                    ),
+                )
+            second = run_report(
+                database, root / "output", "2022-01-01", "2024-12-31", 99
+            )
+            self.assertNotEqual(first["input_sha256"], second["input_sha256"])
+            with closing(data.connect(database)) as conn, conn:
+                conn.execute(
+                    "INSERT INTO value_dates VALUES(?,?,?,?,?,?)",
+                    (
+                        "AUD/USD",
+                        "2023-01-03",
+                        "1M",
+                        "2023-01-05",
+                        "2023-02-06",
+                        "https://example.invalid/fixture",
+                    ),
+                )
+            third = run_report(
+                database, root / "output", "2022-01-01", "2024-12-31", 99
+            )
+            self.assertNotEqual(second["input_sha256"], third["input_sha256"])
+            saved = json.loads((root / "output/report.json").read_text())
+            self.assertEqual(saved["input_sha256"], third["input_sha256"])
+            self.assertTrue((root / "output/report.html").is_file())
+
     def test_joint_holidays_and_month_roll_are_not_fixed_thirty_days(self):
         self.assertEqual(
             study.model_value_dates("EUR/USD", "2026-11-27", "1M"),
