@@ -192,8 +192,28 @@ fieldData = {
                 json.dumps(dict(user_reported_absent=True))
             )
             second = verify.build_verification(root / "quotes.sqlite3", root, {})
-            self.assertIn("使用者確認", second["matrix"][2]["evidence"])
+            costs = next(row for row in second["matrix"] if row["item"] == "成交與成本")
+            self.assertIn("使用者尚無可提供", costs["evidence"])
             self.assertTrue(second["evidence_artifacts"][0]["sha256"])
+
+    def test_signed_contracts_do_not_imply_verified_terms_execution_or_profit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            signed = dict(
+                isda_signed=True,
+                csa_signed=True,
+                source="user_confirmation",
+                csa_terms_verified=False,
+            )
+            (root / "contract-status.json").write_text(json.dumps(signed))
+            report = verify.build_verification(root / "quotes.sqlite3", root, {})
+            row = next(r for r in report["matrix"] if r["item"] == "ISDA／CSA")
+            self.assertEqual(row["data_status"], "已確認簽署；條款待核實")
+            self.assertEqual(report["contract_status"], signed)
+            self.assertFalse(report["data_verified"])
+            self.assertFalse(report["net_trade_established"])
+            self.assertFalse(report["causal_explanation_established"])
+            self.assertIsNone(report["net_pnl"])
 
 
 if __name__ == "__main__":

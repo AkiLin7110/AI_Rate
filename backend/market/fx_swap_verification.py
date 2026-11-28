@@ -371,6 +371,10 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         r["id"]: r for r in read("official-definitions.json").get("checks", [])
     }
     internal_absent = read("internal-records.json").get("user_reported_absent") is True
+    contracts = read("contract-status.json")
+    signed = (
+        contracts.get("isda_signed") is True and contracts.get("csa_signed") is True
+    )
     curve_help = bool(
         read("discount-field-search.json").get("response", {}).get("messages")
     )
@@ -417,10 +421,23 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
             ],
         ),
         dict(
+            item="ISDA／CSA",
+            data_status="已確認簽署；條款待核實" if signed else "未核實",
+            evidence=(
+                "使用者確認已簽署ISDA及CSA；尚未核實適用範圍與估值條款"
+                if signed
+                else "尚未確認簽署狀態及適用條款"
+            ),
+            missing="適用交易對手／生效期間、合格抵押幣別／資產、抵押利息、補繳及門檻",
+            trade_status="未成立",
+            causal_status="未成立",
+            evidence_files=["contract-status.json"] if contracts else [],
+        ),
+        dict(
             item="成交與成本",
             data_status="未核實",
             evidence=(
-                "使用者確認沒有RFQ、成交確認、CSA及融資／費用原始紀錄"
+                "使用者尚無可提供的RFQ、成交確認及融資／費用原始紀錄"
                 if internal_absent
                 else "尚未取得原始成交／成本紀錄"
             ),
@@ -552,6 +569,7 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         quote_coverage=coverage,
         evidence_artifacts=artifacts,
         definition_sources=list(definitions.values()),
+        contract_status=contracts,
         eur_candidates=candidates,
         net_pnl=None,
         causal_checks=[
