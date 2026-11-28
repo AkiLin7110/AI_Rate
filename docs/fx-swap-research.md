@@ -36,6 +36,8 @@ NZD已支援以`research:fx-verify nzd`匯入官方D12／D10原檔，再由`repo
 
 AUD可用`research:fx-verify aud`依「發債日收盤已知」假設整理事件，再執行`report`更新原頁。原名單的ANNOUNCE_DT與FIRST_SETTLE_DT分開，現有金額不作歷史單次發行量；以部分存續宇宙的二元事件輸出，不自動匯入原研究或宣稱換匯方向。詳見[AUD事件核實](verification/fx-swap-aud-close-events-2026-11-29.md)。
 
+GBP／SGD可用`research:fx-verify operations`匯入BoE／MAS官方原檔，`report`更新分階段事件與限定工具同日現金流；不把票券淨額當作全系統或FX淨操作。PnL方法另增加原Far及估值日期檢查、明確期初帳面值與內部資本分列，年化basis量級不冒充收益。詳見[操作與PnL核實](verification/fx-swap-local-events-pnl-2026-11-29.md)。
+
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
 ## 資料與日期契約

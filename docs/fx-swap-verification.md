@@ -10,6 +10,7 @@
 ./run.sh research:fx-verify nzd --d12-file /path/to/hd12.xlsx --d10-file /path/to/hd10.xlsx
 ./run.sh research:fx-verify costs
 ./run.sh research:fx-verify aud
+./run.sh research:fx-verify operations --boe-file /path/to/boe-sales.xlsx --mas-file /path/to/mas-bills.csv --as-of 2026-11-29
 ./run.sh research:fx-verify report
 ```
 
@@ -18,6 +19,7 @@
 - `nzd`：唯讀解析從RBNZ官方頁取得的D12、D10原檔，保存不可混淆的日餘額／雙向總額、月度淨額及SRF本金流代理。原檔按SHA256保存於`receipts/nzd/`，記錄來源sheet／row與保守發布規則；不改寫原研究事件資料表。
 - `costs`：在使用者明確要求以價差估算成本時，保存`cost-assumption.json`研究設定；單獨啟用此設定不代表成交假設也已啟用。
 - `aud`：依使用者指定「發債日收盤已知」整理既有Kangaroo名單，唯讀讀取`--aud-database`（預設`data/aud_issuance_flow.sqlite3`），保存原列雜湊、收盤假設、逐債日期及部分宇宙二元事件；不改寫舊資料庫或原研究事件表。
+- `operations`：唯讀匯入BoE gilt sales XLSX及MAS bills官方CSV；分階段事件、交割現金流與同日淨額分開輸出。`--as-of`用於已知操作與未到期現金流區分，當前vintage仍不是歷史可得資料庫。
 - `report`：在原研究輸出旁建立`verification.html/json`、日期比對CSV、曲線樣本CSV、EUR候選缺口CSV與`evidence/`回條副本。保留輸入／回條／程式SHA256，原事件研究結果不改寫。
 
 ## 同起訖日OIS及CSA基準試算
@@ -79,9 +81,13 @@ Bridge以獨立、唯讀worker處理欄位說明、欄位搜尋、帶override參
 
 ## EUR交易帳的機械核對
 
-`ledger_mark`要求pair、實際near／far、帶時區的估值與市場可得時間、execution／CSA／curve／funding／cost來源、已融資現金帳及剩餘現金流。缺任何必要輸入時，`net_pv_quote`保持null；未知或未來可得時間、非有限金額、已交割far或尚未發生的near會拒絕。
+`ledger_mark`要求pair、實際near／far、帶時區的估值與市場可得時間、execution／CSA／curve／funding／cost來源、已融資現金帳及剩餘現金流。新增必填`curve_maturity_date`須等於原Far、`curve_valuation_date`須等於估值日；舊呼叫缺欄會回`blocked_missing_inputs`，不可用新tenor補入。缺任何必要輸入時，`net_pv_quote`保持null；未知或未來可得時間、非有限金額、已交割far或尚未發生的near會拒絕。
 
 估值沿用`contract_pv_quote`，在quote currency加總剩餘現金流、已計息funded accounts與成本。測試可證明合成covered package的算術對帳及成本影響，回傳仍為`mechanical_valuation_only`，不會宣稱真實執行或策略獲利。現有7項EUR比較僅列候選與缺口，不製造交易日期、成交或淨收益。
+
+`fx_swap_pnl.trade_pnl`另比對原合約pair、Near／Far與遠端兩幣金額，將貨幣組合估值減去明確提供的`opening_book_value_quote`才作研究會計PnL；不將basis bp或單筆PV直接改名為交易收益。現金帳須包含適用融資／投資、抵押利息、避險及已付費用；已有費用嵌入現金流時不得另扣同一筆。`components_quote`分列現金、原Far兩腿PV及顯式費用。`capital_charge_quote`是同報告幣別的金額，另算`capital_adjusted_pnl_quote`；未知時保持null，不阻擋會計PnL。若內部資本已混在成本，先拒絕並要求分拆，即使沒有另加資本費也不能當作會計費用。
+
+`interest_scale(1_000_000,10,7)`約19.44，只是年化利差的利息量級；新報告`#ledger-pnl`另列模型原Far及第5個營業日新1M Far的差異，沒有將該數字填入EUR淨損益。成本仍採使用者授權的價差估算；本金融資現金帳是估值必要部分，不能因排除額外費率而省略。原合約完整曲線及真實帳本未取得，實際交易對帳仍未完成。
 
 ISDA／CSA簽署狀態與估值條款分別記錄。使用者已確認簽署兩份文件；尚未核實適用交易對手／生效期間、合格抵押幣別／資產、現金抵押利息及補繳門檻。成交與融資／費用紀錄亦尚未提供，因此本輪保持交易與因果狀態未成立。日後若取得資料，須先核實來源及對帳；不能因已簽署文件、檔名或手動填入來源欄位就自動升級交易狀態。
 
@@ -99,6 +105,10 @@ AUD依使用者指示，採「發債日收盤已知」，可得時間不再阻�
 
 441筆快照中360筆對齊為231個二元事件，81筆早於樣本，不移到樣本首日。合併同一候選報價日的事件為value=1，不以當前AMT_ISSUED加權，不推定逐次增額或有方向換匯流量。已到期／離開指數的債券仍未完整補回，二元化不能消除存續偏誤。`report`輸出`aud-events.csv`、`aud-security-events.csv`及`aud-event-gaps.csv`，並更新原頁`#aud-issuance`；事件表尚未自動匯入原研究或計算新策略績效。詳見[AUD事件核實](verification/fx-swap-aud-close-events-2026-11-29.md)。
 
-BoE銷售交易日與APF存量交割日分列；SGD票券公告、拍賣、發行及到期分列，缺有方向的操作資料時不推論MAS進場。
+BoE官方原檔本輪已經一般瀏覽器下載成功，直接HTTP仍403；取得1,499列債券並彙整120次APF銷售（2022-11-01至2026-09-14），實際Operation／Settlement date分開。按sales proceeds交割，不拿nominal或APF初始購入成本存量差額代替現金。另列2026-09-17暫停拍賣公告，不將舊日程延伸至今；逐次日程公告及歷史精確發布時間仍未齊備，repo／LDI不得由basis單獨歸因。
+
+MAS透過官方公開下載表單取得2011-04-25至2026-11-27發行的1,808筆票券，拍賣／發行／到期分列；使用原日期，不以當前T+3或公告提前一日規則回填歷史。發行現金代理為Auction Amount×Cut-off Price／100的負數，到期本金代理為正數，同日合併；Auction Amount未獨立核實實際配售／付款，故不是已驗證資金帳。原term欄保留，期間由日期相減，不直接解讀成週數。缺價格的淨額留空；零金額保持0。
+
+共5,665個階段事件、3,736腿現金流及1,272組同日彙總。全系統淨注入保持null，MAS的其他票券、政府收支、repo與FX swaps未包含。公告／發布時間缺口另列，不由basis反推MAS進場。候選對齊只採階段日與最早資訊日之後spot報價日的代理，非經核實歷史可交易訊號。原始資料與六份CSV於原頁`#local-operations`連結，未自動匯入原事件研究或計算新策略績效。詳見[操作與PnL核實](verification/fx-swap-local-events-pnl-2026-11-29.md)。
 
 來源：[Bloomberg API欄位與request說明](https://data.bloomberglp.com/professional/sites/4/BLPAPI-Core-Developer-Guide.pdf)、[Bloomberg SOFR曲線490](https://assets.bbhub.io/professional/sites/10/LIBOR-Fallback-and-Transition-FAQ-July-2021.pdf)、[RBNZ D12](https://www.rbnz.govt.nz/statistics/series/reserve-bank/standing-facilities)、[BoE操作結果](https://www.bankofengland.co.uk/markets/bank-of-england-market-operations-guide/results-and-usage-data)、[MAS bill拍賣欄位](https://eservices.mas.gov.sg/statistics/masbills/MASBillsAuctions.aspx)。
