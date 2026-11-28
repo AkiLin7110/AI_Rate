@@ -48,7 +48,80 @@ def export_csv(filename: Path, rows: list[dict]) -> None:
         )
 
 
-def render_report(report: dict, output: Path) -> None:
+def gate_snapshot(report_path: Path) -> tuple[dict | None, str]:
+    """Use later evidence only when it belongs to this exact calculation report."""
+    path = report_path.with_name("verification.json")
+    if not path.is_file():
+        return None, "尚未載入後續核實回條；以下保留原研究的資料限制。"
+    try:
+        snapshot = json.loads(path.read_text(encoding="utf-8"))
+        source_hash = hashlib.sha256(report_path.read_bytes()).hexdigest()
+        if snapshot.get("source_report_sha256") != source_hash:
+            return (
+                None,
+                "核實回條與本次研究版本不一致，未套用舊核實狀態；請重新產生核實報告。",
+            )
+        stamp = snapshot.get("created_at")
+        if stamp:
+            timestamp = datetime.fromisoformat(stamp)
+            if timestamp.tzinfo is None:
+                raise ValueError("Verification timestamp requires a timezone")
+            stamp = timestamp.astimezone(ZoneInfo("Asia/Taipei")).strftime(
+                "%Y/%m/%d %H:%M（台北）"
+            )
+        return snapshot, "核實更新時間：" + str(stamp or "未記錄")
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None, "核實回條無法核對，未套用其狀態；請重新產生核實報告。"
+
+
+def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
+    gates = [dict(row) for row in report["gates"]]
+    if not snapshot:
+        return gates
+    dates = snapshot.get("date_comparison", {})
+    date_rows = dates.get("rows", [])
+    curves = snapshot.get("curve_samples", {}).get("rows", [])
+    contracts = snapshot.get("contract_status", {})
+    for row in gates:
+        if row["item"] == "歷史 near/far value dates" and date_rows:
+            mismatches = sum(not r["matches_model"] for r in date_rows)
+            row.update(
+                status="部分核實（回溯日期樣本）",
+                reason=(
+                    f"已核對{len(date_rows)}組Bloomberg回溯near／far，模型差異{mismatches}組、缺失{len(dates.get('errors',[]))}組。"
+                    f"原研究仍有{report['panel_audit']['model_dates']:,}筆使用日曆模型；抽樣未替代全期間日期，也不是當年成交存檔。"
+                ),
+            )
+        elif row["item"] == "同到期 OIS／CSA 折現曲線" and curves:
+            row.update(
+                status="部分核實（歷史OIS樣本）",
+                reason=(
+                    f"已取得EUR／USD合計{len(curves):,}筆歷史獨立OIS曲線節點；尚缺全期間同起訖日、同步報價及CSA／FX basis一致估值對帳。"
+                ),
+            )
+    if contracts:
+        signed = (
+            contracts.get("isda_signed") is True and contracts.get("csa_signed") is True
+        )
+        gates.insert(
+            2,
+            dict(
+                item="ISDA／CSA簽署與估值條款",
+                status="已簽署；估值條款待核實" if signed else "簽署與條款待核實",
+                reason=(
+                    "已確認簽署ISDA及CSA；抵押幣別／資產、抵押利息、補繳規則、門檻及適用交易範圍待查。"
+                    if signed
+                    else "尚未取得完整簽署狀態及估值條款。"
+                )
+                + "簽署確認不會自動升級為已驗證淨交易收益。",
+            ),
+        )
+    return gates
+
+
+def render_report(
+    report: dict, output: Path, *, calculation_recomputed: bool = False
+) -> None:
     def table(rows, columns):
         if not rows:
             return "<p>無可估計結果；請查看資料缺口。</p>"
@@ -64,7 +137,10 @@ def render_report(report: dict, output: Path) -> None:
 
         return (
             "<div class='scroll'><table><thead><tr>"
-            + "".join(f"<th>{html.escape(k)}</th>" for k in columns)
+            + "".join(
+                f"<th>{html.escape({'item':'項目','status':'目前狀態','reason':'原因／最新進展'}.get(k,k))}</th>"
+                for k in columns
+            )
             + "</tr></thead><tbody>"
             + "".join(
                 "<tr>"
@@ -88,6 +164,7 @@ def render_report(report: dict, output: Path) -> None:
     summary = report["summary"]
     text = """<!doctype html><html lang='zh-Hant'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>五幣別 FX Swap 策略統計</title><style>
     body{font:15px/1.7 system-ui,sans-serif;color:#173149;background:#f2f5f8;max-width:1200px;margin:32px auto;padding:24px}h1,h2{line-height:1.3}section{background:white;padding:24px;border-radius:12px;margin:20px 0}.note{border-left:5px solid #c17b18;background:#fff7e9;padding:16px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:9px;text-align:left;border-bottom:1px solid #dae2e9;vertical-align:top}th{background:#e8eff5}a{color:#1261a0}code{overflow-wrap:anywhere}li{margin:6px 0}@media print{body{background:white;margin:0;padding:0}.scroll{overflow:visible}section{break-inside:avoid;padding:12px}table{font-size:9px}}
+    #verification-gates table{min-width:960px}
     </style><h1>五幣別 FX Swap 策略統計</h1>"""
     text += f"<p>執行時間 {html.escape(report['created_at_taipei'])}；請求期間 {report['requested_start']} 至 {report['requested_end']}。</p>"
     text += "<div class='note'><strong>本次為有資料限制的事件診斷，沒有已驗證的可成交淨損益。</strong> 真實行情與資料回條已保存；歷史 value dates 缺口以明示的日曆模型做指示性分析，不把模型日期當作 Bloomberg 歷史日期。</div>"
@@ -164,18 +241,77 @@ def render_report(report: dict, output: Path) -> None:
         )
         + "</section>"
     )
+    source_path = output.with_suffix(".json")
+    snapshot, note = gate_snapshot(source_path)
+    text += "<section id='verification-gates'><h2>尚未通過的交易與因果資料門檻</h2>"
     text += (
-        "<section><h2>尚未通過的交易與因果資料門檻</h2>"
-        + table(report["gates"], ["item", "status", "reason"])
-        + "</section>"
+        "<p>"
+        + html.escape(note)
+        + "。部分核實僅限所列樣本；扣成本交易與因果效果仍待驗證。</p>"
     )
+    text += table(present_gates(report, snapshot), ["item", "status", "reason"])
+    text += """<details open><summary><strong>如何確認交換日與中間計息天數</strong></summary>
+    <p>已成交交易以雙方成交確認書或後台紀錄的 Near value date／Far value date 為準；非標準天期或另約日期不可直接套用標準1W／1M。</p>
+    <p>研究標準spot-starting合約時，對spot security查SETTLE_DT取得near，對對應forward security查SETTLE_DT取得far；歷史交易日必須帶REFERENCE_DATE。此途徑是vendor規則回算，並非當年成交存檔。</p>
+    <p>例如查2026/11/27的EUR/USD 1M，Bloomberg Excel查詢可寫為：</p>
+    <pre style='overflow:auto'><code>=BDP("EUR Curncy","SETTLE_DT","REFERENCE_DATE","20261127")
+=BDP("EUR1M Curncy","SETTLE_DT","REFERENCE_DATE","20261127")</code></pre>"""
+    examples = []
+    for row in (snapshot or {}).get("date_comparison", {}).get("rows", []):
+        if row["pair"] == "EUR/USD" and (row["day"], row["tenor"]) in {
+            ("2026-06-26", "1W"),
+            ("2026-11-27", "1M"),
+        }:
+            examples.append(
+                {
+                    "交易日": row["day"],
+                    "幣對": row["pair"],
+                    "天期": row["tenor"],
+                    "Near": row["near"],
+                    "Far": row["far"],
+                    "日曆天數": (
+                        date.fromisoformat(row["far"]) - date.fromisoformat(row["near"])
+                    ).days,
+                }
+            )
+    if examples:
+        text += "<p>已取得回條的標準天期日期範例：</p>" + table(
+            examples, ["交易日", "幣對", "天期", "Near", "Far", "日曆天數"]
+        )
+    text += """<p><strong>計息期間的日曆天數＝Far date－Near date。</strong>中間週末與假日包含在內。Excel若B2是near、C2是far，用<code>=C2-B2</code>；不用NETWORKDAYS計算期間。</p>
+    <p>若相減為34天，ACT/360年化期間為34/360，ACT/365F為34/365。360／365是年化分母，與兩次交換之間的天數分開；實際依利率／融資工具的計息慣例。FX swap的日期、金額及近遠端匯率仍依合約條件。</p>
+    <p>日期核實使用交割日曆；年化與利息使用日曆天數。全期間回算及真實合約逐筆確認仍待補齊。</p></details>
+    <p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"""
     text += (
         "<section><h2>方法與限制</h2><ul>"
         + "".join(f"<li>{html.escape(v)}</li>" for v in report["methodology"])
         + "</ul></section>"
     )
-    text += "<section><h2>完整輸出</h2><p><a href='report.json'>完整結果與回條摘要</a> · <a href='event_results.csv'>幣別事件係數</a> · <a href='currency_contrasts.csv'>跨幣別係數差異</a> · <a href='panel.csv'>逐日計算</a> · <a href='rolling.csv'>滾動診斷</a></p><p>沒有績效數值的欄位保持空值，不使用假設行情、同日未發布 fixing 或政策利率替代 OIS。</p></section></html>"
+    text += "<section><h2>完整輸出</h2><p><a href='report.json'>原始計算結果與回條摘要</a> · <a href='report.view.json'>本頁核實狀態與版本</a> · <a href='event_results.csv'>幣別事件係數</a> · <a href='currency_contrasts.csv'>跨幣別係數差異</a> · <a href='panel.csv'>逐日計算</a> · <a href='rolling.csv'>滾動診斷</a></p><p>沒有績效數值的欄位保持空值，不使用假設行情、同日未發布 fixing 或政策利率替代 OIS。</p></section></html>"
     output.write_text(text, encoding="utf-8")
+    receipt = dict(
+        refreshed_at=datetime.now(ZoneInfo("Asia/Taipei")).isoformat(),
+        calculation_recomputed=calculation_recomputed,
+        source_report_sha256=(
+            hashlib.sha256(source_path.read_bytes()).hexdigest()
+            if source_path.exists()
+            else None
+        ),
+        verification_sha256=(
+            hashlib.sha256(
+                output.with_name("verification.json").read_bytes()
+            ).hexdigest()
+            if snapshot
+            else None
+        ),
+        renderer_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        rendered_html_sha256=hashlib.sha256(output.read_bytes()).hexdigest(),
+        gates=present_gates(report, snapshot),
+        verification_note=note,
+    )
+    output.with_suffix(".view.json").write_text(
+        json.dumps(receipt, indent=2), encoding="utf-8"
+    )
 
 
 def run_report(
@@ -388,14 +524,22 @@ def run_report(
     export_csv(output / "currency_contrasts.csv", result["currency_contrasts"])
     export_csv(output / "rolling.csv", result["rolling_diagnostics"])
     export_csv(output / "replicated_candidates.csv", replicated)
-    render_report(report, output / "report.html")
+    render_report(report, output / "report.html", calculation_recomputed=True)
     return report
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "command", choices=("capture", "audit", "run", "import-dates", "import-events")
+        "command",
+        choices=(
+            "capture",
+            "audit",
+            "run",
+            "refresh-report",
+            "import-dates",
+            "import-events",
+        ),
     )
     parser.add_argument("--database", type=Path, default=data.DEFAULT_DATABASE)
     parser.add_argument("--start", default="2020-01-01")
@@ -451,6 +595,16 @@ def main(argv=None) -> int:
         )
     elif args.command == "audit":
         result = data.audit(args.database)
+    elif args.command == "refresh-report":
+        source = args.output / "report.json"
+        if not source.is_file():
+            parser.error("No existing report.json; run the event study first")
+        render_report(
+            json.loads(source.read_text(encoding="utf-8")), args.output / "report.html"
+        )
+        result = dict(
+            output=str(args.output / "report.html"), calculation_recomputed=False
+        )
     else:
         if args.seed_saved:
             data.seed_saved(

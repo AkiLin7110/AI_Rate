@@ -12,7 +12,12 @@ from pathlib import Path
 from backend.market import fx_swap_research_data as data
 from backend.market import fx_swap_verification as verification
 from backend.settings import ROOT, SOURCE_ROOT
-from scripts.research.run_fx_swap_study import export_csv
+from scripts.research.run_fx_swap_study import (
+    export_csv,
+)
+from scripts.research.run_fx_swap_study import (
+    render_report as render_study_report,
+)
 
 
 def render_report(report: dict, path: Path):
@@ -202,6 +207,7 @@ def main(argv=None):
             args.output / "curve-samples.csv", result["curve_samples"].get("rows", [])
         )
         render_report(result, args.output / "verification.html")
+        render_study_report(json.loads(source.read_text()), args.output / "report.html")
         print(
             json.dumps(
                 dict(
