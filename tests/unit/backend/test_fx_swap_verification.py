@@ -29,6 +29,8 @@ class LedgerTests(unittest.TestCase):
             far_quote=104,
             base_df=1,
             quote_df=1,
+            curve_maturity_date="2026-04-02",
+            curve_valuation_date="2026-04-01",
             costs_quote=0,
             **{
                 k: "synthetic-fixture"

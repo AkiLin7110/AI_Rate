@@ -20,6 +20,7 @@ from backend.market import fx_swap_curves as curves
 from backend.market import fx_swap_event_study as study
 from backend.market import fx_swap_execution as execution
 from backend.market import fx_swap_nzd as nzd
+from backend.market import fx_swap_pnl as pnl
 from backend.market import fx_swap_research_data as data
 
 SAMPLE_DAYS = (
@@ -310,6 +311,8 @@ def ledger_mark(record: dict, *, execution_assumption: dict | None = None) -> di
         "far_quote",
         "base_df",
         "quote_df",
+        "curve_maturity_date",
+        "curve_valuation_date",
         "costs_quote",
     )
     missing = [
@@ -337,6 +340,12 @@ def ledger_mark(record: dict, *, execution_assumption: dict | None = None) -> di
     )
     if not near <= as_of.date() < far:
         raise ValueError("Post-near, pre-far funded ledger is required")
+    if date.fromisoformat(record["curve_maturity_date"]) != far:
+        raise ValueError(
+            "Discount factors must target the original far date, not a new tenor"
+        )
+    if date.fromisoformat(record["curve_valuation_date"]) != as_of.date():
+        raise ValueError("Curve valuation date must match the ledger mark")
     numeric = (
         "spot",
         "base_cash",
@@ -350,6 +359,10 @@ def ledger_mark(record: dict, *, execution_assumption: dict | None = None) -> di
     values = {k: float(record[k]) for k in numeric}
     if not all(math.isfinite(v) for v in values.values()):
         raise ValueError("Non-finite ledger amount")
+    if record.get("costs_embedded_in_cashflows") is True and values["costs_quote"] != 0:
+        raise ValueError(
+            "Spread or fees already embedded in cashflows must not be deducted twice"
+        )
     value = study.contract_pv_quote(
         [
             dict(
@@ -372,6 +385,17 @@ def ledger_mark(record: dict, *, execution_assumption: dict | None = None) -> di
         ),
         missing=[],
         net_pv_quote=value,
+        components_quote=dict(
+            funded_base_cash=values["base_cash"] * values["spot"],
+            funded_quote_cash=values["quote_cash"],
+            original_far_base_pv=values["far_base"]
+            * values["spot"]
+            * values["base_df"],
+            original_far_quote_pv=values["far_quote"] * values["quote_df"],
+            explicit_cost_deduction=-values["costs_quote"],
+        ),
+        original_far_date=far.isoformat(),
+        curve_maturity_date=record["curve_maturity_date"],
         report_currency=record["pair"].split("/")[1],
         execution_verified=False,
         execution_assumed=assumed,
@@ -674,6 +698,8 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
                 *([] if assumed else ["execution_source"]),
                 "csa_source",
                 "curve_source",
+                "curve_maturity_date",
+                "curve_valuation_date",
                 *(
                     []
                     if cost_assumption["enabled"]
@@ -707,6 +733,7 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         spread_costs=spread_costs,
         nzd_research=nzd_research,
         aud_research=aud_research,
+        pnl_method=pnl.method_example(),
         eur_candidates=candidates,
         net_pnl=None,
         causal_checks=[

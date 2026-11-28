@@ -159,6 +159,20 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
     return gates
 
 
+def render_pnl_method(snapshot: dict | None) -> str:
+    example = (snapshot or {}).get("pnl_method", {})
+    if not example:
+        return ""
+    interest = example["interest"]["interest_scale_amount"]
+    return f"""<details open id='ledger-pnl'><summary><strong>Basis到貨幣PnL：原合約、現金帳與費用分開</strong></summary>
+    <p>Basis是年化利率，不是本金報酬率。年化10bp計7天的量級：100萬USD×0.001×7／360＝約{interest:.2f} USD，只是利息量級示意，不是FX swap的PV、方向或實際收益；沒有把此數字填入EUR候選淨PnL。</p>
+    <p><strong>原合約日期固定：</strong>模型例：{example['original_trade_date']}建立1M，Near＝{example['original_near']}、Far＝{example['original_far']}。第5個聯合銀行日{example['mark_date']}估值時，原Far仍不變；當日新1M的Near＝{example['new_1m_near']}、Far＝{example['new_1m_far']}。兩個1M報價不能直接相減作原合約損益。這些是日曆模型示例，非實際成交確認。</p>
+    <p><strong>程式已加檢查：</strong>折現因子的curve_maturity_date必須等於原Far；不同就拒絕，缺欄則留空。trade_pnl另比對原合約pair、Near／Far及遠端兩幣金額，避免換成新合約。貨幣估值＝兩幣已融資現金帳換算＋原Far兩腿PV−未嵌入的費用；研究會計PnL再扣明確提供的期初帳面價值，不把一筆PV直接改名為損益。</p>
+    <p>現金帳須包括適用的融資／投資、抵押品利息、已實現避險與已支付費用；本金融資帳是估值的一部分。依使用者指示，初步費用仍以進出場買賣價差估算，其他費率排除；不表示可以省略本金現金帳。已嵌入成交價或現金帳的費用不得再扣一次，程式會拒絕明示重複扣費。</p>
+    <p><strong>資本另列：</strong>accounting_pnl_quote與capital_adjusted_pnl_quote分開，後者只在有明確內部資本計價時輸出；沒有資本費率不阻擋前者。已含資本的費用不再加扣同一筆。<a href='https://www.bis.org/publ/qtrpdf/r_qt1609e.htm'>BIS：跨幣別basis與資產負債表限制</a>。</p>
+    <p><strong>目前判定：</strong>完成算術、單位、原日期及缺資料處理驗證。尚無EUR真實逐筆帳、原合約剩餘期限曲線與對帳資料，淨PnL維持空值，交易成立與因果成立未升級。<a href='eur-ledger.csv'>EUR候選缺口</a></p></details>"""
+
+
 def render_aud_method(snapshot: dict | None) -> str:
     aud = (snapshot or {}).get("aud_research", {})
     if not aud:
@@ -553,6 +567,7 @@ def render_report(
     text += render_spread_cost_method(snapshot)
     text += render_nzd_method(snapshot)
     text += render_aud_method(snapshot)
+    text += render_pnl_method(snapshot)
     text += "<p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"
     text += (
         "<section><h2>方法與限制</h2><ul>"

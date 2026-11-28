@@ -21,6 +21,7 @@ from scripts.research.run_fx_swap_study import (
     render_curve_method,
     render_execution_method,
     render_nzd_method,
+    render_pnl_method,
     render_spread_cost_method,
 )
 from scripts.research.run_fx_swap_study import (
@@ -101,6 +102,7 @@ def render_report(report: dict, path: Path):
     text += "<section>" + render_spread_cost_method(report) + "</section>"
     text += "<section>" + render_nzd_method(report) + "</section>"
     text += "<section>" + render_aud_method(report) + "</section>"
+    text += "<section>" + render_pnl_method(report) + "</section>"
     rows = report["date_comparison"]["rows"]
     text += f"<section><h2>Bloomberg回溯日期計算</h2><p>共{len(rows)}筆。這些是指定reference date的回算結果，並非當年存檔。模型不一致{sum(not r['matches_model'] for r in rows)}筆。</p>"
     text += (
@@ -248,6 +250,7 @@ def main(argv=None):
                 SOURCE_ROOT / "backend/market/fx_swap_curves.py",
                 SOURCE_ROOT / "backend/market/fx_swap_costs.py",
                 SOURCE_ROOT / "backend/market/fx_swap_aud_events.py",
+                SOURCE_ROOT / "backend/market/fx_swap_pnl.py",
                 SOURCE_ROOT / "backend/market/fx_swap_execution.py",
                 SOURCE_ROOT / "backend/market/fx_swap_nzd.py",
                 SOURCE_ROOT / "backend/market/bloomberg_verification_worker.ps1",
