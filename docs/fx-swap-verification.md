@@ -8,12 +8,14 @@
 ./run.sh research:fx-verify dates
 ./run.sh research:fx-verify curves
 ./run.sh research:fx-verify nzd --d12-file /path/to/hd12.xlsx --d10-file /path/to/hd10.xlsx
+./run.sh research:fx-verify costs
 ./run.sh research:fx-verify report
 ```
 
 - `dates`：11個事先指定的壓力／跨月季年交易日、五幣別、1W／1M／3M，合計165組。使用`SETTLE_DT`配合`REFERENCE_DATE`，spot security為near、forward security為far，與QuantLib模型比對。
 - `curves`：以2020-03-16及2026-06-26為曲線日，取`YCSW0514 Index`及`YCSW0490 Index`的`INTEREST_RATE_CURVE_ANALYTICS`。保存日期、term、zero rate及discount factor；以1D節點校驗日期override。負利率下DF可以大於1，不強制遞減。
 - `nzd`：唯讀解析從RBNZ官方頁取得的D12、D10原檔，保存不可混淆的日餘額／雙向總額、月度淨額及SRF本金流代理。原檔按SHA256保存於`receipts/nzd/`，記錄來源sheet／row與保守發布規則；不改寫原研究事件資料表。
+- `costs`：在使用者明確要求以價差估算成本時，保存`cost-assumption.json`研究設定；單獨啟用此設定不代表成交假設也已啟用。
 - `report`：在原研究輸出旁建立`verification.html/json`、日期比對CSV、曲線樣本CSV、EUR候選缺口CSV與`evidence/`回條副本。保留輸入／回條／程式SHA256，原事件研究結果不改寫。
 
 ## 同起訖日OIS及CSA基準試算
@@ -59,7 +61,17 @@ Bridge以獨立、唯讀worker處理欄位說明、欄位搜尋、帶override參
 - 價差已嵌入far現金流；相對points mid的價差成本欄只是診斷，不重複扣費。以mid為中心放大1／2／3倍價差，示範本金100萬基準幣只作標準化，非真實下單或容量證明。
 - 缺價、倒掛、非有限價格或不合法日期仍拒絕，不以mid、PX_LAST或前值補成成交。策略訊號需早於可用成交報價；跨日平倉仍須匹配原合約剩餘日期，不以當日新1M替代。
 
-`report`輸出`execution-assumption.json`、`assumed-fills.csv`及`execution-gaps.csv`。`ledger_mark(record, execution_assumption=policy)`可在明示情境下略過原始`execution_source`要求，保留成本、融資現金帳、抵押及曲線等其餘輸入檢查；返回`execution_assumed=true`、`execution_verified=false`，不自動宣稱策略獲利。成本資料缺失不當作0。
+`report`輸出`execution-assumption.json`、`assumed-fills.csv`及`execution-gaps.csv`。`ledger_mark(record, execution_assumption=policy)`可在明示情境下略過原始`execution_source`要求，保留成本、融資現金帳、抵押及曲線等其餘輸入檢查；返回`execution_assumed=true`、`execution_verified=false`，不自動宣稱策略獲利。完整交易帳的成本缺失不當作0；以下使用者指定價差估算情境另列。
+
+## 僅以買賣價差估算成本
+
+使用者指定扣成本交易以買賣價差估算。`costs`保存明確授權設定，`report`同步更新原頁`#spread-costs`及核實頁。公式為`N_base × 0.0001 × (entry_ask−entry_bid + exit_ask−exit_bid) / 2`；相對mid進出場各扣半個價差。100萬基準幣、進場價差2點及出場4點，來回成本為300報價幣。若原合約mid毛利500，扣價差估計為200；若已按bid／ask計現金流，就不能再扣一次價差。
+
+1／2／3倍價差分開，負點數可以有正價差，零價差保留為0；缺價、非有限或倒掛報價不補值。EUR／GBP／AUD／NZD的成本是USD，USD/SGD成本是SGD；不能直接跨幣別加總。示範本金100萬基準幣僅作標準化。融資、roll、資本、抵押、額外避險及其他費用不納入本輪估算，相當於估算式中設0，不是實際成本已核實為0。
+
+從已核對日期抽樣，依聯合銀行日曆前推1／3／5／10日，以目標日同tenor價差作平倉成本代理，不把新tenor報價當成原合約平倉價格。若模型出場spot日期已達原far，標記需roll或另訂broken dates，額外交易成本仍排除。實際取得的出場價差只能作事後成本預算，不是進場時已知的成本；各組日期／期限／持有期也不是獨立策略交易。成本明細保留原bid／ask及輸入雜湊。
+
+輸出`spread-costs.csv`、`spread-cost-summary.csv`及`spread-cost-gaps.csv`。成本方法可先採估算，缺實際費用紀錄不再阻擋此情境；但原候選係數不是合約毛損益，缺原合約mid毛損益時，`spread_adjusted_estimated_pnl_quote`及`net_pnl`仍為null，不把basis bp當成USD。原完整交易帳及因果門檻不因成本假設自動通過。
 
 原先無法由買賣價證明成交，是因價格未必帶有有效金額、時段及對手接受；部分電子市場另有接受／拒絕流程，見[FX Global Code原則17](https://www.globalfxc.org/uploads/fx_global.pdf)。本輪依使用者授權直接採成交假設繼續；該真實證據缺口不再阻擋研究情境。
 
