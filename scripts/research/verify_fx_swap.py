@@ -15,6 +15,7 @@ from backend.settings import ROOT, SOURCE_ROOT
 from scripts.research.run_fx_swap_study import (
     export_csv,
     render_curve_method,
+    render_execution_method,
 )
 from scripts.research.run_fx_swap_study import (
     render_report as render_study_report,
@@ -83,6 +84,7 @@ def render_report(report: dict, path: Path):
         + "</section>"
     )
     text += "<section>" + render_curve_method(report) + "</section>"
+    text += "<section>" + render_execution_method(report) + "</section>"
     rows = report["date_comparison"]["rows"]
     text += f"<section><h2>Bloomberg回溯日期計算</h2><p>共{len(rows)}筆。這些是指定reference date的回算結果，並非當年存檔。模型不一致{sum(not r['matches_model'] for r in rows)}筆。</p>"
     text += (
@@ -101,7 +103,13 @@ def render_report(report: dict, path: Path):
         )
         + "</section>"
     )
-    text += "<section><h2>EUR候選交易帳</h2><p>比較係數不是交易。候選尚缺執行、抵押、曲線、融資及成本證據，net PnL保持空值。</p>"
+    text += "<section><h2>EUR候選交易帳</h2><p>比較係數不是交易。"
+    text += (
+        "成交採使用者授權假設；候選尚缺抵押、曲線、融資及成本輸入，net PnL保持空值。"
+        if report.get("execution_assumption", {}).get("enabled")
+        else "候選尚缺執行、抵押、曲線、融資及成本證據，net PnL保持空值。"
+    )
+    text += "</p>"
     text += (
         table(
             report["eur_candidates"],
@@ -187,6 +195,7 @@ def main(argv=None):
             for path in [
                 SOURCE_ROOT / "backend/market/fx_swap_verification.py",
                 SOURCE_ROOT / "backend/market/fx_swap_curves.py",
+                SOURCE_ROOT / "backend/market/fx_swap_execution.py",
                 SOURCE_ROOT / "backend/market/bloomberg_verification_worker.ps1",
                 SOURCE_ROOT / "backend/market/bloomberg_parallels.py",
                 SOURCE_ROOT / "scripts/research/verify_fx_swap.py",
@@ -211,6 +220,12 @@ def main(argv=None):
         )
         export_csv(args.output / "matched-curves.csv", result["matched_curves"]["rows"])
         export_csv(args.output / "curve-gaps.csv", result["matched_curves"]["gaps"])
+        export_csv(args.output / "assumed-fills.csv", result["assumed_fills"]["rows"])
+        export_csv(args.output / "execution-gaps.csv", result["assumed_fills"]["gaps"])
+        (args.output / "execution-assumption.json").write_text(
+            json.dumps(result["execution_assumption"], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
         (args.output / "csa-scenario.json").write_text(
             json.dumps(result["csa_scenario"], ensure_ascii=False, indent=2),
             encoding="utf-8",

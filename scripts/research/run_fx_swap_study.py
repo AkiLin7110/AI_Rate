@@ -83,6 +83,7 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
     curves = snapshot.get("curve_samples", {}).get("rows", [])
     matched = snapshot.get("matched_curves", {})
     contracts = snapshot.get("contract_status", {})
+    execution_assumption = snapshot.get("execution_assumption", {})
     for row in gates:
         if row["item"] == "歷史 near/far value dates" and date_rows:
             mismatches = sum(not r["matches_model"] for r in date_rows)
@@ -110,6 +111,13 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
                     + "尚缺全期間覆蓋、同步報價、實際CSA條款及獨立估值對帳。"
                 ),
             )
+        elif row[
+            "item"
+        ] == "Dealer 可成交 bid/ask 與時間戳" and execution_assumption.get("enabled"):
+            row.update(
+                status="研究假設通過（按bid／ask全額成交）",
+                reason="依使用者指示，基準情境預設全額成交、拒單率0、額外滑價0，日報價視為共同快照。RFQ規模、有效期及接受紀錄不再作本輪研究阻擋；缺價或倒掛報價仍不填造。真實成交保持未核實，另列1／2／3倍價差敏感度。",
+            )
     if contracts:
         signed = (
             contracts.get("isda_signed") is True and contracts.get("csa_signed") is True
@@ -128,6 +136,41 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             ),
         )
     return gates
+
+
+def render_execution_method(snapshot: dict | None) -> str:
+    policy = (snapshot or {}).get("execution_assumption", {})
+    if not policy.get("enabled"):
+        return ""
+    samples = (snapshot or {}).get("assumed_fills", {})
+    text = """<details open id='execution-assumption'><summary><strong>Dealer bid／ask：依使用者指示先假設可成交</strong></summary>
+    <p><strong>本研究採假設通過：</strong>有有效bid／ask就預設全額成交，拒單率0、額外滑價0，不再要求RFQ規模、報價有效期及接受紀錄。每日資料視為共同報價快照，此時點一致性也是試算假設。缺價、非有限或倒掛價格仍列缺口，不用mid或前值補成成交價；這個流程不會向券商送出訂單。</p>
+    <p>原先要求確認，是因報價可能只有指示性，尚未包含指定金額、有效時段及對手接受；部分電子交易有last look，報價後仍可接受或拒絕交易。<a href='https://www.globalfxc.org/uploads/fx_global.pdf'>FX Global Code原則17</a>。本輪依授權直接假設成交，真實接受紀錄不再阻擋情境計算。</p>
+    <p><strong>方向以兩腿現金流定義：</strong>近端買入基準幣、遠端賣出基準幣，用swap points的bid；近端賣出、遠端買入基準幣，用ask。EUR/USD的基準幣是EUR，USD/SGD則是USD；後者現金流及價差成本以SGD報告，不直接當成USD損益。</p>
+    <p>本次採同基準幣本金的matched swap，near與far共用near匯率reference；spot bid／ask中點只用作共同reference，遠端按reference加上買賣方swap points，沒有用points mid成交。價差已包含在遠端現金流，不再重複扣一次。若策略另有現貨避險、不同本金或額外交易，仍須另計其買賣價與成本。</p>
+    <p><strong>成本敏感度：</strong>以報價points中點為中心，買賣價差分別放大1／2／3倍；1倍為基準，2／3倍為壓力情境，並非估計出的實際成本。示範本金為每筆100萬基準幣，僅作金額標準化，沒有證明市場容量，也未設定實際下單額度。</p>"""
+    if samples:
+        text += f"<p>已檢查{samples['attempted']}組指定日期，其中{samples.get('eligible',0)}組有有效同日買賣價，產生{samples['baseline_fills']}筆基準兩方向假設成交；含三種價差情境共{samples.get('scenario_fills',0)}筆。缺口{len(samples['gaps'])}組。這些是報價與現金流示例，不是策略進出場或勝率樣本。</p>"
+        text += "<div class='scroll'><table><tr><th>幣對／報價日</th><th>方向（近／遠）</th><th>價差倍數</th><th>Points側別</th><th>選用points</th><th>相對mid價差成本（報價幣）</th></tr>"
+        for row in samples.get("rows", [])[:6]:
+            direction = (
+                "買／賣基準幣" if row["selected_side"] == "bid" else "賣／買基準幣"
+            )
+            values = [
+                f"{row['pair']} {row['day']}",
+                direction,
+                str(row["spread_multiplier"]),
+                row["selected_side"],
+                f"{row['selected_points']:.6f}",
+                f"{row['spread_shortfall_quote']:.6f} {row['quote_currency']}",
+            ]
+            text += (
+                "<tr>" + "".join(f"<td>{html.escape(v)}</td>" for v in values) + "</tr>"
+            )
+        text += "</table></div>"
+    text += """<p><strong>目前判定：</strong>成交可行性在研究情境中假設通過；真實成交證據仍未核實。融資、roll、避險與資本成本沒有一併假設為0，故還不能據此宣稱完整扣成本獲利或因果效果。使用既有F再反向交易的價差核對亦非跨日策略PnL；後續策略訊號須早於可用成交報價，平倉須匹配原合約剩餘日期。</p>
+    <p><a href='execution-assumption.json'>成交假設</a> · <a href='assumed-fills.csv'>兩方向與價差情境現金流</a> · <a href='execution-gaps.csv'>報價缺口</a></p></details>"""
+    return text
 
 
 def render_curve_method(snapshot: dict | None) -> str:
@@ -355,6 +398,7 @@ def render_report(
     <p>若相減為34天，ACT/360年化期間為34/360，ACT/365F為34/365。360／365是年化分母，與兩次交換之間的天數分開；實際依利率／融資工具的計息慣例。FX swap的日期、金額及近遠端匯率仍依合約條件。</p>
     <p>日期核實使用交割日曆；年化與利息使用日曆天數。全期間回算及真實合約逐筆確認仍待補齊。</p></details>"""
     text += render_curve_method(snapshot)
+    text += render_execution_method(snapshot)
     text += "<p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"
     text += (
         "<section><h2>方法與限制</h2><ul>"

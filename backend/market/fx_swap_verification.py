@@ -16,6 +16,7 @@ from pathlib import Path
 
 from backend.market import fx_swap_curves as curves
 from backend.market import fx_swap_event_study as study
+from backend.market import fx_swap_execution as execution
 from backend.market import fx_swap_research_data as data
 
 SAMPLE_DAYS = (
@@ -278,12 +279,15 @@ def capture_curves(
     return result
 
 
-def ledger_mark(record: dict) -> dict:
+def ledger_mark(record: dict, *, execution_assumption: dict | None = None) -> dict:
     """Mechanical valuation only; requires dated evidence and funded cash accounts.
 
     Passing this function establishes neither real execution nor profitability.
     Discount factors must already be collateral- and basis-consistent.
     """
+    assumed = bool(execution_assumption and execution_assumption.get("enabled"))
+    if assumed and execution_assumption.get("scenario_id") != execution.SCENARIO_ID:
+        raise ValueError("Unknown execution assumption")
     required = (
         "trade_id",
         "pair",
@@ -305,9 +309,20 @@ def ledger_mark(record: dict) -> dict:
         "quote_df",
         "costs_quote",
     )
-    missing = [k for k in required if record.get(k) is None or record.get(k) == ""]
+    missing = [
+        k
+        for k in required
+        if not (assumed and k == "execution_source")
+        and (record.get(k) is None or record.get(k) == "")
+    ]
     if missing:
-        return dict(status="blocked_missing_inputs", missing=missing, net_pv_quote=None)
+        return dict(
+            status="blocked_missing_inputs",
+            missing=missing,
+            net_pv_quote=None,
+            execution_assumed=assumed,
+            execution_verified=False,
+        )
     if record["pair"] not in study.PAIRS:
         raise ValueError("Unsupported FX pair")
     as_of = datetime.fromisoformat(record["valuation_at"])
@@ -347,11 +362,17 @@ def ledger_mark(record: dict) -> dict:
         costs_quote=values["costs_quote"],
     )
     return dict(
-        status="mechanical_valuation_only",
+        status=(
+            "assumed_execution_valuation_only"
+            if assumed
+            else "mechanical_valuation_only"
+        ),
         missing=[],
         net_pv_quote=value,
         report_currency=record["pair"].split("/")[1],
         execution_verified=False,
+        execution_assumed=assumed,
+        execution_scenario_id=execution.SCENARIO_ID if assumed else None,
         profitable_strategy_established=False,
     )
 
@@ -380,8 +401,14 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         read("discount-field-search.json").get("response", {}).get("messages")
     )
     curve_samples = read("curve-samples.json")
+    quotes = data.load_quotes(database)
     matched_curves = curves.match_samples(
-        comparison["rows"], curve_samples.get("rows", []), data.load_quotes(database)
+        comparison["rows"], curve_samples.get("rows", []), quotes
+    )
+    execution_assumption = execution.execution_policy(read("execution-assumption.json"))
+    assumed = execution_assumption["enabled"]
+    assumed_fills = execution.execution_samples(
+        execution_assumption, comparison["rows"], quotes
     )
     aud_inventory = read("aud-inventory.json")
     artifacts = []
@@ -440,16 +467,26 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         ),
         dict(
             item="成交與成本",
-            data_status="未核實",
+            data_status="研究假設成交；成本未核實" if assumed else "未核實",
+            execution_gate_status="assumed_pass" if assumed else "unverified",
             evidence=(
-                "使用者尚無可提供的RFQ、成交確認及融資／費用原始紀錄"
-                if internal_absent
-                else "尚未取得原始成交／成本紀錄"
+                f"使用者授權按bid／ask全額成交、無拒單／額外滑價；已生成{assumed_fills['baseline_fills']}筆基準假設成交。真實成交未核實。"
+                if assumed
+                else (
+                    "使用者尚無可提供的RFQ、成交確認及融資／費用原始紀錄"
+                    if internal_absent
+                    else "尚未取得原始成交／成本紀錄"
+                )
             ),
-            missing="可成交時間／規模／方向、融資現金帳與成本",
+            missing=(
+                "融資現金帳、roll／避險／資本成本；RFQ規模及接受紀錄不再阻擋本研究情境"
+                if assumed
+                else "可成交時間／規模／方向、融資現金帳與成本"
+            ),
             trade_status="未成立",
             causal_status="未成立",
-            evidence_files=["internal-records.json"] if internal_absent else [],
+            evidence_files=(["execution-assumption.json"] if assumed else [])
+            + (["internal-records.json"] if internal_absent else []),
         ),
         dict(
             item="NZD現金",
@@ -483,7 +520,11 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
                 else "未核實"
             ),
             evidence=f"原研究{len(study_report.get('replicated_candidates',[]))}項跨期重現比較；不等同獨立交易策略",
-            missing="凍結交易規則、實際執行／CSA／成本；原合約殘餘期限逐日估值",
+            missing=(
+                "凍結交易規則、CSA／成本及原合約殘餘期限逐日估值；成交採使用者假設"
+                if assumed
+                else "凍結交易規則、實際執行／CSA／成本；原合約殘餘期限逐日估值"
+            ),
             trade_status="未成立",
             causal_status="未成立",
             evidence_files=["internal-records.json", "date-comparison.json"],
@@ -550,8 +591,9 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
             **r,
             ledger_status="blocked_missing_inputs",
             net_pnl_quote=None,
+            execution_assumed=assumed,
             required_inputs=[
-                "execution_source",
+                *([] if assumed else ["execution_source"]),
                 "csa_source",
                 "curve_source",
                 "funding_source",
@@ -577,6 +619,8 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         contract_status=contracts,
         csa_scenario=curves.research_csa(),
         matched_curves=matched_curves,
+        execution_assumption=execution_assumption,
+        assumed_fills=assumed_fills,
         eur_candidates=candidates,
         net_pnl=None,
         causal_checks=[
