@@ -269,6 +269,33 @@ class ParallelsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bridge.reference_rows(["A Index"], ["NAME"])
 
+    def test_verification_worker_preserves_native_messages_and_encoded_overrides(self):
+        with patch.object(
+            bridge.subprocess,
+            "run",
+            return_value=self.response(messages=["NOT_APPLICABLE_TO_HIST_DATA"]),
+        ) as run:
+            r = bridge._execute(
+                "reference_override",
+                self.config,
+                compact_worker=True,
+                securities=["EUR Curncy"],
+                fields=["SETTLE_DT"],
+                overrides=[dict(fieldId="REFERENCE_DATE", value="20200316")],
+            )
+        self.assertEqual(r["messages"], ["NOT_APPLICABLE_TO_HIST_DATA"])
+        compressed = re.search(
+            r"FromBase64String\('([^']+)'\)", run.call_args.args[0][-1]
+        )[1]
+        worker = gzip.decompress(base64.b64decode(compressed)).decode()
+        self.assertIn("FieldInfoRequest", worker)
+        self.assertIn("$e.SetElement('fieldId'", worker)
+        encoded = re.search(r"payloadBase64='([^']+)'", worker)[1]
+        self.assertEqual(
+            json.loads(base64.b64decode(encoded))["overrides"],
+            [dict(fieldId="REFERENCE_DATE", value="20200316")],
+        )
+
     def test_guest_command_over_measured_limit_fails_before_starting(self):
         many = [f"/buid/CO{index:09d}" for index in range(400)]
         with patch.object(bridge.subprocess, "run") as run:

@@ -26,6 +26,7 @@ _MARKER = "RATES_BBG_JSON:"
 _DEFAULT_DLL = r"C:\blp\API\Office Tools\Bloomberglp.Blpapi.dll"
 _WORKER = Path(__file__).with_name("bloomberg_worker.ps1")
 _REFERENCE_WORKER = Path(__file__).with_name("bloomberg_reference_worker.ps1")
+_VERIFICATION_WORKER = Path(__file__).with_name("bloomberg_verification_worker.ps1")
 # Measured 2026-11-22: a guest command of ~4.3k characters never starts
 # (prlctl exec hangs until timeout) while ~3.8k works, so fail fast below that.
 _GUEST_COMMAND_LIMIT = 4000
@@ -63,7 +64,12 @@ def _execute(
         raise RuntimeError("找不到 Parallels，請先安裝並啟動 Windows 與 Bloomberg。")
     payload = dict(operation=operation, dll_path=config["dll_path"], **parameters)
     encoded_payload = base64.b64encode(json.dumps(payload).encode()).decode()
-    worker = _REFERENCE_WORKER if operation == "reference" else _WORKER
+    worker = (
+        _VERIFICATION_WORKER
+        if operation
+        in {"field_info", "field_search", "reference_override", "date_history"}
+        else _REFERENCE_WORKER if operation == "reference" else _WORKER
+    )
     source = worker.read_text(encoding="utf-8")
     if compact_worker:
         # The research backfill needs more securities per request. Whole-line
