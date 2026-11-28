@@ -26,6 +26,8 @@
 
 已完成統計後，可用`./run.sh research:fx-swap refresh-report`更新原HTML，不重算係數或改寫`report.json`／CSV。`research:fx-verify report`亦會同步更新原研究頁的「尚未通過的交易與因果資料門檻」，顯示日期／曲線抽樣進展、ISDA／CSA狀態及交換日／計息天數的查詢說明。只載入`source_report_sha256`與原計算JSON一致的核實回條；不同版本或無法核對時顯示提示，不套用舊狀態。
 
+曲線核實另執行near／far日期DF比率配對，輸出`matched-curves.csv`及`curve-gaps.csv`；USD現金／SOFR、每日雙向VM的基準假設獨立存為`csa-scenario.json`，與實際已簽CSA的條款分開。方法與驗收邊界見[同起訖日OIS及CSA基準試算](fx-swap-verification.md#同起訖日ois及csa基準試算)。配對樣本不會回填原事件研究或自動產生淨損益。
+
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
 ## 資料與日期契約
