@@ -7,11 +7,13 @@
 ```sh
 ./run.sh research:fx-verify dates
 ./run.sh research:fx-verify curves
+./run.sh research:fx-verify nzd --d12-file /path/to/hd12.xlsx --d10-file /path/to/hd10.xlsx
 ./run.sh research:fx-verify report
 ```
 
 - `dates`：11個事先指定的壓力／跨月季年交易日、五幣別、1W／1M／3M，合計165組。使用`SETTLE_DT`配合`REFERENCE_DATE`，spot security為near、forward security為far，與QuantLib模型比對。
 - `curves`：以2020-03-16及2026-06-26為曲線日，取`YCSW0514 Index`及`YCSW0490 Index`的`INTEREST_RATE_CURVE_ANALYTICS`。保存日期、term、zero rate及discount factor；以1D節點校驗日期override。負利率下DF可以大於1，不強制遞減。
+- `nzd`：唯讀解析從RBNZ官方頁取得的D12、D10原檔，保存不可混淆的日餘額／雙向總額、月度淨額及SRF本金流代理。原檔按SHA256保存於`receipts/nzd/`，記錄來源sheet／row與保守發布規則；不改寫原研究事件資料表。
 - `report`：在原研究輸出旁建立`verification.html/json`、日期比對CSV、曲線樣本CSV、EUR候選缺口CSV與`evidence/`回條副本。保留輸入／回條／程式SHA256，原事件研究結果不改寫。
 
 ## 同起訖日OIS及CSA基準試算
@@ -71,6 +73,14 @@ ISDA／CSA簽署狀態與估值條款分別記錄。使用者已確認簽署兩�
 
 ## 本地事件
 
-RBNZ D12次一銀行日發布，FX swaps為雙向總額；不當作有方向淨注入。AUD既有存續名單須補已到期、增額、歷史公告版本與換匯證據。BoE銷售交易日與APF存量交割日分列；SGD票券公告、拍賣、發行及到期分列，缺有方向的操作資料時不推論MAS進場。
+RBNZ原檔下載途徑已修復：直接HTTP在本環境仍403／逾時，一般瀏覽器可下載官方D12、D10。本輪取得6,958筆日資料、330個月及506腿SRF本金流代理，原檔與失敗回條分開保留。D12 FX swaps是雙向總額，不能當日頻淨注入；D10有向淨FX／basis swap現金影響是月頻，不能展開為每日新操作。D12總額欄2020-03-20才開始有數值，先前5,283筆缺值保持空值。
+
+發布與交割日期分開。D12依次一銀行日、D10依次月最後工作日，採當前QuantLib Wellington日曆推算；將下一個銀行日00:00（Pacific/Auckland）作保守可得時間代理，夏令時間隨日期轉換。這不是歷史發布時刻或point-in-time vintage證明，僅供明示限制的探索性候選。若檢驗公布後反應，事件日是公布日；若研究所屬月實際現金影響，是另一種事後關聯問題。
+
+SRF收到NZD的交割日為負、到期歸還本金為正，不含利息，不稱作FX swap或全系統淨注入。一般淨NZD現金流應按每個value date合計央行實際支付減實際收到，近遠端均列入。缺逐筆FX swaps拆分時保留日頻net FX injection空值。餘額變化可能同時受政府收支、債券與票券交割、其他央行工具影響，操作內生性及共同美元衝擊仍需獨立識別。
+
+`report`同步輸出`nzd-daily.csv`、`nzd-monthly.csv`、`nzd-srf-principal.csv`、`nzd-reconciliation.csv`、`nzd-calendar-differences.csv`及可點閱的原檔。0、空白、-、..不混為0；混合Excel日期／文字日期可解析，未知格式、欄位或非有限值拒絕。當前日曆與相鄰官方觀測有38組不同，不直接宣稱缺日。330個月末跨來源比較中14個月超過NZD100萬元檢查容差，2020年後有2024-12一個月差異約36.2733百萬元；原值保留並加註待查。這些差異不是已證明的資料錯誤。
+
+AUD既有存續名單須補已到期、增額、歷史公告版本與換匯證據。BoE銷售交易日與APF存量交割日分列；SGD票券公告、拍賣、發行及到期分列，缺有方向的操作資料時不推論MAS進場。
 
 來源：[Bloomberg API欄位與request說明](https://data.bloomberglp.com/professional/sites/4/BLPAPI-Core-Developer-Guide.pdf)、[Bloomberg SOFR曲線490](https://assets.bbhub.io/professional/sites/10/LIBOR-Fallback-and-Transition-FAQ-July-2021.pdf)、[RBNZ D12](https://www.rbnz.govt.nz/statistics/series/reserve-bank/standing-facilities)、[BoE操作結果](https://www.bankofengland.co.uk/markets/bank-of-england-market-operations-guide/results-and-usage-data)、[MAS bill拍賣欄位](https://eservices.mas.gov.sg/statistics/masbills/MASBillsAuctions.aspx)。

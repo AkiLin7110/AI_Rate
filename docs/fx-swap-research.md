@@ -30,6 +30,8 @@
 
 使用者已授權先假設Dealer bid／ask可全額成交，原頁Dealer門檻改為研究假設通過。啟用需明確本機授權回條，輸出兩方向及1／2／3倍價差的`assumed-fills.csv`，缺價不填造；原計算`panel.executable=false`保留真實成交未核實的原始含義，研究假設另記，不改寫原統計。詳見[假設成交方法](fx-swap-verification.md#假設可依dealer-bidask成交)。
 
+NZD已支援以`research:fx-verify nzd`匯入官方D12／D10原檔，再由`report`更新原頁及日／月CSV。日終餘額、雙向總額、月度有向淨額與SRF本金流代理分開；發布規則代理不是已核實歷史時點，原研究事件不自動回填。詳見[NZD資料與時序核實](verification/fx-swap-nzd-data-2026-11-28.md)。
+
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
 ## 資料與日期契約
