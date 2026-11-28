@@ -14,6 +14,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from backend.market import fx_swap_aud_events as aud
 from backend.market import fx_swap_costs as costs
 from backend.market import fx_swap_curves as curves
 from backend.market import fx_swap_event_study as study
@@ -423,6 +424,7 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
     nzd_data = nzd.load_evidence(receipts)
     nzd_research = nzd.summary(nzd_data)
     aud_inventory = read("aud-inventory.json")
+    aud_research = aud.summary(aud.load_evidence(receipts))
     artifacts = []
     for path in sorted([*receipts.glob("*.json"), *receipts.glob("nzd/*.xlsx")]):
         artifacts.append(
@@ -556,12 +558,32 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         ),
         dict(
             item="AUD發債",
-            data_status="部分核實" if aud_inventory else "未核實",
-            evidence=f"既有Kangaroo存續名單{aud_inventory.get('tables',{}).get('kangaroo_deals',0)}筆；非完整歷史發行宇宙",
-            missing="已到期／增額發行、公告版本、pricing／settlement與換匯證據",
+            data_status=(
+                "收盤可得採研究假設；部分宇宙事件已整理"
+                if aud_research
+                else "部分核實" if aud_inventory else "未核實"
+            ),
+            evidence=(
+                f"名單{aud_research['source_rows']}筆；{aud_research['aligned_securities']}筆可對齊為{aud_research['binary_events']}個收盤後發行日二元事件。不以當前金額加權，亦不假定FX方向。"
+                if aud_research
+                else f"既有Kangaroo存續名單{aud_inventory.get('tables',{}).get('kangaroo_deals',0)}筆；非完整歷史發行宇宙"
+            ),
+            missing=(
+                "完整歷史發行宇宙、逐次增額、pricing／公告原始回條及換匯比例／時刻；known-at依使用者採發債日收盤假設"
+                if aud_research
+                else "已到期／增額發行、公告版本、pricing／settlement與換匯證據"
+            ),
             trade_status="未成立",
             causal_status="未成立",
-            evidence_files=["aud-inventory.json"],
+            evidence_files=(
+                [
+                    "aud-evidence.json",
+                    "aud-assumption.json",
+                    aud_research["source_file"],
+                ]
+                if aud_research
+                else ["aud-inventory.json"]
+            ),
         ),
         dict(
             item="EUR候選交易帳",
@@ -684,6 +706,7 @@ def build_verification(database: Path, receipts: Path, study_report: dict) -> di
         cost_assumption=cost_assumption,
         spread_costs=spread_costs,
         nzd_research=nzd_research,
+        aud_research=aud_research,
         eur_candidates=candidates,
         net_pnl=None,
         causal_checks=[

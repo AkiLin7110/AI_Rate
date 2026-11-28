@@ -86,6 +86,7 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
     execution_assumption = snapshot.get("execution_assumption", {})
     nzd_research = snapshot.get("nzd_research", {})
     cost_assumption = snapshot.get("cost_assumption", {})
+    aud_research = snapshot.get("aud_research", {})
     for row in gates:
         if row["item"] == "歷史 near/far value dates" and date_rows:
             mismatches = sum(not r["matches_model"] for r in date_rows)
@@ -133,6 +134,11 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
                 status="成本改採買賣價差估算；合約毛損益仍待配對",
                 reason=f"依使用者指示，只扣進出場各半個swap points價差，已估算{samples.get('baseline_samples', 0)}組基準成本，另測2／3倍價差；融資、roll、資本及其他費用不納入本輪估算。仍須原合約毛損益，不能把basis係數或新1M報價變動直接視為淨獲利。",
             )
+        elif row["item"] == "AUD 發債事件可得時間" and aud_research:
+            row.update(
+                status="可得時間採發債日收盤假設；部分宇宙事件已整理",
+                reason=f"依使用者指示，發債日收盤視為已知，從嚴使用日期晚於發債日的第一筆AUD報價。名單{aud_research['source_rows']}筆中{aud_research['aligned_securities']}筆對齊為{aud_research['binary_events']}個二元事件，不回填當前金額。已到期／離開指數與逐次增額仍未補齊，實際換匯方向未核實。",
+            )
     if contracts:
         signed = (
             contracts.get("isda_signed") is True and contracts.get("csa_signed") is True
@@ -151,6 +157,30 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             ),
         )
     return gates
+
+
+def render_aud_method(snapshot: dict | None) -> str:
+    aud = (snapshot or {}).get("aud_research", {})
+    if not aud:
+        return ""
+    text = f"""<details open id='aud-issuance'><summary><strong>AUD發債：採發債日收盤可得假設</strong></summary>
+    <p><strong>可得時間已按指示處理：</strong>發債日當天收盤視為已知，日級研究從日期嚴格晚於發債日的第一筆可用AUD報價才使用訊號，不在當日收盤成交。這是使用者指定的研究假設，不再要求歷史發布回條才整理事件。時區記為Australia/Sydney，沒有捏造精確收盤時刻；實際歷史known-at仍未獨立核實。</p>
+    <p><strong>發債日定義：</strong>本輪使用現有FIRST_SETTLE_DT對應的首次交割日作發債日代理。原採集器把ANNOUNCE_DT存入pricing_date，現在另列公告日期，pricing本身保持未核實。公告、pricing、發行／交割的事件不能混用；沒有首次交割日的列列為缺口，不把公告日自動改成發債日。</p>
+    <p><strong>已整理：</strong>保存{aud['source_rows']}筆原始名單及來源雜湊，首次交割日範圍{aud['issue_first']}至{aud['issue_last']}；{aud['aligned_securities']}筆對齊為{aud['binary_events']}個二元事件。同一個可用報價日即使有多筆債券，value也只為1，代表有發債日事件，單位不是AUD金額，也不是FX swap流量。報價樣本為{aud['quote_first']}至{aud['quote_last']}；樣本前發債不推遲成樣本第一天的假事件。缺口共{aud['gaps']}列。此處按AUD spot PX_LAST日曆整理候選日，各tenor仍須配對swap／OIS，並非成交日確認。</p>
+    <p><strong>增額金額不回填：</strong>原檔當前AMT_ISSUED未核實是否為每次原發／增額的獨立金額，因此不作歷史金額加權，historical tranche amount保持空值。同security同日期的重複快照合併；同security出現不同日期則隔離待查，不能只因金額改變就製造新增額事件。真正增額仍須逐次日期、獨立金額及來源，不能拿當前總額倒推。</p>
+    <p><strong>存續偏誤仍保留：</strong>這份名單來自當前指數成分，沒有完整補回已到期或退出的債券。二元事件避免把未核實金額帶回歷史，不能修復缺失的歷史發行宇宙；結果只適用這份部分名單。BIS季資料也不展開成逐日事件。</p>
+    <p><strong>換匯與因果：</strong>未假設每筆發行都換匯，不假設換匯比例、方向或時間；signed FX flow保持空值。可以研究發債日與basis的關聯，現有事件表尚未自動匯入原研究或宣稱交易／因果成立。</p>"""
+    text += "<div class='scroll'><table><tr><th>發債日</th><th>可使用報價日</th><th>名單內債券數</th><th>事件值</th></tr>"
+    for row in aud["latest_events"]:
+        values = [
+            ", ".join(row["constituent_issue_dates"]),
+            row["entry_quote_date"],
+            str(row["securities"]),
+            str(row["value"]),
+        ]
+        text += "<tr>" + "".join(f"<td>{html.escape(v)}</td>" for v in values) + "</tr>"
+    text += """</table></div><p><a href='aud-events.csv'>可匯入的二元事件</a> · <a href='aud-security-events.csv'>逐債日期與來源</a> · <a href='aud-event-gaps.csv'>日期與涵蓋缺口</a> · <a href='evidence/aud-evidence.json'>完整核實回條</a> · <a href='evidence/aud-assumption.json'>收盤可得假設</a></p></details>"""
+    return text
 
 
 def render_nzd_method(snapshot: dict | None) -> str:
@@ -522,6 +552,7 @@ def render_report(
     text += render_execution_method(snapshot)
     text += render_spread_cost_method(snapshot)
     text += render_nzd_method(snapshot)
+    text += render_aud_method(snapshot)
     text += "<p><a href='verification.html'>逐項核實證據與原始回條</a> · <a href='date-comparison.csv'>已核對日期明細</a></p></section>"
     text += (
         "<section><h2>方法與限制</h2><ul>"

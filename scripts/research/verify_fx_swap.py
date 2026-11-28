@@ -10,12 +10,14 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from backend.market import fx_swap_aud_events as aud
 from backend.market import fx_swap_nzd as nzd
 from backend.market import fx_swap_research_data as data
 from backend.market import fx_swap_verification as verification
-from backend.settings import ROOT, SOURCE_ROOT
+from backend.settings import DATABASE_DIR, ROOT, SOURCE_ROOT
 from scripts.research.run_fx_swap_study import (
     export_csv,
+    render_aud_method,
     render_curve_method,
     render_execution_method,
     render_nzd_method,
@@ -98,6 +100,7 @@ def render_report(report: dict, path: Path):
     text += "<section>" + render_execution_method(report) + "</section>"
     text += "<section>" + render_spread_cost_method(report) + "</section>"
     text += "<section>" + render_nzd_method(report) + "</section>"
+    text += "<section>" + render_aud_method(report) + "</section>"
     rows = report["date_comparison"]["rows"]
     text += f"<section><h2>Bloomberg回溯日期計算</h2><p>共{len(rows)}筆。這些是指定reference date的回算結果，並非當年存檔。模型不一致{sum(not r['matches_model'] for r in rows)}筆。</p>"
     text += (
@@ -161,7 +164,12 @@ def render_report(report: dict, path: Path):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=("dates", "curves", "nzd", "costs", "report"))
+    p.add_argument(
+        "command", choices=("dates", "curves", "nzd", "aud", "costs", "report")
+    )
+    p.add_argument(
+        "--aud-database", type=Path, default=DATABASE_DIR / "aud_issuance_flow.sqlite3"
+    )
     p.add_argument("--d12-file", type=Path)
     p.add_argument("--d10-file", type=Path)
     p.add_argument("--database", type=Path, default=data.DEFAULT_DATABASE)
@@ -177,7 +185,12 @@ def main(argv=None):
             SOURCE_ROOT
         ) and not path.resolve().is_relative_to(SOURCE_ROOT / ".runtime"):
             p.error("Evidence outputs must be under .runtime or outside the repository")
-    if args.command == "costs":
+    if args.command == "aud":
+        result = aud.capture(
+            args.receipts, args.aud_database, data.load_quotes(args.database)
+        )
+        print(json.dumps(aud.summary(result), ensure_ascii=False, allow_nan=False))
+    elif args.command == "costs":
         args.receipts.mkdir(parents=True, exist_ok=True)
         receipt = dict(
             enabled=True,
@@ -234,6 +247,7 @@ def main(argv=None):
                 SOURCE_ROOT / "backend/market/fx_swap_verification.py",
                 SOURCE_ROOT / "backend/market/fx_swap_curves.py",
                 SOURCE_ROOT / "backend/market/fx_swap_costs.py",
+                SOURCE_ROOT / "backend/market/fx_swap_aud_events.py",
                 SOURCE_ROOT / "backend/market/fx_swap_execution.py",
                 SOURCE_ROOT / "backend/market/fx_swap_nzd.py",
                 SOURCE_ROOT / "backend/market/bloomberg_verification_worker.ps1",
@@ -275,6 +289,13 @@ def main(argv=None):
             json.dumps(result["cost_assumption"], ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+        aud_data = aud.load_evidence(args.receipts)
+        for name, key in (
+            ("aud-events.csv", "events"),
+            ("aud-security-events.csv", "security_events"),
+            ("aud-event-gaps.csv", "gaps"),
+        ):
+            export_csv(args.output / name, aud_data.get(key, []))
         nzd_data = nzd.load_evidence(args.receipts)
         for name, rows in (
             ("nzd-daily.csv", nzd_data.get("daily", [])),
