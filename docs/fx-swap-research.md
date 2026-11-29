@@ -56,6 +56,14 @@ GBP／SGD可用`research:fx-verify operations`匯入BoE／MAS官方原檔，`rep
 
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
+## 策略回測 Dashboard
+
+開啟本機工作台 `http://localhost:7110/`，選擇「FX Swap 流動性」→「策略回測 Dashboard」。頁面直接讀取上述已保存的貨幣模型回測，不會重新擷取行情、重算交易或送出委託。完整使用與驗證說明見[Dashboard 驗證](verification/fx-swap-strategy-dashboard-2026-11-29.md)。
+
+可切換三組相對價值候選、五幣別固定方向參考，以及1／3／5／10日持有期、1／2／3倍價差、短端basis ±25bp。各情境分別顯示進出場規則、近遠端收付幣別、損益方法、訓練／模擬／實際估值日期、累計／每日／每月淨損益、MDD、交易次數及每日NAV Sharpe。每日範圍只影響每日圖表及明細，不改變全期指標。逐筆交易可展開原合約及續作日期／現金流，並可下載每日、每月及逐筆CSV。
+
+每月損益為月底NAV減上月底NAV，跨年連續；期末未平倉含清算MTM，續作不另算策略交易。MDD與Sharpe沿用每情境USD1,000萬研究資本及零基準口徑，各策略不能直接加總為投資組合。原計算、輸入、版本或CSV雜湊不一致時顯示不可用；缺值不當成零。實際成交、CSA條款、因果與乾淨樣本外績效仍未核實。
+
 ## 資料與日期契約
 
 Bloomberg 每筆請求保留起訖日期、security、field、不補值設定、擷取時間、回應雜湊與錯誤。成功的相同請求可續用；失敗 batch 按 security 拆分。傳輸重試只改 nonce，不移動起始日期。當前 reference metadata 不會寫成歷史行情。
