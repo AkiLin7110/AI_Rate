@@ -3,6 +3,7 @@ import { apiRequest } from '@/shared/api-client';
 import { button, input, Panel } from '@/shared/workspace-helpers';
 import { AudIssuanceFlow } from './aud-issuance-flow';
 import { AudKangarooCalendar } from './aud-kangaroo-calendar';
+import { StrategyBacktestDashboard } from './strategy-backtest';
 import {
   checklistStatus,
   MetricRows,
@@ -46,6 +47,7 @@ import {
 
 const tabs = [
   ['overview', '五幣對總覽'],
+  ['monetary-backtest', '策略回測 Dashboard'],
   ['cip', 'CIP 定價試算'],
   ['basis', 'Local Funding Basis'],
   ['turn', 'Turn Premium'],
@@ -1167,6 +1169,7 @@ export function FxLiquidityView({
         {tab === 'brief' && <MorningBrief forwards={forwards} />}
         {tab === 'aud-flow' && <AudIssuanceFlow api={api} />}
         {tab === 'kangaroo-cal' && <AudKangarooCalendar api={api} />}
+        {tab === 'monetary-backtest' && <StrategyBacktestDashboard api={api} />}
       </div>
       <p className="text-xs text-slate-400">{researchSource.notice}</p>
     </div>
