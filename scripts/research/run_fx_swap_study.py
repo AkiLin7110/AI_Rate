@@ -74,6 +74,211 @@ def gate_snapshot(report_path: Path) -> tuple[dict | None, str]:
         return None, "核實回條無法核對，未套用其狀態；請重新產生核實報告。"
 
 
+def backtest_snapshot(report_path: Path) -> tuple[dict | None, str]:
+    path = report_path.with_name("backtest.json")
+    if not path.is_file():
+        return None, "尚無逐筆貨幣模型回測輸出。"
+
+    def digest(filename):
+        checksum = hashlib.sha256()
+        with filename.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                checksum.update(block)
+        return checksum.hexdigest()
+
+    try:
+        snapshot = json.loads(path.read_text(encoding="utf-8"))
+        expected = {
+            "backend/market/fx_swap_backtest.py",
+            "scripts/research/backtest_fx_swap.py",
+            "backend/market/fx_swap_execution.py",
+            "backend/market/fx_swap_event_study.py",
+            "backend/market/fx_liquidity_monitor.py",
+            "backend/market/fx_swap_costs.py",
+        }
+        if (
+            snapshot.get("schema_version") != 1
+            or snapshot.get("source_report_sha256") != digest(report_path)
+            or set(snapshot.get("code_sha256", {})) != expected
+            or snapshot.get("packages", {}).get("QuantLib")
+            != importlib.metadata.version("QuantLib")
+            or any(
+                digest(SOURCE_ROOT / name) != value
+                for name, value in snapshot["code_sha256"].items()
+            )
+        ):
+            return None, "模型回測與原統計或程式版本不一致，未套用績效；請重跑回測。"
+        for row in snapshot["files"]:
+            name = row["file"]
+            if (
+                Path(name).name != name
+                or not name.startswith("backtest-")
+                or digest(path.parent / name) != row["sha256"]
+            ):
+                return None, "模型回測明細雜湊不符，未套用績效。"
+        return snapshot, "已載入逐筆貨幣模型回測；成交與CSA仍為研究假設。"
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None, "模型回測回條無法核對，未套用績效。"
+
+
+def render_model_backtest(snapshot: dict | None, note: str) -> str:
+    if not snapshot:
+        return (
+            "<section id='monetary-backtest'><h2>逐筆貨幣損益回測</h2><p>"
+            + html.escape(note)
+            + "</p></section>"
+        )
+    assumptions = snapshot["assumptions"]
+    baseline = [
+        r
+        for r in snapshot["summary"]
+        if r["spread_multiplier"] == 1 and r["stub_shift_bp"] == 0
+    ]
+    baseline.sort(
+        key=lambda r: (
+            r["role"] != "post_selection_exploratory_RV",
+            r["strategy"],
+            r["horizon"],
+        )
+    )
+
+    def number(value, digits=2):
+        return "—" if value is None else f"{value:,.{digits}f}"
+
+    def table(headers, rows):
+        return (
+            "<div class='scroll'><table><tr>"
+            + "".join(f"<th>{html.escape(str(h))}</th>" for h in headers)
+            + "</tr>"
+            + "".join(
+                "<tr>"
+                + "".join(f"<td>{html.escape(str(c))}</td>" for c in row)
+                + "</tr>"
+                for row in rows
+            )
+            + "</table></div>"
+        )
+
+    text = f"""<section id='monetary-backtest'><h2>已執行：逐筆貨幣損益模型回測</h2>
+    <p>模型回測更新時間：{html.escape(snapshot['created_at_taipei'])}。交易期間{assumptions['start']}至{assumptions['end']}，方向訓練截至{assumptions['training_end']}。每腿入場USD等值本金{number(assumptions['notional_usd_per_leg'])}，每個策略／情境各用{number(assumptions['initial_research_capital_usd'])} USD正研究資本，並非把所有情境合成一個投資組合。</p>
+    <p><strong>本次已產生交易明細、原合約現金流、逐日NAV及扣價差美元PnL。</strong>這是有明示假設的探索性模型回測，未核實CSA、獨立估值或真實成交。原研究的真實淨交易／因果判定不因模型有數字而升級。</p>
+    <p>包括五幣別固定方向月底參考交易（買本幣Near／賣本幣Far）及三組EUR相對價值候選，皆測1／3／5／10個共同銀行營業日；{len(baseline)}個基準策略／持有期組合，再列1／2／3倍價差及本幣cash→spot短端basis ±25bp模型敏感度。情境重複交易不是新增獨立事件，GBP／SGD參考交易也不是已通過統計篩選的策略。</p>
+    <p><strong>避免前視：</strong>入場為日曆上首次進入跨月底／季底視窗的收盤，事件先由日曆決定，採已授權共同報價快照假設；不先看出場是否缺價。RV方向只用2020–2023係數符號，不使用混入後段檢驗的全域FDR。但這三組候選本身曾用後段資料挑選，因此不能宣稱乾淨樣本外績效。</p>
+    <p><strong>估值與融資：</strong>原Near／Far固定，同日forward points按實際目標日期插值；超出已報價遠端覆蓋就列缺口。ON／TN補抓失敗，cash→spot採OIS/CIP模型，未冒充歷史短端成交價。短OIS par報價當短端零息／現金融資代理，同日缺1W時才用1M／3M並標記（SGD使用SORA 1M）；沒有跨日期補值。兩幣現金帳依實際日曆天數計息，USD/SGD反向換算後統一為USD。</p>
+    <p><strong>成本與續作：</strong>入場／續作價差已嵌入Far金額；退出依原剩餘日期作假設現金closeout，按同日淨額後的外幣風險計退出價差，不重扣費用。10日持有以新1W的Near接原Far，原合約到期現金流只入帳一次。只估swap points價差；spot額外價差、其他費用及內部資本計價排除。融資代理計息及roll現金流屬毛損益組成，沒有再另扣同名費用。</p>
+    <p>USD現金／SOFR理想化VM假設下，抵押利息與同基準融資視為抵銷；未另建VM／IM保證金容量帳，也未對OIS與殘餘利息FX風險做額外避險。RV是入場USD等名目額配對，並非DV01中性。這些模型限制須與真實交易回測分開。</p>
+    <h3>基準價差、短端basis位移0：完整結果</h3><p>總淨PnL包含期末未平倉的假設清算MTM；平均／勝率／信賴區間僅用已平倉交易。Sharpe由含空倉日及同策略重疊部位的逐日NAV報酬計算，年化252、比較基準為0，並非扣除無風險利率的基金Sharpe；空置研究資本不計息，不能與其他資本設定直接比較。缺估值或NAV非正時不輸出正常Sharpe／回撤。</p>"""
+    rows = []
+    for r in baseline:
+        ci = r["mean_closed_net_ci95_usd"]
+        rows.append(
+            [
+                r["strategy"],
+                r["horizon"],
+                f"{r['closed_trades']}／{r['open_trades']}",
+                f"{r['rejected_entries']}／{r['blocked_after_entry']}",
+                number(r["total_net_pnl_usd"]),
+                number(r["mean_closed_net_pnl_usd"]),
+                "—" if ci is None else f"[{number(ci[0])}, {number(ci[1])}]",
+                number(
+                    (
+                        None
+                        if r["closed_win_rate"] is None
+                        else r["closed_win_rate"] * 100
+                    ),
+                    1,
+                ),
+                number(r["daily_nav_sharpe_252"], 3),
+                number(r["max_drawdown_pct"], 5),
+                number(r["max_concurrent_reference_notional_usd"], 0),
+                number(r["closed_break_even_cost_budget_per_trade_usd"]),
+            ]
+        )
+    text += table(
+        [
+            "策略",
+            "持有日",
+            "已平／未平",
+            "入場拒絕／入場後缺口",
+            "總淨PnL USD",
+            "平均已平淨PnL USD",
+            "平均95%區間 USD",
+            "已平勝率%",
+            "逐日Sharpe",
+            "最大回撤%",
+            "最大同時參考本金 USD",
+            "每筆損益兩平成本預算 USD",
+        ],
+        rows,
+    )
+    text += "<p>均值95%區間使用399次、連續3事件區塊重抽樣，樣本少於8筆不估計。這是探索性區間，未對本次大量績效比較另作FDR。損益兩平成本預算是已平毛利可承受的總美元價差成本／筆數，毛利不正則留空，不是精確可成交價差倍數。</p><h3>EUR候選：價差及短端模型敏感度</h3>"
+    indexed = {
+        (r["strategy"], r["horizon"], r["spread_multiplier"], r["stub_shift_bp"]): r
+        for r in snapshot["summary"]
+    }
+    rv_baseline = [r for r in baseline if r["role"] == "post_selection_exploratory_RV"]
+    positive = sum(
+        r["total_net_pnl_usd"] is not None and r["total_net_pnl_usd"] > 0
+        for r in rv_baseline
+    )
+    all_positive = 0
+    for r in rv_baseline:
+        scenarios = [
+            s
+            for s in snapshot["summary"]
+            if s["strategy"] == r["strategy"] and s["horizon"] == r["horizon"]
+        ]
+        all_positive += bool(scenarios) and all(
+            s["complete_nav"]
+            and s["total_net_pnl_usd"] is not None
+            and s["total_net_pnl_usd"] > 0
+            for s in scenarios
+        )
+    text += f"<p><strong>本輪結果：</strong>{len(rv_baseline)}個EUR相對價值候選／持有期基準組合中，{positive}個總淨PnL為正；在本輪全部價差與短端情境均為正的有{all_positive}個。這是描述性比較，組合彼此相關，不代表新增獨立證據或已通過績效多重檢定。</p>"
+    sensitivity = []
+    for r in baseline:
+        if r["role"] != "post_selection_exploratory_RV":
+            continue
+        vals = [
+            indexed.get((r["strategy"], r["horizon"], m, s), {}).get(
+                "total_net_pnl_usd"
+            )
+            for m, s in ((1, 0), (2, 0), (3, 0), (1, -25), (1, 25))
+        ]
+        sensitivity.append([r["strategy"], r["horizon"], *[number(v) for v in vals]])
+    text += table(
+        [
+            "策略",
+            "持有日",
+            "基準淨PnL USD",
+            "2倍價差",
+            "3倍價差",
+            "短端basis−25bp",
+            "短端basis+25bp",
+        ],
+        sensitivity,
+    )
+    annual = [
+        r
+        for r in snapshot.get("annual", [])
+        if r["spread_multiplier"] == 1
+        and r["stub_shift_bp"] == 0
+        and r["strategy"].startswith("rv_")
+    ]
+    if annual:
+        text += "<details><summary><strong>EUR候選逐年PnL（固定2023年底方向，沒有逐年重新挑選）</strong></summary><p>各年以前年末NAV接續，包含跨年未平倉MTM；2026為截至研究截止日的部分年度。</p>"
+        text += table(
+            ["策略", "持有日", "年度", "淨PnL USD"],
+            [
+                [r["strategy"], r["horizon"], r["year"], number(r["net_pnl_usd"])]
+                for r in annual
+            ],
+        )
+        text += "</details>"
+    text += "<p><a href='backtest.json'>模型假設與版本回條</a> · <a href='backtest-summary.csv'>全部情境績效</a> · <a href='backtest-annual.csv'>逐年NAV損益</a> · <a href='backtest-trades.csv'>逐筆交易</a> · <a href='backtest-daily.csv'>逐日NAV及本金</a> · <a href='backtest-contracts.csv'>原合約與續作合約</a> · <a href='backtest-ledger.csv'>現金流、融資與估值拆解</a> · <a href='backtest-gaps.csv'>拒絕及缺口</a> · <a href='backtest-input-quotes.csv'>定版輸入行情</a> · <a href='backtest-date-overrides.csv'>日期核實樣本</a></p></section>"
+    return text
+
+
 def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
     gates = [dict(row) for row in report["gates"]]
     if not snapshot:
@@ -133,7 +338,7 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             samples = snapshot.get("spread_costs", {})
             row.update(
                 status="已採買賣價差估算；原合約貨幣PnL仍待輸入",
-                reason=f"依使用者指示，只估進出場買賣價差，已有{samples.get('baseline_samples', 0)}組基準成本及2／3倍價差情境，其他費率不納入初步成本估算。原Far／估值日期、兩幣現金帳、期初帳面值及避免重複扣費的程式檢查已建立，內部資本另列；仍缺實際原合約與剩餘期限曲線，淨PnL留空。模型修復不等於已完成交易對帳。",
+                reason=f"依使用者指示，只估進出場買賣價差，已有{samples.get('baseline_samples', 0)}組基準成本及2／3倍價差情境，其他費率不納入初步成本估算。原Far／估值日期、兩幣現金帳、期初帳面值及避免重複扣費的程式檢查已建立，內部資本另列；仍缺實際原合約與完整曲線對帳，經核實淨PnL留空。逐筆模型回測另列，不自動提升真實交易判定。",
             )
         elif row["item"] == "AUD 發債事件可得時間" and aud_research:
             row.update(
@@ -570,6 +775,7 @@ def render_report(
     candidates = sorted(candidates, key=lambda r: r["fdr_q"])[:40]
     source_path = output.with_suffix(".json")
     snapshot, note = gate_snapshot(source_path)
+    model_backtest, model_note = backtest_snapshot(source_path)
     overview = research_overview(report, snapshot)
     method_links = [
         ("date-method", "交割日／計息天數"),
@@ -590,13 +796,18 @@ def render_report(
     #verification-gates table{min-width:960px}
     </style><h1>五幣別 FX Swap 策略統計</h1>"""
     text += f"<p>原統計計算時間 {html.escape(report['created_at_taipei'])}；請求期間 {report['requested_start']} 至 {report['requested_end']}。{html.escape(note)}。</p>"
-    text += "<div class='note'><strong>本次為有資料限制的事件診斷，沒有已驗證的可成交淨損益。</strong> 真實行情與資料回條已保存；歷史 value dates 缺口以明示的日曆模型做指示性分析，不把模型日期當作 Bloomberg 歷史日期。</div>"
+    text += (
+        "<div class='note'><strong>已加入逐筆貨幣模型回測；真實成交及CSA估值仍未完成核實。</strong>事件統計與模型交易績效分開呈現，模型日期及估值不冒充歷史成交存檔。</div>"
+        if model_backtest
+        else "<div class='note'><strong>本次為有資料限制的事件診斷，沒有已驗證的可成交淨損益。</strong> 真實行情與資料回條已保存；歷史 value dates 缺口以明示的日曆模型做指示性分析，不把模型日期當作 Bloomberg 歷史日期。</div>"
+    )
     text += (
         "<section id='current-results'><h2>目前研究結果與修復總覽</h2>"
         f"<p>原計算完成{overview['event_estimates']:,}個幣別事件估計及{overview['currency_contrasts']:,}個直接幣別對比。"
         f"2024年後樣本有{overview['qualified_later_contrasts']}項對比通過FDR&lt;5%與事件群集門檻；"
         f"其中{overview['replicated_contrasts']}項在2020–2023及2024年後兩段皆同向並通過門檻，整理為{overview['phenomenon_groups']}組幣對／天期／事件比較。"
         "同一現象的不同反應日數不可算成獨立策略，組與組之間也可能相關。</p>"
+        + "<h3>實際核實判定（與有假設的模型回測分開）</h3>"
         + table(overview["stages"], ["判定", "狀態", "依據"])
         + "<h3>哪些差異值得繼續核實</h3><p>下表優先列5日反應作說明；沒有5日時列最短反應日數，並非再以最大係數挑選。"
         "正值表示前一幣對的條件basis變化係數比後一幣對高，不代表前者basis必然上升，也不是年化策略報酬。"
@@ -625,8 +836,10 @@ def render_report(
             f"<a href='#{anchor}'>{label}</a>" for anchor, label in method_links
         )
         + "。</p><p>修復狀態逐項列於<a href='#verification-gates'>問題修復進度表</a>；原合約與曲線輸入尚未齊備，"
-        "淨損益、勝率、Sharpe、最大回撤及損益兩平交易成本仍未產生，不以程式測試通過取代交易證據。</p></section>"
+        "經核實的交易績效尚未成立。<a href='#monetary-backtest'>逐筆模型回測</a>另列有假設的貨幣PnL、勝率、Sharpe與回撤，"
+        "不以模型數值或程式測試通過取代真實交易證據。</p></section>"
     )
+    text += render_model_backtest(model_backtest, model_note)
     text += (
         "<section><h2>五幣別樣本</h2>"
         + table(
@@ -767,6 +980,22 @@ def render_report(
         rendered_html_sha256=hashlib.sha256(output.read_bytes()).hexdigest(),
         gates=present_gates(report, snapshot),
         current_research=overview,
+        model_backtest=(
+            dict(
+                created_at_taipei=model_backtest["created_at_taipei"],
+                scenarios=len(model_backtest["summary"]),
+                model_backtest_completed=True,
+                verified_net_trade_established=False,
+            )
+            if model_backtest
+            else None
+        ),
+        model_backtest_note=model_note,
+        model_backtest_sha256=(
+            hashlib.sha256(output.with_name("backtest.json").read_bytes()).hexdigest()
+            if model_backtest
+            else None
+        ),
         verification_note=note,
     )
     output.with_suffix(".view.json").write_text(

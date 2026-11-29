@@ -81,6 +81,7 @@ def render_report(report: dict, path: Path):
     )
     text += (
         "<section><h2>逐項證據與三層狀態</h2>"
+        + "<p>本頁保留實際資料／交易／因果核實狀態；有明示假設的逐筆美元PnL與績效另見<a href='report.html#monetary-backtest'>原頁模型回測</a>，不以模型數字取代實際成交及CSA對帳。</p>"
         + table(
             report["matrix"],
             [
