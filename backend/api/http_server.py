@@ -3040,6 +3040,18 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.fx_liquidity_monitor import snapshot
 
                 self._send(snapshot())
+            elif path == "/api/fx-liquidity/strategy-backtests":
+                from backend.market.fx_swap_dashboard import snapshot
+
+                try:
+                    filters = parse_qs(parsed.query, keep_blank_values=True)
+                    if any(len(values) != 1 for values in filters.values()):
+                        raise ValueError("回測篩選欄位不得重複。")
+                    self._send(
+                        snapshot({key: values[0] for key, values in filters.items()})
+                    )
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
             elif path == "/api/fx-liquidity/aud-issuance-flow":
                 from backend.market.aud_issuance_flow import snapshot
 
