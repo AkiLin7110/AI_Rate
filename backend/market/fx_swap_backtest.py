@@ -9,6 +9,8 @@ in the signal/portfolio record. No market-data or operational DB is modified.
 from __future__ import annotations
 
 import math
+import random
+import statistics
 from datetime import date, timedelta
 
 from backend.market import fx_swap_event_study as study
@@ -419,3 +421,446 @@ class LegBook:
             methods=sorted(methods),
             remaining_cashflow_groups=components,
         )
+
+
+def strategy_specs(source, horizon):
+    """Fixed five-currency references plus three previously discovered RV families.
+
+    RV direction uses TRAIN coefficients only, never stored global-FDR q values.
+    Family discovery itself used later data, so all performance is exploratory.
+    """
+    specs = [
+        dict(
+            strategy=f"reference_{pair.replace('/', '_')}_month",
+            driver=pair,
+            event="month_turn",
+            role="fixed_direction_currency_reference",
+            legs=[(pair, 1 if PAIRS[pair][3] else -1)],
+            direction_source="fixed_buy_local_near_sell_local_far_not_fitted",
+        )
+        for pair in PAIRS
+    ]
+    for versus, event in (
+        ("AUD/USD", "month_turn"),
+        ("NZD/USD", "month_turn"),
+        ("NZD/USD", "quarter_turn"),
+    ):
+        training = next(
+            (
+                r
+                for r in source["study"]["currency_contrasts"]
+                if r["pair"] == "EUR/USD"
+                and r["versus"] == versus
+                and r["event"] == event
+                and r["horizon"] == horizon
+                and r["tenor"] == "1W"
+                and r["split"] == "train_2020_2023"
+            ),
+            None,
+        )
+        sign = None
+        if training and training["sufficient_episodes"] and training["effect_bp"]:
+            sign = 1 if training["effect_bp"] > 0 else -1
+        specs.append(
+            dict(
+                strategy=f"rv_EUR_{versus[:3]}_{event}",
+                driver="EUR/USD",
+                event=event,
+                role="post_selection_exploratory_RV",
+                legs=[("EUR/USD", sign), (versus, -sign if sign else None)],
+                direction_source="2020_2023_coefficient_sign_only_no_global_FDR_selection",
+                training_effect_bp=training["effect_bp"] if training else None,
+            )
+        )
+    return specs
+
+
+def signals(market, spec, start, end):
+    cal = calendar_for([pair for pair, _ in spec["legs"]])
+    days = banking_days(cal, start, end)
+    output = []
+    for day in days:
+        previous = advance(cal, day, -1)
+        near, far, _ = market.dates(spec["driver"], day)
+        pn, pf, _ = market.dates(spec["driver"], previous)
+        if (
+            study._turn_flags(near, far)[spec["event"]]
+            and not study._turn_flags(pn, pf)[spec["event"]]
+        ):
+            output.append(day)
+    return days, output
+
+
+def simulate_trade(
+    market, spec, entry, exit_day, days, notional, multiplier, shift, trade_id
+):
+    row = dict(
+        trade_id=trade_id,
+        strategy=spec["strategy"],
+        entry=entry,
+        planned_exit=exit_day,
+        legs=len(spec["legs"]),
+        reference_notional_usd=notional * len(spec["legs"]),
+        status="rejected_at_entry",
+        gross_pnl_usd=None,
+        net_pnl_usd=None,
+        spread_drag_usd=None,
+        realized_exit=None,
+        last_mark_usd=None,
+        direction_source=spec["direction_source"],
+        role=spec["role"],
+    )
+    paths, books, gaps = {}, [], []
+    if any(direction is None for _, direction in spec["legs"]):
+        row["reason"] = "insufficient_training_direction"
+        return row, paths, books, gaps
+    try:
+        # Validate both legs before the assumed atomic RV fill; no future inputs.
+        for pair, _ in spec["legs"]:
+            market.context(pair, entry)
+        books = [
+            LegBook(
+                market, pair, entry, exit_day, notional, direction, multiplier, shift
+            )
+            for pair, direction in spec["legs"]
+        ]
+    except MarketGap as exc:
+        row["reason"] = str(exc)
+        gaps.append(dict(trade_id=trade_id, day=entry, stage="entry", reason=str(exc)))
+        return row, paths, books, gaps
+    row["status"] = "open_at_cutoff"
+    for day in (d for d in days if entry <= d <= exit_day):
+        try:
+            marks = []
+            for book in books:
+                book.advance(day)
+                mark = book.mark(day, liquidation=True)
+                marks.append(mark)
+                book.ledger.append(
+                    dict(day=day, kind="liquidation_mark", mode="both", **mark)
+                )
+            paths[day] = dict(
+                gross_pnl_usd=sum(m["gross_pnl_usd"] for m in marks),
+                net_pnl_usd=sum(m["net_pnl_usd"] for m in marks),
+                funded_debt_usd=sum(m["funded_debt_usd"] for m in marks),
+            )
+            row["last_mark_usd"] = paths[day]["net_pnl_usd"]
+            if day == exit_day:
+                row.update(
+                    status="closed_model_closeout",
+                    realized_exit=day,
+                    gross_pnl_usd=paths[day]["gross_pnl_usd"],
+                    net_pnl_usd=paths[day]["net_pnl_usd"],
+                    spread_drag_usd=paths[day]["gross_pnl_usd"]
+                    - paths[day]["net_pnl_usd"],
+                )
+        except MarketGap as exc:
+            row.update(
+                status="blocked_after_entry", reason=str(exc), last_mark_usd=None
+            )
+            gaps.append(
+                dict(trade_id=trade_id, day=day, stage="after_entry", reason=str(exc))
+            )
+            for later in (d for d in days if day <= d):
+                paths[later] = None
+            break
+    row["rolls"] = sum(len(b.contracts) - 1 for b in books)
+    return row, paths, books, gaps
+
+
+def mean_ci(values, repetitions=399):
+    """Exploratory moving-three-event-block percentile CI, not causal inference."""
+    if len(values) < 8:
+        return None
+    rng = random.Random(7110)
+    means = []
+    for _ in range(repetitions):
+        sample = []
+        while len(sample) < len(values):
+            start = rng.randrange(len(values))
+            sample.extend(values[(start + k) % len(values)] for k in range(3))
+        means.append(statistics.mean(sample[: len(values)]))
+    means.sort()
+    return [
+        means[int(0.025 * (repetitions - 1))],
+        means[int(0.975 * (repetitions - 1))],
+    ]
+
+
+def portfolio_metrics(daily, trades, capital):
+    closed = [r for r in trades if r["status"] == "closed_model_closeout"]
+    complete = all(r["net_nav_usd"] is not None for r in daily)
+    valid_nav = complete and all(r["net_nav_usd"] > 0 for r in daily)
+    values = [r["net_pnl_usd"] for r in closed]
+    returns, previous, peak, drawdown = [], capital, capital, 0.0
+    if valid_nav:
+        for row in daily:
+            nav = row["net_nav_usd"]
+            returns.append(nav / previous - 1)
+            peak = max(peak, nav)
+            drawdown = min(drawdown, nav / peak - 1)
+            previous = nav
+    sd = statistics.stdev(returns) if len(returns) > 1 else 0
+    gross = sum(r["gross_pnl_usd"] for r in closed)
+    drag = sum(r["spread_drag_usd"] for r in closed)
+    return dict(
+        signals=len(trades),
+        closed_trades=len(closed),
+        rejected_entries=sum(r["status"] == "rejected_at_entry" for r in trades),
+        blocked_after_entry=sum(r["status"] == "blocked_after_entry" for r in trades),
+        open_trades=sum(r["status"] == "open_at_cutoff" for r in trades),
+        complete_nav=complete,
+        total_net_pnl_usd=(
+            daily[-1]["net_nav_usd"] - capital
+            if daily and daily[-1]["net_nav_usd"] is not None
+            else None
+        ),
+        closed_net_pnl_usd=sum(values),
+        closed_gross_pnl_usd=gross,
+        closed_spread_drag_usd=drag,
+        mean_closed_net_pnl_usd=statistics.mean(values) if values else None,
+        median_closed_net_pnl_usd=statistics.median(values) if values else None,
+        mean_closed_net_ci95_usd=mean_ci(values),
+        closed_win_rate=sum(v > 0 for v in values) / len(values) if values else None,
+        daily_nav_sharpe_252=(
+            statistics.mean(returns) / sd * math.sqrt(252)
+            if valid_nav and sd > 0
+            else None
+        ),
+        max_drawdown_pct=drawdown * 100 if valid_nav else None,
+        capital_return_pct=(
+            (daily[-1]["net_nav_usd"] / capital - 1) * 100
+            if valid_nav and daily
+            else None
+        ),
+        max_concurrent_reference_notional_usd=max(
+            (r["reference_notional_usd"] for r in daily), default=0
+        ),
+        max_funded_debt_usd=max(
+            (r["funded_debt_usd"] for r in daily if r["funded_debt_usd"] is not None),
+            default=None,
+        ),
+        closed_break_even_total_cost_budget_usd=gross if gross > 1e-8 else None,
+        closed_break_even_cost_budget_per_trade_usd=(
+            gross / len(closed) if closed and gross > 1e-8 else None
+        ),
+        closed_gross_to_current_spread_drag_ratio=(
+            gross / drag if drag > 0 and gross > 0 else None
+        ),
+        cost_budget_scope="gross_USD_profit_budget_not_an_exact_executable_spread_multiplier;SGD_costs_nonlinear",
+        metrics_scope="full_daily_model_NAV_includes_idle_and_open_positions;closed_stats_exclude_open_and_blocked",
+    )
+
+
+def annual_nav_results(daily, capital):
+    """Yearly attribution carries prior-year NAV and open trades across year-end."""
+    output, previous = [], capital
+    for year in sorted({row["day"][:4] for row in daily}):
+        rows = [row for row in daily if row["day"].startswith(year)]
+        complete = previous is not None and all(
+            row["net_nav_usd"] is not None for row in rows
+        )
+        ending = rows[-1]["net_nav_usd"]
+        output.append(
+            dict(
+                year=year,
+                first=rows[0]["day"],
+                last=rows[-1]["day"],
+                starting_nav_usd=previous,
+                ending_nav_usd=ending,
+                net_pnl_usd=ending - previous if complete else None,
+                return_pct=(
+                    (ending / previous - 1) * 100
+                    if complete and previous > 0 and ending > 0
+                    else None
+                ),
+                complete_nav=complete,
+            )
+        )
+        previous = ending
+    return output
+
+
+def run_scenario(
+    market, spec, horizon, start, end, notional, capital, multiplier, shift
+):
+    cal = calendar_for([pair for pair, _ in spec["legs"]])
+    days, entries = signals(market, spec, start, end)
+    scenario = dict(
+        strategy=spec["strategy"],
+        horizon=horizon,
+        spread_multiplier=multiplier,
+        stub_shift_bp=shift,
+    )
+    key = f"{spec['strategy']}_h{horizon}_s{multiplier}_b{shift}"
+    trades, paths, ledger, contracts, gaps = [], {}, [], [], []
+    for index, entry in enumerate(entries):
+        exit_day = advance(cal, entry, horizon)
+        row, path, books, failures = simulate_trade(
+            market,
+            spec,
+            entry,
+            exit_day,
+            days,
+            notional,
+            multiplier,
+            shift,
+            f"{key}_{index:03d}",
+        )
+        row.update(scenario)
+        trades.append(row)
+        paths[row["trade_id"]] = path
+        gaps.extend(failures)
+        for book in books:
+            ledger.extend(
+                dict(trade_id=row["trade_id"], pair=book.pair, **r) for r in book.ledger
+            )
+            contracts.extend(
+                dict(
+                    trade_id=row["trade_id"],
+                    pair=book.pair,
+                    **{k: v for k, v in r.items() if k != "pair"},
+                )
+                for r in book.contracts
+            )
+    daily = []
+    realized_net = realized_gross = 0.0
+    for day in days:
+        active = [
+            r
+            for r in trades
+            if r["status"] != "rejected_at_entry"
+            and r["entry"] <= day
+            and (
+                r["status"] == "blocked_after_entry"
+                or day <= (r["realized_exit"] or end)
+            )
+        ]
+        marks = [paths[r["trade_id"]].get(day) for r in active]
+        valid = all(m is not None for m in marks)
+        daily.append(
+            dict(
+                **scenario,
+                day=day,
+                active_trades=len(active),
+                reference_notional_usd=sum(r["reference_notional_usd"] for r in active),
+                funded_debt_usd=(
+                    sum(m["funded_debt_usd"] for m in marks) if valid else None
+                ),
+                gross_nav_usd=(
+                    capital + realized_gross + sum(m["gross_pnl_usd"] for m in marks)
+                    if valid
+                    else None
+                ),
+                net_nav_usd=(
+                    capital + realized_net + sum(m["net_pnl_usd"] for m in marks)
+                    if valid
+                    else None
+                ),
+                realized_net_pnl_before_today_usd=realized_net,
+            )
+        )
+        for row in active:
+            if row["status"] == "closed_model_closeout" and row["realized_exit"] == day:
+                realized_net += row["net_pnl_usd"]
+                realized_gross += row["gross_pnl_usd"]
+    metrics = dict(
+        **scenario,
+        role=spec["role"],
+        direction_source=spec["direction_source"],
+        **portfolio_metrics(daily, trades, capital),
+    )
+    return dict(
+        summary=metrics,
+        annual=[dict(**scenario, **row) for row in annual_nav_results(daily, capital)],
+        trades=trades,
+        daily=daily,
+        ledger=ledger,
+        contracts=contracts,
+        gaps=gaps,
+    )
+
+
+def run_backtest(
+    market,
+    source,
+    *,
+    start="2024-01-01",
+    end="2026-11-26",
+    notional=1_000_000,
+    capital=10_000_000,
+    horizons=HORIZONS,
+    multipliers=(1, 2, 3),
+    shifts=(0, -25, 25),
+    progress=None,
+):
+    if (
+        start <= TRAIN_END
+        or start > end
+        or any(not math.isfinite(v) or v <= 0 for v in (notional, capital))
+    ):
+        raise ValueError(
+            "Need positive capital/notional and trading dates strictly after training"
+        )
+    if (
+        any(h <= 0 or not isinstance(h, int) for h in horizons)
+        or any(not math.isfinite(m) or m < 1 for m in multipliers)
+        or any(not math.isfinite(s) for s in shifts)
+    ):
+        raise ValueError("Invalid holding periods or spread multipliers")
+    output = {
+        k: []
+        for k in ("summary", "annual", "trades", "daily", "ledger", "contracts", "gaps")
+    }
+    for horizon in horizons:
+        for spec in strategy_specs(source, horizon):
+            for multiplier in multipliers:
+                for shift in shifts:
+                    result = run_scenario(
+                        market,
+                        spec,
+                        horizon,
+                        start,
+                        end,
+                        notional,
+                        capital,
+                        multiplier,
+                        shift,
+                    )
+                    for key in output:
+                        output[key].extend(
+                            [result[key]] if key == "summary" else result[key]
+                        )
+                    if progress:
+                        progress(result["summary"])
+    output["assumptions"] = dict(
+        start=start,
+        end=end,
+        training_end=TRAIN_END,
+        notional_usd_per_leg=notional,
+        initial_research_capital_usd=capital,
+        idle_capital_interest=0,
+        sharpe_benchmark_daily=0,
+        scope="exploratory_model_simulation_not_verified_execution_CSA_or_pristine_OOS",
+        execution="user_assumed_full_fill_daily_bid_ask_snapshot;no_orders",
+        costs="swap_points_bid_ask_only_embedded_once;spot_spreads_extra_fees_capital_charges_excluded",
+        discount="USD_1W_OIS_par_quote_as_flat_short_zero_proxy_same_day_1M_3M_fallback",
+        funding="two_currency_cash_accrual_at_previous_joint_bank_day_same_day_short_OIS_proxy;ACT_actual_days",
+        stub="OIS_CIP_cash_to_Tplus2_spot_anchor;no_observed_ON_TN;proportional_1W_spread_proxy",
+        forwards="same_day_actual_date_points_interpolation_no_far_extrapolation",
+        dates="vendor_reference_date_samples_else_QuantLib_joint_calendar_model",
+        roll="new_1W_swap_near_equals_old_far;old_contract_flows_settle_once",
+        exit="hypothetical_cash_closeout_at_USD_PV_on_planned_trade_day;future_legs_cancelled",
+        NAV="independent_strategy_capital_plus_realized_and_liquidation_MTM_all_common_bank_days_including_idle",
+        margin="idealized_USD_SOFR_VM_funding_remuneration_offset;no_separate_VM_cash_or_IM_capacity_model",
+        hedges="equal_entry_USD_notional_RV_not_DV01_hedge;OIS_and_residual_interest_FX_risk_unhedged",
+        CI="399_draw_circular_moving_3_event_blocks_percentile;exploratory_small_sample",
+        selection="RV_families_discovered_using_later_data;directions_training_sign_only;global_BH_q_not_used",
+        sensitivities=dict(
+            spread_multipliers=list(multipliers),
+            local_cash_spot_stub_basis_shift_bp=list(shifts),
+        ),
+    )
+    output["model_backtest_completed"] = True
+    output["verified_net_trade_established"] = False
+    return output
