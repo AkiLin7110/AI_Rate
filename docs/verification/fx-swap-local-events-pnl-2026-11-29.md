@@ -43,3 +43,23 @@ EUR仍缺原合約帳、完整剩餘日期曲線與真實交易對帳，淨PnL�
 原頁新增`#local-operations`及`#ledger-pnl`，另輸出分階段事件、現金流、同日彙總、缺口、BoE操作與MAS逐票券六份CSV。HTML區塊與七個資料連結通過結構檢查；新報告目視／響應式檢查仍受既有`file:`政策限制，未聲稱通過。原檔、行情與生成產物仍在`.runtime`忽略範圍。
 
 來源：[BoE定義及原檔](https://www.bankofengland.co.uk/markets/bank-of-england-market-operations-guide/results-and-usage-data)、[BoE暫停公告](https://www.bankofengland.co.uk/markets/market-notices/2026/asset-purchase-facility-gilt-sales-market-notice-17-september-2026)、[MAS欄位與下載](https://eservices.mas.gov.sg/statistics/masbills/MASBillsAuctions.aspx)、[MAS工具與拍賣規則](https://www.mas.gov.sg/bonds-and-bills/mas-bills-information-for-institutions)、[BIS basis研究](https://www.bis.org/publications/qr-201609/covered-interest-parity-lost-understanding-cross-currency-basis)。
+
+## 同日報告總覽同步
+
+使用者要求把修好的問題更新於報告並解說目前研究結果。原頁首頁新增`#current-results`，門檻表更名為「問題修復進度與交易／因果門檻」，保留各項修復明細及資料下載。PnL門檻亦補入原Far、估值日期、兩幣現金帳、期初值、避免重複扣費及資本分列的已完成程式檢查，不再只呈現舊版缺口。
+
+本次只同步已保存的估計與核實狀態，沒有重算事件係數。原828項事件估計、1,512項直接幣別對比中，2024年後26項通過FDR及事件群集門檻，7項在前後兩段同向重現。依幣對／對照幣對／天期／事件整理為3組，不把不同反應日數算成獨立策略，組間也可能相關。固定優先列5日反應作解說，沒有5日才列最短反應期，不再挑選最大效果。
+
+| 比較（皆1W序列） | 視窗 | 後段5日條件basis係數差 | 後段95%信賴區間 |
+| --- | --- | --- | --- |
+| EUR/USD相對AUD/USD | 月底 | +10.75bp | +6.77至+14.73bp |
+| EUR/USD相對NZD/USD | 月底 | +10.73bp | +6.85至+14.61bp |
+| EUR/USD相對NZD/USD | 季底 | +15.59bp | +6.30至+24.87bp |
+
+正值表示EUR的條件basis變化係數較高，不代表EUR一定上升或可取得該報酬。2024年後係數亦有重新估計，不能冒充凍結規則的交易回測。1W序列的10日觀察不能代替一筆1W合約到期後的roll記帳。原`imported_events_used=0`，因此新增NZD／AUD／GBP／SGD資料尚未構成這批係數的央行／發債事件證據；GBP／SGD未列入此重現候選表，也不證明它們沒有其他效果。
+
+首頁依匹配回條分列「資料部分核實」「扣成本交易尚未成立」「因果解釋尚未成立」，保持EUR淨PnL為null。新增總覽寫入`report.view.json.current_research`，原計算時間與後續核實時間分開；不匹配回條不套用修復狀態，也不顯示無證據的細項導覽連結。
+
+原計算JSON的上述SHA256保持一致。獨立檢查腳本`check_current_results.py`逐一核對總數、3組5日數值、所有本機連結／錨點、程式及頁面／核實回條雜湊與三層判定，通過回條為`current-results-output-check.json`。目視及響應式檢查仍未執行。
+
+本輪相關9個FX模組67項測試通過。最初完整檢查受sandbox的localhost bind及瀏覽器啟動限制影響，最小HTTP bind重現`PermissionError: Operation not permitted`；沒有以修改業務程式繞過。允許隔離本機測試服務後，`./run.sh verify`重跑退出0：190項前端、764項後端、lint、Python lint、typecheck、build及format通過。原始碼與完整測試runtime副本的Python AST一致，兩個修改Python檔以絕對來源路徑通過Black檢查。首次失敗及完整重跑日誌分別保留於`current-results-full-verify.log`及`current-results-full-verify-local-services.log`。
