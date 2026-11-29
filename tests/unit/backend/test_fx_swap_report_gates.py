@@ -43,6 +43,42 @@ def source_report():
 
 
 class GateReportTests(unittest.TestCase):
+    def test_overview_groups_horizons_without_selecting_largest_effect(self):
+        payload = source_report()
+        base = dict(
+            pair="EUR/USD",
+            versus="AUD/USD",
+            tenor="1W",
+            event="month_turn",
+            split="oos_2024_onward",
+            sufficient_episodes=True,
+            pair_event_episodes=34,
+            versus_event_episodes=34,
+            fdr_q=0.01,
+            ci95=[1, 12],
+        )
+        payload["replicated_candidates"] = [
+            dict(base, horizon=10, effect_bp=99),
+            dict(base, horizon=3, effect_bp=5),
+            dict(base, horizon=5, effect_bp=10),
+            dict(base, event="quarter_turn", horizon=5, effect_bp=15),
+        ]
+        payload["study"]["currency_contrasts"] = [
+            *payload["replicated_candidates"],
+            dict(base, horizon=1, effect_bp=1, fdr_q=0.2),
+        ]
+        before = json.dumps(payload)
+        result = report.research_overview(payload, dict(data_verified=False))
+        self.assertEqual(result["replicated_contrasts"], 4)
+        self.assertEqual(result["qualified_later_contrasts"], 4)
+        self.assertEqual(result["phenomenon_groups"], 2)
+        month = next(r for r in result["families"] if r["事件"] == "跨月底視窗")
+        self.assertEqual(month["重現反應日數"], "3／5／10")
+        self.assertEqual(month["示範反應日數"], 5)
+        self.assertEqual(month["後段係數差bp"], 10)
+        self.assertEqual(result["stages"][1]["狀態"], "尚未成立")
+        self.assertEqual(json.dumps(payload), before)
+
     def write_snapshot(self, root):
         payload = source_report()
         source = root / "report.json"
@@ -87,6 +123,9 @@ class GateReportTests(unittest.TestCase):
             report.render_report(payload, root / "report.html")
             text = (root / "report.html").read_text()
             self.assertIn("id='verification-gates'", text)
+            self.assertIn("id='current-results'", text)
+            self.assertIn("問題修復進度與交易／因果門檻", text)
+            self.assertIn("並不代表一筆1W合約可以不roll持有10日", text)
             self.assertIn("已核對2組", text)
             self.assertIn("已簽署；估值條款待核實", text)
             self.assertIn("2026/11/28 11:00（台北）", text)
@@ -98,6 +137,7 @@ class GateReportTests(unittest.TestCase):
             self.assertEqual(json.dumps(payload), original)
             view = json.loads((root / "report.view.json").read_text())
             self.assertFalse(view["calculation_recomputed"])
+            self.assertEqual(view["current_research"]["phenomenon_groups"], 0)
             self.assertEqual(
                 view["source_report_sha256"], hashlib.sha256(before).hexdigest()
             )
@@ -114,6 +154,11 @@ class GateReportTests(unittest.TestCase):
             self.assertNotIn("已核對2組", text)
             self.assertNotIn("已簽署；估值條款待核實", text)
             self.assertNotIn("<td>34</td>", text)
+            view = json.loads((root / "report.view.json").read_text())
+            self.assertEqual(
+                view["current_research"]["stages"][0]["狀態"], "無匹配核實回條"
+            )
+            self.assertNotIn("href='#local-operations'", text)
             (root / "verification.json").write_text("invalid json")
             report.render_report(payload, root / "report.html")
             self.assertIn("核實回條無法核對", (root / "report.html").read_text())
