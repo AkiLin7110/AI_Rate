@@ -171,6 +171,7 @@ PYTHON_TASKS = {
     "data:fx-monitor": ["-m", "backend.market.fx_liquidity_monitor"],
     "research:fx-swap": ["-m", "scripts.research.run_fx_swap_study"],
     "research:fx-verify": ["-m", "scripts.research.verify_fx_swap"],
+    "research:fx-backtest": ["-m", "scripts.research.backtest_fx_swap"],
     "lint:python": ["-m", "ruff", "check", *PYTHON_SOURCES],
     "format:python": ["-m", "black", *PYTHON_SOURCES],
 }
