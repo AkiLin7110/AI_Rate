@@ -132,8 +132,8 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
         ):
             samples = snapshot.get("spread_costs", {})
             row.update(
-                status="成本改採買賣價差估算；合約毛損益仍待配對",
-                reason=f"依使用者指示，只扣進出場各半個swap points價差，已估算{samples.get('baseline_samples', 0)}組基準成本，另測2／3倍價差；融資、roll、資本及其他費用不納入本輪估算。仍須原合約毛損益，不能把basis係數或新1M報價變動直接視為淨獲利。",
+                status="已採買賣價差估算；原合約貨幣PnL仍待輸入",
+                reason=f"依使用者指示，只估進出場買賣價差，已有{samples.get('baseline_samples', 0)}組基準成本及2／3倍價差情境，其他費率不納入初步成本估算。原Far／估值日期、兩幣現金帳、期初帳面值及避免重複扣費的程式檢查已建立，內部資本另列；仍缺實際原合約與剩餘期限曲線，淨PnL留空。模型修復不等於已完成交易對帳。",
             )
         elif row["item"] == "AUD 發債事件可得時間" and aud_research:
             row.update(
@@ -163,6 +163,90 @@ def present_gates(report: dict, snapshot: dict | None) -> list[dict]:
             ),
         )
     return gates
+
+
+def research_overview(report: dict, snapshot: dict | None) -> dict:
+    """Summarize stored estimates and matching evidence without changing either."""
+    contrasts = report["study"]["currency_contrasts"]
+    qualified = [
+        row
+        for row in contrasts
+        if row["split"] == "oos_2024_onward"
+        and row["fdr_q"] is not None
+        and row["fdr_q"] < 0.05
+        and row["sufficient_episodes"]
+    ]
+    grouped = {}
+    for row in report["replicated_candidates"]:
+        key = tuple(row[k] for k in ("pair", "versus", "tenor", "event"))
+        grouped.setdefault(key, []).append(row)
+    families = []
+    for key, rows in sorted(grouped.items()):
+        representative = min(
+            rows, key=lambda row: (row["horizon"] != 5, row["horizon"])
+        )
+        families.append(
+            dict(
+                比較=f"{key[0]} 相對 {key[1]}",
+                天期=key[2],
+                事件={"month_turn": "跨月底視窗", "quarter_turn": "跨季底視窗"}.get(
+                    key[3], key[3]
+                ),
+                重現反應日數="／".join(
+                    str(h) for h in sorted({r["horizon"] for r in rows})
+                ),
+                示範反應日數=representative["horizon"],
+                後段係數差bp=representative["effect_bp"],
+                後段95信賴區間bp="["
+                + ", ".join(f"{x:.2f}" for x in representative["ci95"])
+                + "]",
+                後段FDRq=f"{representative['fdr_q']:.3g}",
+                後段事件群集="／".join(
+                    str(representative[k])
+                    for k in ("pair_event_episodes", "versus_event_episodes")
+                ),
+            )
+        )
+    evidence = snapshot or {}
+    stages = [
+        dict(
+            判定="資料已核實",
+            狀態=(
+                "已核實（限回條範圍）"
+                if evidence.get("data_verified") is True
+                else "部分核實，全範圍尚未通過" if snapshot else "無匹配核實回條"
+            ),
+            依據="日期／曲線抽樣與官方事件來源分項核對；抽樣不代表全歷史，研究假設不代表實證。",
+        ),
+        dict(
+            判定="扣成本交易成立",
+            狀態=(
+                "成立（限回條範圍）"
+                if evidence.get("net_trade_established") is True
+                else "尚未成立"
+            ),
+            依據="成交／成本情境與原合約毛損益分別核對；basis係數不是報酬率，仍須剩餘期限估值。",
+        ),
+        dict(
+            判定="因果解釋成立",
+            狀態=(
+                "成立（限回條範圍）"
+                if evidence.get("causal_explanation_established") is True
+                else "尚未成立"
+            ),
+            依據="統計關聯未隔離外生衝擊；尚不能歸因央行淨操作、LDI或發債後實際換匯。",
+        ),
+    ]
+    return dict(
+        event_estimates=len(report["study"]["results"]),
+        currency_contrasts=len(contrasts),
+        qualified_later_contrasts=len(qualified),
+        replicated_contrasts=len(report["replicated_candidates"]),
+        phenomenon_groups=len(families),
+        families=families,
+        stages=stages,
+        imported_events_used=report.get("panel_audit", {}).get("imported_events_used"),
+    )
 
 
 def render_local_operations(snapshot: dict | None) -> str:
@@ -484,17 +568,64 @@ def render_report(
         and r["sufficient_episodes"]
     ]
     candidates = sorted(candidates, key=lambda r: r["fdr_q"])[:40]
-    summary = report["summary"]
+    source_path = output.with_suffix(".json")
+    snapshot, note = gate_snapshot(source_path)
+    overview = research_overview(report, snapshot)
+    method_links = [
+        ("date-method", "交割日／計息天數"),
+        ("curve-matching", "OIS／CSA日期配對"),
+    ]
+    for key, anchor, label in (
+        ("execution_assumption", "execution-assumption", "成交假設"),
+        ("spread_costs", "spread-costs", "買賣價差成本"),
+        ("nzd_research", "nzd-liquidity", "NZD現金資料"),
+        ("aud_research", "aud-issuance", "AUD發債事件"),
+        ("local_operations", "local-operations", "GBP／SGD操作"),
+        ("pnl_method", "ledger-pnl", "原合約貨幣PnL"),
+    ):
+        if (snapshot or {}).get(key):
+            method_links.append((anchor, label))
     text = """<!doctype html><html lang='zh-Hant'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>五幣別 FX Swap 策略統計</title><style>
     body{font:15px/1.7 system-ui,sans-serif;color:#173149;background:#f2f5f8;max-width:1200px;margin:32px auto;padding:24px}h1,h2{line-height:1.3}section{background:white;padding:24px;border-radius:12px;margin:20px 0}.note{border-left:5px solid #c17b18;background:#fff7e9;padding:16px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:9px;text-align:left;border-bottom:1px solid #dae2e9;vertical-align:top}th{background:#e8eff5}a{color:#1261a0}code{overflow-wrap:anywhere}li{margin:6px 0}@media print{body{background:white;margin:0;padding:0}.scroll{overflow:visible}section{break-inside:avoid;padding:12px}table{font-size:9px}}
     #verification-gates table{min-width:960px}
     </style><h1>五幣別 FX Swap 策略統計</h1>"""
-    text += f"<p>執行時間 {html.escape(report['created_at_taipei'])}；請求期間 {report['requested_start']} 至 {report['requested_end']}。</p>"
+    text += f"<p>原統計計算時間 {html.escape(report['created_at_taipei'])}；請求期間 {report['requested_start']} 至 {report['requested_end']}。{html.escape(note)}。</p>"
     text += "<div class='note'><strong>本次為有資料限制的事件診斷，沒有已驗證的可成交淨損益。</strong> 真實行情與資料回條已保存；歷史 value dates 缺口以明示的日曆模型做指示性分析，不把模型日期當作 Bloomberg 歷史日期。</div>"
     text += (
-        "<section><h2>執行摘要</h2><ul>"
-        + "".join(f"<li>{html.escape(v)}</li>" for v in summary)
-        + "</ul></section>"
+        "<section id='current-results'><h2>目前研究結果與修復總覽</h2>"
+        f"<p>原計算完成{overview['event_estimates']:,}個幣別事件估計及{overview['currency_contrasts']:,}個直接幣別對比。"
+        f"2024年後樣本有{overview['qualified_later_contrasts']}項對比通過FDR&lt;5%與事件群集門檻；"
+        f"其中{overview['replicated_contrasts']}項在2020–2023及2024年後兩段皆同向並通過門檻，整理為{overview['phenomenon_groups']}組幣對／天期／事件比較。"
+        "同一現象的不同反應日數不可算成獨立策略，組與組之間也可能相關。</p>"
+        + table(overview["stages"], ["判定", "狀態", "依據"])
+        + "<h3>哪些差異值得繼續核實</h3><p>下表優先列5日反應作說明；沒有5日時列最短反應日數，並非再以最大係數挑選。"
+        "正值表示前一幣對的條件basis變化係數比後一幣對高，不代表前者basis必然上升，也不是年化策略報酬。"
+        "兩段係數各自重新估計，屬時間樣本重現，尚非凍結規則的樣本外交易回測。</p>"
+        + table(
+            overview["families"],
+            [
+                "比較",
+                "天期",
+                "事件",
+                "重現反應日數",
+                "示範反應日數",
+                "後段係數差bp",
+                "後段95信賴區間bp",
+                "後段FDRq",
+                "後段事件群集",
+            ],
+        )
+        + "<p>1W、1M等為每日指示性basis序列的天期；反應日數是觀察期。"
+        "例如觀察1W序列10日，並不代表一筆1W合約可以不roll持有10日；交易測試須另按原合約到期與續作記帳。</p>"
+        + f"<p>這批係數使用的外部匯入事件數：{overview['imported_events_used'] if overview['imported_events_used'] is not None else '未記錄'}。"
+        "新增NZD現金、AUD發債及GBP／SGD操作表目前屬核實資料；尚未因整理完成就自動納入原係數或新增績效。"
+        "未列入前後段重現表的幣別／事件，不能據此宣稱不存在效果。</p>"
+        + "<h3>問題修復與核實方法從這裡查看</h3><p>"
+        + " · ".join(
+            f"<a href='#{anchor}'>{label}</a>" for anchor, label in method_links
+        )
+        + "。</p><p>修復狀態逐項列於<a href='#verification-gates'>問題修復進度表</a>；原合約與曲線輸入尚未齊備，"
+        "淨損益、勝率、Sharpe、最大回撤及損益兩平交易成本仍未產生，不以程式測試通過取代交易證據。</p></section>"
     )
     text += (
         "<section><h2>五幣別樣本</h2>"
@@ -564,16 +695,14 @@ def render_report(
         )
         + "</section>"
     )
-    source_path = output.with_suffix(".json")
-    snapshot, note = gate_snapshot(source_path)
-    text += "<section id='verification-gates'><h2>尚未通過的交易與因果資料門檻</h2>"
+    text += "<section id='verification-gates'><h2>問題修復進度與交易／因果門檻</h2>"
     text += (
         "<p>"
         + html.escape(note)
         + "。部分核實僅限所列樣本；扣成本交易與因果效果仍待驗證。</p>"
     )
     text += table(present_gates(report, snapshot), ["item", "status", "reason"])
-    text += """<details open><summary><strong>如何確認交換日與中間計息天數</strong></summary>
+    text += """<details open id='date-method'><summary><strong>如何確認交換日與中間計息天數</strong></summary>
     <p>已成交交易以雙方成交確認書或後台紀錄的 Near value date／Far value date 為準；非標準天期或另約日期不可直接套用標準1W／1M。</p>
     <p>研究標準spot-starting合約時，對spot security查SETTLE_DT取得near，對對應forward security查SETTLE_DT取得far；歷史交易日必須帶REFERENCE_DATE。此途徑是vendor規則回算，並非當年成交存檔。</p>
     <p>例如查2026/11/27的EUR/USD 1M，Bloomberg Excel查詢可寫為：</p>
@@ -637,6 +766,7 @@ def render_report(
         renderer_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         rendered_html_sha256=hashlib.sha256(output.read_bytes()).hexdigest(),
         gates=present_gates(report, snapshot),
+        current_research=overview,
         verification_note=note,
     )
     output.with_suffix(".view.json").write_text(
