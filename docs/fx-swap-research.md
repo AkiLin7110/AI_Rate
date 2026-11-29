@@ -40,6 +40,20 @@ AUD可用`research:fx-verify aud`依「發債日收盤已知」假設整理事�
 
 GBP／SGD可用`research:fx-verify operations`匯入BoE／MAS官方原檔，`report`更新分階段事件與限定工具同日現金流；不把票券淨額當作全系統或FX淨操作。PnL方法另增加原Far及估值日期檢查、明確期初帳面值與內部資本分列，年化basis量級不冒充收益。詳見[操作與PnL核實](verification/fx-swap-local-events-pnl-2026-11-29.md)。
 
+## 逐筆貨幣模型回測
+
+```sh
+./run.sh research:fx-backtest --start 2024-01-01 --end 2026-11-26
+```
+
+沿用已確認的全額bid／ask成交及價差成本回條，交易期必須晚於2023年底訓練截止。五幣別固定方向月底參考交易、三組EUR相對價值候選，各測1／3／5／10個共同銀行營業日；1／2／3倍價差與本幣cash→spot stub basis ±25bp合計288個情境，不是288個獨立策略。RV方向只用2020–2023係數符號，不用混入後段p值的全域FDR；候選本身已曾用後段資料選擇，全部績效仍屬探索性，並非乾淨樣本外驗證。
+
+以固定原Near／Far記帳、兩幣OIS代理現金帳、實際日曆天數融資、同日期forward points插值及USD計價closeout產生貨幣PnL。10日持有真的續作，原Far與新Near同日本金先淨額後估退出價差；新舊合約的既有價差不再另扣。ON／TN補抓失敗，cash→spot以OIS/CIP模型建立；短OIS par報價當平坦短零息／融資代理，當日缺1W可改用同日1M／3M並標記，沒有跨日補值。SGD以SORA 1M代理，USD/SGD依反向報價直接換成USD估值。
+
+每腿USD等值100萬元、每個情境以正研究資本1,000萬美元計逐日NAV；五幣別參考交易不是統計選出的策略，RV為等USD名目額、非DV01中性。NAV包含空倉日、同策略重疊部位與期末未平倉的假設清算MTM。Sharpe採252年化及零比較基準，空置研究資本不計息，並非扣無風險利率的基金Sharpe。缺估值或NAV非正時不輸出正常Sharpe／回撤；已平交易統計與完整NAV分開。年度PnL接續前年末NAV，沒有在跨年把未平倉歸零。融資／續作現金流屬毛損益組成，只把swap points價差視為額外估算成本；其他費用／內部資本計價與spot額外價差排除。
+
+`backtest.json`保留模型假設、原報告／完整輸入行情／程式雜湊與QuantLib版本；另有逐筆交易、逐日NAV、年度PnL、合約、現金流／估值拆解、缺口、凍結行情及日期樣本九份CSV。原頁`#monetary-backtest`會先核對原計算、六個相依程式及明細雜湊／版本，才呈現模型績效；不改寫原`report.json`或將實際交易／因果判定升級。完整方法與數字見[貨幣模型回測驗證](verification/fx-swap-monetary-backtest-2026-11-29.md)。
+
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
 ## 資料與日期契約
