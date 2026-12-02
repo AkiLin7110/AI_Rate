@@ -56,6 +56,12 @@ GBP／SGD可用`research:fx-verify operations`匯入BoE／MAS官方原檔，`rep
 
 `--output` 可以指定絕對路徑。`run.sh` 會切換至 runtime 工作目錄，因此相對路徑也相對於該工作目錄。程式拒絕把授權行情輸出到 repository 的可追蹤區域。資料庫、研究報告與使用者提供的 `FX SWAP/` 原始包均不提交。
 
+## 央行因子與交易機會檢查
+
+2026-11-30新增[央行因子與交易機會檢查](verification/fx-swap-factor-opportunities-2026-11-30.md)：接入 Fed 準備金／ON RRP、ECB 準備金代理與 excess liquidity、BoE STR／SONIA，以及 NZD 現金與月度發布、AUD 發債和 SGD 票券／MCB 時序。固定 8 組規則，只用 2020–2023 定門檻與方向，7 組完成 funded 貨幣模型回測，SGD 缺合格 1W 曲線未模擬；2024–2025 和已看過的 2026 分段檢查，沒有一組通過全部模型交易門檻。
+
+以 `./run.sh python -m scripts.research.backtest_fx_swap_factors` 重現，獨立輸出在 `.runtime/logs/fx-factor-opportunities/results/`，包含 `results.json`、逐筆／每日／每月損益及 9 種價差／stub 情境；`scripts.research.audit_fx_swap_factors` 另做雜湊、可得時間與貨幣對帳。此批新因子結果不替換下方舊 Dashboard，實際成交、CSA、歷史資訊版本與因果仍未核實。12/02 新增測試全數通過，但全站回歸有既有共識 PDF API 逾時，詳見報告驗證段落。
+
 ## 策略回測 Dashboard
 
 2026-11-30另完成[五幣別月底觸發成因檢查](verification/fx-swap-trigger-causes-2026-11-30.md)：EUR普通／季／年底互斥比較、GBP反轉及SONIA／APF敏感度、AUD發債重合、NZD有方向現金與發布延遲，以及SGD缺1W下明確分開的1M票券／MCB／假日診斷。這批為獨立事後分析，不改原策略或Dashboard績效；以 `./run.sh python -m scripts.research.analyze_fx_swap_triggers` 重現，結果在 `.runtime/logs/fx-trigger-analysis/`。
