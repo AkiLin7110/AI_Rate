@@ -156,6 +156,30 @@ class ParallelsTests(unittest.TestCase):
             bridge._execute("history", self.config)
             self.assertGreater(run.call_args.kwargs["timeout"], 20 + 10 + 60)
 
+    def test_curve_batch_uses_readonly_worker_and_encoded_dated_payload(self):
+        days = [f"2024-01-{day:02d}" for day in range(1, 30)]
+        with patch.object(
+            bridge.subprocess, "run", return_value=self.response()
+        ) as run:
+            bridge._execute(
+                "curve_history",
+                self.config,
+                compact_worker=True,
+                security="YCSW0527 Index",
+                days=days,
+            )
+        command = run.call_args.args[0]
+        compressed = re.search(r"FromBase64String\('([^']+)'\)", command[-1])[1]
+        worker = gzip.decompress(base64.b64decode(compressed)).decode()
+        payload = re.search(r"payloadBase64='([^']+)'", worker)[1]
+        decoded = json.loads(base64.b64decode(payload))
+        self.assertEqual(decoded["days"], days)
+        self.assertIn("$m.CorrelationID.Value", worker)
+        self.assertIn("INTEREST_RATE_CURVE_ANALYTICS", worker)
+        self.assertIn("REFERENCE_DATE", worker)
+        self.assertNotIn("HistoricalDataRequest", worker)
+        self.assertLess(len(command[-1]), bridge._GUEST_COMMAND_LIMIT)
+
     def test_automated_tests_cannot_accidentally_contact_bloomberg(self):
         with (
             patch.dict(os.environ, {"RATES_TESTING": "1"}),
