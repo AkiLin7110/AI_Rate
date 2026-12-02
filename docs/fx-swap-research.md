@@ -62,6 +62,8 @@ GBP／SGD可用`research:fx-verify operations`匯入BoE／MAS官方原檔，`rep
 
 以 `./run.sh python -m scripts.research.backtest_fx_swap_factors` 重現，獨立輸出在 `.runtime/logs/fx-factor-opportunities/results/`，包含 `results.json`、逐筆／每日／每月損益及 9 種價差／stub 情境；`scripts.research.audit_fx_swap_factors` 另做雜湊、可得時間與貨幣對帳。此批新因子結果不替換下方舊 Dashboard，實際成交、CSA、歷史資訊版本與因果仍未核實。12/02 新增測試全數通過，但全站回歸有既有共識 PDF API 逾時，詳見報告驗證段落。
 
+2026-12-03另完成[SGD 1W 曲線補足與 MCB 回測](verification/fx-swap-sgd-curve-2026-12-03.md)：核實 Bloomberg `YCSW0527` 為 SGD OIS SORA，補齊 1,673 日原生曲線並由 Near／Far DF 推導 1W 利率。此為曲線模型節點，非獨立 1W 可成交報價。MCB 兩方向訓練淨利皆負，後段僅作診斷，沒有新增合格交易機會；原報告與舊 Dashboard 不改寫。新明細在 `.runtime/logs/fx-sgd1w/results/`，重現命令為 `scripts.research.capture_sgd_curve`、`scripts.research.backtest_sgd_mcb`、`scripts.research.audit_sgd_mcb`。完整回歸前端196／196、後端839／839通過。
+
 ## 策略回測 Dashboard
 
 2026-11-30另完成[五幣別月底觸發成因檢查](verification/fx-swap-trigger-causes-2026-11-30.md)：EUR普通／季／年底互斥比較、GBP反轉及SONIA／APF敏感度、AUD發債重合、NZD有方向現金與發布延遲，以及SGD缺1W下明確分開的1M票券／MCB／假日診斷。這批為獨立事後分析，不改原策略或Dashboard績效；以 `./run.sh python -m scripts.research.analyze_fx_swap_triggers` 重現，結果在 `.runtime/logs/fx-trigger-analysis/`。
