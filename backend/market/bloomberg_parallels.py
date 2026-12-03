@@ -158,7 +158,9 @@ def _probe_status(config: dict) -> dict:
         "checking": False,
     }
     try:
-        _execute("status", config)
+        # Even a small status payload can hang in prlctl with the full worker.
+        # Keep the same SDK readiness checks, with less guest command overhead.
+        _execute("status", config, compact_worker=True)
         result.update(
             connected=True,
             packages={"dotnet": True},
