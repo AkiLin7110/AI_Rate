@@ -3036,6 +3036,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.product_reactions import product_reactions
 
                 self._send(product_reactions())
+            elif path == "/api/market-brief":
+                from backend.market.market_brief import snapshot
+
+                try:
+                    result = snapshot(
+                        query.get("as_of", [None])[0], query.get("days", ["7"])[0]
+                    )
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422, persist=False)
+                else:
+                    self._send(result, persist=False)
             elif path == "/api/fx-liquidity/monitor":
                 from backend.market.fx_liquidity_monitor import snapshot
 
@@ -3586,6 +3597,14 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
             if path == "/api/connection/reconnect":
                 self._send({"connection": request_reconnect()}, 202, persist=False)
+            elif path == "/api/market-brief/refresh":
+                from backend.market.market_brief import request_refresh
+
+                self._send(
+                    {"refresh": request_refresh(payload.get("force", False))},
+                    202,
+                    persist=False,
+                )
             elif path == "/api/backtests/run":
                 from backend.market.backtesting import run_backtest
 
