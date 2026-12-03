@@ -1,6 +1,7 @@
 import { WorkspaceDataStatus } from '@/features/data/workspace-status';
 import { BacktestView } from '@/features/backtest/backtest-page';
 import { DailyAnomalyView } from '@/features/market/daily-anomaly-view';
+import { MarketBriefView } from '@/features/market/market-brief-page';
 import { FxLiquidityView } from '@/features/fx-liquidity/fx-liquidity-page';
 import { TraderWorkspaceView } from '@/features/workspace/workspace-page';
 import type {
@@ -356,6 +357,9 @@ export function RatesDashboard() {
             )}
             {view === 'backtest' && <BacktestView />}
             {view === 'daily-anomalies' && <DailyAnomalyView />}
+            {view === 'market-brief' && (
+              <MarketBriefView onOpenProducts={() => navigate('products')} />
+            )}
             {view === 'fx-liquidity' && (
               <FxLiquidityView
                 key={fxLiquidityPair}
@@ -367,6 +371,7 @@ export function RatesDashboard() {
               view !== 'reports' &&
               view !== 'backtest' &&
               view !== 'daily-anomalies' &&
+              view !== 'market-brief' &&
               view !== 'fx-liquidity' && (
                 <TraderWorkspaceView
                   view={view}

@@ -7,6 +7,7 @@ import {
   FileText,
   Landmark,
   LayoutDashboard,
+  Newspaper,
   ShieldAlert,
   WalletCards,
 } from 'lucide-react';
@@ -49,6 +50,7 @@ export function textValue(value: unknown, fallback = ''): string {
 
 export const navItems = [
   ['overview', LayoutDashboard, '總覽'],
+  ['market-brief', Newspaper, '每日市場快訊'],
   ['international', ShieldAlert, '國際政治與互動'],
   ['market', Landmark, '國家市場地圖'],
   ['products', ChartNoAxesCombined, '商品反應'],

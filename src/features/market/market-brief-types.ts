@@ -1,0 +1,79 @@
+export type BriefRegion = 'Global' | 'UK' | 'EUR';
+
+export type BriefReaction = {
+  name: string;
+  ticker: string;
+  field: string;
+  source: 'Bloomberg';
+  status:
+    | 'available'
+    | 'missing_day'
+    | 'missing_baseline'
+    | 'gap'
+    | 'invalid_data'
+    | 'publication_date_mismatch'
+    | 'non_trading_day';
+  date: string;
+  previous_date: string | null;
+  latest_date: string | null;
+  value: number | null;
+  previous_value: number | null;
+  change: number | null;
+  unit: 'bp' | '%';
+  received_at: string | null;
+  source_run_id: string | null;
+};
+
+export type BriefItem = {
+  publication_date_warning?: string | null;
+  id: string;
+  title: string;
+  summary: string;
+  url: string;
+  region: BriefRegion;
+  source_name: string;
+  published_at: string;
+  published_date: string;
+  market_date: string;
+  market_timezone: string;
+  first_seen_at: string;
+  reactions: BriefReaction[];
+};
+
+export type BriefSource = {
+  id: string;
+  label: string;
+  region: BriefRegion;
+  url: string;
+  feed_url: string;
+  status: 'ok' | 'error' | 'never';
+  last_success: string | null;
+  attempted_at: string | null;
+  error: string | null;
+  newest_at: string | null;
+  item_count: number;
+  stale: boolean;
+};
+
+export type BriefRefresh = { running: boolean; message: string };
+
+export type BriefReport = {
+  id: string;
+  title: string;
+  published_at: string;
+  source_name: string;
+  url: string | null;
+  regions: string[];
+};
+
+export type MarketBrief = {
+  as_of: string;
+  start_date: string;
+  days: number;
+  generated_at: string;
+  warnings: string[];
+  refresh: BriefRefresh;
+  sources: BriefSource[];
+  items: BriefItem[];
+  reports: BriefReport[];
+};
