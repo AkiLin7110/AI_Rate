@@ -208,6 +208,35 @@ class ParallelsTests(unittest.TestCase):
             self.assertFalse(status["connected"])
             self.assertIn("suspended", status["message"])
 
+    def test_status_probe_uses_short_command_without_weakening_readiness(self):
+        commands = []
+
+        def guest(command, **kwargs):
+            commands.append(command)
+            # Reproduce the guest's length-sensitive hang before the SDK starts.
+            if len(command[-1]) > 3300:
+                raise subprocess.TimeoutExpired("prlctl", kwargs["timeout"])
+            return self.response()
+
+        with patch.object(bridge.subprocess, "run", side_effect=guest):
+            status = bridge._probe_status(self.config)
+        self.assertTrue(status["connected"], status["message"])
+        compressed = re.search(r"FromBase64String\('([^']+)'\)", commands[0][-1])[1]
+        worker = gzip.decompress(base64.b64decode(compressed)).decode()
+        self.assertIn("Wait-BbgReady 'SessionStarted'", worker)
+        self.assertIn("Wait-BbgReady 'ServiceOpened'", worker)
+        self.assertIn("RATES_BBG_JSON:", worker)
+        payload = re.search(r"payloadBase64='([^']+)'", worker)[1]
+        self.assertEqual(json.loads(base64.b64decode(payload))["operation"], "status")
+        with patch.object(
+            bridge.subprocess,
+            "run",
+            return_value=self.response(ok=False, error="SessionStarted timeout"),
+        ):
+            offline = bridge._probe_status(self.config)
+        self.assertFalse(offline["connected"])
+        self.assertIn("SessionStarted", offline["message"])
+
     def test_page_status_does_not_wait_on_guest_or_duplicate_probes(self):
         with (
             patch.object(bridge, "configuration", return_value=self.config),
