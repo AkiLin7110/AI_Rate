@@ -5,6 +5,11 @@ import { AudIssuanceFlow } from './aud-issuance-flow';
 import { AudKangarooCalendar } from './aud-kangaroo-calendar';
 import { StrategyBacktestDashboard } from './strategy-backtest';
 import {
+  PairResearchUpdate,
+  XccyFramework,
+  XccySeasonality,
+} from './fx-xccy-panels';
+import {
   checklistStatus,
   MetricRows,
   MonitorDataStatus,
@@ -47,6 +52,8 @@ import {
 
 const tabs = [
   ['overview', '五幣對總覽'],
+  ['xccy', 'XCCY 資金框架'],
+  ['seasonality', '2027 季節性'],
   ['monetary-backtest', '策略回測 Dashboard'],
   ['cip', 'CIP 定價試算'],
   ['basis', 'Local Funding Basis'],
@@ -250,6 +257,23 @@ function Overview({
           <b className="mr-1">{pair.local} Desk 快速判讀</b>
           {pair.desk}
         </Callout>
+        <PairResearchUpdate pair={pair.pair} />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={button}
+            onClick={() => openTab('xccy')}
+          >
+            查看 XCCY 資金框架
+          </button>
+          <button
+            type="button"
+            className={button}
+            onClick={() => openTab('seasonality')}
+          >
+            查看 {pair.local} 2027 季節性
+          </button>
+        </div>
       </Panel>
       <Panel title="統一研究流程">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -1113,8 +1137,9 @@ export function FxLiquidityView({
     <div className="space-y-5">
       <Panel title="FX Swap 流動性 · 五幣對研究工作台">
         <p className="-mt-1 text-xs text-slate-500">
-          來源：{researchSource.file}
-          （研究用途｜非即時可成交報價）。文字為原報告句子並附頁碼；試算預設值為原報告「教學假設」。
+          五幣對研究（2026-11-10）＋ Wells Fargo XCCY／2027
+          季節性（2026-11-23）＋ 12/07
+          討論摘要。研究文字與報告觀點分別標示來源；試算預設值為五幣對報告的教學假設。
         </p>
         <Callout>
           <b className="mr-1">交易判斷原則</b>
@@ -1137,7 +1162,29 @@ export function FxLiquidityView({
               role="tab"
               type="button"
               aria-selected={tab === key}
+              id={`fx-liquidity-tab-${key}`}
+              aria-controls="fx-liquidity-panel"
+              tabIndex={tab === key ? 0 : -1}
               onClick={() => setTab(key)}
+              onKeyDown={(event) => {
+                const index = tabs.findIndex(([item]) => item === key);
+                const next =
+                  event.key === 'ArrowRight'
+                    ? (index + 1) % tabs.length
+                    : event.key === 'ArrowLeft'
+                      ? (index + tabs.length - 1) % tabs.length
+                      : event.key === 'Home'
+                        ? 0
+                        : event.key === 'End'
+                          ? tabs.length - 1
+                          : -1;
+                if (next < 0) return;
+                event.preventDefault();
+                setTab(tabs[next][0]);
+                document
+                  .getElementById(`fx-liquidity-tab-${tabs[next][0]}`)
+                  ?.focus();
+              }}
               className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-sm ${tab === key ? 'border-slate-900 font-semibold text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
             >
               {label}
@@ -1147,11 +1194,16 @@ export function FxLiquidityView({
       </Panel>
       <div
         role="tabpanel"
-        aria-label={tabs.find(([key]) => key === tab)?.[1]}
+        id="fx-liquidity-panel"
+        aria-labelledby={`fx-liquidity-tab-${tab}`}
         className="space-y-5"
       >
         {tab === 'overview' && (
           <Overview pair={pair} setPair={setPairKey} openTab={setTab} />
+        )}
+        {tab === 'xccy' && <XccyFramework />}
+        {tab === 'seasonality' && (
+          <XccySeasonality initialCurrency={pair.local} />
         )}
         {tab === 'cip' && <CipCalculator key={pair.pair} initial={pair} />}
         {tab === 'basis' && (
@@ -1171,7 +1223,10 @@ export function FxLiquidityView({
         {tab === 'kangaroo-cal' && <AudKangarooCalendar api={api} />}
         {tab === 'monetary-backtest' && <StrategyBacktestDashboard api={api} />}
       </div>
-      <p className="text-xs text-slate-400">{researchSource.notice}</p>
+      <p className="text-xs text-slate-400">
+        {researchSource.notice} XCCY／季節性為 2026-11-23 報告的 2027
+        展望，非即時報價或已實現結果。
+      </p>
     </div>
   );
 }
