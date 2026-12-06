@@ -1,9 +1,10 @@
 import { button } from '@/shared/workspace-helpers';
 import { researchPairFor, researchPairs } from './fx-liquidity-research';
+import { pairResearchUpdates } from './fx-xccy-research';
 
 /**
- * Research card beside the FX Swap forward-point table. Text is quoted from
- * the five-pair liquidity note; pairs outside that note (USD/JPY) get none.
+ * Five-pair research card beside forward points, with separately cited XCCY
+ * updates. Pairs outside the five-pair note (USD/JPY) get no card.
  */
 export function FxDeskNote({
   pair,
@@ -60,6 +61,13 @@ export function FxDeskNote({
           <div>
             <p className="text-xs text-slate-500">優先排查的錯誤</p>
             <p className="text-rose-700">{note.pitfall}</p>
+          </div>
+          <div className="md:col-span-2 2xl:col-span-1">
+            <p className="text-xs text-slate-500">XCCY／資金機制補充</p>
+            <p>{pairResearchUpdates[note.pair]?.focus}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              來源：{pairResearchUpdates[note.pair]?.source}
+            </p>
           </div>
           {onOpenLiquidity && (
             <button
