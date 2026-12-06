@@ -28,7 +28,11 @@ def main():
     previous = day - timedelta(days=1 if day.weekday() else 3)
     series = "PRODUCT_FXSWAP_AUDUSD_3M"
     with connect(COUNTRY_DIR / "market_us.sqlite3") as conn:
-        conn.execute("DELETE FROM observations WHERE series_id=?", (series,))
+        # Keep the missing-1M assertion independent of saved local market data.
+        conn.execute(
+            "DELETE FROM observations WHERE series_id IN (?,?)",
+            (series, "PRODUCT_FXSWAP_AUDUSD_1M"),
+        )
         conn.executemany(
             "INSERT INTO observations(series_id,observation_date,value,source,source_run_id,received_at) VALUES(?,?,?,?,?,?)",
             [
@@ -106,6 +110,91 @@ def main():
                     page.get_by_role("heading", name="AUD/USD", exact=True)
                 ).to_be_visible()
                 tabs = page.get_by_role("tablist", name="FX Swap 流動性分頁")
+                expect(
+                    page.get_by_text("參考資料補充 · AUD/USD", exact=True)
+                ).to_be_visible()
+                tabs.get_by_role("tab", name="XCCY 資金框架", exact=True).click()
+                expect(
+                    page.get_by_role(
+                        "heading", name="三支柱：美元需求如何進入 FX Swap？"
+                    )
+                ).to_be_visible()
+                expect(page.get_by_text("3 · USD Avenue", exact=True)).to_be_visible()
+                page.screenshot(path=str(output / "xccy-framework.png"), full_page=True)
+                # Arrow navigation activates the adjacent tab and keeps ARIA linked.
+                tabs.get_by_role("tab", name="XCCY 資金框架", exact=True).press(
+                    "ArrowRight"
+                )
+                seasonal = page.get_by_role("tabpanel", name="2027 季節性", exact=True)
+                expect(
+                    tabs.get_by_role("tab", name="2027 季節性", exact=True)
+                ).to_be_focused()
+                expect(seasonal.get_by_label("季節性幣別")).to_have_value("AUD")
+                for currency in ["EUR", "JPY", "GBP", "CAD", "CHF", "AUD"]:
+                    seasonal.get_by_label("季節性幣別").select_option(currency)
+                    expect(seasonal.locator("tbody tr")).to_have_count(12)
+                    expect(
+                        seasonal.get_by_role("region", name=f"{currency} 季節性方向表")
+                    ).to_be_visible()
+                aud_january = seasonal.get_by_role("row").filter(
+                    has=page.get_by_role("rowheader", name="2027/01", exact=True)
+                )
+                expect(aud_january.locator("td").nth(0)).to_have_text("↓ 下行")
+                expect(aud_january.locator("td").nth(1)).to_have_text("↓ 下行")
+                expect(aud_january.locator("td").nth(2)).to_have_text("↑ 上行")
+                seasonal.get_by_label("季節性月份").select_option("5")
+                expect(seasonal.locator("tbody tr")).to_have_count(1)
+                expect(
+                    seasonal.get_by_role("row").filter(
+                        has=page.get_by_role("rowheader", name="2027/05", exact=True)
+                    )
+                ).to_contain_text("年度繳稅")
+                seasonal.get_by_label("季節性月份").select_option("all")
+                page.screenshot(
+                    path=str(output / "xccy-seasonality.png"), full_page=True
+                )
+                page.evaluate("document.documentElement.classList.add('dark')")
+                page.screenshot(path=str(output / "xccy-dark.png"), full_page=True)
+                page.evaluate("document.documentElement.classList.remove('dark')")
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_function(
+                    "document.documentElement.scrollWidth <= innerWidth"
+                )
+                page.screenshot(path=str(output / "xccy-mobile.png"), full_page=True)
+                table_region = seasonal.get_by_role("region", name="AUD 季節性方向表")
+                table_region.focus()
+                table_region.press("ArrowRight")
+                page.wait_for_function(
+                    "document.querySelector('[aria-label=\"AUD 季節性方向表\"]').scrollLeft > 0"
+                )
+                table_region.evaluate(
+                    "element => element.scrollLeft = element.scrollWidth"
+                )
+                page.screenshot(
+                    path=str(output / "xccy-mobile-catalysts.png"), full_page=True
+                )
+                for currency in ["NZD", "SGD"]:
+                    seasonal.get_by_label("季節性幣別").select_option(currency)
+                    expect(seasonal.get_by_role("status")).to_contain_text(
+                        f"{currency}：原報告未提供"
+                    )
+                    expect(seasonal.locator("table")).to_have_count(0)
+                page.set_viewport_size({"width": 1512, "height": 1080})
+                tabs.get_by_role("tab", name="五幣對總覽", exact=True).click()
+                page.get_by_role("tabpanel").get_by_role(
+                    "button", name=re.compile("^NZD")
+                ).click()
+                page.get_by_role(
+                    "button", name="查看 NZD 2027 季節性", exact=True
+                ).click()
+                expect(page.get_by_label("季節性幣別")).to_have_value("NZD")
+                expect(
+                    page.get_by_role("tabpanel").get_by_role("status")
+                ).to_contain_text("NZD：原報告未提供")
+                tabs.get_by_role("tab", name="五幣對總覽", exact=True).click()
+                page.get_by_role("tabpanel").get_by_role(
+                    "button", name=re.compile("^AUD")
+                ).click()
                 tabs.get_by_role("tab", name="CIP 定價試算", exact=True).click()
                 expect(page.get_by_text("一致", exact=True)).to_have_count(5)
                 tabs.get_by_role("tab", name="Local Funding Basis", exact=True).click()
@@ -143,6 +232,11 @@ def main():
                             cip_matches=5,
                             basis_prefill=-7.05,
                             mobile=True,
+                            xccy_framework=True,
+                            seasonal_currencies=6,
+                            seasonal_month_filter=True,
+                            uncovered_currencies=["NZD", "SGD"],
+                            xccy_keyboard_dark_mobile=True,
                             errors=errors,
                         ),
                         ensure_ascii=False,
