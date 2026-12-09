@@ -3,6 +3,7 @@ import { apiRequest, createMutationClient } from '@/shared/api-client';
 import { button, input } from '@/shared/workspace-helpers';
 import type { RecordData } from '../workspace/workspace-types';
 import { PositionBbgRefresh } from './bloomberg-position-pnl';
+import { FolderPnlPanel } from './folder-pnl-panel';
 import {
   PositionOverview,
   type PositionOverviewData,
@@ -92,6 +93,7 @@ export function PositionGroups({
   const [page, setPage] = useState(0);
   const mutate = useMemo(() => createMutationClient(api), [api]);
   useEffect(() => {
+    if (source === 'folder') return;
     const controller = new AbortController();
     const query = new URLSearchParams({ as_of: asOf, source });
     if (sourceId) query.set('trade_sheet_id', sourceId);
@@ -148,76 +150,96 @@ export function PositionGroups({
   const available = positions.filter(
     (p) => !p.group_id && (!sourceId || p.linked_trade_sheet_id === sourceId),
   );
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h3 className="font-semibold">績效總覽</h3>
+        <p className="text-xs text-slate-500">
+          依損益來源查看績效，並核對交易簿、債券組合或部位明細。
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <label className="text-sm">
+          統計日期
+          <input
+            aria-label="組合統計日期"
+            type="date"
+            className={input}
+            value={asOf}
+            max={taipeiDate()}
+            onChange={(e) => {
+              setAsOf(e.target.value);
+              setPage(0);
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className={button}
+          onClick={() => {
+            setAsOf(taipeiDate());
+            setPage(0);
+          }}
+        >
+          今天
+        </button>
+        <label className="text-sm">
+          損益來源
+          <select
+            aria-label="組合損益來源"
+            className={input}
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+          >
+            <option value="bloomberg">BBG 估算</option>
+            <option value="folder">人工帳本</option>
+            <option value="manual">手動登錄</option>
+          </select>
+        </label>
+        <button
+          className={button}
+          onClick={() => setVersion((v) => v + 1)}
+          disabled={busy}
+        >
+          重新整理總覽
+        </button>
+        {source === 'bloomberg' && (
+          <PositionBbgRefresh
+            api={api}
+            asOf={asOf}
+            sourceId={sourceId}
+            onUpdated={bbgUpdated}
+          />
+        )}
+      </div>
+    </div>
+  );
+  if (source === 'folder') {
+    return (
+      <section
+        aria-label="Curve 組合總覽"
+        className="mb-5 min-w-0 space-y-3 rounded-2xl border border-cyan-200 p-4"
+      >
+        {header}
+        <FolderPnlPanel
+          api={api}
+          asOf={asOf}
+          revision={version}
+          sourceId={sourceId}
+        />
+      </section>
+    );
+  }
   return (
     <section
       aria-label="Curve 組合總覽"
       className="mb-5 min-w-0 space-y-3 rounded-2xl border border-cyan-200 p-4"
     >
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">部位總覽</h3>
-          <p className="text-xs text-slate-500">
-            查看全體部位期間損益，再展開組合與各腿明細。
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <label className="text-sm">
-            統計日期
-            <input
-              aria-label="組合統計日期"
-              type="date"
-              className={input}
-              value={asOf}
-              max={taipeiDate()}
-              onChange={(e) => {
-                setAsOf(e.target.value);
-                setPage(0);
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            className={button}
-            onClick={() => {
-              setAsOf(taipeiDate());
-              setPage(0);
-            }}
-          >
-            今天
-          </button>
-          <label className="text-sm">
-            損益來源
-            <select
-              aria-label="組合損益來源"
-              className={input}
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-            >
-              <option value="bloomberg">BBG 估算</option>
-              <option value="manual">人工帳本</option>
-            </select>
-          </label>
-          <button
-            className={button}
-            onClick={() => setVersion((v) => v + 1)}
-            disabled={busy}
-          >
-            重新整理總覽
-          </button>
-          {source === 'bloomberg' && (
-            <PositionBbgRefresh
-              api={api}
-              asOf={asOf}
-              sourceId={sourceId}
-              onUpdated={bbgUpdated}
-            />
-          )}
-        </div>
-      </div>
+      {header}
       <details className="text-xs text-slate-500">
         <summary className="cursor-pointer">估值口徑與資料範圍</summary>
         <p className="mt-2">
-          BBG 與人工帳本分開顯示。BBG
+          BBG 與手動登錄分開顯示。BBG
           開倉至今需完整逐批成交；固定規模回放無此數值。已登錄批次成本納入逐批回放，carry
           需另核對。累積圖為本年可用損益，缺資料不補零。
         </p>
@@ -289,7 +311,7 @@ export function PositionGroups({
               <div key={native.currency} className="mt-3">
                 <p className="text-xs font-semibold">
                   {native.currency} ·{' '}
-                  {source === 'manual' ? '人工帳本' : 'BBG 估算'}
+                  {source === 'manual' ? '手動登錄' : 'BBG 估算'}
                 </p>
                 <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
                   {periods.map(([key, label]) => {
@@ -386,7 +408,7 @@ export function PositionGroups({
                       </p>
                     )}
                     <p className="mt-2 text-xs text-slate-500">
-                      逐批已平倉價差為線性試算，與上方所選來源分開核對；未自動寫入人工帳本。
+                      逐批已平倉價差為線性試算，與上方所選來源分開核對；未自動寫入手動登錄。
                     </p>
                     <ul
                       className="mt-2 space-y-2 text-xs"

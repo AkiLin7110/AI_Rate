@@ -56,7 +56,7 @@ export function PositionOverview({
           <p className="text-xs text-slate-500">
             {asOf === taipeiDate() ? '今天' : '統計日'} {asOf} ·
             含未分組及已關閉部位 ·{' '}
-            {source === 'manual' ? '人工帳本' : 'BBG 估算'}
+            {source === 'manual' ? '手動登錄' : 'BBG 估算'}
           </p>
           {amount?.latest_data_date && (
             <p className="text-xs text-slate-500">
