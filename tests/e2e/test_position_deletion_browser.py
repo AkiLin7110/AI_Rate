@@ -139,7 +139,7 @@ def main():
 
             page.route("**/api/**", route_api)
             page.goto(base, wait_until="domcontentloaded")
-            page.get_by_role("button", name="目前部位", exact=True).first.click()
+            page.get_by_role("button", name="績效表現", exact=True).first.click()
             panel = page.get_by_role("region", name="Curve 組合總覽")
             panel.get_by_label("組合統計日期", exact=True).fill("2026-11-06")
             panel.get_by_label("組合損益來源", exact=True).select_option("manual")
@@ -223,7 +223,7 @@ def main():
             expect(rows).to_have_count(1)
             expect(group_card.get_by_text("+10.00", exact=True).first).to_be_visible()
             page.reload(wait_until="domcontentloaded")
-            page.get_by_role("button", name="目前部位", exact=True).first.click()
+            page.get_by_role("button", name="績效表現", exact=True).first.click()
             expect(rows).to_have_count(1)
             state.select_option("deleted")
             expect(rows).to_have_count(2)

@@ -99,7 +99,7 @@ def main():
 
             page.route("**/api/**", route_api)
             page.goto(base, wait_until="domcontentloaded")
-            page.get_by_role("button", name="目前部位", exact=True).first.click()
+            page.get_by_role("button", name="績效表現", exact=True).first.click()
             panel = page.get_by_role("region", name="Curve 組合總覽")
             panel.get_by_text("建立組合／選擇既有部位", exact=True).click()
             form = panel.get_by_role("form", name="建立 Curve 組合")
@@ -161,7 +161,7 @@ def main():
             # Ledger closure does not add its estimate to the manual journal.
             expect(group.get_by_text("+60.00", exact=True).first).to_be_visible()
             page.reload(wait_until="domcontentloaded")
-            page.get_by_role("button", name="目前部位", exact=True).first.click()
+            page.get_by_role("button", name="績效表現", exact=True).first.click()
             panel.get_by_label("組合統計日期", exact=True).fill("2026-11-02")
             expect(group.get_by_text("-27,500.00", exact=True).first).to_be_visible()
             expect(group.locator("p").filter(has_text=code).first).to_be_visible()

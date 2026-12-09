@@ -317,7 +317,7 @@ export function PositionPnlPanel({
               </div>
               <ContributionBars rows={contribution} />
               <p className="mt-2 text-xs text-slate-500">
-                按損益金額顯示正負貢獻；商品、國家與交易簿沿用目前部位分類。
+                按損益金額顯示正負貢獻；商品、國家與交易簿沿用績效表現分類。
               </p>
             </div>
           )}

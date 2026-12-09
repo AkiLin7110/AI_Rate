@@ -3742,7 +3742,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if any(p["deleted_at"] for p in linked):
                         self._send(
                             {
-                                "error": "此計畫含已刪除部位，請至目前部位的『已刪除』復原後更正；新交易請建立新計畫"
+                                "error": "此計畫含已刪除部位，請至績效表現的『已刪除』復原後更正；新交易請建立新計畫"
                             },
                             409,
                         )
@@ -3756,7 +3756,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     )
                     if confirmed:
                         self._send(
-                            {"error": "此計畫已確認成交，請至目前部位編輯成交資料"}, 409
+                            {"error": "此計畫已確認成交，請至績效表現編輯成交資料"}, 409
                         )
                         return
                     if "execution_legs" in payload:
@@ -3769,7 +3769,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                             return
                         if linked:
                             self._send(
-                                {"error": "此計畫已建立部位，請至目前部位編輯成交資料"},
+                                {"error": "此計畫已建立部位，請至績效表現編輯成交資料"},
                                 409,
                             )
                             return

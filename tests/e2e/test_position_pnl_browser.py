@@ -221,7 +221,7 @@ def main():
 
                 page.route("**/api/**", route_api)
                 page.goto(base, wait_until="domcontentloaded")
-                page.get_by_role("button", name="目前部位", exact=True).first.click()
+                page.get_by_role("button", name="績效表現", exact=True).first.click()
                 closed_row = (
                     page.get_by_role("region", name="持倉清單")
                     .locator("tbody tr")
@@ -248,7 +248,7 @@ def main():
                     closed_row.get_by_text("-10,000.00 USD", exact=True)
                 ).to_be_visible()
                 page.reload(wait_until="domcontentloaded")
-                page.get_by_role("button", name="目前部位", exact=True).first.click()
+                page.get_by_role("button", name="績效表現", exact=True).first.click()
                 expect(
                     closed_row.get_by_text("-10,000.00 USD", exact=True)
                 ).to_be_visible()

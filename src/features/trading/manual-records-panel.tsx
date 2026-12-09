@@ -604,7 +604,7 @@ export function ManualWorkspace({
       <Panel
         title={
           view === 'positions'
-            ? '目前部位'
+            ? '績效表現'
             : view === 'trades'
               ? 'Trade Sheet · 策略計畫'
               : '每日複盤'
@@ -612,7 +612,7 @@ export function ManualWorkspace({
       >
         <p className="mb-3 text-sm text-slate-600">
           {view === 'positions'
-            ? '管理實際持倉、成交資料與部位狀態。可回看來源交易計畫；新增或編輯時再展開表單。'
+            ? '查看損益績效、管理實際持倉與成交資料。可回看來源交易計畫；新增或編輯時再展開表單。'
             : view === 'trades'
               ? '記錄交易假說、催化事件與進出場計畫。交易腿為預計參數，成交後確認實際資料再建立部位。'
               : '記錄每日判斷、執行與學習，追蹤盤前、盤後打卡。'}
@@ -1116,7 +1116,7 @@ export function ManualWorkspace({
                   (p) => p.linked_trade_sheet_id === r.id && p.deleted_at,
                 ) && (
                   <p className="text-xs text-amber-800">
-                    此計畫含已刪除部位，請至目前部位的「已刪除」篩選復原後更正。
+                    此計畫含已刪除部位，請至績效表現的「已刪除」篩選復原後更正。
                   </p>
                 )}
               <div className="mt-3 flex flex-wrap gap-2">

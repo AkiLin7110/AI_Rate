@@ -48,7 +48,7 @@ def main():
 
                 page.route("**/api/**", route_api)
                 page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
-                page.get_by_role("button", name="目前部位", exact=True).first.click()
+                page.get_by_role("button", name="績效表現", exact=True).first.click()
                 expect(page.get_by_role("table")).to_be_visible()
                 expect(page.locator("#manual-record-editor")).to_have_count(0)
                 expect(page.get_by_label("CSV 內容", exact=True)).not_to_be_visible()
@@ -159,7 +159,7 @@ def main():
                 page.get_by_role("button", name="Trade Sheet", exact=True).first.click()
                 expect(
                     plan.get_by_text(
-                        "此計畫含已刪除部位，請至目前部位的「已刪除」篩選復原後更正。",
+                        "此計畫含已刪除部位，請至績效表現的「已刪除」篩選復原後更正。",
                         exact=True,
                     )
                 ).to_be_visible()

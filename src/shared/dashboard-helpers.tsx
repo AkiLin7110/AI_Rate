@@ -57,7 +57,7 @@ export const navItems = [
   ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],
   ['daily-anomalies', ChartNoAxesCombined, '每日異常掃描'],
   ['backtest', ChartNoAxesCombined, '回測與機會'],
-  ['positions', WalletCards, '目前部位'],
+  ['positions', WalletCards, '績效表現'],
   ['trades', FileText, 'Trade Sheet'],
   ['reports', BookOpenText, '報告與 Commentary'],
   ['review', CalendarDays, '每日複盤'],
