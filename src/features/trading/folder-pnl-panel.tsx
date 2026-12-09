@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, errorMessage } from '@/shared/api-client';
 import { pnlMoney } from './position-pnl-types';
+import { FolderHoldings, type LedgerHoldingsData } from './folder-holdings';
 
 type Metrics = Record<'day' | 'week' | 'month' | 'year', number | null>;
 type ReportRow = Metrics & {
@@ -30,6 +31,7 @@ type FolderPnlData = {
   latest_data_date: string | null;
   reports: Report[];
   warnings: string[];
+  holdings: LedgerHoldingsData | null;
 };
 const periods = [
   ['day', 'Daily'],
@@ -125,6 +127,9 @@ export function FolderPnlPanel({
               {warning}
             </p>
           ))}
+          {data.holdings && (
+            <FolderHoldings key={data.holdings.file} data={data.holdings} />
+          )}
           {!data.reports.length && (
             <p className="text-sm text-slate-500">
               所選日以前尚無損益報表。請將 YYYYMMDD_mpl.xlsx 放入專案根目錄的
