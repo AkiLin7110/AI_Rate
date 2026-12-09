@@ -83,7 +83,7 @@ def numeric(row, column, ref):
     return value
 
 
-def murex_rows(sheets):
+def murex_sheet(sheets):
     required = {
         "Closing Entity",
         "Portfolio",
@@ -99,7 +99,11 @@ def murex_rows(sheets):
     ]
     if len(matches) != 1:
         raise ValueError("找不到唯一的 Murex 損益工作表或必要欄位")
-    name, rows, columns = matches[0]
+    return matches[0]
+
+
+def murex_rows(sheets):
+    name, rows, columns = murex_sheet(sheets)
     items, seen = [], set()
     for index, row in rows.items():
         entity = row.get(columns["Closing Entity"])
@@ -211,6 +215,20 @@ def bond_rows(sheets, stamp):
                     label=label,
                     source_ref=f"債券價格!{first_column}{end}:{chr(ord(first_column) + 2)}{end}",
                     components=components,
+                    holding={
+                        "label": label,
+                        "currency": label[:3],
+                        "size": rows.get(index + 1, {}).get(label_column),
+                        "size_label": rows.get(index + 1, {}).get(
+                            chr(ord(label_column) - 1)
+                        ),
+                        "bpv_usd": (
+                            rows.get(index + 1, {}).get(first_column)
+                            if str(row.get(first_column, "")).strip() == "BPV(USD)"
+                            else None
+                        ),
+                        "source_ref": f"債券價格!{label_column}{index + 1}:{first_column}{index + 1}",
+                    },
                     **{
                         period: numeric(rows[end], columns[heading], f"債券價格!{end}")
                         for period, heading in zip(
@@ -228,6 +246,8 @@ def bond_rows(sheets, stamp):
 def read_report(path, mtime_ns, size, stamp):
     # The file signature invalidates cached snapshots when a report is replaced.
     try:
+        from backend.workspace.folder_holdings import bond_holdings, murex_holdings
+
         sheets = worksheets(path)
         warnings = []
         try:
@@ -243,6 +263,12 @@ def read_report(path, mtime_ns, size, stamp):
             )
         }
         result["warnings"] = warnings
+        result["holdings"] = {
+            "file": path.name,
+            "report_date": stamp,
+            "murex": murex_holdings(sheets, stamp),
+            "bonds": bond_holdings(bonds),
+        }
         return result
     except (
         BadZipFile,
@@ -275,6 +301,7 @@ def summary(as_of=None):
         warnings=[],
         file_count=len(files),
         latest_data_date=None,
+        holdings=None,
     )
     if not files:
         return result
@@ -291,6 +318,7 @@ def summary(as_of=None):
             )
         )
     latest_data = snapshots[-1][1]
+    result["holdings"] = latest_data["holdings"]
     result["warnings"] = [
         message for _, snapshot in snapshots for message in snapshot["warnings"]
     ]
