@@ -1,4 +1,4 @@
-export type BriefRegion = 'Global' | 'UK' | 'EUR';
+export type BriefRegion = 'Global' | 'UK' | 'EUR' | 'Asia';
 
 export type BriefReaction = {
   name: string;
@@ -24,7 +24,29 @@ export type BriefReaction = {
   source_run_id: string | null;
 };
 
+export type BriefDriver = {
+  id: string;
+  label: string;
+  evidence: string[];
+  condition: string;
+  rates: string;
+  bonds: string;
+  fx: string;
+};
+
+export type BriefAnalysis = {
+  method: 'keyword_scenarios';
+  basis: string;
+  drivers: BriefDriver[];
+  note: string;
+};
+
 export type BriefItem = {
+  regions?: BriefRegion[];
+  source_id?: string;
+  source_kind?: 'official' | 'media';
+  delivery?: 'direct_rss' | 'google_news';
+  analysis?: BriefAnalysis;
   publication_date_warning?: string | null;
   id: string;
   title: string;
@@ -41,6 +63,8 @@ export type BriefItem = {
 };
 
 export type BriefSource = {
+  kind?: 'official' | 'media';
+  delivery?: 'direct_rss' | 'google_news';
   id: string;
   label: string;
   region: BriefRegion;

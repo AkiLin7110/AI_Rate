@@ -113,7 +113,7 @@ test('market brief exposes regional tabs, date controls and the independent-mark
   ])
     assert.ok(html.includes(text), text);
   assert.match(html, /<option value="7" selected="">近 7 日<\/option>/);
-  assert.equal((html.match(/role="tab"/g) || []).length, 3);
+  assert.equal((html.match(/role="tab"/g) || []).length, 4);
 });
 
 test('official headline and summary escape markup while keeping publication time and source link', () => {
@@ -203,8 +203,8 @@ test('failed feeds preserve visible cache age, successful retrieval time and lim
     'Source request failed',
     source.url,
     source.feed_url,
-    'Global 目前採 Fed 官方消息',
-    '並非完整全球新聞線',
+    'Reuters 經 Google News 收錄（僅標題）',
+    'Bloomberg 與 BBC 使用公開 RSS',
   ])
     assert.ok(html.includes(text), text);
 });
@@ -221,8 +221,11 @@ test('regional content isolates news and local reports while preserving explicit
     '2026-12-04',
   ])
     assert.ok(html.includes(text), text);
-  const empty = render(BriefContents, { data, region: 'Global' });
-  assert.ok(empty.includes('所選期間尚無 Global 消息'));
+  const global = render(BriefContents, { data, region: 'Global' });
+  assert.ok(global.includes('ECB announcement'));
+  assert.ok(global.includes('Bank of England announcement'));
+  const empty = render(BriefContents, { data, region: 'Asia' });
+  assert.ok(empty.includes('所選期間尚無符合篩選的 Asia 消息'));
   assert.ok(empty.includes('尚無所選期間的相關券商報告'));
   const warning = render(BriefContents, {
     data: { ...data, warnings: ['快取讀取失敗 <script>'] },
@@ -248,4 +251,72 @@ test('unsafe source URL schemes and embedded credentials never become clickable 
   assert.ok(html.includes('連結待補'));
   assert.equal(briefTime(null), '尚無紀錄');
   assert.equal(briefTime('unknown'), 'unknown');
+});
+
+const driver = {
+  id: 'policy',
+  label: '央行與政策路徑',
+  evidence: ['Fed'],
+  condition: '需比較市場定價',
+  rates: '偏緊可能上移',
+  bonds: '債價可能下降',
+  fx: '需比較相對利差',
+};
+test('media provenance, title-only conditional analysis and multi-region coverage remain explicit', () => {
+  const media = {
+    ...item,
+    source_name: 'Reuters',
+    source_kind: 'media',
+    delivery: 'google_news',
+    summary: '',
+    region: 'Asia',
+    regions: ['Asia', 'UK'],
+    analysis: {
+      method: 'keyword_scenarios',
+      basis: '僅標題',
+      drivers: [driver],
+      note: '未取得市場共識',
+    },
+  };
+  const html = render(BriefNewsCard, { item: media });
+  for (const text of [
+    '經 Google News',
+    '僅標題',
+    '未取得市場共識',
+    '文字線索：Fed',
+    '利率',
+    '債券',
+    '匯率',
+    '行情參考日',
+  ])
+    assert.ok(html.includes(text), text);
+  assert.ok(!html.includes('官方消息原文'));
+  const regional = render(BriefContents, {
+    data: { ...data, items: [media] },
+    region: 'UK',
+  });
+  assert.ok(regional.includes('Reuters'));
+  assert.ok(regional.includes('跨資產影響整理'));
+  assert.ok(regional.includes('需比較市場定價'));
+});
+test('large news lists page independently of the impact summary and expose source/theme filters', () => {
+  const many = Array.from({ length: 25 }, (_, i) => ({
+    ...item,
+    id: `story-${i}`,
+    title: `Headline ${i}`,
+  }));
+  const html = render(BriefContents, {
+    data: { ...data, items: many },
+    region: 'Global',
+  });
+  assert.equal((html.match(/<article /g) || []).length, 12);
+  for (const text of [
+    '第 1 / 3 頁',
+    '符合 25 則',
+    '新聞來源篩選',
+    '影響主題篩選',
+    '目前文字不足以整理影響',
+  ])
+    assert.ok(html.includes(text), text);
+  assert.ok(!html.includes('Headline 12'));
 });
