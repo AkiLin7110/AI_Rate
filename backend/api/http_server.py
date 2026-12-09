@@ -3164,6 +3164,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     )
                 except ValueError as exc:
                     self._send({"error": str(exc)}, 422)
+            elif path == "/api/positions/pnl/folder":
+                from backend.workspace.folder_pnl import summary as folder_pnl_summary
+
+                try:
+                    self._send(folder_pnl_summary(query.get("as_of", [None])[0]))
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422)
             elif path == "/api/positions/pnl":
                 from backend.workspace.position_pnl import (
                     CurrencyUnavailable,
