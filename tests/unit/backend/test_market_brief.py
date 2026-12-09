@@ -210,7 +210,7 @@ class MarketBriefTests(unittest.TestCase):
         )
         self.assertIn("unavailable", saved["sources"]["boe-news"]["error"])
         self.assertFalse(brief._refresh["running"])
-        self.assertIn("4 個失敗", brief._refresh["message"])
+        self.assertIn(f"{len(brief.SOURCES) - 1} 個失敗", brief._refresh["message"])
 
     def test_refresh_is_single_flight_and_respects_cache_cooldown(self):
         with patch.object(brief.threading, "Thread") as thread:
@@ -219,6 +219,11 @@ class MarketBriefTests(unittest.TestCase):
             thread.assert_called_once()
         brief._refresh = {"running": False, "message": "idle"}
         self.save(refreshed_at=(NOW - timedelta(minutes=2)).isoformat())
+        cache = brief.read_cache()
+        cache["sources"] = {
+            source["id"]: {"attempted_at": NOW.isoformat()} for source in brief.SOURCES
+        }
+        brief.write_cache(cache)
         with patch.object(brief.threading, "Thread") as thread:
             refreshed = brief.request_refresh()
             self.assertFalse(refreshed["running"])

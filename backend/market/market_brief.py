@@ -1,4 +1,4 @@
-"""Dated official headlines and receipt-backed daily market context.
+"""Dated global headlines and receipt-backed daily market context.
 
 GETs only read local data. A bounded background RSS refresh never starts a
 Bloomberg session, and a daily close is never labelled an intraday news impact.
@@ -28,65 +28,21 @@ import requests
 
 from backend.market import product_reactions as products
 from backend.market.daily_anomalies import MARKET_TERMS, single_session
+from backend.market.market_brief_sources import REGION_TERMS, SOURCES, article_scope
+from backend.market.market_news_impacts import analyze_news, market_relevant
 from backend.settings import RUNTIME_DIR
 from backend.storage.sqlite_store import SHARED_DB, connect
 
 CACHE = RUNTIME_DIR / "market-brief.json"
 MAX_BYTES = 2_000_000
-SOURCES = (
-    dict(
-        id="fed-news",
-        label="Federal Reserve · 公告",
-        region="Global",
-        timezone="America/New_York",
-        host="www.federalreserve.gov",
-        url="https://www.federalreserve.gov/feeds/feeds.htm",
-        feed_url="https://www.federalreserve.gov/feeds/press_all.xml",
-    ),
-    dict(
-        id="fed-speeches",
-        label="Federal Reserve · 演說與證詞",
-        region="Global",
-        timezone="America/New_York",
-        host="www.federalreserve.gov",
-        url="https://www.federalreserve.gov/feeds/feeds.htm",
-        feed_url="https://www.federalreserve.gov/feeds/speeches_and_testimony.xml",
-    ),
-    dict(
-        id="boe-news",
-        label="Bank of England · 公告",
-        region="UK",
-        timezone="Europe/London",
-        host="www.bankofengland.co.uk",
-        url="https://www.bankofengland.co.uk/rss",
-        feed_url="https://www.bankofengland.co.uk/rss/news",
-    ),
-    dict(
-        id="boe-speeches",
-        label="Bank of England · 演說",
-        region="UK",
-        timezone="Europe/London",
-        host="www.bankofengland.co.uk",
-        url="https://www.bankofengland.co.uk/rss",
-        feed_url="https://www.bankofengland.co.uk/rss/speeches",
-    ),
-    dict(
-        id="ecb-news",
-        label="European Central Bank · 公告與演說",
-        region="EUR",
-        timezone="Europe/Berlin",
-        host="www.ecb.europa.eu",
-        url="https://www.ecb.europa.eu/home/html/rss.en.html",
-        feed_url="https://www.ecb.europa.eu/rss/press.html",
-    ),
-)
 MARKETS = {
     "Global": ("PRODUCT_US_GOVT_10Y", "PRODUCT_US_EQUITY", "PRODUCT_DXY"),
     "UK": ("PRODUCT_UK_GOVT_10Y", "PRODUCT_UK_EQUITY", "PRODUCT_GBPUSD"),
     "EUR": ("PRODUCT_DE_GOVT_10Y", "PRODUCT_EA_EQUITY", "PRODUCT_EURUSD"),
+    "Asia": ("PRODUCT_USDJPY",),
 }
 _lock = threading.Lock()
-_refresh = {"running": False, "message": "尚未更新官方快訊"}
+_refresh = {"running": False, "message": "尚未更新全球市場新聞"}
 
 
 def now():
@@ -113,6 +69,15 @@ def safe_url(value, host=None):
     ):
         return None
     return value
+
+
+def article_url(value, source):
+    hosts = source.get("link_hosts", (source["host"],))
+    url = next((safe_url(value, host) for host in hosts if safe_url(value, host)), None)
+    if url and source.get("delivery") == "google_news":
+        if not urlsplit(url).path.startswith("/rss/articles/"):
+            return None
+    return url
 
 
 class _PlainText(HTMLParser):
@@ -146,7 +111,7 @@ def plain(value, limit):
 def parse_feed(content, source, received=None):
     received = received or now()
     if len(content) > MAX_BYTES:
-        raise ValueError("官方 RSS 超過大小限制")
+        raise ValueError("新聞 RSS 超過大小限制")
     text = content.decode("utf-8-sig")
     if re.search(r"<!\s*(DOCTYPE|ENTITY)\b", text, re.I):
         raise ValueError("RSS 不允許 DTD 或外部實體")
@@ -154,9 +119,22 @@ def parse_feed(content, source, received=None):
     if root.tag != "rss" or root.find("channel") is None:
         raise ValueError("來源未回傳 RSS 文件")
     items = {}
+    verified = 0
     for row in root.findall("./channel/item")[:200]:
         title = plain(row.findtext("title"), 500)
-        url = safe_url(row.findtext("link"), source["host"])
+        url = article_url(row.findtext("link"), source)
+        summary = plain(row.findtext("description"), 800)
+        if source.get("delivery") == "google_news":
+            publisher = row.find("source")
+            if (
+                publisher is None
+                or not safe_url(publisher.get("url"), source["publisher_host"])
+                or plain(publisher.text, 100) != source["label"]
+            ):
+                continue
+            # Google News descriptions repeat the headline, not article content.
+            summary = ""
+            title = re.sub(r"\s+[-–]\s+Reuters$", "", title)
         raw_date = row.findtext("pubDate") or ""
         try:
             published = parsedate_to_datetime(raw_date)
@@ -167,15 +145,22 @@ def parse_feed(content, source, received=None):
             continue
         if not title or not url or published > received:
             continue
+        verified += 1
+        if source.get("filter_market") and not market_relevant(title, summary):
+            continue
+        region, regions, reference_zone = article_scope(source, title, summary)
         # Source id is excluded so the same article in news/speech feeds is one
         # story, while its source receipt remains explicit.
         key = hashlib.sha256(url.encode()).hexdigest()[:24]
         items[key] = dict(
             id=key,
             title=title,
-            summary=plain(row.findtext("description"), 800),
+            summary=summary,
             url=url,
-            region=source["region"],
+            region=region,
+            regions=regions,
+            source_kind=source.get("kind", "official"),
+            delivery=source.get("delivery", "direct_rss"),
             source_id=source["id"],
             source_name=source["label"],
             published_at=stamp(published),
@@ -183,13 +168,13 @@ def parse_feed(content, source, received=None):
             published_date=published.astimezone(ZoneInfo("Asia/Taipei"))
             .date()
             .isoformat(),
-            market_date=published.astimezone(ZoneInfo(source["timezone"]))
+            market_date=published.astimezone(ZoneInfo(reference_zone))
             .date()
             .isoformat(),
-            market_timezone=source["timezone"],
+            market_timezone=reference_zone,
             first_seen_at=stamp(received),
         )
-    if root.findall("./channel/item") and not items:
+    if root.findall("./channel/item") and not verified:
         raise ValueError("RSS 沒有可核實網址及發布時間的消息")
     return list(items.values())
 
@@ -197,23 +182,23 @@ def parse_feed(content, source, received=None):
 def fetch_feed(source):
     if os.environ.get("RATES_TESTING") == "1":
         raise RuntimeError("Live RSS access is disabled during automated tests")
-    # Fixed official URLs only. TLS verification remains enabled, redirects are
+    # Fixed public URLs only. TLS verification remains enabled, redirects are
     # rejected, and streaming bounds both XML parsing and cache size.
     with requests.get(
         source["feed_url"],
         timeout=(5, 12),
         stream=True,
         allow_redirects=False,
-        headers={"User-Agent": "RatesDesk/1.0 official RSS reader"},
+        headers={"User-Agent": "RatesDesk/1.0 public RSS reader"},
     ) as response:
         response.raise_for_status()
         if response.status_code != 200:
-            raise ValueError(f"官方 RSS HTTP {response.status_code}")
+            raise ValueError(f"新聞 RSS HTTP {response.status_code}")
         chunks, size = [], 0
         for chunk in response.iter_content(65536):
             size += len(chunk)
             if size > MAX_BYTES:
-                raise ValueError("官方 RSS 超過大小限制")
+                raise ValueError("新聞 RSS 超過大小限制")
             chunks.append(chunk)
     content = b"".join(chunks)
     return parse_feed(content, source), hashlib.sha256(content).hexdigest()
@@ -237,6 +222,9 @@ def read_cache():
         for row in value["items"]:
             source = source_by_id[row["source_id"]]
             published = datetime.fromisoformat(row["published_at"])
+            region, regions, reference_zone = article_scope(
+                source, row["title"], row["summary"]
+            )
             if (
                 published.tzinfo is None
                 or not all(
@@ -249,15 +237,21 @@ def read_cache():
                         "first_seen_at",
                     )
                 )
-                or row["region"] != source["region"]
-                or row["market_timezone"] != source["timezone"]
-                or not safe_url(row["url"], source["host"])
+                or row["region"] != region
+                or row["market_timezone"] != reference_zone
+                or not article_url(row["url"], source)
                 or row["published_date"]
                 != published.astimezone(ZoneInfo("Asia/Taipei")).date().isoformat()
                 or row["market_date"]
-                != published.astimezone(ZoneInfo(source["timezone"])).date().isoformat()
+                != published.astimezone(ZoneInfo(reference_zone)).date().isoformat()
             ):
                 raise ValueError()
+            row.update(
+                regions=regions,
+                source_name=source["label"],
+                source_kind=source.get("kind", "official"),
+                delivery=source.get("delivery", "direct_rss"),
+            )
         for receipt in value["sources"].values():
             for key in ("last_success", "attempted_at"):
                 if (
@@ -334,9 +328,9 @@ def _run_refresh():
         cache["refreshed_at"] = stamp(now())
         write_cache(cache)
         message = (
-            f"已檢查 {len(SOURCES)} 個官方來源；{errors} 個失敗"
+            f"已檢查 {len(SOURCES)} 個新聞來源；{errors} 個失敗"
             if errors
-            else "官方快訊更新完成"
+            else "全球市場新聞更新完成"
         )
     except Exception as exc:
         message = f"快訊更新失敗：{str(exc)[:300]}"
@@ -354,19 +348,27 @@ def request_refresh(force=False):
             return copy.deepcopy(_refresh)
         if not force:
             try:
-                refreshed = read_cache().get("refreshed_at")
-                if refreshed and now() - datetime.fromisoformat(refreshed) < timedelta(
-                    minutes=15
+                cache = read_cache()
+                refreshed = cache.get("refreshed_at")
+                all_attempted = all(
+                    cache["sources"].get(source["id"], {}).get("attempted_at")
+                    for source in SOURCES
+                )
+                if (
+                    all_attempted
+                    and refreshed
+                    and now() - datetime.fromisoformat(refreshed)
+                    < timedelta(minutes=15)
                 ):
                     _refresh = dict(
-                        running=False, message="已讀取 15 分鐘內的官方快訊快取"
+                        running=False, message="已讀取 15 分鐘內的全球市場新聞快取"
                     )
                     return copy.deepcopy(_refresh)
             except (OSError, ValueError):
                 pass
         _refresh = {
             "running": True,
-            "message": "正在取得官方 RSS；不會啟動 Bloomberg 行情刷新",
+            "message": "正在取得新聞 RSS；不會啟動 Bloomberg 行情刷新",
         }
         try:
             threading.Thread(target=_run_refresh, daemon=True).start()
@@ -465,6 +467,8 @@ def local_reports(start, end):
             for region, code in (("UK", "UK"), ("EUR", "EA"), ("Global", "US"))
             if re.search(MARKET_TERMS[code], text, re.I)
         ]
+        if re.search(REGION_TERMS["Asia"] + "|亞洲|日本|中國|台灣", text, re.I):
+            regions.append("Asia")
         if not regions and re.search(r"\bglobal\b|\bworld\b|全球", text, re.I):
             regions = ["Global"]
         if regions:
@@ -537,6 +541,7 @@ def snapshot(as_of=None, days=7):
         if key not in contexts:
             contexts[key] = market_context(*key, histories)
         row["reactions"] = copy.deepcopy(contexts[key])
+        row["analysis"] = analyze_news(row["title"], row["summary"])
         row["publication_date_warning"] = publication_date_warning(row)
         if row["publication_date_warning"]:
             for reaction in row["reactions"]:
@@ -549,6 +554,8 @@ def snapshot(as_of=None, days=7):
             dict(
                 id=source["id"],
                 label=source["label"],
+                kind=source.get("kind", "official"),
+                delivery=source.get("delivery", "direct_rss"),
                 region=source["region"],
                 url=source["url"],
                 feed_url=source["feed_url"],
