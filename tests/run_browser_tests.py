@@ -20,6 +20,7 @@ MODULES = (
     "tests.e2e.test_fx_liquidity_browser",
     "tests.e2e.test_trading_workflow_browser",
     "tests.e2e.test_position_pnl_browser",
+    "tests.e2e.test_folder_pnl_browser",
 )
 
 
