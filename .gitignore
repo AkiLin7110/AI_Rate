@@ -36,6 +36,7 @@ storageState*.json
 
 # Broker research, positions and office documents (licensed or confidential)
 /FX SWAP/
+/Murex及債券損益/
 *.pdf
 *.csv
 *.xlsx
