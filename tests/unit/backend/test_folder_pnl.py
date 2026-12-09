@@ -21,7 +21,15 @@ from backend.api.http_server import ApiHandler
 from backend.workspace import folder_pnl
 
 
-def write_report(folder, stamp, daily=10, monthly=100, yearly=1000, extra_book=False):
+def write_report(
+    folder,
+    stamp,
+    daily=10,
+    monthly=100,
+    yearly=1000,
+    extra_book=False,
+    include_holdings=False,
+):
     """Small OOXML fixture with totals, trades and two side-by-side bond blocks."""
     ns = folder_pnl.NS["m"]
     sheets = {}
@@ -47,8 +55,39 @@ def write_report(folder, stamp, daily=10, monthly=100, yearly=1000, extra_book=F
     if extra_book:
         sheets["Murex"][5] = dict(A="BANK", B="OLD", C="Total OLD", D=7, E=7, F=7)
     serial = (date.fromisoformat(stamp) - date(1899, 12, 30)).days
+    if include_holdings:
+        sheets["Murex"][1].update(
+            dict(
+                H="Trade Number",
+                I="Maturity",
+                J="Status",
+                K="Currency",
+                L="Typology",
+                M="Displayed label",
+            )
+        )
+        for offset in range(18):
+            sheets["Murex"][5 + offset] = dict(
+                A="BANK",
+                B="BOOK",
+                C="IRD",
+                D=0,
+                E=0,
+                F=0,
+                H=10000 + offset,
+                I=(
+                    serial + 30 if offset < 15 else serial - 1 if offset == 15 else None
+                ),
+                J="DEAD" if offset == 16 else "LIVE",
+                K="USD",
+                L="Bond Future",
+                M=f"Contract {offset}",
+            )
     sheets["債券價格"] = {
-        1: dict(B="GBP 債券\u00a0 (TWD)", H="USD 債券 (TWD)"),
+        1: dict(
+            B="GBP 債券\u00a0 (TWD)", C="BPV(USD)", H="USD 債券 (TWD)", I="BPV(USD)"
+        ),
+        2: dict(B=100, C=-5, G="USD 面額", H=0, I=0),
         3: dict(
             B=serial,
             C="Daily",

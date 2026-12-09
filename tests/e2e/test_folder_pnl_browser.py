@@ -26,7 +26,7 @@ def main():
     with tempfile.TemporaryDirectory() as temporary:
         source = Path(temporary)
         folder = source / folder_pnl.FOLDER_NAME
-        write_report(folder, "2026-12-08")
+        write_report(folder, "2026-12-08", include_holdings=True)
         with patch.object(folder_pnl, "SOURCE_ROOT", source):
             server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -84,6 +84,36 @@ def main():
                             "article", name="債券損益 Daily", exact=True
                         ).get_by_text("+2.00", exact=True)
                     ).to_be_visible()
+                    holdings = reports.get_by_role("region", name="帳本持倉")
+                    expect(
+                        holdings.get_by_role(
+                            "article", name="Murex 持有筆數"
+                        ).get_by_text("15 筆", exact=True)
+                    ).to_be_visible()
+                    expect(
+                        holdings.get_by_role(
+                            "article", name="債券持有組合數"
+                        ).get_by_text("1 組", exact=True)
+                    ).to_be_visible()
+                    trades = holdings.get_by_role("table", name="Murex 帳本持倉明細")
+                    expect(trades.locator("tbody tr")).to_have_count(12)
+                    holdings.get_by_role(
+                        "button", name="下一頁持倉", exact=True
+                    ).click()
+                    expect(trades.locator("tbody tr")).to_have_count(3)
+                    holdings.get_by_label("帳本持倉交易簿").select_option("BOOK")
+                    expect(trades.locator("tbody tr")).to_have_count(12)
+                    holdings.get_by_label("帳本持倉範圍").select_option("review")
+                    expect(trades.locator("tbody tr")).to_have_count(2)
+                    expect(
+                        trades.get_by_text("已過表列到期日但仍為 LIVE", exact=True)
+                    ).to_be_visible()
+                    holdings.get_by_label("帳本持倉範圍").select_option("held")
+                    holdings.get_by_label("帳本持倉商品類別").select_option(
+                        "Bond Future"
+                    )
+                    expect(trades.locator("tbody tr")).to_have_count(12)
+                    holdings.screenshot(path=str(output / "holdings-desktop.png"))
                     reports.get_by_text("查看債券損益組成", exact=True).click()
                     expect(reports.get_by_text("資金成本", exact=True)).to_have_count(2)
                     reports.screenshot(path=str(output / "desktop.png"))
@@ -99,7 +129,7 @@ def main():
                             exact=True,
                         )
                     ).to_be_visible()
-                    write_report(folder, "2026-12-08", daily=21)
+                    write_report(folder, "2026-12-08", daily=21, include_holdings=True)
                     panel.get_by_role("button", name="重新整理總覽", exact=True).click()
                     expect(murex.get_by_text("+21.00", exact=True)).to_be_visible()
 
@@ -108,7 +138,10 @@ def main():
                         "document.documentElement.scrollWidth <= innerWidth"
                     )
                     reports.screenshot(path=str(output / "mobile.png"))
-                    stale = write_report(folder, "2026-12-08", daily=33)
+                    holdings.screenshot(path=str(output / "holdings-mobile.png"))
+                    stale = write_report(
+                        folder, "2026-12-08", daily=33, include_holdings=True
+                    )
                     stale.rename(folder / "20261209_mpl.xlsx")
                     panel.get_by_role("button", name="重新整理總覽", exact=True).click()
                     expect(reports.get_by_role("alert")).to_contain_text("與檔名")
@@ -119,7 +152,9 @@ def main():
                         ).get_by_text("尚無資料", exact=True)
                     ).to_be_visible()
                     (folder / "20261209_mpl.xlsx").unlink()
-                    write_report(folder, "2026-12-08", daily=None)
+                    write_report(
+                        folder, "2026-12-08", daily=None, include_holdings=True
+                    )
                     panel.get_by_role("button", name="重新整理總覽", exact=True).click()
                     expect(reports.get_by_role("alert")).to_contain_text("缺少有效數值")
                     expect(murex).to_have_count(0)
