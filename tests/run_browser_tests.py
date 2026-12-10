@@ -9,6 +9,7 @@ from scripts.development.launch_dashboard import ready
 
 MODULES = (
     "tests.e2e.test_dashboard_browser",
+    "tests.e2e.test_macro_heatmap_browser",
     "tests.e2e.test_bofa_reports_browser",
     "tests.e2e.test_citi_reports_browser",
     "tests.e2e.test_citi_edge_bridge_browser",
