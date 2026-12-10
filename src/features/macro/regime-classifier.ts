@@ -13,6 +13,12 @@ export type MacroGuideSeries = {
 };
 
 type Direction = 'up' | 'down' | 'flat' | 'unknown';
+export type PolicySignal =
+  | 'tightening'
+  | 'easing'
+  | 'balanced'
+  | 'mixed'
+  | 'unavailable';
 export type RegimeEvidence = {
   label: string;
   value: string;
@@ -21,6 +27,7 @@ export type RegimeEvidence = {
   period: string;
   sourceUrl?: string;
   signal: 'hot' | 'cool' | 'neutral' | 'warning';
+  policySignal: PolicySignal;
 };
 type CurrentRegime = {
   id:
@@ -414,17 +421,60 @@ export function classifyCurrentRegime(
     s: MacroGuideSeries | undefined,
     reading: string,
     signal: RegimeEvidence['signal'],
+    policySignal: PolicySignal,
   ): RegimeEvidence => ({
     label,
     value: display(s),
     reading,
     signal,
+    policySignal: current(s) ? policySignal : 'unavailable',
     indicator: s?.label ?? '尚無可用主序列',
     period: s
       ? `${s.period}${s.cutoffPeriod ? ` · 截止 ${s.cutoffPeriod}` : ''} · ${s.unit}`
       : '—',
     sourceUrl: s?.sourceUrl,
   });
+  // A refreshed snapshot does not make an old, annual or future observation current.
+  const current = (s?: MacroGuideSeries) =>
+    Boolean(
+      s &&
+      now !== null &&
+      !isYtd(s) &&
+      periodMonth(s.period) !== null &&
+      !stale(s) &&
+      !future(s),
+    );
+  const trendSignal = (direction: Direction, inverse = false): PolicySignal =>
+    direction === 'unknown'
+      ? 'unavailable'
+      : direction === 'flat'
+        ? 'balanced'
+        : (direction === 'up') !== inverse
+          ? 'tightening'
+          : 'easing';
+  const currentActivity = activity.filter(
+    (s) =>
+      current(s) &&
+      (s.unit.includes('balance') ||
+        /PMI|ISM/.test(s.seriesId) ||
+        seriesTrend(s, 0.5).direction !== 'unknown'),
+  );
+  const currentWeak = weakSurveys.filter((s) => currentActivity.includes(s));
+  const currentExpectations = expectations.filter(
+    (s) => current(s) && seriesTrend(s).direction !== 'unknown',
+  );
+  const currentRising = risingExpectations.filter(current);
+  const surveysWeak = currentWeak.length > currentActivity.length / 2;
+  const surveySignal: PolicySignal =
+    !currentActivity.length && !currentExpectations.length
+      ? 'unavailable'
+      : surveysWeak && currentRising.length
+        ? 'mixed'
+        : currentRising.length
+          ? 'tightening'
+          : surveysWeak
+            ? 'easing'
+            : 'balanced';
   return {
     id,
     name,
@@ -441,12 +491,24 @@ export function classifyCurrentRegime(
         inflation,
         `${inflationTrend.description}${headline && core ? `；整體 ${display(headline)}（${headline.period}）` : ''}`,
         elevated ? 'hot' : 'neutral',
+        inflationTrend.direction === 'unknown'
+          ? 'unavailable'
+          : elevated && inflationTrend.direction === 'down'
+            ? 'mixed'
+            : elevated
+              ? 'tightening'
+              : trendSignal(inflationTrend.direction),
       ),
       makeEvidence(
         '成長',
         growth,
         `${growthState === 'strong' ? '擴張有韌性' : growthState === 'weak' ? '偏弱' : '溫和擴張'}${growthSeries.length ? `；高頻負值 ${negative}/${growthSeries.length}` : ''}`,
         growthWeak ? 'cool' : 'neutral',
+        growthWeak
+          ? 'easing'
+          : growthState === 'strong'
+            ? 'tightening'
+            : 'balanced',
       ),
       makeEvidence(
         '勞市',
@@ -457,6 +519,7 @@ export function classifyCurrentRegime(
           : laborTrend.direction === 'down'
             ? 'hot'
             : 'neutral',
+        trendSignal(laborTrend.direction, true),
       ),
       makeEvidence(
         '薪資',
@@ -467,6 +530,7 @@ export function classifyCurrentRegime(
           : wageTrend.direction === 'down'
             ? 'cool'
             : 'neutral',
+        trendSignal(wageTrend.direction),
       ),
       {
         label: '前瞻調查',
@@ -479,6 +543,7 @@ export function classifyCurrentRegime(
         reading: `${surveyReading}；${expectationReading}`,
         signal:
           weakActivity || risingExpectations.length > 0 ? 'warning' : 'neutral',
+        policySignal: surveySignal,
       },
     ],
   };

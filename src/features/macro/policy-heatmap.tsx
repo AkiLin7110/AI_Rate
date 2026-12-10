@@ -1,0 +1,270 @@
+import { countryNames, Source } from '../../shared/workspace-helpers';
+import {
+  classifyCurrentRegime,
+  taipeiSnapshotDate,
+  type MacroGuideSeries,
+  type PolicySignal,
+} from './regime-classifier';
+
+export const policySignalStyles: Record<
+  PolicySignal,
+  { label: string; tone: string }
+> = {
+  tightening: {
+    label: '偏緊縮',
+    tone: 'border-rose-200 bg-rose-100 text-rose-950',
+  },
+  easing: {
+    label: '偏寬鬆',
+    tone: 'border-emerald-200 bg-emerald-100 text-emerald-950',
+  },
+  balanced: {
+    label: '中性觀察',
+    tone: 'border-slate-200 bg-slate-50 text-slate-700',
+  },
+  mixed: {
+    label: '訊號分歧',
+    tone: 'border-amber-200 bg-amber-100 text-amber-950',
+  },
+  unavailable: {
+    label: '資料不足',
+    tone: 'border-slate-200 bg-slate-100 text-slate-500',
+  },
+};
+
+export function policyOutlook(
+  regime: ReturnType<typeof classifyCurrentRegime>,
+): PolicySignal {
+  if (
+    !regime ||
+    regime.id === 'insufficient' ||
+    regime.evidence
+      .slice(0, 2)
+      .some((item) => item.policySignal === 'unavailable')
+  )
+    return 'unavailable';
+  if (regime.id === 'reflation') return 'tightening';
+  if (['disinflation', 'slowdown', 'soft-landing'].includes(regime.id))
+    return 'easing';
+  return 'mixed';
+}
+
+const evidenceCategories = [
+  'inflation',
+  'growth',
+  'employment',
+  'wages',
+  'surveys',
+];
+
+export function MacroPolicyHeatmap({
+  countries,
+  series,
+  categories,
+  asOf,
+  onOpenCategory,
+}: {
+  countries: string[];
+  series: MacroGuideSeries[];
+  categories: Record<string, string>;
+  asOf: string;
+  onOpenCategory: (country: string, category: string) => void;
+}) {
+  const rows = countries.map((country) => {
+    const regime = classifyCurrentRegime(country, series, asOf);
+    return { country, regime, outlook: policyOutlook(regime) };
+  });
+  return (
+    <section aria-label="政策環境 Heatmap" className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-bold text-slate-900">
+            Heatmap · 政策環境總覽
+          </h3>
+          <p className="mt-1 text-sm text-slate-600">
+            一眼比較：目前資料更支持緊縮，還是提供寬鬆空間？
+          </p>
+        </div>
+        <p className="text-xs text-slate-500">
+          資料快照 {taipeiSnapshotDate(asOf) ?? '日期待確認'}
+        </p>
+      </div>
+      <div aria-label="Heatmap 圖例" className="flex flex-wrap gap-2">
+        {Object.entries(policySignalStyles).map(([key, style]) => (
+          <span
+            key={key}
+            className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${style.tone}`}
+          >
+            {style.label}
+          </span>
+        ))}
+      </div>
+      <p className="text-xs leading-5 text-slate-500">
+        綜合判讀以通膨與實質成長的組合為主，搭配就業、薪資與調查確認；不將各格等權加總。點選色塊可查看該類原始資料。
+      </p>
+      <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <table className="w-full min-w-[1080px] border-separate border-spacing-0 text-left text-xs">
+          <caption className="sr-only">
+            各國政策環境與分類訊號；紅色偏緊縮、綠色偏寬鬆，灰色資料不足或中性。
+          </caption>
+          <thead className="bg-slate-50 text-slate-600">
+            <tr>
+              <th scope="col" className="w-24 p-3">
+                國家／地區
+              </th>
+              <th scope="col" className="w-48 p-3">
+                綜合判讀
+              </th>
+              {Object.entries(categories).map(([key, label]) => (
+                <th key={key} scope="col" className="p-3">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ country, regime, outlook }) => (
+              <tr key={country} data-policy-country={country}>
+                <th
+                  scope="row"
+                  className="border-t border-slate-200 p-3 align-top"
+                >
+                  <span className="block text-sm text-slate-900">
+                    {countryNames[country] ?? country}
+                  </span>
+                  <span className="mt-1 block font-normal text-slate-500">
+                    {country}
+                  </span>
+                  {['DE', 'FR', 'IT', 'ES'].includes(country) && (
+                    <span className="mt-2 block font-normal leading-5 text-slate-500">
+                      本國環境
+                      <br />
+                      政策由 ECB 決定
+                    </span>
+                  )}
+                </th>
+                <td
+                  aria-label={`${countryNames[country] ?? country}綜合判讀：${policySignalStyles[outlook].label}`}
+                  className="border-t border-slate-200 p-1.5 align-top"
+                >
+                  <div
+                    className={`h-full rounded-lg border p-3 ${policySignalStyles[outlook].tone}`}
+                  >
+                    <p className="text-base font-bold">
+                      {policySignalStyles[outlook].label}
+                    </p>
+                    <p className="mt-1 leading-5">
+                      {regime?.shortName ?? '尚無可用的近期證據'}
+                    </p>
+                    <p className="mt-2 text-[11px]">
+                      判讀信心：
+                      {outlook === 'unavailable' ? '低' : regime?.confidence}
+                    </p>
+                  </div>
+                </td>
+                {Object.keys(categories).map((category) => {
+                  const evidence =
+                    regime?.evidence[evidenceCategories.indexOf(category)];
+                  const context = !evidenceCategories.includes(category);
+                  const count = series.filter(
+                    (s) =>
+                      s.country === country &&
+                      s.category === category &&
+                      s.status === 'verified' &&
+                      typeof s.value === 'number' &&
+                      Number.isFinite(s.value),
+                  ).length;
+                  const signal = evidence?.policySignal ?? 'unavailable';
+                  const style = policySignalStyles[signal];
+                  return (
+                    <td
+                      key={category}
+                      className="border-t border-slate-200 p-1.5 align-top"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onOpenCategory(country, category)}
+                        aria-label={`查看${countryNames[country] ?? country}${categories[category]}資料`}
+                        title={
+                          evidence
+                            ? `${evidence.indicator} · ${evidence.period} · ${evidence.reading}`
+                            : undefined
+                        }
+                        className={`w-full rounded-lg border p-3 text-left transition hover:brightness-95 ${context ? 'border-slate-200 bg-white text-slate-600' : style.tone}`}
+                      >
+                        <span className="block font-bold">
+                          {context ? '背景參考' : style.label}
+                        </span>
+                        <span className="mt-2 block font-mono text-sm font-semibold">
+                          {context
+                            ? `${count} 項已核實`
+                            : (evidence?.value ?? '缺值')}
+                        </span>
+                        <span className="mt-1 block text-[11px] leading-5">
+                          {context
+                            ? '保留原始口徑，不合成方向'
+                            : (evidence?.indicator ?? '尚無可用主序列')}
+                        </span>
+                        {evidence && (
+                          <span className="mt-1 block text-[10px] leading-4 opacity-70">
+                            {evidence.period}
+                          </span>
+                        )}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length === 0 && (
+        <p className="py-4 text-sm text-slate-500">尚無可用國家資料。</p>
+      )}
+      {rows.length === 1 && rows[0].regime && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6">
+          <p className="font-semibold text-slate-900">判讀依據</p>
+          <p className="mt-1 text-slate-700">{rows[0].regime.summary}</p>
+          <p className="mt-1 text-slate-600">{rows[0].regime.policyRead}</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {rows[0].regime.evidence.map((evidence) => (
+              <div
+                key={evidence.label}
+                className="rounded-lg border border-slate-200 bg-white p-3 text-xs"
+              >
+                <p className="font-semibold">
+                  {evidence.label} · {evidence.reading}
+                </p>
+                {evidence.sourceUrl && <Source url={evidence.sourceUrl} />}
+              </div>
+            ))}
+          </div>
+          {rows[0].regime.limitations.length > 0 && (
+            <p className="mt-3 text-xs text-amber-800">
+              待確認：{rows[0].regime.limitations.join(' ')}
+            </p>
+          )}
+        </div>
+      )}
+      <details className="rounded-lg border border-slate-200 p-3 text-xs leading-6 text-slate-600">
+        <summary className="cursor-pointer font-semibold">如何判讀色塊</summary>
+        <p className="mt-2">
+          通膨優先核心 PCE／CPI／HICP；高於 2.5%
+          且回落時標示分歧，高於門檻且未回落則偏緊縮。實質 GDP
+          非正成長偏寬鬆，有韌性則寬鬆急迫性較低。失業率上升、薪資降溫偏寬鬆；反向偏緊縮。調查將景氣與通膨預期分開確認，景氣偏弱但預期上升時標示分歧。
+        </p>
+        <p>
+          沿用環境分類門檻：GDP 季增 ≥0.5%／月增 ≥0.3% 視為有韌性，SAAR
+          先換算單季；通膨與薪資近 2–3 個連續期變化超過 ±0.15pp、失業率超過
+          ±0.10pp 才算上／下行。PMI／ISM 以 50、淨差額以 0 為分界，ifo
+          看自身趨勢。
+        </p>
+        <p>
+          年度／YTD、過舊（月資料超過 4 個月、季資料超過 6
+          個月）、未來期間、缺值及未核實資料不提供方向。缺少通膨或實質成長的近期證據時，綜合判讀顯示資料不足。其他數據保留為背景參考。此為工作台條件式判讀，色塊表示政策壓力方向。
+        </p>
+      </details>
+    </section>
+  );
+}

@@ -1,5 +1,6 @@
 import { CentralBankForecastPaths } from '@/features/central-banks/forecast-paths';
 import { MacroIntegrationGuide } from '@/features/macro/market-integration-guide';
+import { MacroPolicyHeatmap } from '@/features/macro/policy-heatmap';
 import { PoliticalRiskMap } from '@/features/politics/risk-map';
 import { ProductReactions } from '@/features/products/product-reactions';
 import { useState } from 'react';
@@ -63,6 +64,7 @@ export function TraderWorkspaceView({
   const [country, setCountry] = useState('US');
   const [tab, setTab] = useState('overview');
   const [category, setCategory] = useState('inflation');
+  const [overviewCountry, setOverviewCountry] = useState<string | null>(null);
   const [macroView, setMacroView] = useState<
     'indicators' | 'integration-guide'
   >('indicators');
@@ -129,6 +131,51 @@ export function TraderWorkspaceView({
   if (view === 'international')
     return <InternationalWorkspace data={data.international_events} />;
   const matching = data.series.filter((s) => s.country === country);
+  const macroSeries = data.series.map((series) => ({
+    country: series.country,
+    category: series.category,
+    seriesId: series.series_id,
+    label: series.label,
+    value: series.latest.value,
+    unit: series.latest.unit,
+    period: series.latest.period,
+    cutoffPeriod: series.latest.calculation?.cutoff_period,
+    sourceUrl: series.latest.source_url,
+    status: series.latest.status,
+    history: series.history,
+  }));
+  const categoryTabs = (
+    <nav aria-label="經濟數據分類" className="mb-4 flex flex-wrap gap-2">
+      {[['heatmap', 'Heatmap'], ...Object.entries(data.categories)].map(
+        ([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={`${button} ${category === key ? 'bg-cyan-100' : ''}`}
+            aria-pressed={category === key}
+            onClick={() => {
+              setCategory(key);
+              setOverviewCountry(null);
+            }}
+          >
+            {label}
+          </button>
+        ),
+      )}
+    </nav>
+  );
+  const heatmap = (
+    <MacroPolicyHeatmap
+      countries={view === 'overview' ? data.countries : [country]}
+      series={macroSeries}
+      categories={data.categories}
+      asOf={data.generated_at}
+      onOpenCategory={(code, selectedCategory) => {
+        setCategory(selectedCategory);
+        if (view === 'overview') setOverviewCountry(code);
+      }}
+    />
+  );
   const tabs = [
     ['overview', '總覽'],
     ['macro', 'Macro'],
@@ -177,28 +224,43 @@ export function TraderWorkspaceView({
             liveRefreshMessage={runningScope === 'data' ? refreshProgress : ''}
           />
           <Panel title="最新已核實經濟數據">
-            <div className="mb-4 flex flex-wrap gap-2">
-              {Object.entries(data.categories).map(([k, v]) => (
-                <button
-                  key={k}
-                  className={`${button} ${category === k ? 'bg-cyan-100' : ''}`}
-                  onClick={() => setCategory(k)}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {data.series
-                .filter((s) => s.category === category)
-                .map((s) => (
-                  <PointCard
-                    key={s.country + s.series_id}
-                    point={s.latest}
-                    history={s.history}
-                  />
-                ))}
-            </div>
+            {categoryTabs}
+            {category === 'heatmap' ? (
+              heatmap
+            ) : (
+              <>
+                {overviewCountry && (
+                  <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-slate-600">
+                    <span>
+                      {countryNames[overviewCountry]} ·{' '}
+                      {data.categories[category]}
+                    </span>
+                    <button
+                      type="button"
+                      className={button}
+                      onClick={() => setOverviewCountry(null)}
+                    >
+                      顯示所有國家
+                    </button>
+                  </div>
+                )}
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {data.series
+                    .filter(
+                      (s) =>
+                        s.category === category &&
+                        (!overviewCountry || s.country === overviewCountry),
+                    )
+                    .map((s) => (
+                      <PointCard
+                        key={s.country + s.series_id}
+                        point={s.latest}
+                        history={s.history}
+                      />
+                    ))}
+                </div>
+              </>
+            )}
           </Panel>
           <Panel title="最新已核對央行決議">
             <div className="grid gap-3 md:grid-cols-3">
@@ -304,58 +366,40 @@ export function TraderWorkspaceView({
                 <MacroIntegrationGuide
                   currentCode={country}
                   asOf={data.generated_at}
-                  currentSeries={matching.map((series) => ({
-                    country: series.country,
-                    category: series.category,
-                    seriesId: series.series_id,
-                    label: series.label,
-                    value: series.latest.value,
-                    unit: series.latest.unit,
-                    period: series.latest.period,
-                    cutoffPeriod: series.latest.calculation?.cutoff_period,
-                    sourceUrl: series.latest.source_url,
-                    status: series.latest.status,
-                    history: series.history.map((point) => ({
-                      period: point.period,
-                      value: point.value,
-                      status: point.status,
-                    })),
-                  }))}
+                  currentSeries={macroSeries.filter(
+                    (series) => series.country === country,
+                  )}
                 />
               ) : (
                 <>
-                  {country === 'EA' && (
+                  {country === 'EA' && category !== 'heatmap' && (
                     <EuroAreaHicpBreadthPanel data={data.hicp_breadth} />
                   )}
-                  <div className="flex flex-wrap gap-2">
-                    {Object.entries(data.categories).map(([k, v]) => (
-                      <button
-                        key={k}
-                        className={`${button} ${category === k ? 'bg-cyan-100' : ''}`}
-                        onClick={() => setCategory(k)}
-                      >
-                        {v}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {matching
-                      .filter((s) => s.category === category)
-                      .map((s) => (
-                        <PointCard
-                          key={s.series_id}
-                          point={s.latest}
-                          history={s.history}
-                        />
-                      ))}
-                    {country === 'US' && category === 'growth' && (
-                      <GdpAnnualHistory
-                        analysis={data.sovereign_context?.US?.gdp_analysis}
-                      />
-                    )}
-                  </div>
-                  {!matching.some((s) => s.category === category) && (
-                    <Missing reason="此分類尚無已核實觀測。" />
+                  {categoryTabs}
+                  {category === 'heatmap' ? (
+                    heatmap
+                  ) : (
+                    <>
+                      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {matching
+                          .filter((s) => s.category === category)
+                          .map((s) => (
+                            <PointCard
+                              key={s.series_id}
+                              point={s.latest}
+                              history={s.history}
+                            />
+                          ))}
+                        {country === 'US' && category === 'growth' && (
+                          <GdpAnnualHistory
+                            analysis={data.sovereign_context?.US?.gdp_analysis}
+                          />
+                        )}
+                      </div>
+                      {!matching.some((s) => s.category === category) && (
+                        <Missing reason="此分類尚無已核實觀測。" />
+                      )}
+                    </>
                   )}
                 </>
               )}
