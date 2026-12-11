@@ -182,7 +182,7 @@ export function policyCategoryGapReason(
   if (!candidates.length) return `尚無${labels[category] ?? category}資料`;
   if (category === 'surveys') {
     const recognized = candidates.filter((s) =>
-      /CBI_|IFO_|PMI|ISM|UMICH_|NYFED_SCE|SPF_LONG_TERM|DMP_1Y_CPI|DMP_OUTPUT_PRICES/.test(
+      /CBI_|IFO_|PMI|ISM|ECONOMIC_SENTIMENT|UMICH_|NYFED_SCE|SPF_LONG_TERM|DMP_1Y_CPI|DMP_OUTPUT_PRICES/.test(
         s.seriesId,
       ),
     );
@@ -367,7 +367,7 @@ export function classifyCurrentRegime(
       s.category === 'surveys' &&
       !stale(s) &&
       !future(s) &&
-      /CBI_|IFO_|PMI|ISM/.test(s.seriesId),
+      /CBI_|IFO_|PMI|ISM|ECONOMIC_SENTIMENT/.test(s.seriesId),
   );
   const weakSurveys = activity.filter((s) =>
     s.unit.includes('balance')

@@ -210,6 +210,32 @@ const renderHeatmap = (data, snapshot = asOf, countries = ['US']) =>
     }),
   );
 
+test('official ESI uses its own history rather than PMI 50 or long-run index 100', () => {
+  for (const [values, expected] of [
+    [[106, 105, 104], 'easing'],
+    [[92, 94, 96], 'balanced'],
+  ]) {
+    const data = [
+      row('FR_ECONOMIC_SENTIMENT', 'surveys', values, {
+        country: 'FR',
+        unit: 'index, SA',
+      }),
+    ];
+    const result = classifyCurrentRegime('FR', data, asOf);
+    assert.equal(result.evidence[4].policySignal, expected);
+    assert.match(result.evidence[4].period, /2026-11/);
+  }
+  const data = [
+    row('FR_ECONOMIC_SENTIMENT', 'surveys', [96], {
+      country: 'FR',
+      unit: 'index, SA',
+    }),
+  ];
+  const result = classifyCurrentRegime('FR', data, asOf);
+  assert.equal(result.evidence[4].policySignal, 'unavailable');
+  assert.match(result.evidence[4].unavailableReason, /短期歷史不足/);
+});
+
 test('unavailable cells explain stale, annual, future, invalid, missing and unverified observations', () => {
   for (const [options, reason] of [
     [{ period: '2026-07' }, /資料期間過舊.*2026-07.*5 個月.*最多 4 個月/],
