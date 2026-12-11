@@ -3,6 +3,7 @@ import { BacktestView } from '@/features/backtest/backtest-page';
 import { DailyAnomalyView } from '@/features/market/daily-anomaly-view';
 import { MarketBriefView } from '@/features/market/market-brief-page';
 import { FxLiquidityView } from '@/features/fx-liquidity/fx-liquidity-page';
+import { FundingDashboardView } from '@/features/funding/funding-page';
 import { TraderWorkspaceView } from '@/features/workspace/workspace-page';
 import type {
   TradingTarget,
@@ -357,6 +358,7 @@ export function RatesDashboard() {
             )}
             {view === 'backtest' && <BacktestView />}
             {view === 'daily-anomalies' && <DailyAnomalyView />}
+            {view === 'funding' && <FundingDashboardView />}
             {view === 'market-brief' && (
               <MarketBriefView onOpenProducts={() => navigate('products')} />
             )}
@@ -372,6 +374,7 @@ export function RatesDashboard() {
               view !== 'backtest' &&
               view !== 'daily-anomalies' &&
               view !== 'market-brief' &&
+              view !== 'funding' &&
               view !== 'fx-liquidity' && (
                 <TraderWorkspaceView
                   view={view}
