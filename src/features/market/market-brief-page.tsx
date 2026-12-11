@@ -13,13 +13,13 @@ import type {
 } from './market-brief-types';
 
 import { BriefImpactOverview, BriefItemImpacts } from './market-brief-impacts';
+import {
+  BRIEF_REGIONS,
+  inBriefRegion,
+  summarizeBriefMarket,
+} from './market-brief-summary';
 
-const REGIONS: BriefRegion[] = ['Global', 'UK', 'EUR', 'Asia'];
-export function inBriefRegion(item: BriefItem, region: BriefRegion) {
-  return (
-    region === 'Global' || (item.regions || [item.region]).includes(region)
-  );
-}
+export { inBriefRegion } from './market-brief-summary';
 const panel = 'rounded-2xl border border-slate-200 bg-white p-4';
 
 export function briefToday() {
@@ -271,6 +271,109 @@ export function BriefSources({ sources }: { sources: BriefSource[] }) {
   );
 }
 
+export function BriefMarketSummaries({
+  items,
+  region,
+  sources,
+}: {
+  items: BriefItem[];
+  region: BriefRegion;
+  sources: BriefSource[];
+}) {
+  const markets = region === 'Global' ? BRIEF_REGIONS : [region];
+  return (
+    <section className={panel} aria-label="個別市場新聞總結">
+      <h3 className="font-semibold text-slate-900">個別市場新聞總結</h3>
+      <p className="mt-2 text-xs leading-6 text-slate-500">
+        依所選日期、來源及主題整理，優先摘錄各市場最新附摘要消息的前兩句，最多三則；未附摘要時保留新聞標題。Global
+        涵蓋全部消息，跨市場新聞可同時出現在多個分區。
+      </p>
+      <div
+        className={`mt-4 grid gap-4 ${markets.length > 1 ? 'xl:grid-cols-2' : ''}`}
+      >
+        {markets.map((market) => {
+          const summary = summarizeBriefMarket(items, market);
+          return (
+            <section
+              key={market}
+              aria-label={`${market} 市場新聞總結`}
+              className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-base font-semibold text-slate-900">
+                  {market} 市場新聞總結
+                </h4>
+                <span className="text-xs text-slate-500">
+                  {summary.count} 則 · {summary.sourceCount} 個來源
+                </span>
+              </div>
+              {summary.count > 0 && (
+                <p className="mt-2 text-xs leading-5 text-slate-500">
+                  附摘要 {summary.summaryCount} 則 · 僅標題{' '}
+                  {summary.count - summary.summaryCount} 則<br />
+                  最新發布（台北）：{briefTime(summary.latestAt)}
+                </p>
+              )}
+              <ol className="mt-3 space-y-4">
+                {summary.highlights.map(({ item, text }) => {
+                  const source = sources.find(
+                    (entry) => entry.id === item.source_id,
+                  );
+                  return (
+                    <li
+                      key={item.id}
+                      className="min-w-0 border-t border-slate-200 pt-3"
+                    >
+                      <h5 className="break-words text-sm leading-6 font-semibold">
+                        <SourceLink url={item.url} label={item.title} />
+                      </h5>
+                      <p className="mt-1 text-xs leading-5 text-slate-500">
+                        {item.source_name} ·{' '}
+                        <time dateTime={item.published_at}>
+                          {briefTime(item.published_at)}
+                        </time>{' '}
+                        · {text ? '來源摘要摘錄' : '僅標題'}
+                        {item.delivery === 'google_news' && ' · 經 Google News'}
+                      </p>
+                      {text ? (
+                        <p className="mt-2 break-words text-sm leading-7 text-slate-700">
+                          {text}
+                        </p>
+                      ) : (
+                        <p className="mt-2 text-xs leading-6 text-slate-500">
+                          來源未提供可用摘要，請開啟新聞連結閱讀內容。
+                        </p>
+                      )}
+                      {item.publication_date_warning && (
+                        <p className="mt-2 text-xs leading-6 text-amber-800">
+                          {item.publication_date_warning}
+                        </p>
+                      )}
+                      {source &&
+                        (source.stale || source.status === 'error') && (
+                          <p className="mt-2 text-xs leading-6 text-amber-800">
+                            {source.status === 'error'
+                              ? '來源更新失敗，顯示最近成功取得內容。'
+                              : '來源資料過期，請核對發布時間。'}
+                          </p>
+                        )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {!summary.count && (
+                <p className="mt-3 text-sm leading-7 text-slate-500">
+                  所選條件下尚無 {market} 新聞可整理，請調整篩選或更新快訊。
+                </p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function BriefContents({
   data,
   region,
@@ -368,6 +471,11 @@ export function BriefContents({
           參考，尚未接入亞洲公債與股市日線；新聞可同時歸屬多個市場。
         </p>
       )}
+      <BriefMarketSummaries
+        items={items}
+        region={region}
+        sources={data.sources}
+      />
       <BriefImpactOverview items={items} />
       <section aria-label={`${region} 每日消息`} className="space-y-3">
         {items.slice((currentPage - 1) * 12, currentPage * 12).map((item) => (
@@ -616,7 +724,7 @@ export function MarketBriefView({
         aria-label="快訊市場分類"
         className="flex flex-wrap gap-2"
       >
-        {REGIONS.map((item) => (
+        {BRIEF_REGIONS.map((item) => (
           <button
             key={item}
             role="tab"
