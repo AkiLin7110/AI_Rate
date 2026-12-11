@@ -247,6 +247,11 @@ export function MacroPolicyHeatmap({
                                 missingReason(category)}
                             </span>
                           )}
+                          {evidence?.statusNote && (
+                            <span className="mt-1 block text-[10px] leading-4">
+                              {evidence.statusNote}
+                            </span>
+                          )}
                         </button>
                       </td>
                     );

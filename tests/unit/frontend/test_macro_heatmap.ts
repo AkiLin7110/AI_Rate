@@ -210,6 +210,17 @@ const renderHeatmap = (data, snapshot = asOf, countries = ['US']) =>
     }),
   );
 
+test('official estimates and provisional observations stay explicitly labelled', () => {
+  const data = base();
+  data[0].sourceFlags = 'e';
+  data[3].sourceFlags = 'p';
+  const result = classify(data);
+  assert.equal(result.evidence[0].statusNote, '官方估計值');
+  assert.equal(result.evidence[3].statusNote, '官方初值，可能修訂');
+  assert.match(renderHeatmap(data), /官方估計值/);
+  assert.match(renderHeatmap(data), /官方初值，可能修訂/);
+});
+
 test('official ESI uses its own history rather than PMI 50 or long-run index 100', () => {
   for (const [values, expected] of [
     [[106, 105, 104], 'easing'],

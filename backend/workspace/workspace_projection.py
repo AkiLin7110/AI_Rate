@@ -273,6 +273,7 @@ def project(audit, updates):
                 "source_url",
                 "source_artifact",
                 "observation_notes",
+                "source_flags",
                 "version_label",
                 "calculation",
             )

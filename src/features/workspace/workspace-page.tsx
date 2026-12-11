@@ -142,6 +142,7 @@ export function TraderWorkspaceView({
     cutoffPeriod: series.latest.calculation?.cutoff_period,
     sourceUrl: series.latest.source_url,
     status: series.latest.status,
+    sourceFlags: series.latest.source_flags,
     history: series.history,
   }));
   const categoryTabs = (

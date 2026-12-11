@@ -190,6 +190,7 @@ for _official_row in _ons_ppi["observations"]:
         _official_row["value"], _official_row["unit"], _official_row["source_url"])
 
 OBSERVATION_DETAILS = {}
+OBSERVATION_FLAGS = {}
 OBSERVATION_VERSION_LABELS = {}
 OBSERVATION_VERIFIED_DATES = {}
 for _official_row in _bls_inflation["observations"] + _ons_ppi["observations"]:
@@ -253,6 +254,7 @@ for _reviewed_file in sorted((ROOT / "data/official_sources").glob("reviewed_num
         OBSERVATION_VERIFIED_DATES[_key] = _official_row.get("verified_at", "2026-09-27")
         OBSERVATION_VERSION_LABELS[_key] = _official_row.get("version_label", "發布版本")
         OBSERVATION_DETAILS[_key] = _official_row["definition"] + ("；" + _official_row["source_attribution"] if _official_row.get("source_attribution") else "")
+        OBSERVATION_FLAGS[_key] = _official_row.get("flags", "")
 
 def _reload_dynamic_official_checks_unlocked() -> None:
     """Adopt freshly captured BLS/Eurostat evidence for the running API process."""
@@ -624,6 +626,7 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                 "release_vintage": row["release_vintage"],
                 "source_artifact": missing['source_artifact'] if missing_match else OBSERVATION_PROOF_PATHS.get((country, row["series_id"], row["reference_period"], row["release_vintage"]), ""),
                 "observation_notes": OBSERVATION_DETAILS.get((country, row["series_id"], row["reference_period"], row["release_vintage"]), ""),
+                "source_flags": OBSERVATION_FLAGS.get((country, row["series_id"], row["reference_period"], row["release_vintage"]), ""),
                 "version_label": OBSERVATION_VERSION_LABELS.get((country, row["series_id"], row["reference_period"], row["release_vintage"]), "API 版本取得日" if urlparse(source_url).netloc == "api.bls.gov" else "發布版本"),
                 "verification_kind": "calculated" if (country, row["series_id"], row["reference_period"], row["release_vintage"]) in calculated_checks else "official_missing" if missing_match else "published",
                 "calculation": calculated_checks.get((country, row["series_id"], row["reference_period"], row["release_vintage"])),

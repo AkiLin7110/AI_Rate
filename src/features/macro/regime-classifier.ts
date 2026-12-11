@@ -9,6 +9,7 @@ export type MacroGuideSeries = {
   cutoffPeriod?: string;
   sourceUrl?: string;
   status?: string;
+  sourceFlags?: string;
   history: Array<{ period: string; value: number | null; status?: string }>;
 };
 
@@ -29,6 +30,7 @@ export type RegimeEvidence = {
   signal: 'hot' | 'cool' | 'neutral' | 'warning';
   policySignal: PolicySignal;
   unavailableReason?: string;
+  statusNote?: string;
 };
 type CurrentRegime = {
   id:
@@ -553,6 +555,13 @@ export function classifyCurrentRegime(
       ? `${s.period}${s.cutoffPeriod ? ` · 截止 ${s.cutoffPeriod}` : ''} · ${s.unit}`
       : '—',
     sourceUrl: s?.sourceUrl,
+    statusNote:
+      [
+        s?.sourceFlags?.includes('e') ? '官方估計值' : '',
+        s?.sourceFlags?.includes('p') ? '官方初值，可能修訂' : '',
+      ]
+        .filter(Boolean)
+        .join('；') || undefined,
   });
   const trendSignal = (direction: Direction, inverse = false): PolicySignal =>
     direction === 'unknown'

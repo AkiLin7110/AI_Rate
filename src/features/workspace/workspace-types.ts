@@ -18,6 +18,7 @@ export type WorkspacePoint = {
   source_url: string;
   source_name: string;
   observation_notes: string;
+  source_flags?: string;
   version_label: string;
   official_series?: null | {
     agency: string;
