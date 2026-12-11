@@ -1,6 +1,7 @@
 """Policy heatmap navigation and responsive layout with deterministic API fixtures."""
 
 import os
+import re
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -135,6 +136,24 @@ def add_selection_and_gap_cases(fixture):
             series["latest"]["period"] = "2026-Q1"
         if series["country"] == "FR" and series["category"] == "surveys":
             series["latest"]["period"] = "2025-11"
+        if series["country"] == "US" and series["category"] == "wages":
+            series["label"] = (
+                "每小時薪資成長（全體私人非農員工，季節調整，保留完整官方統計定義）"
+            )
+
+
+def assert_uniform_cells(heatmap, count):
+    cells = heatmap.locator("[data-policy-cell]")
+    expect(cells).to_have_count(count)
+    bounds = cells.evaluate_all("""cells => cells.map(cell => {
+            const rect = cell.getBoundingClientRect();
+            return {width: rect.width, height: rect.height,
+                    overflow: cell.scrollHeight - cell.clientHeight};
+        })""")
+    for dimension in ("width", "height"):
+        sizes = [rect[dimension] for rect in bounds]
+        assert max(sizes) - min(sizes) <= 1, (dimension, sizes)
+    assert all(rect["overflow"] <= 1 for rect in bounds), bounds
 
 
 def main():
@@ -192,6 +211,10 @@ def main():
             expect(
                 heatmap.get_by_label("德國綜合判讀：資料不足", exact=True)
             ).to_contain_text("成長：資料期間過舊")
+            assert_uniform_cells(heatmap, 49)
+            expect(
+                heatmap.get_by_role("button", name="查看美國薪資資料", exact=True)
+            ).to_have_attribute("title", re.compile("保留完整官方統計定義"))
             heatmap.screenshot(path=str(output / "desktop.png"))
             heatmap.get_by_role("button", name="查看英國薪資資料", exact=True).click()
             cards = page.locator("[data-observation-id]")
@@ -207,6 +230,7 @@ def main():
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
             )
+            assert_uniform_cells(heatmap, 49)
             heatmap.screenshot(path=str(output / "mobile.png"))
             page.set_viewport_size(dict(width=1440, height=1000))
             page.get_by_role("button", name="國家市場地圖", exact=True).first.click()
@@ -233,12 +257,13 @@ def main():
                     code + ":"
                 )
             categories.get_by_role("button", name="Heatmap", exact=True).click()
+            assert_uniform_cells(heatmap, 7)
             heatmap.screenshot(path=str(output / "country.png"))
             assert not errors, errors
         finally:
             browser.close()
     print(
-        "Passed policy heatmap recent verified fallback, visible gap reasons, tab order, colored outcomes, drilldown/reset, seven country views and mobile layout; no page errors."
+        "Passed policy heatmap equal cell widths/heights with long text on desktop, mobile and country views, full tooltips, recent verified fallback, gap reasons and drilldown; no page errors."
     )
 
 
