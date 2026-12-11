@@ -278,18 +278,18 @@ def build_slide_02_thesis(prs: Presentation) -> None:
     bands = [
         (
             "01",
-            "宏觀與市場情資（頁 04–06）",
-            "涵蓋總覽、每日市場快訊、國家市場地圖、國際政治與商品反應，從熱力圖下鑽至商品定價。",
+            "軌道 A｜利率交易與宏觀研究（頁 04–06, 09–11）",
+            "涵蓋總覽、快訊、七國市場地圖、商品反應、異常掃描、回測與研報，支援利率方向性與曲線交易決策。",
         ),
         (
             "02",
-            "資金、流動性與量化掃描（頁 07–10）",
-            "包含 Funding Dashboard、FX Swap 流動性、每日異常掃描與回測，監測六幣別資金與異常跳動。",
+            "軌道 B｜資金調度與 FX Swap 市場（頁 07–08 專章）",
+            "獨立服務跨幣別資金調度需求：結合六幣別 Funding 成本與五幣對 FX Swap 定價、基差與 Turn 溢價管理。",
         ),
         (
             "03",
-            "研報、執行與複盤治理（頁 03, 11–13）",
-            "串聯報告與 Commentary、Trade Sheet、績效表現、每日複盤與資料管理，留存完整決策紀錄。",
+            "共通執行、複盤與資料治理（頁 03, 12–13）",
+            "兩大市場共用 Trade Sheet、績效表現、每日複盤與資料管理核實底座，確保交易與調度皆有據可查。",
         ),
     ]
     for i, (idx_str, title, body) in enumerate(bands):
@@ -493,17 +493,17 @@ def build_slide_06_products(prs: Presentation) -> None:
 def build_slide_07_funding(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Spotlight 02  ·  Funding Dashboard", "07")
+    add_folio(slide, "資金調度市場專章  ·  Funding Dashboard", "07")
 
     lw = Inches(7.15)
-    add_text(slide, MARGIN_X, Inches(0.95), lw, Inches(0.32), "XCCY GLOBAL FUNDING DASHBOARD", size=14, color=CRIMSON, bold=True)
-    add_text(slide, MARGIN_X, Inches(1.32), lw, Inches(0.55), "六幣別資金與流動性監控面板", size=26, color=INK, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.95), lw, Inches(0.32), "資金調度市場專章 (1/2)  ·  XCCY GLOBAL FUNDING", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(1.32), lw, Inches(0.55), "六幣別資金成本與流動性監控面板", size=26, color=INK, bold=True)
 
     table_top = Inches(2.10)
     add_hline(slide, MARGIN_X, table_top, lw, color=INK, thickness_pt=1.0)
     add_text(slide, MARGIN_X, table_top + Inches(0.10), Inches(0.95), Inches(0.32), "幣別", size=14, color=SLATE, bold=True)
     add_text(slide, MARGIN_X + Inches(1.05), table_top + Inches(0.10), Inches(2.65), Inches(0.32), "核心指標範例", size=14, color=SLATE, bold=True)
-    add_text(slide, MARGIN_X + Inches(3.80), table_top + Inches(0.10), Inches(3.35), Inches(0.32), "盤中判讀重點", size=14, color=SLATE, bold=True)
+    add_text(slide, MARGIN_X + Inches(3.80), table_top + Inches(0.10), Inches(3.35), Inches(0.32), "資金調度判讀重點", size=14, color=SLATE, bold=True)
     add_hline(slide, MARGIN_X, table_top + Inches(0.48), lw, color=RULE, thickness_pt=0.75)
 
     ccy_rows = [
@@ -526,24 +526,24 @@ def build_slide_07_funding(prs: Presentation) -> None:
     add_vline(slide, Inches(8.18), Inches(0.95), Inches(6.05), color=RULE, thickness_pt=0.75)
     rx = Inches(8.48)
     rw = Inches(4.103)
-    add_text(slide, rx, Inches(1.00), rw, Inches(0.35), "三步驟操作方式", size=16, color=INK, bold=True)
+    add_text(slide, rx, Inches(1.00), rw, Inches(0.35), "資金調度操作步驟", size=16, color=INK, bold=True)
     add_step_list(slide, rx, Inches(1.52), rw, Inches(5.3), [
-        ("1. 點擊六幣別摘要磚或 ALL", "預設瀏覽六幣別摘要；點擊任一幣別或下拉選單，立即聚焦單一幣別明細表。"),
-        ("2. 關鍵字即時搜尋指標", "輸入 SOFR、reserves 或 STRBTAA 等關鍵字，即時過濾特定資金指標。"),
-        ("3. 晨會對照跨幣別鬆緊", "與歷史均值比對，提早辨識季底、年底或央行縮表引發之資金壓力。"),
+        ("1. 點擊六幣別摘要磚或 ALL", "預設瀏覽六幣別資金水位；點擊任一幣別或選單，聚焦單一幣別明細。"),
+        ("2. 關鍵字即時搜尋指標", "輸入 SOFR、reserves 或 STRBTAA，快速定位特定貨幣市場基準。"),
+        ("3. 評估跨幣別融資成本", "比對各幣別拆借鬆緊，作為 FX Swap 換匯調度與季底備資依據。"),
     ], title_size=15, body_size=14, gap=14)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 8: Spotlight 02 — `fx-liquidity` (FX Swap 流動性 · 11 Sub-tabs)
+# SLIDE 8: 資金調度市場專章 (2/2) — `fx-liquidity` (FX Swap 流動性 · 11 Sub-tabs)
 # ═══════════════════════════════════════════════════════════════════════════════
 def build_slide_08_fx_liquidity(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Spotlight 02  ·  FX Swap 流動性 (11 子分頁)", "08")
+    add_folio(slide, "資金調度市場專章  ·  FX Swap 流動性 (11 子分頁)", "08")
 
-    add_text(slide, MARGIN_X, Inches(0.90), CONTENT_W, Inches(0.30), "FX SWAP 流動性 · 五幣對研究工作台", size=14, color=CRIMSON, bold=True)
-    add_text(slide, MARGIN_X, Inches(1.24), CONTENT_W, Inches(0.50), "11 個實戰子分頁：框架、定價、監控、回測與晨會輸出", size=24, color=INK, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.90), CONTENT_W, Inches(0.30), "資金調度市場專章 (2/2)  ·  FX SWAP 流動性 · 換匯與基差管理", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(1.24), CONTENT_W, Inches(0.50), "專為資金調度設計的 11 個子分頁：定價、基差、Turn 與晨會輸出", size=24, color=INK, bold=True)
 
     add_hline(slide, MARGIN_X, Inches(1.88), CONTENT_W, color=INK, thickness_pt=1.0)
     add_hline(slide, MARGIN_X, Inches(4.45), CONTENT_W, color=RULE, thickness_pt=0.75)
@@ -797,9 +797,9 @@ def build_slide_13_review_workflow(prs: Presentation) -> None:
     add_hline(slide, MARGIN_X, axis_y, CONTENT_W, color=INK, thickness_pt=1.5)
 
     stages = [
-        ("08:00", "盤前定調", "資料管理 · 總覽 · 快訊 · Funding", "確認核對與連線；掃描熱力圖、快訊與六幣別資金。", True),
-        ("09:30", "研判掃描", "國家地圖 · 國際政治 · 異常掃描", "下鑽七國央行與政治風險；檢查異常跳動與商品反應。", False),
-        ("11:30", "驗證建單", "FX Swap · 回測 · 報告 · Trade", "試算 CIP/Basis、執行回測並將研報匯入 Trade Sheet。", True),
+        ("08:00", "盤前定調", "資料管理 · 總覽 · 快訊 · Funding", "確認核對與連線；分別掃描利率熱力圖與六幣別資金水位。", True),
+        ("09:30", "研判掃描", "國家地圖 · 國際政治 · 異常掃描", "利率組下鑽七國央行與異常跳動，掌握市場定價錯位。", False),
+        ("11:30", "調度與建單", "FX Swap · 回測 · 報告 · Trade", "資金組試算 CIP/Basis 與 Turn；利率組回測並匯入 Trade Sheet。", True),
         ("17:30", "檢討沉澱", "績效表現 · 每日複盤", "核對部位損益歸因，於每日複盤保存當日檢討紀錄。", False),
     ]
 
@@ -838,9 +838,9 @@ def build_slide_14_closing(prs: Presentation) -> None:
     add_text(slide, MARGIN_X, Inches(3.52), Inches(9.5), Inches(0.42), "管理層與交易台導入成果總結", size=15, color=MUTED, bold=True)
 
     takeaways = [
-        ("高透明度", "14 個分頁共用來源核對與斷線清除保護，杜絕過期風險。"),
-        ("高深度", "六幣別 Funding 與 11 個 FX 子模組，顯性化隱性資金成本。"),
-        ("高執行力", "異常掃描、回測、研報匯入至 Trade Sheet 與複盤閉環。"),
+        ("利率決策閉環", "宏觀、異常掃描、回測、研報匯入至 Trade Sheet 與複盤。"),
+        ("資金調度專章", "六幣別 Funding 與 11 個 FX Swap 模組管理換匯與基差成本。"),
+        ("高透明治理", "14 個分頁共用來源核對與斷線清除保護，杜絕過期風險。"),
     ]
     add_hline(slide, MARGIN_X, Inches(4.25), CONTENT_W, color=RULE_DARK, thickness_pt=0.75)
     for i, (k, v) in enumerate(takeaways):
