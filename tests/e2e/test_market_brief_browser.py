@@ -34,7 +34,10 @@ def main():
             rows.extend(brief.parse_feed(content, source("reuters-news"), NOW))
         rows.extend(
             brief.parse_feed(
-                media_feed("bloomberg-markets", "ECB policy guidance"),
+                media_feed("bloomberg-markets", "ECB policy guidance").replace(
+                    b"Official summary",
+                    b"The ECB reviewed euro area activity. Officials kept the policy outlook conditional. Further evidence is needed.",
+                ),
                 source("bloomberg-markets"),
                 NOW,
             )
@@ -117,14 +120,47 @@ def main():
                     )
                     expect(news.get_by_role("article")).to_have_count(12)
                     expect(page.get_by_text("第 1 / 2 頁", exact=True)).to_be_visible()
+                    summaries = page.get_by_role(
+                        "region", name="個別市場新聞總結", exact=True
+                    )
+                    global_summary = summaries.get_by_role(
+                        "region", name="Global 市場新聞總結", exact=True
+                    )
+                    uk_summary = summaries.get_by_role(
+                        "region", name="UK 市場新聞總結", exact=True
+                    )
+                    euro_summary = summaries.get_by_role(
+                        "region", name="EUR 市場新聞總結", exact=True
+                    )
+                    expect(global_summary).to_contain_text("16 則")
+                    expect(euro_summary).to_contain_text(
+                        "The ECB reviewed euro area activity. Officials kept the policy outlook conditional."
+                    )
+                    expect(euro_summary).not_to_contain_text(
+                        "Further evidence is needed."
+                    )
+                    expect(uk_summary).to_contain_text("僅標題 14 則")
+                    expect(uk_summary).not_to_contain_text("ECB policy guidance")
+                    expect(
+                        euro_summary.get_by_role(
+                            "link", name="ECB policy guidance", exact=True
+                        )
+                    ).to_have_count(1)
+                    initial_summary = summaries.inner_text()
+                    summaries.screenshot(
+                        path=str(output / "market-summaries-desktop.png")
+                    )
                     overview = page.get_by_role("region", name="跨資產影響整理")
                     expect(overview).to_contain_text("16 則新聞")
                     page.get_by_role("button", name="下一頁", exact=True).click()
                     expect(news.get_by_role("article")).to_have_count(4)
+                    assert summaries.inner_text() == initial_summary
                     page.get_by_label("新聞來源篩選").select_option(
                         "Bloomberg · Markets"
                     )
                     expect(news.get_by_role("article")).to_have_count(1)
+                    expect(global_summary).to_contain_text("1 則")
+                    expect(uk_summary).to_contain_text("所選條件下尚無 UK 新聞可整理")
                     expect(
                         news.get_by_role("link", name="新聞原文", exact=True)
                     ).to_have_count(1)
@@ -155,10 +191,20 @@ def main():
                     page.screenshot(path=str(output / "desktop.png"), full_page=False)
                     page.get_by_label("影響主題篩選").select_option("inflation")
                     expect(overview).to_contain_text("14 則新聞")
+                    expect(global_summary).to_contain_text("14 則")
+                    expect(euro_summary).to_contain_text(
+                        "所選條件下尚無 EUR 新聞可整理"
+                    )
                     page.get_by_role("tab", name="EUR 1", exact=True).click()
                     euro = page.get_by_role("region", name="EUR 每日消息")
                     expect(euro.get_by_role("article")).to_have_count(1)
                     expect(euro).to_contain_text("ECB policy guidance")
+                    expect(euro_summary).to_contain_text("來源摘要摘錄")
+                    expect(
+                        summaries.get_by_role(
+                            "region", name="UK 市場新聞總結", exact=True
+                        )
+                    ).to_have_count(0)
                     page.get_by_role("tab", name="Asia 14", exact=True).click()
                     expect(
                         page.get_by_text("亞洲行情目前僅提供 USD/JPY", exact=False)
@@ -168,6 +214,10 @@ def main():
                             "article"
                         )
                     ).to_have_count(12)
+                    page.get_by_label("快訊截至日期").fill("2026-12-03")
+                    expect(summaries).to_contain_text("所選條件下尚無 Asia 新聞可整理")
+                    page.get_by_label("快訊截至日期").fill("2026-12-04")
+                    expect(summaries).to_contain_text("僅標題 14 則")
                     page.get_by_role("button", name="更新快訊", exact=True).click()
                     expect(
                         page.get_by_text("已檢查 10 個新聞來源；1 個失敗", exact=True)
@@ -181,13 +231,16 @@ def main():
                         "document.documentElement.scrollWidth <= innerWidth"
                     )
                     page.screenshot(path=str(output / "mobile.png"), full_page=False)
+                    summaries.screenshot(
+                        path=str(output / "market-summaries-mobile.png")
+                    )
                     assert not errors, errors
                     browser.close()
             finally:
                 server.shutdown()
                 server.server_close()
     print(
-        "Global market news desktop/mobile, filters, conditional analysis, provenance, pagination and failed refresh checks passed"
+        "Global market news desktop/mobile, per-market summaries, date/source/theme filters, conditional analysis, provenance, pagination and failed refresh checks passed"
     )
 
 

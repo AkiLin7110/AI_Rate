@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   BriefContents,
+  BriefMarketSummaries,
   BriefNewsCard,
   BriefReactionCard,
   BriefSources,
@@ -11,6 +12,10 @@ import {
   briefTime,
   briefUrl,
 } from '../../../src/features/market/market-brief-page.tsx';
+import {
+  briefSummaryText,
+  summarizeBriefMarket,
+} from '../../../src/features/market/market-brief-summary.ts';
 
 const reaction = {
   name: 'UK 公債 10Y',
@@ -319,4 +324,111 @@ test('large news lists page independently of the impact summary and expose sourc
   ])
     assert.ok(html.includes(text), text);
   assert.ok(!html.includes('Headline 12'));
+});
+
+test('market summaries isolate regions and preserve shared-market news without mutating input', () => {
+  const rows = [
+    { ...item, id: 'uk-only', title: 'UK inflation slows' },
+    { ...item, id: 'eu-only', title: 'ECB holds rates', region: 'EUR' },
+    {
+      ...item,
+      id: 'shared',
+      title: 'UK and Japan trade',
+      regions: ['UK', 'Asia'],
+    },
+  ];
+  const original = structuredClone(rows);
+  assert.equal(summarizeBriefMarket(rows, 'Global').count, 3);
+  assert.deepEqual(
+    summarizeBriefMarket(rows, 'UK').highlights.map(({ item }) => item.id),
+    ['shared', 'uk-only'],
+  );
+  assert.deepEqual(
+    summarizeBriefMarket(rows, 'Asia').highlights.map(({ item }) => item.id),
+    ['shared'],
+  );
+  assert.deepEqual(
+    summarizeBriefMarket(rows, 'EUR').highlights.map(({ item }) => item.id),
+    ['eu-only'],
+  );
+  assert.deepEqual(rows, original);
+});
+
+test('summaries preserve complete source sentences and never invent title-only content', () => {
+  const summary =
+    'UK CPI slowed to 2.8% from 3.1%. Services inflation remained elevated. Officials will assess the next release.';
+  assert.equal(
+    briefSummaryText({ ...item, summary }),
+    'UK CPI slowed to 2.8% from 3.1%. Services inflation remained elevated.',
+  );
+  assert.equal(
+    briefSummaryText({
+      ...item,
+      summary: '消費者物價降至2.8%。服務價格仍高。下次公布待確認。',
+    }),
+    '消費者物價降至2.8%。服務價格仍高。',
+  );
+  assert.equal(briefSummaryText({ ...item, summary: item.title }), null);
+  assert.equal(briefSummaryText({ ...item, summary: '  ' }), null);
+  assert.equal(
+    briefSummaryText({ ...item, summary, delivery: 'google_news' }),
+    null,
+  );
+});
+
+test('summary selection prioritizes latest usable summaries, fills with headlines and keeps all matching counts', () => {
+  const rows = Array.from({ length: 15 }, (_, i) => ({
+    ...item,
+    id: `news-${i}`,
+    summary: '',
+    published_at: `2026-12-03T${String(i).padStart(2, '0')}:00:00Z`,
+  }));
+  rows[0].summary = 'Earlier source summary.';
+  rows[1].summary = 'Latest source summary.';
+  const summary = summarizeBriefMarket(rows, 'UK');
+  assert.equal(summary.count, 15);
+  assert.equal(summary.sourceCount, 1);
+  assert.equal(summary.summaryCount, 2);
+  assert.equal(summary.latestAt, rows[14].published_at);
+  assert.deepEqual(
+    summary.highlights.map(({ item }) => item.id),
+    ['news-1', 'news-0', 'news-14'],
+  );
+});
+
+test('summary cards show provenance, cached-source limits, publication warnings and empty markets', () => {
+  const html = render(BriefMarketSummaries, {
+    items: [
+      {
+        ...item,
+        source_id: 'boe',
+        summary: '<script>source text</script>',
+        publication_date_warning: '發布日期待核對',
+      },
+    ],
+    sources: [source],
+    region: 'Global',
+  });
+  for (const text of [
+    'Global 市場新聞總結',
+    'UK 市場新聞總結',
+    'EUR 市場新聞總結',
+    'Asia 市場新聞總結',
+    '來源摘要摘錄',
+    '2026-12-04 04:30:00',
+    '發布日期待核對',
+    '來源更新失敗',
+    '所選條件下尚無 EUR 新聞可整理',
+  ])
+    assert.ok(html.includes(text), text);
+  assert.match(html, /&lt;script&gt;source text&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>/);
+  const titles = render(BriefMarketSummaries, {
+    items: [{ ...item, delivery: 'google_news', url: 'javascript:alert(1)' }],
+    sources: [],
+    region: 'UK',
+  });
+  for (const text of ['僅標題 1 則', '經 Google News', '來源未提供可用摘要'])
+    assert.ok(titles.includes(text), text);
+  assert.doesNotMatch(titles, /ECB|href="javascript:|published summary/);
 });
