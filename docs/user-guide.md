@@ -86,6 +86,14 @@ Credit 沿用 Daily／Weekly／Monthly／3M 與各期間趨勢圖。OAS 原始�
 
 「FX Swap 市場」列出六個幣對的 1W、1M、3M、6M、1Y Bloomberg 原生遠期點：EUR/USD、GBP/USD、USD/JPY，以及五幣對研究新增的 AUD/USD、NZD/USD、USD/SGD，共 30 個商品。工作台沒有澳洲、紐西蘭、新加坡市場，三個新幣對與 USD/JPY 一樣歸在「美國」及「全部市場」，以幣對選單篩選。表格旁的「研究重點 · Desk 判讀」引用五幣對研究報告原句與頁碼；USD/JPY 不在該研究範圍內，因此不顯示。USD/SGD 的本幣位於報價後端，points 方向與其他四組相反，畫面會另行提示。按「開啟 FX Swap 流動性」會跳到同幣對的研究頁。
 
+## Funding Dashboard
+
+側欄「Funding Dashboard」整合 USD、EUR、JPY、CAD、GBP、CHF 六幣別資金看板，呈現流動性、交易商部位、資金利率與市場指標。可點選幣別摘要卡或使用幣別選單，並以指標、類別或 Bloomberg Ticker 搜尋；「清除篩選」恢復全部明細。摘要比較偏緊／偏鬆指標數，未評估項目不參與。每列保留觀測日期、最新及 1M／3M／1Y 前水準、1M／1Y 變動、歷史百分位與來源鬆緊訊號；缺值保持「—」。
+
+此頁讀取原 Funding Dashboard 的來源快照，不是即時行情，也未由本工作台獨立核實。色階使用 `pct_rank` 的最低／最高區間位置，歷史百分位使用 `emp_pct`，兩者不互相替代；舊版匯出若無百分位或訊號，顯示缺值／未評估。頁面顯示來源更新時間（原檔未標示時區），各指標可能有不同發布頻率，時效以觀測日期為準。
+
+來源優先讀取 `data/funding_dashboard/funding_dashboard_data.json`，若不存在則讀取原交付路徑 `FX SWAP/Funding_Dashboard/funding_dashboard_data.json`。沿用原更新流程產生 JSON 後，按「重新讀取 Funding 資料」即可載入新內容；此按鈕不啟動 Bloomberg 擷取。缺檔、格式錯誤或連線失敗會顯示提示並清除舊畫面，恢復來源後可重試。行情檔維持在 Git 忽略範圍內；搬移工作台時須一併帶入來源檔案。
+
 ## FX Swap 流動性
 
 側欄「FX Swap 流動性」整合五幣對研究（2026-11-10）、Wells Fargo 的 XCCY 與 2027 季節性報告（2026-11-23）及 12/07 討論摘要。分頁包括五幣對總覽、XCCY 資金框架、2027 季節性、策略回測 Dashboard、CIP 定價試算、Local Funding Basis、Turn Premium、每日監控與情境診斷、晨會摘要模板、AUD 發債 Flow 回測、Kangaroo 事件 Calendar。原研究摘錄與補充摘要各自標示來源，預測保留報告日期。
