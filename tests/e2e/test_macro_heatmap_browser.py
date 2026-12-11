@@ -142,8 +142,8 @@ def add_selection_and_gap_cases(fixture):
             )
 
 
-def assert_uniform_cells(heatmap, count):
-    cells = heatmap.locator("[data-policy-cell]")
+def assert_uniform_cells(heatmap, count, selector="[data-policy-cell]"):
+    cells = heatmap.locator(selector)
     expect(cells).to_have_count(count)
     bounds = cells.evaluate_all("""cells => cells.map(cell => {
             const rect = cell.getBoundingClientRect();
@@ -192,6 +192,27 @@ def main():
             ]
             categories.get_by_role("button", name="Heatmap", exact=True).click()
             heatmap = page.get_by_role("region", name="政策環境 Heatmap")
+            expect(
+                heatmap.get_by_role("table", name="過去12個月綜合判讀矩陣")
+            ).to_be_visible()
+            expect(heatmap.locator("[data-policy-history-country]")).to_have_count(7)
+            assert_uniform_cells(heatmap, 84, "[data-policy-history-cell]")
+            expect(heatmap.get_by_role("table").locator("thead th")).to_have_count(13)
+            heatmap.get_by_role("group", name="年度 Heatmap 指標").get_by_role(
+                "button", name="通膨", exact=True
+            ).click()
+            heatmap.get_by_role(
+                "button", name="美國 2026-11 通膨：偏緊縮", exact=True
+            ).click()
+            details = heatmap.get_by_role("region", name="歷史格子明細")
+            expect(details).to_contain_text("美國 · 2026-11 · 通膨")
+            expect(details).to_contain_text("3.6%")
+            expect(details).to_contain_text("目前核實的官方版本：2026-12-01")
+            expect(details.get_by_role("link", name="官方來源")).to_have_attribute(
+                "href", "https://example.com/official"
+            )
+            heatmap.screenshot(path=str(output / "year-desktop.png"))
+            heatmap.get_by_role("button", name="最新總覽", exact=True).click()
             expect(heatmap.locator("[data-policy-country]")).to_have_count(7)
             expect(
                 heatmap.get_by_label("美國綜合判讀：偏緊縮", exact=True)
@@ -226,12 +247,19 @@ def main():
             page.get_by_role("button", name="顯示所有國家", exact=True).click()
             expect(cards).to_have_count(7)
             categories.get_by_role("button", name="Heatmap", exact=True).click()
+            heatmap.get_by_role("button", name="最新總覽", exact=True).click()
             page.set_viewport_size(dict(width=390, height=844))
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
             )
             assert_uniform_cells(heatmap, 49)
             heatmap.screenshot(path=str(output / "mobile.png"))
+            heatmap.get_by_role("button", name="過去12個月", exact=True).click()
+            assert_uniform_cells(heatmap, 84, "[data-policy-history-cell]")
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= window.innerWidth + 1"
+            )
+            heatmap.screenshot(path=str(output / "year-mobile.png"))
             page.set_viewport_size(dict(width=1440, height=1000))
             page.get_by_role("button", name="國家市場地圖", exact=True).first.click()
             page.get_by_role("navigation", name="國家工作區").get_by_role(
@@ -245,6 +273,8 @@ def main():
                     "button", name=f"{name} {code}", exact=True
                 ).click()
                 categories.get_by_role("button", name="Heatmap", exact=True).click()
+                assert_uniform_cells(heatmap, 12, "[data-policy-history-cell]")
+                heatmap.get_by_role("button", name="最新總覽", exact=True).click()
                 expect(heatmap.locator("[data-policy-country]")).to_have_count(1)
                 expect(heatmap.locator("[data-policy-country]")).to_have_attribute(
                     "data-policy-country", code
@@ -257,13 +287,14 @@ def main():
                     code + ":"
                 )
             categories.get_by_role("button", name="Heatmap", exact=True).click()
+            heatmap.get_by_role("button", name="最新總覽", exact=True).click()
             assert_uniform_cells(heatmap, 7)
             heatmap.screenshot(path=str(output / "country.png"))
             assert not errors, errors
         finally:
             browser.close()
     print(
-        "Passed policy heatmap equal cell widths/heights with long text on desktop, mobile and country views, full tooltips, recent verified fallback, gap reasons and drilldown; no page errors."
+        "Passed 12-month matrix, indicator/month selection, point-level provenance, annual/latest switching, equal cell geometry on desktop/mobile/country views and source drilldown; no page errors."
     )
 
 
