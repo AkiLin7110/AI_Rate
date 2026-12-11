@@ -1,0 +1,1380 @@
+{
+  "title": "AI_Rates｜AI 效益與交易室研究流程",
+  "date": "2026-12-11",
+  "main_count": 9,
+  "total_seconds": 600,
+  "slides": [
+    {
+      "title": "把資料準備與初讀\n變成交易室可複用的能力",
+      "lead": "AI_Rates｜AI 使用效益與研究工作流程",
+      "items": [
+        {
+          "label": "效率",
+          "text": "減少查詢、翻找與第一輪整理"
+        },
+        {
+          "label": "品質",
+          "text": "從重點追到來源、日期與原件"
+        },
+        {
+          "label": "累積",
+          "text": "讓研究接上計畫、紀錄與複盤"
+        }
+      ],
+      "notes": "各位長官，今天報告 AI_Rates 如何讓 AI 產生日常工作的效益。交易室每天需要同時掌握行情、總經、央行訊息與券商觀點，真正耗時的，常是切換網站、下載報告與重做整理。這個工作台把這些準備工作放到同一個入口，讓同仁把注意力放在判斷。今天請長官看三件事：已經能用的功能、AI 實際參與哪一段，以及怎麼讓效益被量測。主報告九頁、十分鐘，後面有功能、來源、公式與操作細節供追問。目前展示的是本機研究工作台，組織採用效益仍需試用驗證。",
+      "seconds": 45,
+      "layout": "cover",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "id": 1,
+      "tag": "主報告",
+      "screenshot_note": ""
+    },
+    {
+      "title": "從市場掃描到複盤\n一個入口連起研究流程",
+      "lead": "功能版圖｜日常準備、專題研究、決策紀錄",
+      "items": [
+        {
+          "label": "看市場",
+          "text": "快訊、七市場地圖、商品反應"
+        },
+        {
+          "label": "找線索",
+          "text": "研報、每日異常、回測與機會"
+        },
+        {
+          "label": "做研究",
+          "text": "FX Swap、Funding、政策與供給"
+        },
+        {
+          "label": "留判斷",
+          "text": "Trade Sheet、績效表現、每日複盤"
+        }
+      ],
+      "notes": "先看整體功能。工作台有十四個主要導覽入口，主線可以分成四個動作。第一，從新聞、國家市場地圖和商品反應掌握今天的變化；七個市場是美國、英國、歐元區、德國、法國、義大利、西班牙，其中歐元區是區域彙總。第二，利用研報摘錄與異常掃描找到值得深讀的線索。第三，做政策、資金與 FX Swap 專題，必要時以回測檢查假說。第四，將自己的判斷寫成 Trade Sheet，成交後人工記錄部位，再做績效與複盤。這裡的價值是減少資料在個人檔案之間搬動，讓研究前後脈絡留下來。各頁採用不同更新機制與資料頻率，實際使用時仍要看資料日和來源狀態。",
+      "seconds": 65,
+      "layout": "workflow",
+      "image": null,
+      "sources": [
+        "src/shared/dashboard-helpers.tsx",
+        "docs/user-guide.md"
+      ],
+      "id": 2,
+      "tag": "主報告",
+      "screenshot_note": ""
+    },
+    {
+      "title": "先看資料變化\n再安排今天的研究優先順序",
+      "lead": "國家市場地圖｜總經、央行、財政與事件一頁定位",
+      "items": [
+        {
+          "label": "橫向看市場",
+          "text": "US、UK、EA 與德法義西"
+        },
+        {
+          "label": "縱向看變化",
+          "text": "通膨、成長、就業、薪資"
+        },
+        {
+          "label": "點入看證據",
+          "text": "統計期間、資料缺口與來源"
+        }
+      ],
+      "notes": "這張是實際畫面。對交易員，最直接的幫助是先定位今天該看哪裡。進入國家市場地圖，可以在七個市場之間切換；通膨、成長、就業、薪資放在相同閱讀框架內。以熱力圖為例，顏色代表規則下對政策的邊際壓力，訊號分歧也會保留；資料不足就顯示不足，不勉強給方向。點入格子能看期間、數值和官方來源。今日更新區則只列真正新增或內容變更的項目，減少重讀沒有改變的資料。這些功能幫助排研究優先順序，沒有把顏色解釋成央行決策機率。截圖保留隔離模式與連線狀態，這是功能展示，並非當下外部資料都已更新成功的證明。",
+      "seconds": 65,
+      "layout": "screenshot",
+      "image": "macro.png",
+      "sources": [
+        "src/features/macro/policy-heatmap.tsx",
+        "docs/user-guide.md"
+      ],
+      "id": 3,
+      "tag": "主報告",
+      "screenshot_note": "2026-12-11 本機隔離副本截圖；非即時行情，未觸發來源更新或 AI 重產。"
+    },
+    {
+      "title": "研報集中找、先看原句\n重要策略再回原件確認",
+      "lead": "報告與 Commentary｜降低翻找與第一輪閱讀負擔",
+      "items": [
+        {
+          "label": "集中篩選",
+          "text": "來源、關鍵字、資產與頻率"
+        },
+        {
+          "label": "快速初讀",
+          "text": "結論、數據、建議、原文依據"
+        },
+        {
+          "label": "保留脈絡",
+          "text": "原句、頁碼與完整原件"
+        }
+      ],
+      "notes": "第二個很容易讓同仁有感的地方，是研報。過去要分別登入、下載、開檔，再找作者到底在建議什麼。現在可以集中搜尋與篩選，先讀原文摘錄的核心結論、關鍵數據、交易建議與依據，再決定哪些報告值得深讀。作者沒有提出策略，就保留沒有策略，不補出一個建議。這裡必須精確區分：目前研報處理是規則式原文萃取，附頁碼，並不是把所有券商報告送進生成式 AI。它的效益是幫忙定位，重要前提、圖表、風險及否定語句仍回原件核對。畫面上的報告篇數只代表截圖時本機庫存，不能當作每天新增量，也不能代表券商來源已完整涵蓋。",
+      "seconds": 65,
+      "layout": "screenshot",
+      "image": "reports.png",
+      "sources": [
+        "backend/research/theme_analysis.py",
+        "docs/crawler-integration.md"
+      ],
+      "id": 4,
+      "tag": "主報告",
+      "screenshot_note": "2026-12-11 本機隔離副本截圖；非即時行情，未觸發來源更新或 AI 重產。"
+    },
+    {
+      "title": "生成式 AI 的明確落點\n把多則新聞整理成繁中主軸",
+      "lead": "每日市場快訊｜整合、去重、保留分歧，逐點附來源",
+      "items": [
+        {
+          "label": "輸入有限定",
+          "text": "每市場最新最多 20 則公開新聞"
+        },
+        {
+          "label": "輸出可回查",
+          "text": "每市場最多 5 點，附來源編號"
+        },
+        {
+          "label": "檢查有邊界",
+          "text": "檢查格式、引用、數值；人工核對語意"
+        }
+      ],
+      "notes": "這一頁才是目前生成式 AI 明確參與的環節。交易員先選日期、市場、來源與主題；系統將每市場最新最多二十則公開標題或 RSS 摘要交給本機已登入的 Codex CLI，由服務整理成最多五點繁體中文主軸。AI 要做的是整合相近消息、減少重複，並留下分歧與待確認之處，而不是逐篇翻譯。每一點會附來源編號，交易員能打開核對。這裡比單純新聞清單多了第一輪語言整理，也比自行貼文章多了固定格式與引用檢查。程式會檢查市場、點數、引用是否存在及數字是否來自來源；但引用正確不代表語意一定正確，重要結論仍由人確認。相同輸入可沿用快取，只有重產才強制重算。這條流程只組入公開新聞，不含部位與券商 PDF；模型也不是完全本機離線運算。畫面顯示的是既有摘要快照。",
+      "seconds": 85,
+      "layout": "screenshot",
+      "image": "news.png",
+      "sources": [
+        "backend/market/market_brief_digest.py",
+        "src/features/market/market-brief-page.tsx"
+      ],
+      "id": 5,
+      "tag": "主報告",
+      "screenshot_note": "2026-12-11 本機隔離副本截圖；非即時行情，未觸發來源更新或 AI 重產。"
+    },
+    {
+      "title": "來源、處理、呈現\n各有用途，也各有可追溯依據",
+      "lead": "四條資料管線｜生成模型集中用在語言整理",
+      "items": [
+        {
+          "label": "Bloomberg",
+          "text": "日線／曲線 → 同日配對與計算 → 行情、變動、回測"
+        },
+        {
+          "label": "官方資料",
+          "text": "統計／決議／預測 → 口徑與版本核對 → 地圖、熱力圖"
+        },
+        {
+          "label": "授權券商",
+          "text": "PDF／官方全文 → 原件驗證、去重、摘錄 → 研報與主題"
+        },
+        {
+          "label": "公開新聞",
+          "text": "標題／RSS → 篩選、快取、AI 整理 → 繁中重點與引用"
+        }
+      ],
+      "notes": "長官若問資料從哪裡來，可以看這四條管線。第一，Bloomberg 提供已接入的日線、曲線等行情，程式依資料日配對和計算，用於商品反應與回測。第二，官方統計機關和央行提供數據、決議、發言與預測，核對口徑與版本後呈現成市場地圖與熱力圖。第三，已授權的券商 PDF 或官方網頁全文，經原件身分驗證、去重與原文萃取後進入研報庫。第四，公開新聞經日期與主題篩選，再用 AI 做繁中整合。資料保存在本機九個 SQLite 資料庫，數值和原件分開管理。各條管線都應讓使用者知道來源、資料期間、更新結果與缺口；官方資料有自動匯入和經審閱後補取兩種，不承諾按一次更新就全數取得最新。Funding 則另讀既有 JSON 快照，備援頁有獨立說明。",
+      "seconds": 80,
+      "layout": "pipeline",
+      "image": null,
+      "sources": [
+        "docs/architecture.md",
+        "docs/crawler-integration.md",
+        "backend/market/market_brief_digest.py",
+        "docs/user-guide.md"
+      ],
+      "id": 6,
+      "tag": "主報告",
+      "screenshot_note": ""
+    },
+    {
+      "title": "使用 SOP：先確認資料\n再研究、記錄、回頭驗證",
+      "lead": "六個步驟｜每一步都有可檢查的產出",
+      "items": [
+        {
+          "label": "01 啟動與更新",
+          "text": "確認權限、服務、資料日及失敗來源"
+        },
+        {
+          "label": "02 晨會掃描",
+          "text": "快訊主軸＋市場地圖＋商品變動"
+        },
+        {
+          "label": "03 原件深讀",
+          "text": "研報、分歧、重大事件回查來源"
+        },
+        {
+          "label": "04 保存計畫",
+          "text": "假說、催化、失效條件與退出"
+        },
+        {
+          "label": "05 成交後登錄",
+          "text": "人工核對實際逐腿成交與部位"
+        },
+        {
+          "label": "06 每日複盤",
+          "text": "分開核對損益來源，記錄偏差與後續"
+        }
+      ],
+      "notes": "實際操作可以教成這六步。第一，登入所需服務後啟動工作台，先看來源連線和資料日，再分別更新行情、研報或新聞；出現部分成功，要先知道缺的是哪一家。第二，從每日市場快訊讀主軸，到國家市場地圖確認政策環境，再看商品反應。第三，找到線索後進研報庫，點原文與頁碼，對重要數字和策略前提做人工確認。第四，在 Trade Sheet 寫下假說、催化、失效條件、退出計畫和預計交易腿。第五，只有實際成交後，才按確認成交並轉入部位，逐腿核對實際規模、日期、價格和交易簿；這一步是人工紀錄，系統不送單。第六，收盤後選定統計日期和損益來源，核對資料缺口，再到每日複盤留下當日判斷與後續檢查項目。計畫變更不會自動改寫實際部位，人工損益與 BBG 估算也分開看。後面備有每一步的按鈕、輸入、產出及例外處理。",
+      "seconds": 85,
+      "layout": "sop",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "id": 7,
+      "tag": "主報告",
+      "screenshot_note": ""
+    },
+    {
+      "title": "把「好用」變成\n可量測、可追問的管理效益",
+      "lead": "試用建議｜比較同一批人的相同任務，保留品質檢查",
+      "items": [
+        {
+          "label": "效率",
+          "text": "晨會準備／研報定位分鐘數"
+        },
+        {
+          "label": "品質",
+          "text": "抽查引用正確率、資料時效與返工"
+        },
+        {
+          "label": "採用",
+          "text": "任務完成率、回原工具原因"
+        },
+        {
+          "label": "成本",
+          "text": "帳號與資料授權、維運及重產用量"
+        }
+      ],
+      "notes": "效益怎麼說才讓長官有依據？我建議從同一批人的相同任務量測。先記錄原本晨會準備和定位研報的時間，再看使用工作台後的差異；每次包含來源核對時間，不能只計算按鈕點下去的速度。同時抽查 AI 引用和重要數字，記錄哪些來源過期、哪些摘錄需要重做。採用面則看指定任務能否完成，以及同仁為什麼還需要回原工具。成本包含既有資料與帳號授權、Codex 用量、設備和維運工時。可用每日淨省分鐘乘以人數和使用天數，估計釋出的工時，但不能直接當成現金節省，更不能把交易獲利歸因給 AI。目前沒有完成這些基準量測，因此本頁列的是驗收方法，不是既有績效數字。建議試用先聚焦晨會準備與研報初讀，最容易辨認效益。",
+      "seconds": 65,
+      "layout": "metrics",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "id": 8,
+      "tag": "主報告",
+      "screenshot_note": ""
+    },
+    {
+      "title": "請支持小範圍試用\n讓個人成果成為全桌能力",
+      "lead": "建議決策｜選場景、定窗口、以量測結果決定擴大",
+      "items": [
+        {
+          "label": "一個場景",
+          "text": "晨會準備＋研報初讀"
+        },
+        {
+          "label": "一個窗口",
+          "text": "協調需求、資料與問題回報"
+        },
+        {
+          "label": "一套驗收",
+          "text": "省時、品質、採用與維運成本"
+        }
+      ],
+      "notes": "最後，希望長官支持的是一個範圍清楚的小型試用。先選具有效資料權限的同仁，以晨會準備和研報初讀為場景，指定業務與維運窗口，按照前一頁的方法量測。這項提案可能讓主管願意支持的原因，是它同時回答效率、可追溯和知識累積三個管理問題，而且下一步和驗收方式明確。對報告者而言，最有說服力的不是功能最多，而是能讓同仁持續使用、能說清楚來源與限制、也能拿出量測成果。目前仍以本機工作台為主，多人身分、分權及部署需在擴大前補足。我的建議是先驗證可複用的流程，再依實測成果決定資源投入。以上主報告，謝謝長官。",
+      "seconds": 45,
+      "layout": "closing",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "id": 9,
+      "tag": "主報告",
+      "screenshot_note": ""
+    },
+    {
+      "id": 10,
+      "title": "B01｜完整功能版圖",
+      "lead": "依交易室日常工作分成四組；主簡報只帶最重要的使用動線。",
+      "items": [
+        {
+          "label": "掌握市場",
+          "text": "快訊、國家市場地圖、國際政治、商品反應"
+        },
+        {
+          "label": "專題研究",
+          "text": "FX Swap、Funding、每日異常、回測與機會"
+        },
+        {
+          "label": "執行前後紀錄",
+          "text": "Trade Sheet、部位／績效、Curve 組合、每日複盤"
+        },
+        {
+          "label": "研究與資料治理",
+          "text": "報告與 Commentary、原件閱讀、爬蟲結果、資料品質"
+        }
+      ],
+      "notes": "若問功能是否只是總經看板，可回答：工作台涵蓋市場掃描、專題研究、交易計畫與事後紀錄。它是研究流程入口，各模組的資料頻率、驗證程度和用途不同。不要把所有功能一概稱為即時或 AI 功能。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "src/shared/dashboard-helpers.tsx",
+        "docs/user-guide.md"
+      ],
+      "tag": "備援 B01",
+      "screenshot_note": ""
+    },
+    {
+      "id": 11,
+      "title": "B02｜BBG 可以少做哪些操作？",
+      "lead": "已接入範圍內，可在 dashboard 重複查閱已保存的資料。",
+      "items": [
+        {
+          "label": "可減少的步驟",
+          "text": "常用商品逐一查詢、抄錄歷史值、重算期間變動"
+        },
+        {
+          "label": "目前資料形式",
+          "text": "Desktop API 日線與曲線等本機保存；依頁面指定範圍更新"
+        },
+        {
+          "label": "仍需回 BBG",
+          "text": "未接入商品、進階查詢、即時報價、交易前核對"
+        },
+        {
+          "label": "授權邊界",
+          "text": "有效 Terminal／SDK／資料權限仍必要；多人分發另確認"
+        }
+      ],
+      "notes": "若問可不可以不用 BBG，答：可減少日常查閱與重複操作，取數環節仍依賴已授權的 BBG。Mac 透過 Parallels 的 Windows Terminal；Windows 可使用原生 Desktop API。離線顯示既有資料時必須看資料日。不要推導成能節省 Terminal 席位或讓未授權者共用行情。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "README.md",
+        "docs/environment/local-environment.md",
+        "docs/user-guide.md"
+      ],
+      "tag": "備援 B02",
+      "screenshot_note": ""
+    },
+    {
+      "id": 12,
+      "title": "B03｜官方資料從哪裡來？",
+      "lead": "統計機關與央行原件優先；依序列保留來源與口徑。",
+      "items": [
+        {
+          "label": "US",
+          "text": "BLS 就業／CPI／PPI、BEA 相關統計與 Fed／NY Fed"
+        },
+        {
+          "label": "UK",
+          "text": "ONS 通膨、GDP、就業／薪資，與 BoE 政策／預測"
+        },
+        {
+          "label": "Euro Area",
+          "text": "Eurostat、DG ECFIN、ECB 與德法義西本國統計機關"
+        },
+        {
+          "label": "資金與供給",
+          "text": "FRED、TreasuryDirect、央行操作；BIS 債券統計用於 AUD Flow"
+        }
+      ],
+      "notes": "來源清單表示模組使用的資料來源，不代表每個系列當下都已成功更新。部分系列可由每日流程匯入，部分要先執行經審閱的匯入工具。以頁面資料日、證據與更新結果為準。官方網站拒絕自動擷取時，保留錯誤與替代來源資訊。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "backend/official_data",
+        "backend/validation"
+      ],
+      "tag": "備援 B03",
+      "screenshot_note": ""
+    },
+    {
+      "id": 13,
+      "title": "B04｜券商報告涵蓋到哪裡？",
+      "lead": "依已設定的來源、系列與有效登入取得；不主張完整涵蓋全部研究。",
+      "items": [
+        {
+          "label": "主要入口",
+          "text": "BofA、Barclays、JPM、MS、Nomura、ANZ、HSBC"
+        },
+        {
+          "label": "指定來源",
+          "text": "Citi、Standard Chartered、BNP 的已實作來源流程"
+        },
+        {
+          "label": "範圍有差異",
+          "text": "BofA 限指定 FX Swap／FX Weekly；其他依各家清單規則"
+        },
+        {
+          "label": "登入與權限",
+          "text": "各家登入、MFA、訂閱範圍及網站改版，都會影響可得性"
+        }
+      ],
+      "notes": "可說已有多家券商的整合流程，不能說每天所有券商均自動完整取得。各家存在獨立的來源範圍和驗收條件；券商缺少登入、訂閱權限、列表涵蓋不足或網站失敗，會回報狀態。首次窗口與補抓流程也要與畫面結果一起核對。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/crawler-integration.md",
+        "backend/crawlers/home_reports.py"
+      ],
+      "tag": "備援 B04",
+      "screenshot_note": ""
+    },
+    {
+      "id": 14,
+      "title": "B05｜研報處理流程",
+      "lead": "原件取得成功、內容驗證通過，才進到閱讀與萃取。",
+      "items": [
+        {
+          "label": "① 來源清單",
+          "text": "讀實際清單與分頁；回查窗口重疊，避免遺漏延遲上架"
+        },
+        {
+          "label": "② 原件驗證",
+          "text": "核對身分、標題、日期與 PDF；特定來源支援官方網頁全文"
+        },
+        {
+          "label": "③ 版本與去重",
+          "text": "雜湊／官方文章識別碼；更新原文並保留人工筆記"
+        },
+        {
+          "label": "④ 結果回報",
+          "text": "新增、重複、略過、失敗與涵蓋狀態；不完整不推進成功基準"
+        }
+      ],
+      "notes": "如果問怎麼確保沒漏，答：流程記錄涵蓋狀態，不能只憑首頁有幾份報告就宣稱完整。單家失敗不阻止其他家繼續，已下載且驗證的成果會留下檢查點。一般首次回查三十天、後續向前重疊兩天，但特定來源應以實際模組規則和任務回執為準。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/crawler-integration.md"
+      ],
+      "tag": "備援 B05",
+      "screenshot_note": ""
+    },
+    {
+      "id": 15,
+      "title": "B06｜研報「摘要」到底怎麼做？",
+      "lead": "現行研報核心觀點為原文規則萃取；與新聞生成式摘要分開。",
+      "items": [
+        {
+          "label": "保留原句",
+          "text": "依文字層摘出結論、數據、建議與佐證，附 [Page N]"
+        },
+        {
+          "label": "建議需明確",
+          "text": "只收作者明確建議；行情敘述不直接變成交易推薦"
+        },
+        {
+          "label": "缺少就留空",
+          "text": "原文未提及的期限、風險或中文欄位，不補造"
+        },
+        {
+          "label": "仍需人工核對",
+          "text": "圖表、上下文、否定句與多策略例外，可能需要回原件"
+        }
+      ],
+      "notes": "最容易被追問的問題是：這是不是 AI 讀完所有券商報告？精確答案是：現行研報使用原文萃取引擎，幫忙定位初讀重點，不是把每份研報送給生成模型。規則可能漏掉建議或誤分類，所以重要策略必須看上下文。來源沒有的欄位留空，比填入看似完整的建議更適合交易室。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "backend/research/theme_analysis.py",
+        "docs/crawler-integration.md"
+      ],
+      "tag": "備援 B06",
+      "screenshot_note": ""
+    },
+    {
+      "id": 16,
+      "title": "B07｜AI 新聞摘要的輸入與輸出",
+      "lead": "目前已實作的生成式 AI 範圍，以程式碼為準。",
+      "items": [
+        {
+          "label": "輸入",
+          "text": "日期窗／來源／主題篩選後，每市場最新最多 20 則"
+        },
+        {
+          "label": "資訊粒度",
+          "text": "標題最多 300 字元、RSS 摘要最多 800；Reuters 管道只用標題"
+        },
+        {
+          "label": "輸出",
+          "text": "Global／UK／EUR／Asia 依請求範圍，每市場最多 5 點繁中重點"
+        },
+        {
+          "label": "引用與限制",
+          "text": "只引當市場 source_ids；保留標題限定、過期與來源失敗狀態"
+        }
+      ],
+      "notes": "二十則是每市場的選取上限，並非完整全球新聞線。Global 可含全部市場，跨區域新聞可能重複出現；整理目的是幫忙建立主軸。提示詞希望每點四十到一百二十字，但程式接受範圍較寬，不應把提示詞期望說成硬性品質保證。沒有新聞的市場回空陣列。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "backend/market/market_brief_digest.py:prepare",
+        "backend/market/market_brief_digest.py:INSTRUCTIONS"
+      ],
+      "tag": "備援 B07",
+      "screenshot_note": ""
+    },
+    {
+      "id": 17,
+      "title": "B08｜AI 錯誤怎麼被察覺？",
+      "lead": "多道檢查降低風險；語意與重要論點仍由人確認。",
+      "items": [
+        {
+          "label": "結構檢查",
+          "text": "市場不重複不缺漏、點數與語言格式符合要求"
+        },
+        {
+          "label": "引用檢查",
+          "text": "來源編號存在，且屬於該市場選取的新聞"
+        },
+        {
+          "label": "數值檢查",
+          "text": "正規化來源數字，拒絕出現來源未提供的數值"
+        },
+        {
+          "label": "不能保證的事",
+          "text": "來源本身真實性、數字語境與整體因果，仍須人工判讀"
+        }
+      ],
+      "notes": "數值有出現在原文，不表示放在新的句子裡就一定正確；來源編號正確，也不等於引用完整支撐結論。這是檢查機制的實際界線。失敗時顯示錯誤與重試，不把空泛模板當成成功摘要。快取以輸入資料內容產生雜湊，已有相同結果可重用。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "backend/market/market_brief_digest.py:validate_result",
+        "backend/market/market_brief_digest.py:prepare"
+      ],
+      "tag": "備援 B08",
+      "screenshot_note": ""
+    },
+    {
+      "id": 18,
+      "title": "B09｜AI 在哪裡運算？",
+      "lead": "介面與資料庫在本機；新聞摘要透過本機 Codex 執行與帳號服務。",
+      "items": [
+        {
+          "label": "送入的資料",
+          "text": "選定公開新聞的標題、RSS 摘要、來源與時間資訊"
+        },
+        {
+          "label": "執行隔離",
+          "text": "臨時目錄、read-only；停用 shell、apps、browser 與網搜等工具"
+        },
+        {
+          "label": "現行資料範圍",
+          "text": "此摘要流程未組入部位／帳本或券商 PDF 全文"
+        },
+        {
+          "label": "推廣前確認",
+          "text": "服務使用、資料傳輸、保留政策、帳號權限與機構允許範圍"
+        }
+      ],
+      "notes": "不能說模型完全本機離線運算。程式呼叫已登入的本機 Codex CLI，實際模型服務依帳號和執行環境。此流程的提示詞與結構化資料限定公開新聞，也把新聞欄位當成不可信引用而非指令。工具停用有助縮小範圍，但企業治理仍須確認。沒有以本次簡報做資安認證。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "backend/market/market_brief_digest.py:run_codex"
+      ],
+      "tag": "備援 B09",
+      "screenshot_note": ""
+    },
+    {
+      "id": 19,
+      "title": "B10｜日期、版本與缺值",
+      "lead": "先確認「這是什麼時候、什麼口徑的數據」，再進行比較。",
+      "items": [
+        {
+          "label": "分清四個時間",
+          "text": "統計期間、公告時間、行情資料日與擷取時間"
+        },
+        {
+          "label": "版本可回查",
+          "text": "原始回應／文件雜湊、官方證據與預測版本"
+        },
+        {
+          "label": "缺值不假裝有值",
+          "text": "缺日、無權限或未核實時，依模組顯示缺口與原因"
+        },
+        {
+          "label": "延用需有定義",
+          "text": "政策利率等可依生效日向後延用；不等於任意填補行情"
+        }
+      ],
+      "notes": "若問有沒有前值填補，不能概括說所有地方完全沒有。不同資料有不同定義，例如政策利率依生效日延用合理，但商品配對利差只在雙邊同日有資料時計算。回測按可得觀測值處理缺口，且各模組要清楚揭露。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "backend/market/fx_liquidity_monitor.py"
+      ],
+      "tag": "備援 B10",
+      "screenshot_note": ""
+    },
+    {
+      "id": 20,
+      "title": "B11｜更新不是一個萬用按鈕",
+      "lead": "不同頁面的更新有各自範圍，更新成功也需逐項核對。",
+      "items": [
+        {
+          "label": "每日刷新內容",
+          "text": "可用 BBG、市場與已核對官方資料載入、已設定券商流程"
+        },
+        {
+          "label": "更新市場快訊",
+          "text": "公開新聞；15 分鐘內可沿用快取，不暗自更新整批 BBG"
+        },
+        {
+          "label": "Funding 重新讀取",
+          "text": "讀既有來源 JSON，不啟動 BBG 擷取"
+        },
+        {
+          "label": "專題資料更新",
+          "text": "FX monitor、AUD Flow 等有各自擷取與錯誤狀態"
+        }
+      ],
+      "notes": "目前沒有把所有來源做成無人值守的企業排程。新聞進頁嘗試更新；券商日常流程仍由使用者觸發，失敗依來源處理。官方資料有自動匯入與經審閱後手動補取兩種，不宜承諾單一刷新一定取得所有當期數字。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "docs/crawler-integration.md"
+      ],
+      "tag": "備援 B11",
+      "screenshot_note": ""
+    },
+    {
+      "id": 21,
+      "title": "B12｜Macro Heatmap 如何判讀？",
+      "lead": "政策壓力的規則式整理；用途是研究排序。",
+      "items": [
+        {
+          "label": "四個主要維度",
+          "text": "通膨、成長、就業與薪資，另有調查等延伸指標"
+        },
+        {
+          "label": "可用性優先",
+          "text": "近期、已核實、可判讀；不足就列出阻礙"
+        },
+        {
+          "label": "保留原口徑",
+          "text": "不同通膨、年／季／月、EA20／EA21 等不任意混接"
+        },
+        {
+          "label": "歷史的限制",
+          "text": "目前核實版本按統計期間回看，不等於當時可交易資訊集"
+        }
+      ],
+      "notes": "熱力圖不是央行決策機率。各指標依方向與門檻對政策形成邊際偏鷹或偏鴿壓力，可能存在不同維度的衝突。年度矩陣是目前版本的回看，因此不能直接拿去證明當時就能預測政策。資料缺口顯示原因，有助使用者知道哪些結論需要保留。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "src/features/macro/policy-heatmap.tsx"
+      ],
+      "tag": "備援 B12",
+      "screenshot_note": ""
+    },
+    {
+      "id": 22,
+      "title": "B13｜央行預測與官員立場",
+      "lead": "保留發布版本與制度差異，避免把不同性質的數字放在一起。",
+      "items": [
+        {
+          "label": "版本比較",
+          "text": "本次、上次及修正，限同期間、同口徑、同情境"
+        },
+        {
+          "label": "利率假設",
+          "text": "Fed 點陣圖、BoE 情境、ECB 市場假設分別標明"
+        },
+        {
+          "label": "發言連結版本",
+          "text": "以發言時已可得的官方預測版本對照"
+        },
+        {
+          "label": "主觀標籤",
+          "text": "鷹／中／鴿為交易台分類，保留 evidence date 與官方來源"
+        }
+      ],
+      "notes": "官員分類是交易台主觀整理，不是央行官方標籤。ECB 的通膨廣度與投票權研究版本也必須分清楚，不能把研究用國別映射說成正式投票行為或政策機率。央行預測庫有既定初始版本，更早歷史不應宣稱完整。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "src/features/central-banks/forecast-paths.tsx"
+      ],
+      "tag": "備援 B13",
+      "screenshot_note": ""
+    },
+    {
+      "id": 23,
+      "title": "B14｜商品變動如何計算？",
+      "lead": "先說單位與配對方式，避免漂亮圖表造成誤讀。",
+      "items": [
+        {
+          "label": "利率變動",
+          "text": "（本日百分比利率 − 比較日利率）× 100，單位 bp"
+        },
+        {
+          "label": "股票／匯率",
+          "text": "（本日報價 ÷ 比較日報價 − 1）× 100%，非總報酬"
+        },
+        {
+          "label": "Swap Spread",
+          "text": "同日同天期 IRS／OIS − 公債殖利率，換算 bp"
+        },
+        {
+          "label": "期間與圖形",
+          "text": "各期間顯示實際比較日；獨立縮放小圖不能比斜率"
+        }
+      ],
+      "notes": "例子：4.00% 到 4.10%，是上升十個 bp，不是十個百分點。Swap Spread 的美國用 SOFR OIS、英國用 SONIA OIS，歐洲用 EUR IRS，歐元區公債基準為德國。不同序列的市場慣例與可得性仍以來源明細為準。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "docs/verification/daily-market-brief-2026-12-04.md"
+      ],
+      "tag": "備援 B14",
+      "screenshot_note": ""
+    },
+    {
+      "id": 24,
+      "title": "B15｜CIP 與 Local Funding Basis",
+      "lead": "由匯率報價方向決定 F/S 或 S/F，並保留日數慣例。",
+      "items": [
+        {
+          "label": "USD／本幣報價",
+          "text": "r本幣 = [(F/S) × (1+rUSD×d/360) − 1] × 本幣年基準/d"
+        },
+        {
+          "label": "本幣／USD 報價",
+          "text": "將 F/S 改為 S/F；EUR 年基準 360，其餘指定幣別 365"
+        },
+        {
+          "label": "Local Funding Basis",
+          "text": "（FX-implied 本幣融資利率 − 本幣 OIS）× 10,000，單位 bp"
+        },
+        {
+          "label": "使用前核對",
+          "text": "r 用小數、F=S+points×0.0001；日數、曲線與教學預設需確認"
+        }
+      ],
+      "notes": "此頁使用單利近似。EUR/USD、GBP/USD、AUD/USD、NZD/USD 為本幣在前，採 S/F；USD/SGD 採 F/S。USD 腿 ACT/360，EUR ACT/360，其餘指定本幣 ACT/365F。頁面程式輸入通常用百分比，這裡公式 r 用小數，所以 basis 乘一萬；若用百分比差則乘一百。Local Funding Basis 並非標準 CCS basis 報價。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "backend/market/fx_liquidity_monitor.py:implied_local_funding_pct",
+        "docs/user-guide.md"
+      ],
+      "tag": "備援 B15",
+      "screenshot_note": ""
+    },
+    {
+      "id": 25,
+      "title": "B16｜FX Swap 專題與回測邊界",
+      "lead": "框架、監控、歷史回測與成交假設分開使用。",
+      "items": [
+        {
+          "label": "原報告觀點",
+          "text": "XCCY 三支柱、季節性方向與報告日期可回查"
+        },
+        {
+          "label": "監控與診斷",
+          "text": "SOFR−IORB、隔夜−政策利率、OIS 利差等"
+        },
+        {
+          "label": "AUD Flow",
+          "text": "BIS 季資料加公布時滯，區分預測與同期相關"
+        },
+        {
+          "label": "成交與成本",
+          "text": "bid／ask、滑價及數量假設需確認；假設成交不等於實際可成交"
+        }
+      ],
+      "notes": "季節性報告是觀點，不直接當成回測訊號。AUD Flow 使用季資料與預設一百二十天公布時滯，不能用當時尚未公布的數字宣稱可交易。特殊假設全額成交的情境會明示 execution_verified=false，也不能拿它證明容量。研究結果需回到當期行情和執行條件確認。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "backend/market/fx_swap_execution.py"
+      ],
+      "tag": "備援 B16",
+      "screenshot_note": ""
+    },
+    {
+      "id": 26,
+      "title": "B17｜異常掃描與一般回測",
+      "lead": "先找值得研究的異常，再驗證假說的穩健程度。",
+      "items": [
+        {
+          "label": "異常門檻",
+          "text": "相對歷史平均絕對日變動的倍數，另有最小變動門檻"
+        },
+        {
+          "label": "來源只是線索",
+          "text": "同日已保存研究／新聞，不直接宣稱事件因果"
+        },
+        {
+          "label": "一般利率回測",
+          "text": "訊號後下一筆進場、避免同商品重疊，納入設定成本"
+        },
+        {
+          "label": "結果單位",
+          "text": "每單位 DV01 的 bp 估算；未含所有 carry、融資與成交限制"
+        }
+      ],
+      "notes": "若問準確率和能否直接交易，答：目前重點是研究工作台，沒有經本次報告建立預測準確率或真實獲利證據。一般回測不等於 FX Swap 等專題引擎，應分別看公式與假設。缺資料時不把零損益當成有效結果，評估要看逐筆交易和樣本期間。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "backend/market/daily_anomalies.py",
+        "docs/user-guide.md"
+      ],
+      "tag": "備援 B17",
+      "screenshot_note": ""
+    },
+    {
+      "id": 27,
+      "title": "B18｜Trade Sheet 與成交紀錄",
+      "lead": "把研究假說留下來，讓日後能回看當初為什麼做。",
+      "items": [
+        {
+          "label": "計畫保存",
+          "text": "假說、觀察、催化、失效條件與退出計畫"
+        },
+        {
+          "label": "人工確認成交",
+          "text": "逐腿核對實際規模、交易日、價格與交易簿後建立部位"
+        },
+        {
+          "label": "保留關聯",
+          "text": "原始研報／主題 → 計畫 → 實際部位紀錄"
+        },
+        {
+          "label": "執行邊界",
+          "text": "不送單；計畫更正不自動改寫實際部位"
+        }
+      ],
+      "notes": "計畫的方向、數量與價格是預計參數，成交確認要逐腿核對實際值。已有來源部位就查看，避免重複轉入。多腿交易可以建立固定組合，逐批加減碼保留紀錄。這些功能是研究與人工帳務脈絡的連接，不是正式交易執行系統。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "tag": "備援 B18",
+      "screenshot_note": ""
+    },
+    {
+      "id": 28,
+      "title": "B19｜損益與帳本如何分工？",
+      "lead": "不同來源分開查看，避免重複加總。",
+      "items": [
+        {
+          "label": "人工損益",
+          "text": "已實現＋未實現本日變動＋carry−成本＋其他"
+        },
+        {
+          "label": "BBG 估算",
+          "text": "依支援的部位模型、行情與 DV01 等參數計算，另有模型限制"
+        },
+        {
+          "label": "資料夾帳本",
+          "text": "讀 Murex／債券原始日報；月年累計不跨日重加"
+        },
+        {
+          "label": "缺口與幣別",
+          "text": "缺日顯示部分小計；原幣分開，不把空白當零"
+        }
+      ],
+      "notes": "人工每日損益的未實現項目必須填本日變動，不能填累計餘額。BBG 線性估算未含所有 carry、票息、融資與凸性。資料夾帳本是來源檔報表日資訊，尚未對應到每個 Trade Sheet 部位。不能宣稱這套工具已取代正式損益與風控系統。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "backend/workspace/position_bbg.py",
+        "backend/workspace/folder_pnl.py"
+      ],
+      "tag": "備援 B19",
+      "screenshot_note": ""
+    },
+    {
+      "id": 29,
+      "title": "B20｜Funding Dashboard 的定位",
+      "lead": "既有來源快照的整合頁，需看觀測日期與原始更新流程。",
+      "items": [
+        {
+          "label": "六幣別",
+          "text": "USD、EUR、JPY、CAD、GBP、CHF"
+        },
+        {
+          "label": "內容",
+          "text": "流動性、交易商部位、資金利率、市場指標及歷史水準"
+        },
+        {
+          "label": "計量差異",
+          "text": "區間位置 pct_rank 與歷史百分位 emp_pct 分別呈現"
+        },
+        {
+          "label": "資料邊界",
+          "text": "非即時、未由此工作台獨立核實；重新讀取只載入 JSON"
+        }
+      ],
+      "notes": "Funding 頁是很有用的整合入口，但來源是既有 JSON 快照，不可以把它說成已由新平台完成逐筆獨立核實。來源有不同頻率和資料日，來源更新時間未必包含時區。缺檔或格式錯誤會清除舊畫面並顯示問題，避免誤用舊值。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "src/features/funding/funding-page.tsx"
+      ],
+      "tag": "備援 B20",
+      "screenshot_note": ""
+    },
+    {
+      "id": 30,
+      "title": "B21｜多人推廣，還需要哪些條件？",
+      "lead": "現行本機工作台與企業共用服務之間，還有明確的落地工作。",
+      "items": [
+        {
+          "label": "資料權限",
+          "text": "BBG、券商訂閱與原件轉發／再散布範圍逐項確認"
+        },
+        {
+          "label": "帳號與部署",
+          "text": "個別身分、權限分工、可用環境與存取邊界"
+        },
+        {
+          "label": "維運責任",
+          "text": "來源改版、登入失效、更新檢查、備份與問題處理窗口"
+        },
+        {
+          "label": "AI 使用範圍",
+          "text": "確認服務與傳輸規範；擴充到敏感資料需另設治理"
+        }
+      ],
+      "notes": "可以立即做的是讓有權限的同仁試用既有流程；組織共用版的身分、權限、集中部署與維運不應當成既有功能。本次也沒有完成資訊安全或資料授權審查。建議由主管指定業務窗口，與資訊和資料權責單位一起確認擴大方式。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/architecture.md",
+        "docs/environment/local-environment.md",
+        "backend/api/http_server.py"
+      ],
+      "tag": "備援 B21",
+      "screenshot_note": ""
+    },
+    {
+      "id": 31,
+      "title": "B22｜老闆問：為什麼不直接用 BBG？",
+      "lead": "回答順序：保留 BBG 的專業深度，把重複準備集中到工作台。",
+      "items": [
+        {
+          "label": "一句話回答",
+          "text": "BBG 是關鍵資料工具；dashboard 把跨來源的日常準備串成流程"
+        },
+        {
+          "label": "同仁得到什麼",
+          "text": "常用已接入資料、研報摘錄、官方統計與計畫紀錄在同一入口"
+        },
+        {
+          "label": "BBG 保留什麼",
+          "text": "深度查詢、即時與交易前核對，仍回到授權工具"
+        },
+        {
+          "label": "不先承諾什麼",
+          "text": "不以此主張減少席位費，也不承諾全面替代 Terminal"
+        }
+      ],
+      "notes": "可直接口述：我們希望同仁每天少做幾次同樣的查詢和整理，而不是降低 BBG 的使用品質。需要深入時照樣回原工具。先把可重複的準備工作整理好，就能讓 BBG 的時間更集中在真正需要的地方。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "docs/environment/local-environment.md"
+      ],
+      "tag": "備援 B22",
+      "screenshot_note": ""
+    },
+    {
+      "id": 32,
+      "title": "B23｜老闆問：不讀原報會漏掉什麼？",
+      "lead": "原文摘錄是閱讀導航；重大判斷仍看全文、圖表與前提。",
+      "items": [
+        {
+          "label": "可能遺漏",
+          "text": "風險揭露、策略前提、圖表細節、適用期限與例外"
+        },
+        {
+          "label": "怎麼處理",
+          "text": "以摘錄篩選相關性，再開原件核對上下文與頁碼"
+        },
+        {
+          "label": "哪些一定深讀",
+          "text": "準備交易、重大政策事件、券商分歧與異常數字"
+        },
+        {
+          "label": "後續擴充方向",
+          "text": "可評估帶引用的研報語意整理；尚未列為現有功能"
+        }
+      ],
+      "notes": "可直接答：我們想減少的是低相關報告的逐篇初讀，以及反覆找同一段內容。真正要做決策的報告，仍需讀原文、圖表與風險。若未來要把完整研報接到生成模型，需先確認授權、資料保護與評估流程。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/crawler-integration.md",
+        "backend/research/theme_analysis.py"
+      ],
+      "tag": "備援 B23",
+      "screenshot_note": ""
+    },
+    {
+      "id": 33,
+      "title": "B24｜老闆問：效益與成本怎麼看？",
+      "lead": "先確認同仁願意用、流程能接手，再逐步建立實際證據。",
+      "items": [
+        {
+          "label": "現有可展示",
+          "text": "整合介面、來源鏈、研報摘錄、AI 新聞摘要與計畫流程"
+        },
+        {
+          "label": "尚未量測",
+          "text": "節省分鐘數、採用率、預測準確率與交易增益"
+        },
+        {
+          "label": "成本項目",
+          "text": "既有資料權限、Codex 帳號／服務、運算與維運人力"
+        },
+        {
+          "label": "建議判斷方式",
+          "text": "讓試用者回報省下的重複步驟、必須回原工具的原因與卡點"
+        }
+      ],
+      "notes": "使用者未提供效益數字，所以不製造 ROI，也不把報酬改善歸因給 AI。若被追問能省多少，可答目前沒有足夠量測，先用示範與試用確認哪些步驟值得推廣。成本也包含來源改版和登入維護，不能因單一 HTML 或本機工具就說零成本。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/architecture.md",
+        "backend/market/market_brief_digest.py"
+      ],
+      "tag": "備援 B24",
+      "screenshot_note": ""
+    },
+    {
+      "title": "B25｜SOP 1｜啟動與更新前檢查",
+      "lead": "輸入：有效帳號與本機資料｜產出：可用範圍與待處理來源",
+      "items": [
+        {
+          "label": "啟動",
+          "text": "Windows 執行 launch_dashboard.ps1；Mac 執行 launch_dashboard.sh"
+        },
+        {
+          "label": "連線",
+          "text": "開 localhost:7110；核對本機服務與 Bloomberg 狀態"
+        },
+        {
+          "label": "資料",
+          "text": "逐頁看資料日、擷取時間、缺值與來源錯誤"
+        },
+        {
+          "label": "完成判準",
+          "text": "可辨識哪些資料可用、哪些需重試或人工補查"
+        }
+      ],
+      "notes": "Windows 先確認 Terminal 登入與 SDK；Mac 的 Bloomberg 由 Parallels Windows 提供。Codex 摘要需該本機 CLI 已登入。瀏覽器關閉不會停止背景服務，結束使用時以 stop_dashboard 指令停止。程式更新且依賴已備妥後用 relaunch_dashboard 重啟；它不會代為下載程式碼。進入畫面不等於外部資料已連上，不要把介面可用當作資料更新完成。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "id": 34,
+      "tag": "備援 B25",
+      "screenshot_note": ""
+    },
+    {
+      "title": "B26｜SOP 2｜不同更新按鈕分開操作",
+      "lead": "輸入：所需資料範圍｜產出：每來源的任務結果",
+      "items": [
+        {
+          "label": "行情與官方",
+          "text": "國家頁每日刷新；商品反應按「更新 Bloomberg 行情」"
+        },
+        {
+          "label": "研報",
+          "text": "報告與 Commentary →「每日更新研報」→ 查看各家結果"
+        },
+        {
+          "label": "新聞",
+          "text": "每日市場快訊 → 設日期與期間 →「更新快訊」"
+        },
+        {
+          "label": "完成判準",
+          "text": "核對新增／更新／重複／失敗、涵蓋狀態與最近成功時間"
+        }
+      ],
+      "notes": "介面版本可能以更新數據或更新券報命名，依頁面當前按鈕為準。Funding 的重新讀取只讀既有 JSON，不下載 Bloomberg。新聞進頁嘗試更新，十五分鐘內可沿用快取，且不會暗自更新整批行情。券商需要登入時按結果卡的登入券商，完成 MFA 再重試更新。單家失敗不阻止其他家，未完整不能宣稱全數成功。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "docs/crawler-integration.md"
+      ],
+      "id": 35,
+      "tag": "備援 B26",
+      "screenshot_note": ""
+    },
+    {
+      "title": "B27｜SOP 3｜新聞摘要與晨會掃描",
+      "lead": "輸入：截至日、期間、市場、來源與主題｜產出：可核對的晨會重點",
+      "items": [
+        {
+          "label": "篩選",
+          "text": "先選 1／3／7 日，再選 Global、UK、EUR 或 Asia"
+        },
+        {
+          "label": "讀重點",
+          "text": "讀繁中整合摘要，再開逐點來源編號確認"
+        },
+        {
+          "label": "對行情",
+          "text": "轉商品反應，檢查資料日、比較日與單位"
+        },
+        {
+          "label": "完成判準",
+          "text": "每個重要結論有來源；來源僅標題時保留資訊限制"
+        }
+      ],
+      "notes": "相同新聞內容與篩選沿用摘要快取。來源更新後先等資料完成，再看摘要；需要重算按重新產生摘要，會使用帳號額度。失敗按重試摘要，沒有結果時直接讀來源，不把無內容當成無重大事件。同日行情只能對照，不能據此斷定新聞因果。Asia 目前同日表現僅接 USD/JPY，不宣稱亞洲債股俱全。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "backend/market/market_brief_digest.py"
+      ],
+      "id": 36,
+      "tag": "備援 B27",
+      "screenshot_note": ""
+    },
+    {
+      "title": "B28｜SOP 4｜研報定位到研究假說",
+      "lead": "輸入：市場與研究問題｜產出：附來源的論據與自訂計畫",
+      "items": [
+        {
+          "label": "找報告",
+          "text": "研報資料庫 → 搜尋 → 篩選來源、資產與日／週／專題"
+        },
+        {
+          "label": "看摘錄",
+          "text": "讀結論、數據與作者建議；分清原文與人工筆記"
+        },
+        {
+          "label": "回原件",
+          "text": "開啟原文／研報原文，核對頁碼、圖表與風險"
+        },
+        {
+          "label": "完成判準",
+          "text": "分清作者觀點與自己的判斷，再帶入 Trade Sheet"
+        }
+      ],
+      "notes": "先確認研報發布日期與適用期限，不把舊建議當作現行部位。來源沒有明確建議、中文說明、期限或風險時會留空，不能替作者補出建議。對疑似矛盾、否定語句或多策略例外要回原件。作者論點與行情數據不同性質，先驗證資料再下假說。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/crawler-integration.md",
+        "backend/research/theme_analysis.py",
+        "docs/user-guide.md"
+      ],
+      "id": 37,
+      "tag": "備援 B28",
+      "screenshot_note": ""
+    },
+    {
+      "title": "B29｜SOP 5｜計畫到成交後的人工紀錄",
+      "lead": "輸入：已保存計畫與實際成交｜產出：有來源關聯的逐腿部位",
+      "items": [
+        {
+          "label": "寫計畫",
+          "text": "Trade Sheet 填假說、催化、失效、退出與預計交易腿"
+        },
+        {
+          "label": "確認成交",
+          "text": "按「確認成交並轉入部位」，逐腿核對實際日期、規模、價格"
+        },
+        {
+          "label": "建立部位",
+          "text": "填交易簿後，按「確認成交並建立部位」"
+        },
+        {
+          "label": "完成判準",
+          "text": "查看已建立部位；核對來源計畫、方向、幣別及各腿"
+        }
+      ],
+      "notes": "這一流程不送單。計畫參數只屬預計，實際成交要人工逐腿填入。已建立部位的計畫按查看已建立部位，不重複轉入。多腿首次轉入會建立固定組合；一般計畫更正不自動改寫成交部位。正常結束交易用關閉或逐批平倉，誤輸用刪除後可復原。不同帳本與部位明細尚有對應限制。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "id": 38,
+      "tag": "備援 B29",
+      "screenshot_note": ""
+    },
+    {
+      "title": "B30｜SOP 6｜損益核對、複盤與交接",
+      "lead": "輸入：成交與日報／行情｜產出：同口徑績效及後續檢查項目",
+      "items": [
+        {
+          "label": "先選口徑",
+          "text": "績效表現 → 統計日期、幣別與損益來源"
+        },
+        {
+          "label": "再核對",
+          "text": "人工帳本／手動登錄／BBG 估算分開看，不相加"
+        },
+        {
+          "label": "做複盤",
+          "text": "每日複盤記下假說是否成立、偏差與下一步檢查"
+        },
+        {
+          "label": "完成判準",
+          "text": "缺日與部分小計清楚；留存來源、計畫和人工判斷"
+        }
+      ],
+      "notes": "手動登錄的未實現欄填本日變動，不能填累計餘額；同部位同日重存是更正，不是相加。關閉部位不會自動產生人工損益。資料夾日報的月年累計不逐日相加，TWD 金額不要按組合名稱誤當外幣。BBG 線性估算並非正式估值，缺資料不補零。交接留下來源與待辦，停止服務使用 stop_dashboard。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "id": 39,
+      "tag": "備援 B30",
+      "screenshot_note": ""
+    },
+    {
+      "title": "B31｜SOP 例外｜不要讓失敗變成誤判",
+      "lead": "輸入：錯誤提示｜產出：已知限制、重試或人工替代",
+      "items": [
+        {
+          "label": "連線失敗",
+          "text": "確認服務／Terminal／Parallels，重連後核對資料日"
+        },
+        {
+          "label": "券商登入",
+          "text": "結果卡登入券商，完成 MFA，再重試；保留其他家成果"
+        },
+        {
+          "label": "AI 失敗",
+          "text": "檢查 Codex 登入與額度；重試或直接讀公開來源"
+        },
+        {
+          "label": "缺值／格式",
+          "text": "不要補零；記錄來源、期間、錯誤，再交窗口處理"
+        }
+      ],
+      "notes": "長官若問斷線能否照用，回答可以查看本機已保存資料，但必須用資料日辨認它的新鮮程度。舊快取不代表今天更新成功。Funding 缺檔或格式錯誤會清掉舊畫面並顯示問題。處理前先看錯誤階段，登入、權限、限流、網路、格式不同，不要每次都以重新登入代替診斷。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "docs/crawler-integration.md",
+        "src/features/funding/funding-page.tsx"
+      ],
+      "id": 40,
+      "tag": "備援 B31",
+      "screenshot_note": ""
+    },
+    {
+      "title": "B32｜效益驗收｜量測設計與工時計算",
+      "lead": "建議試用方案，尚未執行｜可先觀察 2 週，視樣本決定延長",
+      "items": [
+        {
+          "label": "比較方式",
+          "text": "同人、同任務與相近資訊量；記錄原流程及工作台總耗時"
+        },
+        {
+          "label": "淨省工時",
+          "text": "每日淨省分鐘 × 使用人數 × 工作日 ÷ 60；納入核對與返工"
+        },
+        {
+          "label": "品質一起看",
+          "text": "抽查摘要引用、數值語境、來源時效；記錄失敗與重做"
+        },
+        {
+          "label": "成本與決策",
+          "text": "另計新增服務／維運工時；依採用與品質決定是否擴大"
+        }
+      ],
+      "notes": "這是建議的量測方案，不是已排定專案。晨會與研報定位可分開計時，最好先保存原流程基準，再觀察相同使用者；行情波動和報告數量也記錄，避免用最簡單的一天比最忙的一天。每日淨省分鐘包含核對、重試與返工後的差異。若扣除維運，要確保維運不已混在使用者耗時中，避免重複扣除。釋出工時不等於可減人、現金節省或交易報酬。未有用量與成本單據前不報 ROI；試用多久依樣本及使用頻率調整。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md"
+      ],
+      "id": 41,
+      "tag": "備援 B32",
+      "screenshot_note": ""
+    },
+    {
+      "id": 42,
+      "title": "B33｜來源索引：功能、資料與 AI",
+      "lead": "供報告前核對；以下為 repository 內的依據，非對外研究引用。",
+      "items": [
+        {
+          "label": "操作與架構",
+          "text": "user-guide.md；architecture.md"
+        },
+        {
+          "label": "券商與原文萃取",
+          "text": "crawler-integration.md；theme_analysis.py"
+        },
+        {
+          "label": "行情與專題",
+          "text": "product_reactions.py；fx_liquidity_monitor.py；daily_anomalies.py"
+        },
+        {
+          "label": "AI 與執行環境",
+          "text": "market_brief_digest.py；local-environment.md"
+        }
+      ],
+      "notes": "簡報依本次查閱的程式與專案文件整理。程式存在代表已實作路徑，不等於外部登入、每個資料來源或所有市場在報告當日均可用。上台前請檢查常用頁面的資料日與任務狀態。實際畫面截自本機資料的隔離副本，截圖時未連線更新 BBG、啟動券商爬蟲或產生新 AI 摘要。 完整 repository 路徑見本頁講者備註的查核依據及講稿手冊。",
+      "seconds": 0,
+      "layout": "cards",
+      "image": null,
+      "sources": [
+        "docs/user-guide.md",
+        "docs/architecture.md"
+      ],
+      "tag": "備援 B33",
+      "screenshot_note": ""
+    }
+  ],
+  "disclosure": "依程式與文件查核現有能力；效益量測與推廣為建議，未宣稱已實現省時或交易增益。"
+}
