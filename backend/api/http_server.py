@@ -3036,6 +3036,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.product_reactions import product_reactions
 
                 self._send(product_reactions())
+            elif path.startswith("/api/market-brief/summaries/"):
+                from backend.market.market_brief_digest import digest_status
+
+                try:
+                    result = digest_status(path.rsplit("/", 1)[-1])
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 404, persist=False)
+                else:
+                    self._send(result, persist=False)
             elif path == "/api/market-brief":
                 from backend.market.market_brief import snapshot
 
@@ -3604,6 +3613,21 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
             if path == "/api/connection/reconnect":
                 self._send({"connection": request_reconnect()}, 202, persist=False)
+            elif path == "/api/market-brief/summaries":
+                from backend.market.market_brief_digest import request_digest
+
+                try:
+                    result = request_digest(payload)
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422, persist=False)
+                except RuntimeError as exc:
+                    self._send({"error": str(exc)}, 409, persist=False)
+                else:
+                    self._send(
+                        result,
+                        202 if result["status"] in {"running", "waiting"} else 200,
+                        persist=False,
+                    )
             elif path == "/api/market-brief/refresh":
                 from backend.market.market_brief import request_refresh
 
