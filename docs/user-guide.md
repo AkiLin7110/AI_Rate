@@ -36,6 +36,7 @@ Global 包含全部市場；UK、EUR、Asia 依文字線索篩選，跨市場消
 
 - 市場地圖頂層預設開啟「今日更新內容」，並以US、UK、Euro Area三個市場分頁切割；Euro Area頁內再分EA Aggregate、DE、FR、IT、ES，四個歐元區主權國顯示本國HICP及共用ECB政策框架。
 - US、UK、EA、DE、FR、IT、ES各自的國家分頁頂端顯示該市場Macro Heatmap，不另設跨國總表；每頁並列通膨、實質GDP、失業率與薪資成長，顏色表示對政策利率的邊際偏鷹／偏鴿壓力，同時保留官方統計口徑、期間、公告日與來源。
+- 政策環境Heatmap優先使用近期已核實且可判讀的序列，同類候選優先較新統計期間，同期沿用既有指標優先順序；核心通膨不可用時才採整體消費者通膨，不混接不同指標的歷史。資料不足格子直接列出過舊期間與時效門檻、年度／YTD限制、缺值、未核實、無效／未來期間或連續歷史不足等原因；綜合欄只彙整通膨與成長的阻礙，就業與薪資不足另在各格說明。
 - Macro Heatmap的通膨格補充PPI、PCE或RPI等當地適用指標，成長格補充PMI及官方／主要景氣調查；每個延伸指標都保留Trailing 12M歷史。詳細通膨區顯示六個component過去12個月heatmap，DE、FR、IT、ES使用各自國家統計機關及本國component分類，不沿用EA aggregate分類。
 - 每個國家頁面包含左右分欄的Macro & Political Calendar：左側月份日期格直接在日期下顯示事件title，右側依日期排列Upcoming Event rows，並以小型Weekly／Monthly計數保留重大事件概覽；另有薪資協商制度與時程，以及逐步列明提出者、審核者及時點的預算流程。
 - 股市產業組成可展開查看代表公司、總部行政區、指數權重與Revenue/GDP規模proxy；該proxy不是國內增加值或官方GDP貢獻。
