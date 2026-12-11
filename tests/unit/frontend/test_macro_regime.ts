@@ -220,7 +220,7 @@ test('weak CBI balances confirm activity weakness without treating them as infla
   assert.equal(classify(data).id, 'mixed');
 });
 test('stale principal data stops classification even if refreshed today', () => {
-  const data = base();
+  const data = base().filter((s) => s.seriesId !== 'PCE_US_ALL');
   data[0] = row('PCE_US_CORE', 'inflation', [3.6, 3.3, 3], {
     period: '2025-09',
   });
@@ -338,7 +338,10 @@ test('invalid principal observation period blocks classification', () => {
   for (const index of [0, 2]) {
     const data = base();
     data[index].period = 'bad';
-    assert.equal(classify(data).id, 'insufficient');
+    assert.equal(
+      classify(data.filter((s) => s.seriesId !== 'PCE_US_ALL')).id,
+      'insufficient',
+    );
   }
 });
 test('stale or future peripheral activity cannot override current GDP', () => {

@@ -51,7 +51,7 @@ type CurrentRegime = {
 
 const usable = (value: number | null): value is number =>
   typeof value === 'number' && Number.isFinite(value);
-const verified = (status?: string) => !status || status === 'verified';
+const verified = (status?: string) => status === 'verified';
 const epsilon = 1e-8;
 
 export function taipeiSnapshotDate(asOf?: string): string | undefined {
@@ -150,43 +150,8 @@ export function classifyCurrentRegime(
       verified(s.status),
   );
   if (!series.length) return null;
-  const find = (...ids: string[]) =>
-    ids.map((id) => series.find((s) => s.seriesId === id)).find(Boolean);
-  const fallback = (category: string) =>
-    series.find((s) => s.category === category && isYtd(s));
-  const headline =
-    code === 'US'
-      ? find('PCE_US_ALL', 'CPI_US_ALL')
-      : code === 'UK'
-        ? find('CPI_UK')
-        : code === 'EA'
-          ? find('HICP_EA_ALL')
-          : find(`HICP_${code}_ALL`, `${code}_HICP`, `CPI_${code}`);
-  const core =
-    code === 'US'
-      ? find('PCE_US_CORE', 'CPI_US_CORE')
-      : code === 'UK'
-        ? find('CPI_UK_CORE')
-        : code === 'EA'
-          ? find('HICP_EA_CORE')
-          : find(`HICP_${code}_CORE`, `CPI_${code}_CORE`);
-  const inflation = core ?? headline ?? fallback('inflation');
-  const gdp = find(`${code}_GDP`, `${code}_GDP_MONTHLY`);
-  const growth = gdp ?? fallback('growth');
-  const unemployment = find(`${code}_UNEMPLOYMENT`);
-  const wages =
-    code === 'US'
-      ? (find('ECI_US', 'US_AHE') ?? fallback('wages'))
-      : (find(`${code}_WAGES`, `${code}_AWE`, 'ECB_NEGOTIATED_WAGES') ??
-        fallback('wages'));
-  const inflationTrend = seriesTrend(inflation);
-  const headlineTrend = seriesTrend(headline);
-  const wageTrend = seriesTrend(wages);
-  const laborTrend = seriesTrend(unemployment, 0.1);
-  const limitations: string[] = [];
   const snapshot = taipeiSnapshotDate(asOf);
   const now = snapshot ? periodMonth(snapshot) : null;
-  if (now === null) limitations.push('缺少有效資料快照日期，無法確認時效。');
   const stale = (s?: MacroGuideSeries) => {
     if (!s || now === null) return false;
     const end = periodMonth(s.cutoffPeriod ?? s.period);
@@ -197,9 +162,85 @@ export function classifyCurrentRegime(
     const end = s ? periodMonth(s.cutoffPeriod ?? s.period) : null;
     return now !== null && end !== null && end > now;
   };
+  const current = (s?: MacroGuideSeries) =>
+    Boolean(
+      s &&
+      now !== null &&
+      !isYtd(s) &&
+      periodMonth(s.period) !== null &&
+      !stale(s) &&
+      !future(s),
+    );
+  // Availability precedes indicator preference. Never join histories across measures.
+  const select = (
+    candidates: Array<MacroGuideSeries | undefined>,
+    needsTrend = false,
+    preferOrder = false,
+  ) => {
+    const rank = (s: MacroGuideSeries) =>
+      current(s)
+        ? needsTrend && seriesTrend(s).direction === 'unknown'
+          ? 1
+          : 0
+        : isYtd(s)
+          ? 3
+          : 2;
+    return candidates
+      .filter((s): s is MacroGuideSeries => Boolean(s))
+      .sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          (preferOrder ? candidates.indexOf(a) - candidates.indexOf(b) : 0) ||
+          (periodMonth(b.cutoffPeriod ?? b.period) ?? -Infinity) -
+            (periodMonth(a.cutoffPeriod ?? a.period) ?? -Infinity) ||
+          candidates.indexOf(a) - candidates.indexOf(b),
+      )[0];
+  };
+  const find = (ids: string[], needsTrend = false) =>
+    select(
+      ids.flatMap((id) => series.filter((s) => s.seriesId === id)),
+      needsTrend,
+    );
+  const fallback = (category: string) =>
+    select(series.filter((s) => s.category === category && isYtd(s)));
+  const headline =
+    code === 'US'
+      ? find(['PCE_US_ALL', 'CPI_US_ALL'], true)
+      : code === 'UK'
+        ? find(['CPI_UK'], true)
+        : code === 'EA'
+          ? find(['HICP_EA_ALL'], true)
+          : find([`HICP_${code}_ALL`, `${code}_HICP`, `CPI_${code}`], true);
+  const core =
+    code === 'US'
+      ? find(['PCE_US_CORE', 'CPI_US_CORE'], true)
+      : code === 'UK'
+        ? find(['CPI_UK_CORE'], true)
+        : code === 'EA'
+          ? find(['HICP_EA_CORE'], true)
+          : find([`HICP_${code}_CORE`, `CPI_${code}_CORE`], true);
+  const inflation = select([core, headline, fallback('inflation')], true, true);
+  const gdp = find([`${code}_GDP`, `${code}_GDP_MONTHLY`]);
+  const growth = gdp ?? fallback('growth');
+  const unemployment = find([`${code}_UNEMPLOYMENT`], true);
+  const wages =
+    code === 'US'
+      ? (find(['ECI_US', 'US_AHE'], true) ?? fallback('wages'))
+      : (find([`${code}_WAGES`, `${code}_AWE`, 'ECB_NEGOTIATED_WAGES'], true) ??
+        fallback('wages'));
+  const inflationTrend = seriesTrend(inflation);
+  const headlineTrend = seriesTrend(headline);
+  const wageTrend = seriesTrend(wages);
+  const laborTrend = seriesTrend(unemployment, 0.1);
+  const limitations: string[] = [];
+  if (now === null) limitations.push('缺少有效資料快照日期，無法確認時效。');
   if (!inflation) limitations.push('缺少可用消費者通膨主序列。');
   if (!growth) limitations.push('缺少可用 GDP／成長主序列。');
   if (!core) limitations.push('缺少核心通膨；無法確認內生價格持續性。');
+  if (core && inflation !== core)
+    limitations.push(
+      `核心通膨缺少可用近期趨勢，改用${inflation?.label}；內生價格持續性待確認。`,
+    );
   if (!unemployment) limitations.push('缺少可用失業率，勞市尚無法確認。');
   if (!wages) limitations.push('缺少可用薪資序列。');
   for (const s of [inflation, growth, unemployment, wages]) {
@@ -434,16 +475,6 @@ export function classifyCurrentRegime(
       : '—',
     sourceUrl: s?.sourceUrl,
   });
-  // A refreshed snapshot does not make an old, annual or future observation current.
-  const current = (s?: MacroGuideSeries) =>
-    Boolean(
-      s &&
-      now !== null &&
-      !isYtd(s) &&
-      periodMonth(s.period) !== null &&
-      !stale(s) &&
-      !future(s),
-    );
   const trendSignal = (direction: Direction, inverse = false): PolicySignal =>
     direction === 'unknown'
       ? 'unavailable'

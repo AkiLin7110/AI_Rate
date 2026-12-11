@@ -36,6 +36,76 @@ const base = (prices = [3, 3.3, 3.6], growth = 0.6) => [
 const classify = (data, snapshot = asOf) =>
   classifyCurrentRegime('US', data, snapshot);
 
+test('recent verified CPI replaces stale PCE while preserving its own history and source', () => {
+  const data = base();
+  data[0].period = '2026-07';
+  const cpi = row('CPI_US_CORE', 'inflation', [2.4, 2.3, 2.2], {
+    sourceUrl: 'https://example.com/cpi',
+  });
+  data.push(cpi);
+  const result = classify(data);
+  assert.equal(result.evidence[0].indicator, 'CPI_US_CORE');
+  assert.equal(result.evidence[0].sourceUrl, cpi.sourceUrl);
+  assert.match(result.evidence[0].reading, /-0.2pp/);
+  assert.equal(policyOutlook(result), 'easing');
+  assert.equal(
+    classify([...data].reverse()).evidence[0].indicator,
+    'CPI_US_CORE',
+  );
+});
+
+test('selection prefers current usable trends and newer observations within an anchor family', () => {
+  for (const options of [
+    { period: '2025-11' },
+    { period: '2027-01' },
+    { period: 'invalid' },
+    { period: '2026 YTD' },
+    { status: 'unverified' },
+    { status: undefined },
+    { value: null },
+    { history: [] },
+  ]) {
+    const data = base();
+    data[0] = { ...data[0], ...options };
+    data.push(row('CPI_US_CORE', 'inflation', [2.4, 2.3, 2.2]));
+    assert.equal(
+      classify(data).evidence[0].indicator,
+      'CPI_US_CORE',
+      JSON.stringify(options),
+    );
+  }
+  const data = base();
+  data[0] = row('PCE_US_CORE', 'inflation', [3, 3.1, 3.2], {
+    period: '2026-10',
+    history: [{ period: '2026-09', value: 3.1, status: 'verified' }],
+  });
+  data.push(row('CPI_US_CORE', 'inflation', [2.4, 2.3, 2.2]));
+  assert.equal(classify(data).evidence[0].indicator, 'CPI_US_CORE');
+});
+
+test('current headline replaces unusable core without substituting PPI or another country', () => {
+  const data = base();
+  data[0].period = '2025-11';
+  data.push(row('CPI_US_ALL', 'inflation', [2.4, 2.3, 2.2]));
+  data.push(row('PPI_US_FINAL', 'inflation', [99, 99, 99]));
+  data.push(row('CPI_US_CORE', 'inflation', [99, 99, 99], { country: 'UK' }));
+  assert.equal(classify(data).evidence[0].indicator, 'CPI_US_ALL');
+  assert.equal(policyOutlook(classify(data)), 'easing');
+});
+
+test('GDP and wages also fall back to current verified alternatives', () => {
+  const data = base();
+  data[1].period = '2025-Q3';
+  data.push(
+    row('US_GDP_MONTHLY', 'growth', [0.1, 0.2, 0.3], { unit: '% m/m, real' }),
+  );
+  data.push(row('ECI_US', 'wages', [3.5], { period: '2025-Q3' }));
+  const result = classify(data);
+  assert.equal(result.evidence[1].indicator, 'US_GDP_MONTHLY');
+  assert.equal(result.evidence[1].policySignal, 'tightening');
+  assert.equal(result.evidence[3].indicator, 'US_AHE');
+});
+
 test('policy outlook distinguishes tightening, easing and stagflation conflict without averaging colors', () => {
   assert.equal(policyOutlook(classify(base())), 'tightening');
   const falling = classify(base([3.6, 3.3, 3]));
