@@ -28,6 +28,7 @@ export type RegimeEvidence = {
   sourceUrl?: string;
   signal: 'hot' | 'cool' | 'neutral' | 'warning';
   policySignal: PolicySignal;
+  unavailableReason?: string;
 };
 type CurrentRegime = {
   id:
@@ -138,6 +139,81 @@ function display(series?: MacroGuideSeries) {
   return `${series.value.toLocaleString('en-US', { maximumFractionDigits: 1 })}${series.unit.includes('%') ? '%' : series.unit.includes('balance') ? ' balance' : ' 點'}`;
 }
 
+export function policyDataGapReason(
+  series: MacroGuideSeries | undefined,
+  asOf?: string,
+  needsTrend = false,
+): string | undefined {
+  if (!series) return '尚無可用主序列';
+  if (!usable(series.value))
+    return `最新觀測缺值或數值無效（${series.period}）`;
+  if (!verified(series.status)) return `資料尚未核實（${series.period}）`;
+  const snapshot = taipeiSnapshotDate(asOf);
+  const now = snapshot ? periodMonth(snapshot) : null;
+  if (now === null) return '缺少有效資料快照日期，無法確認時效';
+  if (isYtd(series) || /^\d{4}$/.test(series.period))
+    return '僅有年度／YTD資料，無法判斷近期方向';
+  const end = periodMonth(series.period);
+  if (end === null) return `統計期間無效（${series.period}）`;
+  if (end > now) return `統計期間 ${series.period} 晚於資料快照 ${snapshot}`;
+  const quarterly = /Q[1-4]$/.test(series.period);
+  const tolerance = quarterly ? 6 : 4;
+  if (now - end > tolerance)
+    return `資料期間過舊（${series.period}；距快照 ${now - end} 個月，${quarterly ? '季' : '月'}資料最多 ${tolerance} 個月）`;
+  if (needsTrend && seriesTrend(series).direction === 'unknown')
+    return '短期歷史不足或不連續：需至少 2 期連續已核實資料，且最近 3 期不可有缺值或斷期';
+  return undefined;
+}
+
+// Used for absent anchors and empty regimes, where no selected evidence exists.
+export function policyCategoryGapReason(
+  category: string,
+  input: MacroGuideSeries[],
+  asOf?: string,
+): string {
+  const labels: Record<string, string> = {
+    inflation: '通膨',
+    growth: '成長',
+    employment: '就業',
+    wages: '薪資',
+    surveys: '調查',
+  };
+  const candidates = input.filter((s) => s.category === category);
+  if (!candidates.length) return `尚無${labels[category] ?? category}資料`;
+  if (category === 'surveys') {
+    const recognized = candidates.filter((s) =>
+      /CBI_|IFO_|PMI|ISM|UMICH_|NYFED_SCE|SPF_LONG_TERM|DMP_1Y_CPI|DMP_OUTPUT_PRICES/.test(
+        s.seriesId,
+      ),
+    );
+    if (!recognized.length) return '缺少可用的景氣或通膨預期調查主序列';
+    return (
+      [
+        ...new Set(
+          recognized
+            .map((s) =>
+              policyDataGapReason(
+                s,
+                asOf,
+                !(s.unit.includes('balance') || /PMI|ISM/.test(s.seriesId)),
+              ),
+            )
+            .filter(Boolean),
+        ),
+      ].join('；') || '調查缺少可判讀的近期訊號'
+    );
+  }
+  const latest = [...candidates].sort(
+    (a, b) =>
+      (periodMonth(b.cutoffPeriod ?? b.period) ?? -Infinity) -
+      (periodMonth(a.cutoffPeriod ?? a.period) ?? -Infinity),
+  )[0];
+  return (
+    policyDataGapReason(latest, asOf, category !== 'growth') ??
+    `缺少可用的${labels[category] ?? category}判讀主序列`
+  );
+}
+
 export function classifyCurrentRegime(
   code: string,
   input: MacroGuideSeries[],
@@ -162,15 +238,7 @@ export function classifyCurrentRegime(
     const end = s ? periodMonth(s.cutoffPeriod ?? s.period) : null;
     return now !== null && end !== null && end > now;
   };
-  const current = (s?: MacroGuideSeries) =>
-    Boolean(
-      s &&
-      now !== null &&
-      !isYtd(s) &&
-      periodMonth(s.period) !== null &&
-      !stale(s) &&
-      !future(s),
-    );
+  const current = (s?: MacroGuideSeries) => !policyDataGapReason(s, asOf);
   // Availability precedes indicator preference. Never join histories across measures.
   const select = (
     candidates: Array<MacroGuideSeries | undefined>,
@@ -458,6 +526,7 @@ export function classifyCurrentRegime(
             ? 'border-cyan-300 bg-cyan-50 text-cyan-950'
             : 'border-slate-300 bg-slate-50 text-slate-950';
   const makeEvidence = (
+    category: string,
     label: string,
     s: MacroGuideSeries | undefined,
     reading: string,
@@ -469,6 +538,16 @@ export function classifyCurrentRegime(
     reading,
     signal,
     policySignal: current(s) ? policySignal : 'unavailable',
+    unavailableReason:
+      !current(s) || policySignal === 'unavailable'
+        ? s
+          ? policyDataGapReason(s, asOf, category !== 'growth')
+          : policyCategoryGapReason(
+              category,
+              input.filter((item) => !item.country || item.country === code),
+              asOf,
+            )
+        : undefined,
     indicator: s?.label ?? '尚無可用主序列',
     period: s
       ? `${s.period}${s.cutoffPeriod ? ` · 截止 ${s.cutoffPeriod}` : ''} · ${s.unit}`
@@ -518,6 +597,7 @@ export function classifyCurrentRegime(
     limitations,
     evidence: [
       makeEvidence(
+        'inflation',
         '通膨',
         inflation,
         `${inflationTrend.description}${headline && core ? `；整體 ${display(headline)}（${headline.period}）` : ''}`,
@@ -531,6 +611,7 @@ export function classifyCurrentRegime(
               : trendSignal(inflationTrend.direction),
       ),
       makeEvidence(
+        'growth',
         '成長',
         growth,
         `${growthState === 'strong' ? '擴張有韌性' : growthState === 'weak' ? '偏弱' : '溫和擴張'}${growthSeries.length ? `；高頻負值 ${negative}/${growthSeries.length}` : ''}`,
@@ -542,6 +623,7 @@ export function classifyCurrentRegime(
             : 'balanced',
       ),
       makeEvidence(
+        'employment',
         '勞市',
         unemployment,
         laborTrend.description,
@@ -553,6 +635,7 @@ export function classifyCurrentRegime(
         trendSignal(laborTrend.direction, true),
       ),
       makeEvidence(
+        'wages',
         '薪資',
         wages,
         wageTrend.description,
@@ -575,6 +658,14 @@ export function classifyCurrentRegime(
         signal:
           weakActivity || risingExpectations.length > 0 ? 'warning' : 'neutral',
         policySignal: surveySignal,
+        unavailableReason:
+          surveySignal === 'unavailable'
+            ? policyCategoryGapReason(
+                'surveys',
+                input.filter((s) => !s.country || s.country === code),
+                asOf,
+              )
+            : undefined,
       },
     ],
   };

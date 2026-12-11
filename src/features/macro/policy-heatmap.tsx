@@ -1,6 +1,7 @@
 import { countryNames, Source } from '../../shared/workspace-helpers';
 import {
   classifyCurrentRegime,
+  policyCategoryGapReason,
   taipeiSnapshotDate,
   type MacroGuideSeries,
   type PolicySignal,
@@ -72,7 +73,25 @@ export function MacroPolicyHeatmap({
 }) {
   const rows = countries.map((country) => {
     const regime = classifyCurrentRegime(country, series, asOf);
-    return { country, regime, outlook: policyOutlook(regime) };
+    const countrySeries = series.filter((s) => s.country === country);
+    const missingReason = (category: string) =>
+      policyCategoryGapReason(category, countrySeries, asOf);
+    const reasons = regime
+      ? regime.evidence
+          .slice(0, 2)
+          .filter((evidence) => evidence.policySignal === 'unavailable')
+          .map((evidence) => `${evidence.label}：${evidence.unavailableReason}`)
+      : ['inflation', 'growth'].map(
+          (category) =>
+            `${categories[category] ?? category}：${missingReason(category)}`,
+        );
+    return {
+      country,
+      regime,
+      outlook: policyOutlook(regime),
+      reasons,
+      missingReason,
+    };
   });
   return (
     <section aria-label="政策環境 Heatmap" className="min-w-0 space-y-4">
@@ -123,99 +142,118 @@ export function MacroPolicyHeatmap({
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ country, regime, outlook }) => (
-              <tr key={country} data-policy-country={country}>
-                <th
-                  scope="row"
-                  className="border-t border-slate-200 p-3 align-top"
-                >
-                  <span className="block text-sm text-slate-900">
-                    {countryNames[country] ?? country}
-                  </span>
-                  <span className="mt-1 block font-normal text-slate-500">
-                    {country}
-                  </span>
-                  {['DE', 'FR', 'IT', 'ES'].includes(country) && (
-                    <span className="mt-2 block font-normal leading-5 text-slate-500">
-                      本國環境
-                      <br />
-                      政策由 ECB 決定
-                    </span>
-                  )}
-                </th>
-                <td
-                  aria-label={`${countryNames[country] ?? country}綜合判讀：${policySignalStyles[outlook].label}`}
-                  className="border-t border-slate-200 p-1.5 align-top"
-                >
-                  <div
-                    className={`h-full rounded-lg border p-3 ${policySignalStyles[outlook].tone}`}
+            {rows.map(
+              ({ country, regime, outlook, reasons, missingReason }) => (
+                <tr key={country} data-policy-country={country}>
+                  <th
+                    scope="row"
+                    className="border-t border-slate-200 p-3 align-top"
                   >
-                    <p className="text-base font-bold">
-                      {policySignalStyles[outlook].label}
-                    </p>
-                    <p className="mt-1 leading-5">
-                      {regime?.shortName ?? '尚無可用的近期證據'}
-                    </p>
-                    <p className="mt-2 text-[11px]">
-                      判讀信心：
-                      {outlook === 'unavailable' ? '低' : regime?.confidence}
-                    </p>
-                  </div>
-                </td>
-                {Object.keys(categories).map((category) => {
-                  const evidence =
-                    regime?.evidence[evidenceCategories.indexOf(category)];
-                  const context = !evidenceCategories.includes(category);
-                  const count = series.filter(
-                    (s) =>
-                      s.country === country &&
-                      s.category === category &&
-                      s.status === 'verified' &&
-                      typeof s.value === 'number' &&
-                      Number.isFinite(s.value),
-                  ).length;
-                  const signal = evidence?.policySignal ?? 'unavailable';
-                  const style = policySignalStyles[signal];
-                  return (
-                    <td
-                      key={category}
-                      className="border-t border-slate-200 p-1.5 align-top"
+                    <span className="block text-sm text-slate-900">
+                      {countryNames[country] ?? country}
+                    </span>
+                    <span className="mt-1 block font-normal text-slate-500">
+                      {country}
+                    </span>
+                    {['DE', 'FR', 'IT', 'ES'].includes(country) && (
+                      <span className="mt-2 block font-normal leading-5 text-slate-500">
+                        本國環境
+                        <br />
+                        政策由 ECB 決定
+                      </span>
+                    )}
+                  </th>
+                  <td
+                    aria-label={`${countryNames[country] ?? country}綜合判讀：${policySignalStyles[outlook].label}`}
+                    className="border-t border-slate-200 p-1.5 align-top"
+                  >
+                    <div
+                      className={`h-full rounded-lg border p-3 ${policySignalStyles[outlook].tone}`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => onOpenCategory(country, category)}
-                        aria-label={`查看${countryNames[country] ?? country}${categories[category]}資料`}
-                        title={
-                          evidence
-                            ? `${evidence.indicator} · ${evidence.period} · ${evidence.reading}`
-                            : undefined
-                        }
-                        className={`w-full rounded-lg border p-3 text-left transition hover:brightness-95 ${context ? 'border-slate-200 bg-white text-slate-600' : style.tone}`}
+                      <p className="text-base font-bold">
+                        {policySignalStyles[outlook].label}
+                      </p>
+                      <p className="mt-1 leading-5">
+                        {regime?.shortName ?? '尚無可用的近期證據'}
+                      </p>
+                      {outlook === 'unavailable' && (
+                        <p
+                          className="mt-2 text-[11px] leading-5"
+                          data-policy-unavailable-reason
+                        >
+                          {reasons.join('；')}
+                        </p>
+                      )}
+                      <p className="mt-2 text-[11px]">
+                        判讀信心：
+                        {outlook === 'unavailable' ? '低' : regime?.confidence}
+                      </p>
+                    </div>
+                  </td>
+                  {Object.keys(categories).map((category) => {
+                    const evidence =
+                      regime?.evidence[evidenceCategories.indexOf(category)];
+                    const context = !evidenceCategories.includes(category);
+                    const count = series.filter(
+                      (s) =>
+                        s.country === country &&
+                        s.category === category &&
+                        s.status === 'verified' &&
+                        typeof s.value === 'number' &&
+                        Number.isFinite(s.value),
+                    ).length;
+                    const signal = evidence?.policySignal ?? 'unavailable';
+                    const style = policySignalStyles[signal];
+                    return (
+                      <td
+                        key={category}
+                        className="border-t border-slate-200 p-1.5 align-top"
                       >
-                        <span className="block font-bold">
-                          {context ? '背景參考' : style.label}
-                        </span>
-                        <span className="mt-2 block font-mono text-sm font-semibold">
-                          {context
-                            ? `${count} 項已核實`
-                            : (evidence?.value ?? '缺值')}
-                        </span>
-                        <span className="mt-1 block text-[11px] leading-5">
-                          {context
-                            ? '保留原始口徑，不合成方向'
-                            : (evidence?.indicator ?? '尚無可用主序列')}
-                        </span>
-                        {evidence && (
-                          <span className="mt-1 block text-[10px] leading-4 opacity-70">
-                            {evidence.period}
+                        <button
+                          type="button"
+                          onClick={() => onOpenCategory(country, category)}
+                          aria-label={`查看${countryNames[country] ?? country}${categories[category]}資料`}
+                          title={
+                            evidence
+                              ? `${evidence.indicator} · ${evidence.period} · ${evidence.reading}`
+                              : undefined
+                          }
+                          className={`w-full rounded-lg border p-3 text-left transition hover:brightness-95 ${context ? 'border-slate-200 bg-white text-slate-600' : style.tone}`}
+                        >
+                          <span className="block font-bold">
+                            {context ? '背景參考' : style.label}
                           </span>
-                        )}
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+                          <span className="mt-2 block font-mono text-sm font-semibold">
+                            {context
+                              ? `${count} 項已核實`
+                              : (evidence?.value ?? '缺值')}
+                          </span>
+                          <span className="mt-1 block text-[11px] leading-5">
+                            {context
+                              ? '保留原始口徑，不合成方向'
+                              : (evidence?.indicator ?? '尚無可用主序列')}
+                          </span>
+                          {evidence && (
+                            <span className="mt-1 block text-[10px] leading-4 opacity-70">
+                              {evidence.period}
+                            </span>
+                          )}
+                          {!context && signal === 'unavailable' && (
+                            <span
+                              className="mt-2 block text-[11px] leading-5"
+                              data-policy-unavailable-reason
+                            >
+                              {evidence?.unavailableReason ??
+                                missingReason(category)}
+                            </span>
+                          )}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ),
+            )}
           </tbody>
         </table>
       </div>
@@ -250,8 +288,9 @@ export function MacroPolicyHeatmap({
       <details className="rounded-lg border border-slate-200 p-3 text-xs leading-6 text-slate-600">
         <summary className="cursor-pointer font-semibold">如何判讀色塊</summary>
         <p className="mt-2">
-          通膨優先核心 PCE／CPI／HICP；高於 2.5%
-          且回落時標示分歧，高於門檻且未回落則偏緊縮。實質 GDP
+          先選近期已核實且可判讀的資料；同類候選優先較新統計期間，同期沿用既有指標優先順序。通膨優先可用核心
+          PCE／CPI／HICP，核心不可用時採整體消費者通膨；各序列保留自身歷史與來源，不混接。高於
+          2.5% 且回落時標示分歧，高於門檻且未回落則偏緊縮。實質 GDP
           非正成長偏寬鬆，有韌性則寬鬆急迫性較低。失業率上升、薪資降溫偏寬鬆；反向偏緊縮。調查將景氣與通膨預期分開確認，景氣偏弱但預期上升時標示分歧。
         </p>
         <p>

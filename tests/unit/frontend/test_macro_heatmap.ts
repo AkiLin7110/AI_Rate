@@ -193,6 +193,105 @@ test('surveys distinguish weak demand from rising inflation expectations', () =>
   assert.equal(classify(ifo).evidence[4].policySignal, 'unavailable');
 });
 
+const renderHeatmap = (data, snapshot = asOf, countries = ['US']) =>
+  renderToStaticMarkup(
+    createElement(MacroPolicyHeatmap, {
+      countries,
+      series: data,
+      asOf: snapshot,
+      categories: {
+        inflation: '通膨',
+        growth: '成長',
+        employment: '就業',
+        wages: '薪資',
+        surveys: '調查',
+      },
+      onOpenCategory: () => {},
+    }),
+  );
+
+test('unavailable cells explain stale, annual, future, invalid, missing and unverified observations', () => {
+  for (const [options, reason] of [
+    [{ period: '2026-07' }, /資料期間過舊.*2026-07.*5 個月.*最多 4 個月/],
+    [{ period: '2026 YTD' }, /僅有年度／YTD資料/],
+    [{ period: '2027-01' }, /2027-01 晚於資料快照/],
+    [{ period: 'invalid' }, /統計期間無效/],
+    [{ value: null }, /最新觀測缺值/],
+    [{ value: NaN }, /最新觀測缺值或數值無效/],
+    [{ status: 'unverified' }, /資料尚未核實/],
+    [{ status: undefined }, /資料尚未核實/],
+    [{ history: [] }, /短期歷史不足或不連續.*至少 2 期/],
+    [
+      { history: [{ period: '2026-09', value: 3, status: 'verified' }] },
+      /短期歷史不足或不連續/,
+    ],
+    [
+      { history: [{ period: '2026-10', value: 3, status: 'unverified' }] },
+      /短期歷史不足或不連續/,
+    ],
+  ]) {
+    const data = base();
+    data[0] = { ...data[0], ...options };
+    const evidence = classify(data).evidence[0];
+    assert.equal(evidence.policySignal, 'unavailable');
+    assert.match(evidence.unavailableReason, reason);
+    const html = renderHeatmap(data);
+    assert.match(html, reason);
+    assert.ok(html.includes(`通膨：${evidence.unavailableReason}`));
+    assert.doesNotMatch(html, /NaN|undefined/);
+  }
+});
+
+test('aggregate reasons include only unavailable principal signals', () => {
+  const data = base();
+  data[1].period = '2026-Q1';
+  data[3].period = '2026 YTD';
+  const result = classify(data);
+  assert.match(result.evidence[1].unavailableReason, /最多 6 個月/);
+  assert.match(result.evidence[3].unavailableReason, /年度／YTD/);
+  const html = renderHeatmap(data);
+  const aggregate = html.match(
+    /aria-label="美國綜合判讀：資料不足"[\s\S]*?<\/td>/,
+  )[0];
+  assert.ok(
+    aggregate.includes(`成長：${result.evidence[1].unavailableReason}`),
+  );
+  assert.doesNotMatch(aggregate, /薪資：|通膨：/);
+});
+
+test('empty and wholly unverified regimes show category-specific reasons without leaking countries', () => {
+  assert.match(renderHeatmap([]), /通膨：尚無通膨資料/);
+  assert.match(renderHeatmap([]), /成長：尚無成長資料/);
+  const html = renderHeatmap(
+    base().map((s) => ({ ...s, status: 'unverified' })),
+  );
+  assert.match(html, /通膨：資料尚未核實/);
+  assert.match(html, /成長：資料尚未核實/);
+  assert.match(renderHeatmap(base(), asOf, ['DE']), /尚無通膨資料/);
+  assert.match(renderHeatmap(base(), 'bad'), /缺少有效資料快照日期/);
+});
+
+test('missing and unusable surveys explain why no survey direction is shown', () => {
+  for (const [options, reason] of [
+    [{ period: '2025-11' }, /資料期間過舊/],
+    [{ period: '2027-01' }, /晚於資料快照/],
+    [{ status: 'unverified' }, /資料尚未核實/],
+    [{ period: 'bad' }, /統計期間無效/],
+    [{ seriesId: 'IFO_GERMANY_BUSINESS', history: [] }, /短期歷史不足或不連續/],
+  ]) {
+    const data = base();
+    data[4] = { ...data[4], ...options };
+    const evidence = classify(data).evidence[4];
+    assert.equal(evidence.policySignal, 'unavailable');
+    assert.match(evidence.unavailableReason, reason);
+    assert.match(renderHeatmap(data), reason);
+  }
+  assert.match(
+    renderHeatmap(base().filter((s) => s.category !== 'surveys')),
+    /尚無調查資料/,
+  );
+});
+
 test('heatmap renders all categories, explicit labels, provenance and ECB scope', () => {
   const data = base();
   const html = renderToStaticMarkup(
