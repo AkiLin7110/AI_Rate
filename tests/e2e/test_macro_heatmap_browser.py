@@ -1,5 +1,6 @@
 """Policy heatmap navigation and responsive layout with deterministic API fixtures."""
 
+import os
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -103,8 +104,42 @@ def workspace_fixture():
     )
 
 
+def add_selection_and_gap_cases(fixture):
+    """Exercise the real UI with a stale preferred index and explicit gaps."""
+    us_pce = next(s for s in fixture["series"] if s["series_id"] == "PCE_US_CORE")
+    cpi_history = [
+        {
+            **point,
+            "id": point["id"].replace("PCE_US_CORE", "CPI_US_CORE"),
+            "entity_key": point["entity_key"].replace("PCE_US_CORE", "CPI_US_CORE"),
+            "series_id": "CPI_US_CORE",
+            "label": "Core CPI",
+        }
+        for point in us_pce["history"]
+    ]
+    fixture["series"].append(
+        {
+            **us_pce,
+            "series_id": "CPI_US_CORE",
+            "label": "Core CPI",
+            "history": cpi_history,
+            "latest": cpi_history[-1],
+        }
+    )
+    for i, point in enumerate(us_pce["history"]):
+        point["period"] = f"2026-{5 + i:02}"
+    for series in fixture["series"]:
+        if series["country"] == "UK" and series["category"] == "wages":
+            series["latest"]["period"] = "2026 YTD"
+        if series["country"] == "DE" and series["category"] == "growth":
+            series["latest"]["period"] = "2026-Q1"
+        if series["country"] == "FR" and series["category"] == "surveys":
+            series["latest"]["period"] = "2025-11"
+
+
 def main():
     fixture = workspace_fixture()
+    add_selection_and_gap_cases(fixture)
     output = ROOT / "docs/qa/macro-heatmap"
     output.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -126,7 +161,10 @@ def main():
                     route.fulfill(json=dict(items=[]))
 
             page.route("**/api/**", route_api)
-            page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
+            page.goto(
+                os.environ.get("RATES_TEST_FRONTEND_URL", "http://127.0.0.1:7110/"),
+                wait_until="domcontentloaded",
+            )
             categories = page.get_by_role("navigation", name="經濟數據分類")
             expect(categories).to_be_visible(timeout=30000)
             assert categories.get_by_role("button").all_text_contents()[:2] == [
@@ -142,6 +180,18 @@ def main():
             expect(
                 heatmap.get_by_label("英國綜合判讀：偏寬鬆", exact=True)
             ).to_be_visible()
+            expect(
+                heatmap.get_by_role("button", name="查看美國通膨資料", exact=True)
+            ).to_contain_text("Core CPI")
+            expect(
+                heatmap.get_by_role("button", name="查看英國薪資資料", exact=True)
+            ).to_contain_text("僅有年度／YTD資料")
+            expect(
+                heatmap.get_by_role("button", name="查看法國調查資料", exact=True)
+            ).to_contain_text("資料期間過舊")
+            expect(
+                heatmap.get_by_label("德國綜合判讀：資料不足", exact=True)
+            ).to_contain_text("成長：資料期間過舊")
             heatmap.screenshot(path=str(output / "desktop.png"))
             heatmap.get_by_role("button", name="查看英國薪資資料", exact=True).click()
             cards = page.locator("[data-observation-id]")
@@ -178,7 +228,7 @@ def main():
                 heatmap.get_by_role(
                     "button", name=f"查看{name}通膨資料", exact=True
                 ).click()
-                expect(cards).to_have_count(1)
+                expect(cards).to_have_count(2 if code == "US" else 1)
                 assert cards.first.get_attribute("data-observation-id").startswith(
                     code + ":"
                 )
@@ -188,7 +238,7 @@ def main():
         finally:
             browser.close()
     print(
-        "Passed policy heatmap tab order, colored outcomes, drilldown/reset, seven country views and mobile layout; no page errors."
+        "Passed policy heatmap recent verified fallback, visible gap reasons, tab order, colored outcomes, drilldown/reset, seven country views and mobile layout; no page errors."
     )
 
 
