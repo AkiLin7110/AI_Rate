@@ -196,6 +196,7 @@ test('surveys distinguish weak demand from rising inflation expectations', () =>
 const renderHeatmap = (data, snapshot = asOf, countries = ['US']) =>
   renderToStaticMarkup(
     createElement(MacroPolicyHeatmap, {
+      defaultView: 'latest',
       countries,
       series: data,
       asOf: snapshot,
@@ -333,6 +334,7 @@ test('heatmap renders all categories, explicit labels, provenance and ECB scope'
   const data = base();
   const html = renderToStaticMarkup(
     createElement(MacroPolicyHeatmap, {
+      defaultView: 'latest',
       countries: ['US'],
       series: data,
       asOf,
@@ -361,6 +363,7 @@ test('heatmap renders all categories, explicit labels, provenance and ECB scope'
     assert.ok(html.includes(text), text);
   const empty = renderToStaticMarkup(
     createElement(MacroPolicyHeatmap, {
+      defaultView: 'latest',
       countries: ['DE'],
       series: data,
       asOf,

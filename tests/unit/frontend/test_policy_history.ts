@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
   buildPolicyHistory,
   policyHistoryDate,
@@ -11,6 +13,7 @@ import {
   seriesTrend,
   taipeiSnapshotDate,
 } from '../../../src/features/macro/regime-classifier.ts';
+import { MacroPolicyHeatmap } from '../../../src/features/macro/policy-heatmap.tsx';
 
 const asOf = '2026-12-11T07:00:00Z';
 const point = (period, value, options = {}) => ({
@@ -187,3 +190,42 @@ test('annual classification isolates countries and preserves honest early gaps',
   assert.ok(result.rows[1].cells.every((cell) => cell.regime === null));
 });
 
+test('default annual matrix exposes twelve months, indicator controls and retrospective provenance', () => {
+  const html = renderToStaticMarkup(
+    createElement(MacroPolicyHeatmap, {
+      countries: ['US', 'UK'],
+      series: [],
+      categories: { inflation: '通膨' },
+      asOf,
+      onOpenCategory: () => {},
+    }),
+  );
+  assert.equal((html.match(/data-policy-history-cell=/g) ?? []).length, 24);
+  assert.match(html, /過去12個月綜合判讀矩陣/);
+  assert.match(html, /年度 Heatmap 指標/);
+  assert.match(html, /最新總覽/);
+  assert.match(html, /依目前核實版本按統計期間回看/);
+  assert.match(html, /不代表當時已公布或可取得/);
+  assert.doesNotMatch(html, /data-policy-cell=|NaN|undefined/);
+  const empty = renderToStaticMarkup(
+    createElement(MacroPolicyHeatmap, {
+      countries: [],
+      series: [],
+      categories: {},
+      asOf: 'bad',
+      onOpenCategory: () => {},
+    }),
+  );
+  assert.match(empty, /無法建立12個月矩陣/);
+  const missingGrowth = renderToStaticMarkup(
+    createElement(MacroPolicyHeatmap, {
+      countries: ['US'],
+      series: [series([point('2026-11', 3)])],
+      categories: { inflation: '通膨', growth: '成長' },
+      asOf,
+      onOpenCategory: () => {},
+    }),
+  );
+  assert.match(missingGrowth, /方向尚無法判定/);
+  assert.doesNotMatch(missingGrowth, /溫和擴張/);
+});
