@@ -3056,6 +3056,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send({"error": str(exc)}, 422, persist=False)
                 else:
                     self._send(result, persist=False)
+            elif path == "/api/funding-dashboard":
+                from backend.market.funding_dashboard import snapshot
+
+                self._send(snapshot(), persist=False)
             elif path == "/api/fx-liquidity/monitor":
                 from backend.market.fx_liquidity_monitor import snapshot
 
