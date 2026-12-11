@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/button-control';
 import { Input } from '@/shared/ui/input-control';
 import type {
   BriefItem,
+  BriefDigest,
   BriefReaction,
   BriefRefresh,
   BriefRegion,
@@ -13,11 +14,8 @@ import type {
 } from './market-brief-types';
 
 import { BriefImpactOverview, BriefItemImpacts } from './market-brief-impacts';
-import {
-  BRIEF_REGIONS,
-  inBriefRegion,
-  summarizeBriefMarket,
-} from './market-brief-summary';
+import { BRIEF_REGIONS, inBriefRegion } from './market-brief-summary';
+import { useBriefDigest } from './use-brief-digest';
 
 export { inBriefRegion } from './market-brief-summary';
 const panel = 'rounded-2xl border border-slate-200 bg-white p-4';
@@ -271,105 +269,201 @@ export function BriefSources({ sources }: { sources: BriefSource[] }) {
   );
 }
 
+export function BriefDigestCards({
+  result,
+  items,
+  region,
+}: {
+  result?: BriefDigest;
+  items: BriefItem[];
+  region: BriefRegion;
+}) {
+  const markets = region === 'Global' ? BRIEF_REGIONS : [region];
+  const names = { Global: '全球', UK: '英國', EUR: '歐洲', Asia: '亞洲' };
+  const references = result?.references ?? [];
+  return (
+    <div
+      className={
+        'mt-4 grid gap-4 ' + (markets.length > 1 ? 'xl:grid-cols-2' : '')
+      }
+    >
+      {markets.map((market) => {
+        const digest = result?.markets?.find(
+          (entry) => entry.region === market,
+        );
+        const count =
+          digest?.count ??
+          items.filter((item) => inBriefRegion(item, market)).length;
+        const used = new Set(
+          digest?.points.flatMap((point) => point.source_ids) ?? [],
+        );
+        return (
+          <section
+            key={market}
+            aria-label={market + ' 市場新聞總結'}
+            className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-base font-semibold text-slate-900">
+                {names[market]}市場重點 · {market}
+              </h4>
+              <span className="text-xs text-slate-500">{count} 則新聞</span>
+            </div>
+            {digest && count > 0 && (
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                整合最新 {digest.reviewed_count} 則 · {digest.source_count}{' '}
+                個來源
+                {result?.generated_at &&
+                  ' · 產生時間（台北）：' + briefTime(result.generated_at)}
+              </p>
+            )}
+            <ul className="mt-3 space-y-4">
+              {digest?.points.map((point, index) => (
+                <li key={index} className="border-t border-slate-200 pt-3">
+                  <p className="break-words text-sm leading-7 text-slate-800">
+                    {point.text}
+                  </p>
+                  <div className="mt-1 flex flex-wrap gap-3 text-xs">
+                    {point.source_ids.map((identity) => {
+                      const number = references.findIndex(
+                        (ref) => ref.id === identity,
+                      );
+                      const ref = references[number];
+                      return ref ? (
+                        <SourceLink
+                          key={identity}
+                          url={ref.url}
+                          label={'來源 ' + (number + 1)}
+                        />
+                      ) : null;
+                    })}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {!count && (
+              <p className="mt-3 text-sm leading-7 text-slate-500">
+                所選條件下尚無 {market} 新聞可整理，請調整篩選或更新快訊。
+              </p>
+            )}
+            {count > 0 && !digest?.points.length && (
+              <p className="mt-3 text-sm leading-7 text-slate-500">
+                {result?.status === 'error'
+                  ? '整合摘要尚未完成，請重試。'
+                  : '正在產生繁體中文整合重點…'}
+              </p>
+            )}
+            {used.size > 0 && (
+              <details className="mt-4 border-t border-slate-200 pt-3 text-xs">
+                <summary className="cursor-pointer font-semibold text-slate-600">
+                  查看摘要來源與資訊限制
+                </summary>
+                <ol className="mt-3 space-y-3">
+                  {references.map((ref, index) =>
+                    used.has(ref.id) ? (
+                      <li key={ref.id}>
+                        <SourceLink
+                          url={ref.url}
+                          label={'[' + (index + 1) + '] ' + ref.title}
+                        />
+                        <p className="mt-1 leading-5 text-slate-500">
+                          {ref.source_name} · {briefTime(ref.published_at)} ·{' '}
+                          {ref.basis === 'title_only'
+                            ? '僅標題資訊'
+                            : '標題與 RSS 摘要'}
+                        </p>
+                        {ref.publication_date_warning && (
+                          <p className="mt-1 text-amber-800">
+                            {ref.publication_date_warning}
+                          </p>
+                        )}
+                        {(ref.stale || ref.source_failed) && (
+                          <p className="mt-1 text-amber-800">
+                            來源
+                            {ref.source_failed
+                              ? '更新失敗，沿用最近成功內容'
+                              : '資料過期'}
+                            ，請核對發布時間。
+                          </p>
+                        )}
+                      </li>
+                    ) : null,
+                  )}
+                </ol>
+              </details>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export function BriefMarketSummaries({
   items,
   region,
   sources,
+  asOf,
+  days,
+  publisher,
+  theme,
+  refreshing,
 }: {
   items: BriefItem[];
   region: BriefRegion;
   sources: BriefSource[];
+  asOf: string;
+  days: number;
+  publisher: string;
+  theme: string;
+  refreshing: boolean;
 }) {
-  const markets = region === 'Global' ? BRIEF_REGIONS : [region];
+  const { result, pending, error, regenerate } = useBriefDigest({
+    items,
+    sources,
+    asOf,
+    days,
+    region,
+    publisher,
+    theme,
+    refreshing,
+  });
   return (
     <section className={panel} aria-label="個別市場新聞總結">
-      <h3 className="font-semibold text-slate-900">個別市場新聞總結</h3>
-      <p className="mt-2 text-xs leading-6 text-slate-500">
-        依所選日期、來源及主題整理，優先摘錄各市場最新附摘要消息的前兩句，最多三則；未附摘要時保留新聞標題。Global
-        涵蓋全部消息，跨市場新聞可同時出現在多個分區。
-      </p>
-      <div
-        className={`mt-4 grid gap-4 ${markets.length > 1 ? 'xl:grid-cols-2' : ''}`}
-      >
-        {markets.map((market) => {
-          const summary = summarizeBriefMarket(items, market);
-          return (
-            <section
-              key={market}
-              aria-label={`${market} 市場新聞總結`}
-              className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-base font-semibold text-slate-900">
-                  {market} 市場新聞總結
-                </h4>
-                <span className="text-xs text-slate-500">
-                  {summary.count} 則 · {summary.sourceCount} 個來源
-                </span>
-              </div>
-              {summary.count > 0 && (
-                <p className="mt-2 text-xs leading-5 text-slate-500">
-                  附摘要 {summary.summaryCount} 則 · 僅標題{' '}
-                  {summary.count - summary.summaryCount} 則<br />
-                  最新發布（台北）：{briefTime(summary.latestAt)}
-                </p>
-              )}
-              <ol className="mt-3 space-y-4">
-                {summary.highlights.map(({ item, text }) => {
-                  const source = sources.find(
-                    (entry) => entry.id === item.source_id,
-                  );
-                  return (
-                    <li
-                      key={item.id}
-                      className="min-w-0 border-t border-slate-200 pt-3"
-                    >
-                      <h5 className="break-words text-sm leading-6 font-semibold">
-                        <SourceLink url={item.url} label={item.title} />
-                      </h5>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">
-                        {item.source_name} ·{' '}
-                        <time dateTime={item.published_at}>
-                          {briefTime(item.published_at)}
-                        </time>{' '}
-                        · {text ? '來源摘要摘錄' : '僅標題'}
-                        {item.delivery === 'google_news' && ' · 經 Google News'}
-                      </p>
-                      {text ? (
-                        <p className="mt-2 break-words text-sm leading-7 text-slate-700">
-                          {text}
-                        </p>
-                      ) : (
-                        <p className="mt-2 text-xs leading-6 text-slate-500">
-                          來源未提供可用摘要，請開啟新聞連結閱讀內容。
-                        </p>
-                      )}
-                      {item.publication_date_warning && (
-                        <p className="mt-2 text-xs leading-6 text-amber-800">
-                          {item.publication_date_warning}
-                        </p>
-                      )}
-                      {source &&
-                        (source.stale || source.status === 'error') && (
-                          <p className="mt-2 text-xs leading-6 text-amber-800">
-                            {source.status === 'error'
-                              ? '來源更新失敗，顯示最近成功取得內容。'
-                              : '來源資料過期，請核對發布時間。'}
-                          </p>
-                        )}
-                    </li>
-                  );
-                })}
-              </ol>
-              {!summary.count && (
-                <p className="mt-3 text-sm leading-7 text-slate-500">
-                  所選條件下尚無 {market} 新聞可整理，請調整篩選或更新快訊。
-                </p>
-              )}
-            </section>
-          );
-        })}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-semibold text-slate-900">
+          個別市場新聞總結 · 繁體中文重點
+        </h3>
+        <Button
+          variant="outline"
+          onClick={regenerate}
+          disabled={pending || !items.length}
+        >
+          {error ? '重試摘要' : '重新產生摘要'}
+        </Button>
       </div>
+      <p className="mt-2 text-xs leading-6 text-slate-500">
+        整合相關消息、共同主軸與分歧，每市場最多納入最新 20 則。以本機 Codex
+        產生，相同資料沿用快取；重新產生會使用帳號額度。來源僅有標題時保留資訊限制。
+      </p>
+      {pending && (
+        <output className="mt-3 block text-sm text-cyan-800">
+          {result?.message || '正在整合繁體中文市場重點…'}
+        </output>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {error}
+        </p>
+      )}
+      <BriefDigestCards
+        result={error ? { ...result, status: 'error', message: error } : result}
+        items={items}
+        region={region}
+      />
     </section>
   );
 }
@@ -377,9 +471,11 @@ export function BriefMarketSummaries({
 export function BriefContents({
   data,
   region,
+  refreshing = false,
 }: {
   data: MarketBrief;
   region: BriefRegion;
+  refreshing?: boolean;
 }) {
   const [publisher, setPublisher] = useState('all');
   const [theme, setTheme] = useState('all');
@@ -475,6 +571,11 @@ export function BriefContents({
         items={items}
         region={region}
         sources={data.sources}
+        asOf={data.as_of}
+        days={data.days}
+        publisher={publisher}
+        theme={theme}
+        refreshing={refreshing}
       />
       <BriefImpactOverview items={items} />
       <section aria-label={`${region} 每日消息`} className="space-y-3">
@@ -755,7 +856,12 @@ export function MarketBriefView({
         </output>
       )}
       {data && (
-        <BriefContents key={`${key}:${region}`} data={data} region={region} />
+        <BriefContents
+          key={`${key}:${region}`}
+          data={data}
+          region={region}
+          refreshing={refresh.running}
+        />
       )}
       {!data && !loading && (
         <p className="text-sm text-slate-500">

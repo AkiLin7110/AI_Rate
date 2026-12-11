@@ -101,3 +101,29 @@ export type MarketBrief = {
   items: BriefItem[];
   reports: BriefReport[];
 };
+
+export type BriefDigest = {
+  id?: string;
+  status: 'running' | 'waiting' | 'ready' | 'error';
+  message: string;
+  generated_at?: string | null;
+  markets?: Array<{
+    region: BriefRegion;
+    count: number;
+    reviewed_count: number;
+    source_count: number;
+    latest_at: string | null;
+    points: Array<{ text: string; source_ids: string[] }>;
+  }>;
+  references?: Array<{
+    id: string;
+    title: string;
+    url: string;
+    source_name: string;
+    published_at: string;
+    basis: 'title_only' | 'title_and_rss_summary';
+    publication_date_warning?: string | null;
+    stale: boolean;
+    source_failed: boolean;
+  }>;
+};

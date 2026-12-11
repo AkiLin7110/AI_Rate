@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   BriefContents,
-  BriefMarketSummaries,
+  BriefDigestCards,
   BriefNewsCard,
   BriefReactionCard,
   BriefSources,
@@ -12,10 +12,7 @@ import {
   briefTime,
   briefUrl,
 } from '../../../src/features/market/market-brief-page.tsx';
-import {
-  briefSummaryText,
-  summarizeBriefMarket,
-} from '../../../src/features/market/market-brief-summary.ts';
+import { inBriefRegion } from '../../../src/features/market/market-brief-summary.ts';
 
 const reaction = {
   name: 'UK 公債 10Y',
@@ -326,109 +323,110 @@ test('large news lists page independently of the impact summary and expose sourc
   assert.ok(!html.includes('Headline 12'));
 });
 
-test('market summaries isolate regions and preserve shared-market news without mutating input', () => {
-  const rows = [
-    { ...item, id: 'uk-only', title: 'UK inflation slows' },
-    { ...item, id: 'eu-only', title: 'ECB holds rates', region: 'EUR' },
+test('digest scope keeps shared-market news and isolates unrelated markets', () => {
+  assert.equal(inBriefRegion(item, 'UK'), true);
+  assert.equal(inBriefRegion(item, 'EUR'), false);
+  assert.equal(
+    inBriefRegion({ ...item, regions: ['UK', 'Asia'] }, 'Asia'),
+    true,
+  );
+  assert.equal(
+    inBriefRegion({ ...item, regions: ['UK', 'Asia'] }, 'EUR'),
+    false,
+  );
+  assert.equal(inBriefRegion(item, 'Global'), true);
+});
+
+const synthesis =
+  '英國通膨降溫與央行觀望並存，服務價格仍具黏性；公債殖利率回落，但現有消息不足以確認單一原因。';
+const digest = {
+  status: 'ready',
+  message: '完成',
+  generated_at: '2026-12-11T02:00:00Z',
+  markets: [
+    {
+      region: 'UK',
+      count: 2,
+      reviewed_count: 2,
+      source_count: 2,
+      latest_at: item.published_at,
+      points: [{ text: synthesis, source_ids: ['news-1', 'news-2'] }],
+    },
+  ],
+  references: [
     {
       ...item,
-      id: 'shared',
-      title: 'UK and Japan trade',
-      regions: ['UK', 'Asia'],
+      basis: 'title_and_rss_summary',
+      stale: false,
+      source_failed: false,
     },
-  ];
-  const original = structuredClone(rows);
-  assert.equal(summarizeBriefMarket(rows, 'Global').count, 3);
-  assert.deepEqual(
-    summarizeBriefMarket(rows, 'UK').highlights.map(({ item }) => item.id),
-    ['shared', 'uk-only'],
-  );
-  assert.deepEqual(
-    summarizeBriefMarket(rows, 'Asia').highlights.map(({ item }) => item.id),
-    ['shared'],
-  );
-  assert.deepEqual(
-    summarizeBriefMarket(rows, 'EUR').highlights.map(({ item }) => item.id),
-    ['eu-only'],
-  );
-  assert.deepEqual(rows, original);
-});
-
-test('summaries preserve complete source sentences and never invent title-only content', () => {
-  const summary =
-    'UK CPI slowed to 2.8% from 3.1%. Services inflation remained elevated. Officials will assess the next release.';
-  assert.equal(
-    briefSummaryText({ ...item, summary }),
-    'UK CPI slowed to 2.8% from 3.1%. Services inflation remained elevated.',
-  );
-  assert.equal(
-    briefSummaryText({
+    {
       ...item,
-      summary: '消費者物價降至2.8%。服務價格仍高。下次公布待確認。',
-    }),
-    '消費者物價降至2.8%。服務價格仍高。',
-  );
-  assert.equal(briefSummaryText({ ...item, summary: item.title }), null);
-  assert.equal(briefSummaryText({ ...item, summary: '  ' }), null);
-  assert.equal(
-    briefSummaryText({ ...item, summary, delivery: 'google_news' }),
-    null,
-  );
-});
+      id: 'news-2',
+      title: 'Gilt yields decline',
+      url: 'https://example.com/gilts',
+      basis: 'title_only',
+      stale: true,
+      source_failed: true,
+      publication_date_warning: '發布日期待核對',
+    },
+  ],
+};
 
-test('summary selection prioritizes latest usable summaries, fills with headlines and keeps all matching counts', () => {
-  const rows = Array.from({ length: 15 }, (_, i) => ({
-    ...item,
-    id: `news-${i}`,
-    summary: '',
-    published_at: `2026-12-03T${String(i).padStart(2, '0')}:00:00Z`,
-  }));
-  rows[0].summary = 'Earlier source summary.';
-  rows[1].summary = 'Latest source summary.';
-  const summary = summarizeBriefMarket(rows, 'UK');
-  assert.equal(summary.count, 15);
-  assert.equal(summary.sourceCount, 1);
-  assert.equal(summary.summaryCount, 2);
-  assert.equal(summary.latestAt, rows[14].published_at);
-  assert.deepEqual(
-    summary.highlights.map(({ item }) => item.id),
-    ['news-1', 'news-0', 'news-14'],
-  );
-});
-
-test('summary cards show provenance, cached-source limits, publication warnings and empty markets', () => {
-  const html = render(BriefMarketSummaries, {
-    items: [
-      {
-        ...item,
-        source_id: 'boe',
-        summary: '<script>source text</script>',
-        publication_date_warning: '發布日期待核對',
-      },
-    ],
-    sources: [source],
-    region: 'Global',
-  });
-  for (const text of [
-    'Global 市場新聞總結',
-    'UK 市場新聞總結',
-    'EUR 市場新聞總結',
-    'Asia 市場新聞總結',
-    '來源摘要摘錄',
-    '2026-12-04 04:30:00',
-    '發布日期待核對',
-    '來源更新失敗',
-    '所選條件下尚無 EUR 新聞可整理',
-  ])
-    assert.ok(html.includes(text), text);
-  assert.match(html, /&lt;script&gt;source text&lt;\/script&gt;/);
-  assert.doesNotMatch(html, /<script>/);
-  const titles = render(BriefMarketSummaries, {
-    items: [{ ...item, delivery: 'google_news', url: 'javascript:alert(1)' }],
-    sources: [],
+test('digest cards show integrated Traditional Chinese points with multiple traceable citations', () => {
+  const html = render(BriefDigestCards, {
+    result: digest,
+    items: [item],
     region: 'UK',
   });
-  for (const text of ['僅標題 1 則', '經 Google News', '來源未提供可用摘要'])
-    assert.ok(titles.includes(text), text);
-  assert.doesNotMatch(titles, /ECB|href="javascript:|published summary/);
+  for (const text of [
+    synthesis,
+    '英國市場重點',
+    '整合最新 2 則',
+    '來源 1',
+    '來源 2',
+    'https://example.com/gilts',
+    '查看摘要來源與資訊限制',
+    '僅標題資訊',
+    '來源更新失敗',
+    '發布日期待核對',
+  ])
+    assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /來源摘要摘錄|Official policy announcement/);
+});
+
+test('pending and failed digests do not fall back to headline lists or original excerpts', () => {
+  for (const result of [undefined, { status: 'error', message: '測試錯誤' }]) {
+    const html = render(BriefDigestCards, {
+      result,
+      items: [item],
+      region: 'Global',
+    });
+    assert.doesNotMatch(html, /Bank of England announcement|published summary/);
+    assert.match(html, /繁體中文整合重點|整合摘要尚未完成/);
+    assert.match(html, /所選條件下尚無 EUR 新聞可整理/);
+  }
+});
+
+test('generated text remains escaped and unsafe citation URLs never become links', () => {
+  const result = {
+    ...digest,
+    markets: [
+      {
+        ...digest.markets[0],
+        points: [
+          { text: '<script>不可信文字</script>', source_ids: ['news-1'] },
+        ],
+      },
+    ],
+    references: [{ ...digest.references[0], url: 'javascript:alert(1)' }],
+  };
+  const html = render(BriefDigestCards, {
+    result,
+    items: [item],
+    region: 'UK',
+  });
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>|href="javascript:/);
+  assert.match(html, /連結待補/);
 });
