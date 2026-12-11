@@ -121,17 +121,21 @@ export function MacroPolicyHeatmap({
       <p className="text-xs leading-5 text-slate-500">
         綜合判讀以通膨與實質成長的組合為主，搭配就業、薪資與調查確認；不將各格等權加總。點選色塊可查看該類原始資料。
       </p>
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
-        <table className="w-full min-w-[1080px] border-separate border-spacing-0 text-left text-xs">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full min-w-[1080px] table-fixed border-separate border-spacing-0 text-left text-xs">
           <caption className="sr-only">
             各國政策環境與分類訊號；紅色偏緊縮、綠色偏寬鬆，灰色資料不足或中性。
           </caption>
+          <colgroup>
+            <col className="w-24" />
+            <col span={Object.keys(categories).length + 1} />
+          </colgroup>
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th scope="col" className="w-24 p-3">
+              <th scope="col" className="sticky left-0 z-10 bg-slate-50 p-3">
                 國家／地區
               </th>
-              <th scope="col" className="w-48 p-3">
+              <th scope="col" className="p-3 font-semibold">
                 綜合判讀
               </th>
               {Object.entries(categories).map(([key, label]) => (
@@ -147,7 +151,7 @@ export function MacroPolicyHeatmap({
                 <tr key={country} data-policy-country={country}>
                   <th
                     scope="row"
-                    className="border-t border-slate-200 p-3 align-top"
+                    className="sticky left-0 z-10 border-t border-slate-200 bg-white p-3 align-top"
                   >
                     <span className="block text-sm text-slate-900">
                       {countryNames[country] ?? country}
@@ -168,23 +172,29 @@ export function MacroPolicyHeatmap({
                     className="border-t border-slate-200 p-1.5 align-top"
                   >
                     <div
-                      className={`h-full rounded-lg border p-3 ${policySignalStyles[outlook].tone}`}
+                      data-policy-cell="outlook"
+                      title={[regime?.name, ...reasons]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      className={`grid h-52 grid-rows-[24px_28px_32px_minmax(0,1fr)_32px] gap-y-1 overflow-hidden rounded-xl border p-3 ${policySignalStyles[outlook].tone}`}
                     >
-                      <p className="text-base font-bold">
+                      <p className="w-fit max-w-full truncate rounded-md bg-white/60 px-2 py-0.5 text-[11px] font-bold">
                         {policySignalStyles[outlook].label}
                       </p>
-                      <p className="mt-1 leading-5">
+                      <p className="row-span-2 line-clamp-3 self-start text-sm font-semibold leading-5">
                         {regime?.shortName ?? '尚無可用的近期證據'}
                       </p>
-                      {outlook === 'unavailable' && (
-                        <p
-                          className="mt-2 text-[11px] leading-5"
-                          data-policy-unavailable-reason
-                        >
-                          {reasons.join('；')}
-                        </p>
-                      )}
-                      <p className="mt-2 text-[11px]">
+                      <div className="min-h-0">
+                        {outlook === 'unavailable' && (
+                          <p
+                            className="line-clamp-3 text-[10px] leading-4"
+                            data-policy-unavailable-reason
+                          >
+                            {reasons.join('；')}
+                          </p>
+                        )}
+                      </div>
+                      <p className="flex items-center border-t border-current/10 text-[11px]">
                         判讀信心：
                         {outlook === 'unavailable' ? '低' : regime?.confidence}
                       </p>
@@ -215,43 +225,62 @@ export function MacroPolicyHeatmap({
                           aria-label={`查看${countryNames[country] ?? country}${categories[category]}資料`}
                           title={
                             evidence
-                              ? `${evidence.indicator} · ${evidence.period} · ${evidence.reading}`
-                              : undefined
+                              ? [
+                                  evidence.indicator,
+                                  evidence.value,
+                                  evidence.period,
+                                  evidence.reading,
+                                  evidence.unavailableReason,
+                                  evidence.statusNote,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                              : context
+                                ? '保留原始口徑，不合成方向'
+                                : missingReason(category)
                           }
-                          className={`w-full rounded-lg border p-3 text-left transition hover:brightness-95 ${context ? 'border-slate-200 bg-white text-slate-600' : style.tone}`}
+                          data-policy-cell={category}
+                          className={`grid h-52 w-full grid-rows-[24px_28px_32px_minmax(0,1fr)_32px] gap-y-1 overflow-hidden rounded-xl border p-3 text-left transition-[box-shadow,filter] hover:shadow-md hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 ${context ? 'border-slate-200 bg-slate-50/50 text-slate-600' : style.tone}`}
                         >
-                          <span className="block font-bold">
+                          <span className="w-fit max-w-full truncate rounded-md bg-white/60 px-2 py-0.5 text-[11px] font-bold">
                             {context ? '背景參考' : style.label}
                           </span>
-                          <span className="mt-2 block font-mono text-sm font-semibold">
-                            {context
-                              ? `${count} 項已核實`
-                              : (evidence?.value ?? '缺值')}
+                          <span className="block truncate font-mono text-2xl font-semibold leading-7 tracking-tight tabular-nums">
+                            {context ? (
+                              <>
+                                {count}
+                                <span className="ml-1 font-sans text-[10px] font-normal tracking-normal">
+                                  項已核實
+                                </span>
+                              </>
+                            ) : (
+                              (evidence?.value ?? '缺值')
+                            )}
                           </span>
-                          <span className="mt-1 block text-[11px] leading-5">
+                          <span className="line-clamp-2 self-start text-[11px] leading-4">
                             {context
                               ? '保留原始口徑，不合成方向'
                               : (evidence?.indicator ?? '尚無可用主序列')}
                           </span>
-                          {evidence && (
-                            <span className="mt-1 block text-[10px] leading-4 opacity-70">
-                              {evidence.period}
-                            </span>
-                          )}
-                          {!context && signal === 'unavailable' && (
-                            <span
-                              className="mt-2 block text-[11px] leading-5"
-                              data-policy-unavailable-reason
-                            >
-                              {evidence?.unavailableReason ??
-                                missingReason(category)}
-                            </span>
-                          )}
-                          {evidence?.statusNote && (
-                            <span className="mt-1 block text-[10px] leading-4">
-                              {evidence.statusNote}
-                            </span>
-                          )}
+                          <span className="line-clamp-3 self-start text-[10px] leading-[14px] opacity-70">
+                            {evidence?.period ??
+                              (context ? '點選查看來源與統計口徑' : '—')}
+                          </span>
+                          <span className="min-h-0 border-t border-current/10 pt-1">
+                            {!context && signal === 'unavailable' ? (
+                              <span
+                                className="line-clamp-2 text-[10px] leading-[14px]"
+                                data-policy-unavailable-reason
+                              >
+                                {evidence?.unavailableReason ??
+                                  missingReason(category)}
+                              </span>
+                            ) : evidence?.statusNote ? (
+                              <span className="line-clamp-2 text-[10px] leading-[14px]">
+                                {evidence.statusNote}
+                              </span>
+                            ) : null}
+                          </span>
                         </button>
                       </td>
                     );
