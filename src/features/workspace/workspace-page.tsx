@@ -143,6 +143,7 @@ export function TraderWorkspaceView({
     sourceUrl: series.latest.source_url,
     status: series.latest.status,
     sourceFlags: series.latest.source_flags,
+    releaseVintage: series.latest.release_vintage,
     history: series.history,
   }));
   const categoryTabs = (

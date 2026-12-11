@@ -1,3 +1,14 @@
+export type MacroGuideHistoryPoint = {
+  period: string;
+  value: number | null;
+  status?: string;
+  unit?: string;
+  source_url?: string;
+  source_flags?: string;
+  release_vintage?: string;
+  calculation?: { cutoff_period?: string } | null;
+};
+
 export type MacroGuideSeries = {
   country?: string;
   category: string;
@@ -10,7 +21,8 @@ export type MacroGuideSeries = {
   sourceUrl?: string;
   status?: string;
   sourceFlags?: string;
-  history: Array<{ period: string; value: number | null; status?: string }>;
+  releaseVintage?: string;
+  history: MacroGuideHistoryPoint[];
 };
 
 type Direction = 'up' | 'down' | 'flat' | 'unknown';
@@ -31,6 +43,7 @@ export type RegimeEvidence = {
   policySignal: PolicySignal;
   unavailableReason?: string;
   statusNote?: string;
+  releaseVintage?: string;
 };
 type CurrentRegime = {
   id:
@@ -555,6 +568,7 @@ export function classifyCurrentRegime(
       ? `${s.period}${s.cutoffPeriod ? ` · 截止 ${s.cutoffPeriod}` : ''} · ${s.unit}`
       : '—',
     sourceUrl: s?.sourceUrl,
+    releaseVintage: s?.releaseVintage,
     statusNote:
       [
         s?.sourceFlags?.includes('e') ? '官方估計值' : '',
