@@ -16,6 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from backend.api.http_server import ApiHandler
 from backend.market import market_brief as brief
+from backend.market import market_brief_digest as digest
 from backend.runtime import browser_launch_options
 from backend.settings import ROOT
 from backend.storage.sqlite_store import init_databases
@@ -26,6 +27,38 @@ from tests.unit.backend.test_market_news_impacts import media_feed, source
 def main():
     init_databases()
     with tempfile.TemporaryDirectory() as temporary:
+        model_gate = threading.Event()
+        model_failed = {"value": False}
+        summaries_zh = {
+            "Global": "全球消息同時涵蓋聯準會政策討論、歐洲央行展望，以及英國與日本相關議題；現有資訊未提供可比較的政策決定或市場驚喜。",
+            "UK": "英國利率與日本通膨同時成為相關新聞焦點；目前僅有標題資訊，尚不足以判斷政策方向或經濟數據變化。",
+            "EUR": "歐洲央行將歐元區經濟活動納入政策評估，對展望保留條件；資料仍不足以推定下一次調整利率的時點或幅度。",
+            "Asia": "亞洲消息集中日本通膨，並涉及英國利率議題；現有資訊僅來自標題，政策方向與經濟數據仍待核對。",
+        }
+
+        def generate(material):
+            model_gate.wait(4)
+            if model_failed["value"]:
+                raise RuntimeError("測試摘要服務暫不可用")
+            return {
+                "markets": [
+                    dict(
+                        region=market["region"],
+                        points=(
+                            [
+                                dict(
+                                    text=summaries_zh[market["region"]],
+                                    source_ids=market["source_ids"][:2],
+                                )
+                            ]
+                            if market["count"]
+                            else []
+                        ),
+                    )
+                    for market in material["markets"]
+                ]
+            }
+
         rows = []
         for index in range(14):
             content = media_feed(
@@ -71,6 +104,11 @@ def main():
             patch.object(brief, "local_reports", return_value=[]),
             patch.object(brief.products, "load_product_histories", return_value={}),
             patch.object(brief, "_refresh", {"running": False, "message": "idle"}),
+            patch.object(digest, "CACHE", Path(temporary) / "digests.json"),
+            patch.object(digest, "_jobs", {}),
+            patch.object(digest, "_active", None),
+            patch.object(digest, "codex_executable", return_value="/test/codex"),
+            patch.object(digest, "run_codex", side_effect=generate) as model,
         ):
             brief.write_cache(
                 dict(
@@ -132,21 +170,28 @@ def main():
                     euro_summary = summaries.get_by_role(
                         "region", name="EUR 市場新聞總結", exact=True
                     )
+                    expect(summaries).to_contain_text("正在整合繁體中文市場重點")
+                    expect(summaries).not_to_contain_text("來源摘要摘錄")
+                    model_gate.set()
                     expect(global_summary).to_contain_text("16 則")
                     expect(euro_summary).to_contain_text(
-                        "The ECB reviewed euro area activity. Officials kept the policy outlook conditional."
+                        summaries_zh["EUR"], timeout=15000
                     )
                     expect(euro_summary).not_to_contain_text(
                         "Further evidence is needed."
                     )
-                    expect(uk_summary).to_contain_text("僅標題 14 則")
+                    expect(uk_summary).to_contain_text(summaries_zh["UK"])
                     expect(uk_summary).not_to_contain_text("ECB policy guidance")
+                    euro_summary.get_by_text(
+                        "查看摘要來源與資訊限制", exact=True
+                    ).click()
                     expect(
                         euro_summary.get_by_role(
-                            "link", name="ECB policy guidance", exact=True
+                            "link", name=re.compile("ECB policy guidance")
                         )
                     ).to_have_count(1)
                     initial_summary = summaries.inner_text()
+                    initial_calls = model.call_count
                     summaries.screenshot(
                         path=str(output / "market-summaries-desktop.png")
                     )
@@ -155,6 +200,7 @@ def main():
                     page.get_by_role("button", name="下一頁", exact=True).click()
                     expect(news.get_by_role("article")).to_have_count(4)
                     assert summaries.inner_text() == initial_summary
+                    assert model.call_count == initial_calls
                     page.get_by_label("新聞來源篩選").select_option(
                         "Bloomberg · Markets"
                     )
@@ -199,7 +245,9 @@ def main():
                     euro = page.get_by_role("region", name="EUR 每日消息")
                     expect(euro.get_by_role("article")).to_have_count(1)
                     expect(euro).to_contain_text("ECB policy guidance")
-                    expect(euro_summary).to_contain_text("來源摘要摘錄")
+                    expect(euro_summary).to_contain_text(
+                        summaries_zh["EUR"], timeout=15000
+                    )
                     expect(
                         summaries.get_by_role(
                             "region", name="UK 市場新聞總結", exact=True
@@ -217,7 +265,23 @@ def main():
                     page.get_by_label("快訊截至日期").fill("2026-12-03")
                     expect(summaries).to_contain_text("所選條件下尚無 Asia 新聞可整理")
                     page.get_by_label("快訊截至日期").fill("2026-12-04")
-                    expect(summaries).to_contain_text("僅標題 14 則")
+                    expect(summaries).to_contain_text(
+                        summaries_zh["Asia"], timeout=15000
+                    )
+                    model_failed["value"] = True
+                    summaries.get_by_role(
+                        "button", name="重新產生摘要", exact=True
+                    ).click()
+                    expect(summaries.get_by_role("alert")).to_contain_text(
+                        "測試摘要服務暫不可用", timeout=15000
+                    )
+                    expect(summaries).not_to_contain_text(summaries_zh["Asia"])
+                    expect(summaries).not_to_contain_text("來源摘要摘錄")
+                    model_failed["value"] = False
+                    summaries.get_by_role("button", name="重試摘要", exact=True).click()
+                    expect(summaries).to_contain_text(
+                        summaries_zh["Asia"], timeout=15000
+                    )
                     page.get_by_role("button", name="更新快訊", exact=True).click()
                     expect(
                         page.get_by_text("已檢查 10 個新聞來源；1 個失敗", exact=True)
