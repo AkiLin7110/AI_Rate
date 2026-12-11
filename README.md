@@ -9,6 +9,10 @@ React／TypeScript 前端與 Python API，提供七國經濟數據、央行研�
 
 工作台位於 <http://localhost:7110/>，API 位於 <http://127.0.0.1:8765/api/health>。執行環境的準備方式見 [執行環境說明](docs/environment/local-environment.md)。
 
+「每日市場快訊」的繁體中文重點摘要使用本機已登入的 Codex CLI，會使用該帳號額度。先執行 `codex login`；若程式不在 PATH，可設定 `RATES_CODEX_EXECUTABLE` 為已安裝執行檔的完整路徑。macOS 也會尋找 ChatGPT.app 隨附的 CLI；Windows 需另備可用的 Codex。登入或額度不足時顯示錯誤與重試入口。
+
+每市場最多整合目前篩選下最新 20 則公開新聞，以繁體中文合併重點並附來源編號；來源只有標題時保留限制。相同日期、篩選及新聞內容沿用本機快取，按「重新產生摘要」才強制重算。Codex 只接收公開新聞欄位，以不寫入本機對話記錄的唯讀模式執行，停用 shell、瀏覽與應用程式工具，不傳送部位或券商研報。快取及工作暫存留在 `.runtime/`，不提交 Git。
+
 launch 會先以專案內建的背景瀏覽器確認工作台介面與樣式可顯示，再開啟預設瀏覽器；無須等待 Bloomberg 或外部資料來源連線成功。若畫面未能在啟動期限內顯示，會回報原因，檢查記錄位於 `.runtime/logs/page.log`。
 
 更新程式碼後，macOS 執行 `./relaunch_dashboard.sh`，Windows 執行 `.\relaunch_dashboard.ps1`，即可先停止背景服務再重新啟動，載入最新程式碼並開啟工作台。停止失敗時會中止重啟；服務尚未啟動時也可直接使用。此指令不會下載程式碼或安裝依賴。
