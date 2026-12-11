@@ -131,3 +131,10 @@ desktop.ini
 .idea/
 .history/
 .claude/settings.local.json
+
+# Local executive decks can embed licensed market/research screenshots and fonts
+/docs/presentations/ai-rates-adoption/local-assets/
+/docs/presentations/ai-rates-adoption/presentation.html
+/docs/presentations/ai-rates-adoption/speaker-notes.html
+/docs/presentations/ai-rates-adoption/validation/
+/.frontend-slides/
