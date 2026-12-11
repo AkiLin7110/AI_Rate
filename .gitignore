@@ -138,3 +138,6 @@ desktop.ini
 /docs/presentations/ai-rates-adoption/speaker-notes.html
 /docs/presentations/ai-rates-adoption/validation/
 /.frontend-slides/
+
+# Local executive PowerPoint exports, screenshot crops and render QA
+/docs/presentations/trading-room-executive/output/
