@@ -234,12 +234,15 @@ for _numeric_evidence in (_ons_evidence, _eurostat_evidence, _bls_evidence, _ons
         _digest=_official_row.get('response_sha256',_official_row.get('html_sha256',''))
         if _digest in RAW_SOURCE_HASH_PATHS:
             OBSERVATION_PROOF_PATHS[_key]=RAW_SOURCE_HASH_PATHS[_digest]
-            OBSERVATION_VERIFIED_DATES[_key]=(_official_row.get('captured_at',_numeric_evidence.get('captured_at','2026-09-27'))[:10]
-                                             if _numeric_evidence is _bls_inflation else '2026-09-27')
+            OBSERVATION_VERIFIED_DATES[_key]=_official_row.get('verified_at',_official_row.get('captured_at',_numeric_evidence.get('captured_at','2026-09-27')))[:10]
             if _official_row.get('source_updated'):OBSERVATION_VERSION_LABELS[_key]='官方序列更新日'
             OBSERVATION_DETAILS.setdefault(_key,_official_row.get('definition',_official_row.get('source_excerpt',_numeric_evidence.get('method',''))))
 for _reviewed_file in sorted((ROOT / "data/official_sources").glob("reviewed_numeric_*.json")):
     _reviewed_evidence = json.loads(_reviewed_file.read_text())
+    if _reviewed_file.name.startswith("reviewed_numeric_heatmap_"):
+        from backend.official_data.heatmap_backfill import validate_reviewed_evidence
+
+        validate_reviewed_evidence(_reviewed_evidence)
     for _official_row in _reviewed_evidence["observations"]:
         if (urlparse(_official_row["source_url"]).netloc not in OFFICIAL_DOMAINS
                 or not _official_row["definition"] or _official_row["response_sha256"] not in RAW_SOURCE_HASH_PATHS):

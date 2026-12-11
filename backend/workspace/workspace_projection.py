@@ -201,6 +201,7 @@ def fallback_label(sid):
         "RETAIL_TRADE": ("零售貿易", "growth"),
         "RETAIL_SALES": ("零售銷售", "growth"),
         "UNEMPLOYMENT": ("失業率", "employment"),
+        "WAGES": ("薪資成長", "wages"),
         "PAYE": ("PAYE 受僱人數", "employment"),
         "JOLTS": ("JOLTS 職缺", "employment"),
         "PAYROLLS": ("非農就業", "employment"),
