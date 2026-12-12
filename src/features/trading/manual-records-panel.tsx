@@ -1096,9 +1096,11 @@ export function ManualWorkspace({
                         <p>
                           版本 {point.release_vintage} · 核對{' '}
                           {point.verified_at} ·{' '}
-                          {point.verification_kind === 'calculated'
-                            ? '官方輸入／計算已驗算'
-                            : '官方已核實'}
+                          {point.verification_kind === 'bloomberg'
+                            ? 'Bloomberg 年增率已核對'
+                            : point.verification_kind === 'calculated'
+                              ? '官方輸入／計算已驗算'
+                              : '官方已核實'}
                         </p>
                         <Source url={point.source_url} />
                       </div>
