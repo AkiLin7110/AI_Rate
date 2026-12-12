@@ -859,9 +859,9 @@ WAGE_SYSTEM = {
         "https://www.bmas.de/EN/Labour/Labour-Law/Collective-Bargaining/collective-bargaining.html",
     ),
     "FR": (
-        "Sector agreements plus mandatory company-level annual wage negotiations",
+        "Sector agreements plus mandatory company wage negotiations in covered firms",
         "Representative unions, employer organisations and government minimum-wage indexation",
-        "SMIC is reviewed annually and automatically indexed; branches/companies negotiate classifications and wages.",
+        "Without a method agreement, covered firms negotiate pay annually; an agreement may set a cycle up to four years. SMIC has a separate annual and inflation-triggered revaluation mechanism.",
         "https://travail-emploi.gouv.fr/le-salaire-minimum-de-croissance-smic",
     ),
     "IT": (

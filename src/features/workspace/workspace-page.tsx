@@ -1,6 +1,7 @@
 import { CentralBankForecastPaths } from '@/features/central-banks/forecast-paths';
 import { MacroIntegrationGuide } from '@/features/macro/market-integration-guide';
 import { MacroPolicyHeatmap } from '@/features/macro/policy-heatmap';
+import { WageBargainingPanel } from '@/features/macro/wage-bargaining-panel';
 import { PoliticalRiskMap } from '@/features/politics/risk-map';
 import { ProductReactions } from '@/features/products/product-reactions';
 import { useState } from 'react';
@@ -66,7 +67,7 @@ export function TraderWorkspaceView({
   const [category, setCategory] = useState('inflation');
   const [overviewCountry, setOverviewCountry] = useState<string | null>(null);
   const [macroView, setMacroView] = useState<
-    'indicators' | 'integration-guide'
+    'indicators' | 'integration-guide' | 'wage-bargaining'
   >('indicators');
   const [runningScope, setRunningScope] = useState<RefreshScope | null>(null);
   const [notice, setNotice] = useState('');
@@ -362,9 +363,18 @@ export function TraderWorkspaceView({
                   >
                     如何將這些指標結合起來看
                   </button>
+                  <button
+                    className={`${button} ${macroView === 'wage-bargaining' ? 'bg-white text-cyan-800 shadow-sm' : 'border-transparent bg-transparent text-slate-600'}`}
+                    onClick={() => setMacroView('wage-bargaining')}
+                    aria-pressed={macroView === 'wage-bargaining'}
+                  >
+                    調薪協商排程與慣例
+                  </button>
                 </div>
               )}
-              {tab === 'macro' && macroView === 'integration-guide' ? (
+              {tab === 'macro' && macroView === 'wage-bargaining' ? (
+                <WageBargainingPanel country={country} onCountry={setCountry} />
+              ) : tab === 'macro' && macroView === 'integration-guide' ? (
                 <MacroIntegrationGuide
                   currentCode={country}
                   asOf={data.generated_at}
