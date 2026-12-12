@@ -270,36 +270,60 @@ def main():
                 ).to_have_attribute("aria-pressed", "true")
                 current = page.get_by_role("table", name="本次核對政治首長", exact=True)
                 expect(page.get_by_label("政治地圖區域")).to_have_value("")
-                expect(
-                    page.get_by_role("complementary", name="政治風險概況")
-                ).to_be_visible()
+                directory = page.get_by_role(
+                    "complementary",
+                    name="各成員國執政黨" if code == "EA" else "各行政區執政黨",
+                )
+                listing = directory.get_by_role("list", name="地區與政黨清單")
+                geometry_count = len(
+                    json.loads(
+                        (
+                            ROOT / f"public/maps/reference-{code.lower()}.json"
+                        ).read_text()
+                    )["regions"]
+                )
+                expect(listing.locator("[data-government-region]")).to_have_count(
+                    geometry_count + (5 if code == "FR" else 0)
+                )
                 expect(current).to_have_count(0)
+                if code == "US":
+                    expect(listing).to_contain_text("Democratic")
+                    expect(listing).to_contain_text("Republican")
+                    expect(listing).to_contain_text("州長黨籍")
+                if code == "UK":
+                    expect(listing).to_contain_text("Sinn Féin + DUP + Alliance + UUP")
+                    expect(listing).to_contain_text("無同層級單一地方政府")
+                    expect(listing).to_contain_text("Labour Party")
+                if code == "DE":
+                    expect(listing).to_contain_text("CSU + Freie Wähler")
                 if code == "ES":
                     page.evaluate("scrollTo(0, 0)")
                     page.screenshot(
                         path=str(output / "politics-overview-desktop.png"),
                         full_page=True,
                     )
+                    directory.get_by_role("searchbox").fill("Vox")
+                    expect(listing.locator("[data-government-region]")).to_have_count(4)
+                    listing.get_by_role("button").first.click()
+                    expect(directory.get_by_role("link")).to_have_count(1)
+                    directory.get_by_role("button", name="查看全部地區").click()
+                    directory.get_by_role("searchbox").fill("")
+                    page.get_by_label("政治風險圖層").get_by_role(
+                        "button", name="綜合監測", exact=True
+                    ).click()
+                    expect(
+                        page.get_by_role("complementary", name="政治風險概況")
+                    ).to_be_visible()
                     page.get_by_label("政治地圖區域").select_option(region_id)
                     expect(
                         page.locator(f'[data-political-detail="{region_id}"]')
                     ).to_be_visible()
-                    page.get_by_role("button", name="返回全部區域概覽").click()
+                    page.get_by_role("button", name="查看此區執政資料與來源").click()
+                    expect(directory.get_by_role("link").first).to_be_visible()
+                    directory.get_by_role("button", name="查看全部地區").click()
                     expect(page.get_by_label("政治地圖區域")).to_have_value("")
-                page.get_by_label("政治風險圖層").get_by_role(
-                    "button", name="已核實黨籍", exact=True
-                ).click()
-                party_map = page.locator(f'[data-political-map="{code}"]')
-                legend = page.get_by_role("region", name="黨籍圖例", exact=True)
-                expect(legend).to_be_visible()
-                if code == "US":
-                    expect(
-                        party_map.locator('[data-party-status="value"]')
-                    ).to_have_count(50)
-                    expect(legend).to_contain_text("Democratic")
-                    expect(legend).to_contain_text("Republican")
-                if code in {"FR", "IT", "EA"}:
-                    assert party_map.locator('[data-party-status="value"]').count() > 0
+                expect(page.get_by_role("region", name="執政黨圖例")).to_be_visible()
+                page.locator("#political-governance > summary").click()
                 expect(current.locator("tbody tr")).to_have_count(
                     len(review["politics"])
                 )
@@ -365,6 +389,7 @@ def main():
             selected_id = page.get_by_label("地圖區域", exact=True).input_value()
             page.get_by_role("button", name="查看此區政治資料", exact=True).click()
             expect(page.get_by_label("政治地圖區域")).to_have_value(selected_id)
+            page.get_by_role("button", name="查看此區首長名冊", exact=True).click()
             expect(
                 page.get_by_role("table", name="本次核對政治首長", exact=True).locator(
                     "tbody tr"
@@ -402,6 +427,7 @@ def main():
                 selector.select_option(region)
                 page.get_by_role("button", name="查看此區政治資料", exact=True).click()
                 expect(page.get_by_label("政治地圖區域")).to_have_value(region)
+                page.get_by_role("button", name="查看此區首長名冊", exact=True).click()
                 expect(
                     page.get_by_role("table", name="本次核對政治首長").locator(
                         "tbody tr"

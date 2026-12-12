@@ -77,7 +77,10 @@ def main():
                 expect(context.get_by_role("link").first).to_be_visible()
                 expect(page.get_by_label("政治地圖區域", exact=True)).to_have_value("")
                 expect(
-                    page.get_by_role("complementary", name="政治風險概況")
+                    page.get_by_role(
+                        "complementary",
+                        name="各成員國執政黨" if code == "EA" else "各行政區執政黨",
+                    )
                 ).to_be_visible()
                 table = page.get_by_role("table", name="本次核對政治首長", exact=True)
                 expect(table).to_have_count(0)
