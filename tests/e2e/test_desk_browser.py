@@ -5,7 +5,9 @@ from tests.support.database_sandbox import ensure_test_database
 ensure_test_database()
 
 import threading
+from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -16,10 +18,32 @@ from backend.settings import ROOT, SHARED_DB
 from backend.storage.sqlite_store import connect, init_databases
 
 
+def payroll_sample():
+    day = datetime.now(timezone(timedelta(hours=8))).date() - timedelta(days=7)
+    period = day.replace(day=1) - timedelta(days=1)
+    ticker = "NFP TCH Index"
+    return (
+        [
+            {
+                "ticker": ticker,
+                "stage": "",
+                "date": period.isoformat(),
+                "ECO_RELEASE_DT": day.strftime("%Y%m%d"),
+                "ACTUAL_RELEASE": "51",
+                "BN_SURVEY_MEDIAN": "60",
+                "FORECAST_STANDARD_DEVIATION": "3",
+            }
+        ],
+        {(ticker, day.isoformat()): day.isoformat() + "T21:30"},
+    )
+
+
 def main():
     init_databases()
     with connect(SHARED_DB) as conn:
         conn.execute("DELETE FROM desk_records")
+        conn.execute("DELETE FROM bloomberg_surprise")
+        conn.execute("DELETE FROM bloomberg_surprise_moves")
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
@@ -27,7 +51,22 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     errors = []
     try:
-        with sync_playwright() as playwright:
+        with (
+            patch(
+                "backend.market.economic_surprise.fetch_releases",
+                return_value=payroll_sample(),
+            ) as fetch_releases,
+            patch(
+                "backend.market.surprise_moves.fetch_moves",
+                return_value={
+                    "two30": 3,
+                    "ten30": 1,
+                    "sources": ["BBG Test"],
+                    "policyLabel": None,
+                },
+            ) as fetch_moves,
+            sync_playwright() as playwright,
+        ):
             browser = playwright.chromium.launch(
                 **browser_launch_options(), headless=True
             )
@@ -95,30 +134,59 @@ def main():
                 click("確認刪除")
                 expect(page.get_by_label("分析資料來源")).to_contain_text("2 筆")
 
-                click("Economic Surprise")
+                def is_refresh(response):
+                    return (
+                        response.request.method == "POST"
+                        and urlparse(response.url).path == "/api/desk/surprise/refresh"
+                    )
+
+                with page.expect_response(is_refresh) as auto:
+                    click("Economic Surprise")
+                assert auto.value.ok
+                assert auto.value.request.post_data_json == {"force": False}
+                view = page.locator(".desk-view")
                 surprises = page.get_by_role("table", name="公布與預期差")
-                expect(surprises).to_contain_text("-96")
+                refresh = view.get_by_role("button", name="更新 Bloomberg")
+                expect(surprises).to_contain_text("NFP TCH Index")
+                expect(
+                    surprises.get_by_role("cell", name="-9", exact=True)
+                ).to_be_visible()
+                expect(
+                    surprises.get_by_role("cell", name="-3", exact=True)
+                ).to_be_visible()
+                expect(refresh).to_be_enabled()
+                fetch_releases.assert_called_once()
+                fetch_moves.assert_not_called()
+                for label in ("單筆登錄", "匯入 CSV", "帶入", "公開歷史快照"):
+                    expect(view).not_to_contain_text(label)
+                expect(view.get_by_label("分析資料來源")).to_have_count(0)
+                page.get_by_label("驚喜指數標準化方式").select_option("surveyZ")
+                markets = view.get_by_role("navigation", name="經濟數據市場")
+                expect(markets.get_by_role("button", name="美國")).to_contain_text("-3")
+                markets.get_by_role("button", name="英國").click()
+                expect(surprises).to_have_count(0)
+                markets.get_by_role("button", name="美國").click()
+                search = view.get_by_label("搜尋經濟公布")
+                search.fill("NFP TCH")
                 click("US · 非農就業季調月增")
-                click("帶入公布與行情")
-                modal.locator("[name=consensusAt]").fill("2026-12-04T21:30")
-                click("檢查並預覽")
-                expect(modal.get_by_role("alert")).to_contain_text("早於公布")
-                modal.locator("[name=consensusAt]").fill("2026-12-04T19:50")
-                modal.locator("[name=sd]").fill("48")
-                modal.locator("summary").click()
-                modal.locator("[name=two30]").fill("3")
-                modal.locator("[name=ten30]").fill("1")
-                save()
                 expect(page.get_by_role("table", name="事件窗變動")).to_contain_text(
                     "-2"
                 )
+                expect(view.get_by_label("事件窗行情狀態")).to_contain_text("BBG Test")
+                fetch_moves.assert_called_once()
+                page.screenshot(path=output / "surprise.png")
+                with page.expect_response(is_refresh) as forced:
+                    refresh.click()
+                assert forced.value.ok
+                assert forced.value.request.post_data_json == {"force": True}
+                expect(refresh).to_be_enabled()
+                assert fetch_releases.call_count == 2
                 page.reload(wait_until="domcontentloaded")
                 click("Economic Surprise")
-                expect(surprises).to_contain_text("-2")
-                page.screenshot(path=output / "surprise.png")
-                page.get_by_label("驚喜指數標準化方式").select_option("historyZ")
+                expect(surprises.locator("tbody tr")).to_have_count(1)
+                expect(surprises).to_contain_text("NFP TCH Index")
+                expect(refresh).to_be_enabled()
                 click("Carry & Roll-down")
-                view = page.locator(".desk-view")
                 expect(view.get_by_text("共同報價日", exact=False)).to_be_visible()
                 expect(view.locator("table").first.locator("tbody tr")).to_have_count(4)
                 net = view.locator("tbody tr").first.locator("td").nth(4)
@@ -146,6 +214,10 @@ def main():
                         expect(
                             view.get_by_text("共同報價日", exact=False)
                         ).to_be_visible()
+                    elif title == "Economic Surprise":
+                        expect(view.get_by_label("Bloomberg 同步狀態")).to_be_visible()
+                        expect(surprises).to_contain_text("NFP TCH Index")
+                        expect(refresh).to_be_enabled()
                     else:
                         expect(view.get_by_label("分析資料來源")).to_be_enabled()
                     assert page.evaluate(
