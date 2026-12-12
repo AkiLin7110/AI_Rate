@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, errorMessage } from '@/shared/api-client';
-import { pnlMoney } from './position-pnl-types';
+import { PnlPeriodCards, pnlPeriods } from './pnl-period-cards';
+import { pnlMoney, type PnlPeriod } from './position-pnl-types';
 import { FolderHoldings, type LedgerHoldingsData } from './folder-holdings';
 
-type Metrics = Record<'day' | 'week' | 'month' | 'year', number | null>;
+type Metrics = Record<PnlPeriod, number | null>;
 type ReportRow = Metrics & {
   id: string;
   label: string;
@@ -33,12 +34,6 @@ type FolderPnlData = {
   warnings: string[];
   holdings: LedgerHoldingsData | null;
 };
-const periods = [
-  ['day', 'Daily'],
-  ['week', 'Weekly'],
-  ['month', 'Monthly'],
-  ['year', 'Yearly'],
-] as const;
 const money = (value: number | null) =>
   value == null ? '尚無資料' : pnlMoney(value);
 
@@ -140,37 +135,37 @@ export function FolderPnlPanel({
             <section
               key={report.source}
               aria-label={report.label}
-              className="min-w-0 space-y-3 rounded-xl border p-3"
+              className="min-w-0 space-y-4 rounded-2xl bg-slate-50 p-3 sm:p-4"
             >
-              <div>
-                <h4 className="font-semibold">{report.label} · TWD</h4>
-                <p className="break-all text-xs text-slate-500">
+              <div className="space-y-1">
+                <h4 className="flex items-center gap-2 font-semibold text-slate-900">
+                  {report.label}
+                  <span className="rounded-md bg-cyan-100/60 px-2 py-1 text-xs font-medium text-cyan-900">
+                    {report.currency}
+                  </span>
+                </h4>
+                <p className="break-all text-xs text-slate-600">
                   報表日 {report.report_date} · {report.file}
                 </p>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {periods.map(([key, label]) => (
-                  <article
-                    key={key}
-                    aria-label={`${report.label} ${label}`}
-                    className="min-w-0 rounded-xl bg-slate-50 p-3"
-                  >
-                    <h5 className="text-xs text-slate-500">
-                      {label} 損益（TWD）
-                    </h5>
-                    <p className="mt-2 text-xl font-semibold tabular-nums">
-                      {money(report.metrics[key])}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {key === 'week'
-                        ? `${report.week_start} ～ ${report.report_date} · ${report.week_dates.length} 份日報小計`
-                        : key === 'day'
-                          ? report.report_date
-                          : `${report.report_date} 報表${key === 'month' ? '月' : '年'}累計`}
-                    </p>
-                  </article>
-                ))}
-              </div>
+              <PnlPeriodCards
+                currency={report.currency}
+                missingLabel="尚無資料"
+                getCard={(key, label) => ({
+                  ariaLabel: `${report.label} ${label}`,
+                  value: report.metrics[key],
+                  date:
+                    key === 'week'
+                      ? `${report.week_start} ～ ${report.report_date}`
+                      : report.report_date,
+                  detail:
+                    key === 'week' ? (
+                      <p>{report.week_dates.length} 份日報小計</p>
+                    ) : key !== 'day' ? (
+                      <p>報表{key === 'month' ? '月' : '年'}累計</p>
+                    ) : undefined,
+                })}
+              />
               {!!report.missing_weekdays.length && (
                 <p className="text-xs text-amber-800">
                   Weekly 為部分小計，未提供日報的平日：
@@ -182,7 +177,7 @@ export function FolderPnlPanel({
                   <thead>
                     <tr className="border-b text-slate-500">
                       <th className="p-2">交易簿／債券組合</th>
-                      {periods.map(([key, label]) => (
+                      {pnlPeriods.map(([key, label]) => (
                         <th key={key} className="p-2 text-right">
                           {label}
                         </th>
@@ -198,7 +193,7 @@ export function FolderPnlPanel({
                             {row.source_file} · {row.source_ref}
                           </p>
                         </td>
-                        {periods.map(([key]) => (
+                        {pnlPeriods.map(([key]) => (
                           <td
                             key={key}
                             className="whitespace-nowrap p-2 text-right tabular-nums"
@@ -237,7 +232,7 @@ export function FolderPnlPanel({
                             <thead>
                               <tr>
                                 <th className="p-1 text-left">項目</th>
-                                {periods
+                                {pnlPeriods
                                   .filter(([key]) => key !== 'week')
                                   .map(([key, label]) => (
                                     <th className="p-1 text-right" key={key}>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { input } from '@/shared/workspace-helpers';
+import { PnlPeriodCards } from './pnl-period-cards';
 import { pnlMoney, taipeiDate, type PnlPeriod } from './position-pnl-types';
 import {
   PositionPerformance,
@@ -23,12 +24,6 @@ export type PositionOverviewData = {
     >;
   })[];
 };
-const periods = [
-  ['day', 'Daily'],
-  ['week', 'Weekly'],
-  ['month', 'Monthly'],
-  ['year', 'Yearly'],
-] as const;
 
 export function PositionOverview({
   data,
@@ -48,33 +43,35 @@ export function PositionOverview({
   return (
     <section
       aria-label="部位期間總覽"
-      className="space-y-3 rounded-xl bg-slate-50 p-3"
+      className="min-w-0 space-y-4 rounded-2xl bg-slate-50 p-3 sm:p-4"
     >
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h4 className="font-semibold">全體部位損益</h4>
-          <p className="text-xs text-slate-500">
-            {asOf === taipeiDate() ? '今天' : '統計日'} {asOf} ·
-            含未分組及已關閉部位 ·{' '}
-            {source === 'manual' ? '手動登錄' : 'BBG 估算'}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-1 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-base font-semibold text-slate-900">
+              全體部位損益
+            </h4>
+            <span className="rounded-md bg-cyan-100/60 px-2 py-1 font-medium text-cyan-900">
+              {source === 'manual' ? '手動登錄' : 'BBG 估算'}
+            </span>
+          </div>
+          <p>
+            {asOf === taipeiDate() ? '今天' : '統計日'} {asOf}
+            {amount?.latest_data_date &&
+              ` · 最近資料日 ${amount.latest_data_date}`}
           </p>
-          {amount?.latest_data_date && (
-            <p className="text-xs text-slate-500">
-              最近資料日 {amount.latest_data_date}
-            </p>
-          )}
           {data && (
-            <p className="mt-1 text-xs text-slate-500">
+            <p>
               共 {data.position_count} 筆 · 持倉 {data.active_count} 筆 · 已關閉{' '}
-              {data.closed_count} 筆
+              {data.closed_count} 筆 · 含未分組部位
             </p>
           )}
         </div>
-        <label className="text-xs">
+        <label className="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-600">
           幣別
           <select
             aria-label="部位總覽幣別"
-            className={input}
+            className={`${input} mt-0! w-auto! bg-white!`}
             value={amount?.currency ?? ''}
             disabled={!data?.amounts.length}
             onChange={(e) => setSelected(e.target.value)}
@@ -91,50 +88,40 @@ export function PositionOverview({
       {!data ? (
         <output className="text-sm text-slate-500">讀取部位總覽中…</output>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {periods.map(([key, label]) => {
+        <PnlPeriodCards
+          currency={amount?.currency}
+          missingLabel="待取得損益"
+          getCard={(key, label) => {
             const metric = amount?.metrics[key];
-            const start = data.period_starts[key];
-            return (
-              <article
-                key={key}
-                aria-label={`${label} 部位損益`}
-                className="min-w-0 rounded-xl border bg-white p-3"
-              >
-                <h5 className="text-xs text-slate-500">
-                  {label} 損益{amount ? `（${amount.currency}）` : ''}
-                </h5>
-                <p
-                  className={`mt-2 text-2xl font-semibold tabular-nums ${metric?.value == null ? 'text-slate-400' : metric.value > 0 ? 'text-emerald-700' : metric.value < 0 ? 'text-red-700' : 'text-slate-900'}`}
-                >
-                  {metric?.value == null
-                    ? '待取得損益'
-                    : pnlMoney(metric.value)}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {key === 'day' ? asOf : `${start} ～ ${asOf}`}
-                </p>
-                {key === 'day' &&
-                  metric?.value == null &&
-                  amount?.latest_daily &&
-                  amount.latest_daily.date < asOf && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      最近有效日 {amount.latest_daily.date}：
-                      {pnlMoney(amount.latest_daily.daily_pnl)}
-                    </p>
-                  )}
-                <p className="mt-1 text-xs text-slate-500">
-                  {metric?.available ?? 0}/{metric?.total ?? 0} 筆可計算
-                  {metric &&
-                  metric.available > 0 &&
-                  metric.available < metric.total
-                    ? ' · 部分小計'
-                    : ''}
-                </p>
-              </article>
-            );
-          })}
-        </div>
+            const latest = amount?.latest_daily;
+            return {
+              ariaLabel: `${label} 部位損益`,
+              value: metric?.value,
+              date:
+                key === 'day' ? asOf : `${data.period_starts[key]} ～ ${asOf}`,
+              detail: (
+                <>
+                  <p>
+                    {metric?.available ?? 0}/{metric?.total ?? 0} 筆可計算
+                    {metric &&
+                      metric.available > 0 &&
+                      metric.available < metric.total && (
+                        <span className="text-amber-800"> · 部分小計</span>
+                      )}
+                  </p>
+                  {key === 'day' &&
+                    metric?.value == null &&
+                    latest &&
+                    latest.date < asOf && (
+                      <p>
+                        最近有效日 {latest.date}：{pnlMoney(latest.daily_pnl)}
+                      </p>
+                    )}
+                </>
+              ),
+            };
+          }}
+        />
       )}
       {data && (
         <PositionPerformance
