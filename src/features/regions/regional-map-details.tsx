@@ -1,6 +1,5 @@
-import { Source, button } from '../../shared/workspace-helpers';
+import { button } from '../../shared/workspace-helpers';
 import { ReviewEvidence } from './reviewed-regional-data';
-import { partyEvidenceLabel, partyValueLabel } from './regional-party-data';
 import type {
   RegionalMapObservation,
   RegionalMapReview,
@@ -91,7 +90,7 @@ export function RegionalMapDetails({
           此區有已核對資料，但目前地圖未繪出其邊界；不套到其他選區。
         </p>
       )}
-      <div className="grid items-start gap-3 lg:grid-cols-3">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
         <section aria-label="區域 GDP 或 GVA" className="min-w-0 space-y-2">
           <h4 className="text-sm font-semibold text-slate-900">GDP／GVA</h4>
           <EconomicObservations
@@ -108,64 +107,12 @@ export function RegionalMapDetails({
             empty="尚無此區已核實的逐區薪資；不以全國薪資代替，也不將缺值補零。"
           />
         </section>
-        <section aria-label="區域政治" className="min-w-0 space-y-2">
-          <h4 className="text-sm font-semibold text-slate-900">
-            政治 · 已核對首長
-          </h4>
-          {review.politics.length ? (
-            review.politics.map((row) => (
-              <article
-                key={row.code}
-                className="rounded-lg border bg-white p-3"
-              >
-                <p className="text-sm font-semibold text-slate-900">
-                  {row.name}
-                </p>
-                <p className="mt-1 text-xs text-slate-600">{row.office}</p>
-                <p className="mt-2 font-semibold text-slate-950">
-                  {row.holder}
-                </p>
-                <p className="mt-2 text-xs text-slate-700">
-                  {partyValueLabel(row)}：{row.party || '待逐筆核實'}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {partyEvidenceLabel(row)}
-                </p>
-                {row.party_source_url && (
-                  <div className="mt-1 text-xs">
-                    <Source url={row.party_source_url} label="政治身份來源" />
-                  </div>
-                )}
-                {row.party_sources
-                  ?.filter((source) => source.url !== row.party_source_url)
-                  .map((source) => (
-                    <div key={source.url} className="mt-1 text-xs">
-                      <Source url={source.url} label={source.name} />
-                    </div>
-                  ))}
-                {row.scope && (
-                  <p className="mt-2 text-xs leading-5 text-slate-600">
-                    {row.scope}
-                  </p>
-                )}
-                <ReviewEvidence source={row} />
-              </article>
-            ))
-          ) : (
-            <p className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">
-              尚無與此選區對應的已核實地方首長；不以中央政府或其他行政層級代理。
-            </p>
-          )}
-          <p className="text-xs leading-5 text-slate-500">
-            首長與黨籍不等於完整執政聯盟或反對黨名單。政治舊快照保留於政治風險地圖歷史區。
-          </p>
-          {onOpenPolitics && (
-            <button type="button" className={button} onClick={onOpenPolitics}>
-              查看政治風險地圖
-            </button>
-          )}
-        </section>
       </div>
+      {onOpenPolitics && (
+        <button type="button" className={button} onClick={onOpenPolitics}>
+          查看此區政治資料
+        </button>
+      )}
     </section>
   );
 }

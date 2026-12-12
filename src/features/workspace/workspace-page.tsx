@@ -66,6 +66,10 @@ export function TraderWorkspaceView({
 }) {
   const [country, setCountry] = useState('US');
   const [tab, setTab] = useState('overview');
+  const [politicalRegion, setPoliticalRegion] = useState<{
+    country: string;
+    id: string;
+  } | null>(null);
   const [category, setCategory] = useState('inflation');
   const [overviewCountry, setOverviewCountry] = useState<string | null>(null);
   const [macroView, setMacroView] = useState<
@@ -346,7 +350,10 @@ export function TraderWorkspaceView({
               <button
                 key={c}
                 className={`${button} ${country === c ? 'bg-cyan-100' : ''}`}
-                onClick={() => setCountry(c)}
+                onClick={() => {
+                  setPoliticalRegion(null);
+                  setCountry(c);
+                }}
               >
                 {countryNames[c]} {c}
               </button>
@@ -361,7 +368,10 @@ export function TraderWorkspaceView({
                 key={k}
                 className={`${button} ${tab === k ? 'bg-cyan-100' : ''}`}
                 aria-pressed={tab === k}
-                onClick={() => setTab(k)}
+                onClick={() => {
+                  setPoliticalRegion(null);
+                  setTab(k);
+                }}
               >
                 {v}
               </button>
@@ -471,7 +481,10 @@ export function TraderWorkspaceView({
               data={data.regional_industry}
               snapshotData={data.regional_structure}
               country={country}
-              onOpenPolitics={() => setTab('political-risk')}
+              onOpenPolitics={(id) => {
+                setPoliticalRegion(id ? { country, id } : null);
+                setTab('political-risk');
+              }}
               review={data.regional_review?.markets[country]}
             />
           )}
@@ -482,6 +495,11 @@ export function TraderWorkspaceView({
               map={data.regional_industry.markets[country]?.map}
               snapshot={data.regional_structure.markets[country]}
               review={data.regional_review?.markets[country]}
+              initialRegion={
+                politicalRegion?.country === country
+                  ? politicalRegion.id
+                  : undefined
+              }
             />
           )}
           {tab === 'energy' && (

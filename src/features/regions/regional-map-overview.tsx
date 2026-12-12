@@ -2,7 +2,6 @@ import type {
   RegionalMapObservation,
   RegionalMapReview,
 } from './regional-map-data';
-import { partyEvidenceLabel, partyValueLabel } from './regional-party-data';
 
 export type RegionalOverviewRow = {
   id: string;
@@ -71,85 +70,56 @@ export function RegionalMapOverview({
         <h3 className="text-lg font-semibold text-slate-950">
           {countryName} · 區域概覽
         </h3>
-        <p className="mt-1 text-sm leading-6 text-slate-600">
-          先比較各區資料，點選區域名稱或地圖即可查看完整明細；將選單切回「請選擇區域」可返回此概覽。
-        </p>
         <p className="mt-1 text-xs text-slate-500">
           {rows.length - outside} 個地圖選區
           {outside ? `，另含 ${outside} 個未繪入地圖的地區` : ''}
           。各列保留原口徑與年份，跨統計區的資料分列查閱。
         </p>
       </div>
-      <div className="max-h-[560px] overflow-auto rounded-lg border bg-white">
-        <table
-          aria-label="各區 GDP 薪資與政治概覽"
-          className="w-full min-w-[880px] text-left text-sm"
-        >
-          <thead className="sticky top-0 bg-slate-50 text-xs text-slate-600">
-            <tr>
-              <th className="px-4 py-3">區域</th>
-              <th className="px-4 py-3">GDP／GVA</th>
-              <th className="px-4 py-3">薪資／工時報酬</th>
-              <th className="px-4 py-3">已核對首長</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.map((region) => (
-              <tr key={region.id} className="align-top hover:bg-cyan-50/50">
-                <td className="px-4 py-3">
-                  <button
-                    type="button"
-                    className="text-left font-semibold text-cyan-800 underline focus-visible:outline-cyan-600"
-                    aria-label={`查看 ${region.name} 區域明細`}
-                    onClick={() => onSelect(region.id)}
-                  >
-                    {region.name}
-                  </button>
-                  {region.outsideMap && (
-                    <p className="mt-1 text-xs text-amber-900">地圖範圍外</p>
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <OverviewMetric observations={region.review.income} />
-                </td>
-                <td className="px-4 py-3">
-                  <OverviewMetric observations={region.review.wages} />
-                </td>
-                <td className="px-4 py-3 text-xs leading-5">
-                  {region.review.politics.length === 1 ? (
-                    <>
-                      <a
-                        className="font-semibold text-cyan-800 underline"
-                        href={region.review.politics[0].source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {region.review.politics[0].holder}
-                      </a>
-                      <p className="text-slate-500">
-                        {region.review.politics[0].office}
-                      </p>
-                      <p className="text-slate-500">
-                        {partyValueLabel(region.review.politics[0])}：
-                        {region.review.politics[0].party || '待核實'}
-                      </p>
-                      <p className="text-slate-500">
-                        {partyEvidenceLabel(region.review.politics[0])}
-                      </p>
-                    </>
-                  ) : region.review.politics.length ? (
-                    <p>
-                      {region.review.politics.length} 個職位分列，選區後查看
-                    </p>
-                  ) : (
-                    <span className="text-slate-500">無對應已核實首長</span>
-                  )}
-                </td>
+      <details className="rounded-lg border bg-white">
+        <summary className="cursor-pointer p-3 text-sm font-semibold">
+          展開各區數值比較
+        </summary>
+        <div className="max-h-[560px] overflow-auto">
+          <table
+            aria-label="各區 GDP 與薪資比較"
+            className="w-full min-w-[620px] text-left text-sm"
+          >
+            <thead className="sticky top-0 bg-slate-50 text-xs text-slate-600">
+              <tr>
+                <th className="px-4 py-3">區域</th>
+                <th className="px-4 py-3">GDP／GVA</th>
+                <th className="px-4 py-3">薪資／工時報酬</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map((region) => (
+                <tr key={region.id} className="align-top hover:bg-cyan-50/50">
+                  <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      className="text-left font-semibold text-cyan-800 underline focus-visible:outline-cyan-600"
+                      aria-label={`查看 ${region.name} 區域明細`}
+                      onClick={() => onSelect(region.id)}
+                    >
+                      {region.name}
+                    </button>
+                    {region.outsideMap && (
+                      <p className="mt-1 text-xs text-amber-900">地圖範圍外</p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <OverviewMetric observations={region.review.income} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <OverviewMetric observations={region.review.wages} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 }

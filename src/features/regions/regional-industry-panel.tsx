@@ -52,13 +52,14 @@ function RegionReferenceMap({
   country: string;
   map: ReferenceMap;
   review?: RegionalReviewMarket;
-  onOpenPolitics?: () => void;
+  onOpenPolitics?: (region?: string) => void;
 }) {
   const [geometry, setGeometry] = useState<ReferenceGeometry | null>(null);
   const [selected, setSelected] = useState('');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [colorMetric, setColorMetric] = useState<MapColorMetric>('income');
+  const [colorMetric, setColorMetric] =
+    useState<Exclude<MapColorMetric, 'politics'>>('income');
   const [colorCohort, setColorCohort] = useState('');
   useEffect(() => {
     const abort = new AbortController();
@@ -110,6 +111,19 @@ function RegionReferenceMap({
     reviewedMapRegion(country, region.name, review),
   );
   const colors = regionalMapColors(coverage, colorMetric, colorCohort);
+  const leadingRegions = coverage
+    .flatMap((row, index) =>
+      colors.paints[index].status === 'value' && geometry
+        ? [
+            {
+              region: geometry.regions[index],
+              value: row[colorMetric][0].row.value,
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 3);
   return (
     <Panel title={map.title}>
       <div data-region-map={country} className="space-y-4">
@@ -122,7 +136,7 @@ function RegionReferenceMap({
           </span>
         </div>
         <p className="text-xs leading-5 text-slate-600">
-          點選地圖、使用選單或鍵盤查看逐區 GDP／GVA、薪資及已核對首長。
+          點選地圖、使用選單或鍵盤查看逐區 GDP／GVA、薪資與工時報酬。
           行政單位對照供資料查閱；地圖邊界年份與官方統計分類可能不同，數值範圍以各來源為準。
         </p>
         {error ? (
@@ -150,6 +164,35 @@ function RegionReferenceMap({
               colors={colors}
               onCohort={setColorCohort}
             />
+            {!!leadingRegions.length && colors.cohort && (
+              <section
+                aria-label="同版本區域前三"
+                className="rounded-lg border bg-slate-50 p-3"
+              >
+                <h3 className="text-sm font-semibold">
+                  {colors.cohort.title} · 前三個可比較選區
+                </h3>
+                <ol className="mt-2 grid gap-2 text-xs sm:grid-cols-3">
+                  {leadingRegions.map(({ region, value }) => (
+                    <li key={region.id} className="min-w-0">
+                      <button
+                        type="button"
+                        className="text-left font-semibold text-cyan-800 underline"
+                        onClick={() => setSelected(region.id)}
+                      >
+                        {region.name}
+                      </button>
+                      <p className="mt-1 font-mono">
+                        {value.toLocaleString('en-US', {
+                          maximumFractionDigits: 3,
+                        })}{' '}
+                        {colors.cohort?.unit}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
             <svg
               viewBox={country === 'UK' ? '200 0 240 360' : '0 0 640 360'}
               aria-label={`${countryNames[country]}可點選的區域地圖`}
@@ -288,26 +331,8 @@ function RegionReferenceMap({
                 </div>
               </div>
             )}
-            <div
-              className="flex flex-wrap gap-2 text-xs"
-              aria-label="區域地圖資料覆蓋"
-            >
-              <span className="rounded-full border bg-slate-50 px-3 py-1">
-                經濟總量明細{' '}
-                {coverage.filter((row) => row.income.length).length}/
-                {geometry.regions.length} 選區
-              </span>
-              <span className="rounded-full border bg-slate-50 px-3 py-1">
-                薪資明細 {coverage.filter((row) => row.wages.length).length}/
-                {geometry.regions.length} 選區
-              </span>
-              <span className="rounded-full border bg-slate-50 px-3 py-1">
-                首長資料 {coverage.filter((row) => row.politics.length).length}/
-                {geometry.regions.length} 選區
-              </span>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <label className="text-sm font-medium text-slate-700">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="w-full max-w-lg text-sm font-medium text-slate-700">
                 選擇區域
                 <select
                   aria-label="地圖區域"
@@ -332,30 +357,15 @@ function RegionReferenceMap({
                   )}
                 </select>
               </label>
-              <div
-                aria-live="polite"
-                className="rounded-lg border bg-cyan-50 p-3"
-              >
-                <p className="text-sm font-semibold">
-                  {active?.name ?? outside?.name ?? '區域概覽'}
-                </p>
-                <p className="mt-1 text-xs leading-5 text-slate-600">
-                  {active
-                    ? `區域代碼 ${active.id}`
-                    : outside
-                      ? '此統計區未繪入目前地圖。'
-                      : '地圖顏色顯示各區概覽；點選區域查看明細，下方亦可查閱比較表。'}
-                </p>
-                {(active || outside) && (
-                  <button
-                    type="button"
-                    className={`${button} mt-2`}
-                    onClick={() => setSelected('')}
-                  >
-                    返回區域概覽
-                  </button>
-                )}
-              </div>
+              {(active || outside) && (
+                <button
+                  type="button"
+                  className={button}
+                  onClick={() => setSelected('')}
+                >
+                  返回區域概覽
+                </button>
+              )}
             </div>
             {active || outside ? (
               <RegionalMapDetails
@@ -365,7 +375,9 @@ function RegionReferenceMap({
                   active ? mapRegionScope(country, active.name) : undefined
                 }
                 outsideMap={Boolean(outside)}
-                onOpenPolitics={onOpenPolitics}
+                onOpenPolitics={
+                  onOpenPolitics ? () => onOpenPolitics(selected) : undefined
+                }
               />
             ) : (
               <RegionalMapOverview
@@ -1221,35 +1233,38 @@ export function RegionalIndustryWorkspace({
   data: VerifiedRegionalIndustry;
   snapshotData: RegionalStructureSnapshot;
   country: string;
-  onOpenPolitics?: () => void;
+  onOpenPolitics?: (region?: string) => void;
   review?: RegionalReviewMarket;
 }) {
-  const [section, setSection] = useState<RegionalSection>('inventory');
+  const [section, setSection] = useState<RegionalSection>('map');
   const market = data.markets[country];
   const snapshot = snapshotData.markets[country];
   if (!market) return <Missing reason="此國家尚無完成核實的區域與產業資料。" />;
   const inventory = regionalRestorationInventory(market, snapshot, review);
+  const leadingSectors =
+    market.equity.status === 'unverified'
+      ? []
+      : [...(market.equity.sectors ?? [])]
+          .sort((a, b) => b.value - a.value)
+          .slice(0, 3);
   const sections: Array<[typeof section, string]> = [
     ['map', '區域地圖'],
-    ['inventory', '原先有哪些內容'],
     ['equity', '股市產業結構'],
     ['companies', '代表公司營收'],
     ['labor', '產業薪資'],
     ['regional', '區域經濟帳'],
+    ['inventory', '原先有哪些內容'],
   ];
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm md:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-emerald-800">
-              原區域與產業工作區 · 逐項回查
-            </p>
             <h2 className="mt-1 text-xl font-semibold text-slate-950">
               {market.name} · 區域與產業
             </h2>
-            <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">
-              {data.methodology}
+            <p className="mt-2 text-sm text-slate-700">
+              區域經濟分布、指數產業權重與薪資。
             </p>
           </div>
           <span className="rounded-full border border-emerald-300 bg-white px-3 py-1 text-xs font-medium text-emerald-800">
@@ -1277,17 +1292,97 @@ export function RegionalIndustryWorkspace({
       </div>
 
       {section === 'map' && (
-        <RegionReferenceMap
-          key={country}
-          country={country}
-          map={market.map}
-          review={review}
-          onOpenPolitics={onOpenPolitics}
-        />
+        <>
+          <section
+            aria-label="市場產業重點"
+            className="grid gap-3 md:grid-cols-3"
+          >
+            <article className="min-w-0 rounded-xl border bg-white p-4">
+              <h3 className="text-sm font-semibold">
+                {market.equity.benchmark} · 主要產業
+              </h3>
+              {leadingSectors.length ? (
+                <dl className="mt-2 space-y-1 text-xs">
+                  {leadingSectors.map((row) => (
+                    <div key={row.label} className="flex justify-between gap-3">
+                      <dt>{row.label}</dt>
+                      <dd className="font-mono">{row.value.toFixed(2)}%</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="mt-2 text-xs text-slate-600">完整權重待核實</p>
+              )}
+              <p className="mt-2 text-xs text-slate-500">
+                {market.equity.period}
+              </p>
+              <button
+                type="button"
+                className={`${button} mt-2`}
+                onClick={() => setSection('equity')}
+              >
+                查看產業權重
+              </button>
+            </article>
+            <article className="min-w-0 rounded-xl border bg-white p-4">
+              <h3 className="text-sm font-semibold">產業薪資</h3>
+              <p className="mt-2 text-sm">{market.labor.headline}</p>
+              <p className="mt-2 text-xs text-slate-500">
+                {market.labor.period}
+              </p>
+              <button
+                type="button"
+                className={`${button} mt-2`}
+                onClick={() => setSection('labor')}
+              >
+                查看產業薪資
+              </button>
+            </article>
+            <article className="min-w-0 rounded-xl border bg-white p-4">
+              <h3 className="text-sm font-semibold">代表公司營收</h3>
+              <p className="mt-2 text-sm">
+                {review?.companies.length
+                  ? `已核對 ${review.companies.length} 家代表公司`
+                  : '營收資料待核實'}
+              </p>
+              {!!review?.companies.length && (
+                <p className="mt-2 text-xs leading-5 text-slate-600">
+                  {review.companies.map((row) => row.name).join('、')}
+                </p>
+              )}
+              <button
+                type="button"
+                className={`${button} mt-2`}
+                onClick={() => setSection('companies')}
+              >
+                查看公司營收
+              </button>
+            </article>
+          </section>
+          <RegionReferenceMap
+            key={country}
+            country={country}
+            map={market.map}
+            review={review}
+            onOpenPolitics={onOpenPolitics}
+          />
+          {onOpenPolitics && (
+            <button
+              type="button"
+              className={button}
+              onClick={() => onOpenPolitics()}
+            >
+              查看政治風險地圖
+            </button>
+          )}
+        </>
       )}
       {section === 'inventory' && (
         <>
           <Panel title="原先放在「區域與產業」的內容">
+            <p className="mb-3 text-xs leading-5 text-slate-600">
+              {data.methodology}
+            </p>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {inventory.map((item) => {
                 const [label, style] = restorationLabels[item.status];
@@ -1513,15 +1608,20 @@ export function RegionalIndustryWorkspace({
               </p>
             </article>
           </div>
-          <Panel
-            title={`${snapshot?.name ?? market.name} · 區域人口、GDP 與產業快照`}
-          >
-            <RestoredRegionalTables
-              snapshot={snapshot}
-              country={country}
-              map={market.map}
-            />
-          </Panel>
+          <details className="rounded-xl border bg-white p-4">
+            <summary className="cursor-pointer text-sm font-semibold">
+              展開區域人口、GDP 與產業歷史快照
+            </summary>
+            <Panel
+              title={`${snapshot?.name ?? market.name} · 區域人口、GDP 與產業快照`}
+            >
+              <RestoredRegionalTables
+                snapshot={snapshot}
+                country={country}
+                map={market.map}
+              />
+            </Panel>
+          </details>
         </div>
       )}
     </div>

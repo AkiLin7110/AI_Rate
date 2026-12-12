@@ -273,7 +273,7 @@ export function mapRegionScope(country: string, name: string) {
   if (country === 'UK' && ukEnglishRegions.includes(name))
     return '此為英格蘭 ITL1 區域；地圖使用 ONS 2021 邊界與明確代碼對照，不代表獨立權力下放政府，也不以英國首相或 London 市長代理區域首長。';
   if (country === 'IT' && name === 'Trentino-Alto Adige')
-    return '此地圖大區包含 Bolzano/Bozen 與 Trento 兩個自治省；以下分列 GDP、工時報酬及省首長，不平均薪資或將兩省首長標成大區首長。';
+    return '此地圖大區包含 Bolzano/Bozen 與 Trento 兩個自治省；下方分列兩省的 GDP 與工時報酬。';
   return '';
 }
 
@@ -308,8 +308,5 @@ export function mapReviewSummary(review: RegionalMapReview) {
       : review.wages.length
         ? `薪資分列 ${review.wages.length} 個統計區`
         : '逐區薪資待核實';
-  const politics =
-    review.politics.map((row) => `${row.office}：${row.holder}`).join('；') ||
-    '地方首長待核實或無對應職位';
-  return `${income}；${wage}；${politics}`;
+  return `${income}；${wage}`;
 }
