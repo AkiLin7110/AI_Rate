@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import requests
 
 from backend.storage.sqlite_store import COUNTRY_DIR, ROOT, connect, utc_now
-from backend.validation.evidence_store import retain_response
+from backend.validation.evidence_store import retain_employment_receipt, retain_response
 
 BASE = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
 DESTINATION = ROOT / "data" / "official_sources" / "bls_employment_20260925.json"
@@ -55,6 +55,11 @@ def capture() -> dict:
     DESTINATION.parent.mkdir(parents=True, exist_ok=True)
     DESTINATION.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     now = utc_now()
+    retain_employment_receipt([
+        dict(series_id=sid, release_vintage=captured_at[:10], received_at=captured_at,
+             response_sha256=next(r["response_sha256"] for r in rows if r["series_id"] == sid))
+        for sid in SERIES
+    ])
     with connect(COUNTRY_DIR / "market_us.sqlite3") as conn:
         for row in rows:
             conn.execute(
