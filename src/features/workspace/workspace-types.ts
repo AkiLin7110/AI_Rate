@@ -16,6 +16,7 @@ export type WorkspacePoint = {
   verification_scope: string;
   verified_at: string;
   source_url: string;
+  reference_url?: string;
   source_name: string;
   observation_notes: string;
   source_flags?: string;

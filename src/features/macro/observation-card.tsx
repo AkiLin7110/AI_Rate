@@ -20,9 +20,11 @@ export function PointCard({
   const badge =
     point.status === 'official_missing'
       ? '官方確認缺值'
-      : point.verification_kind === 'calculated'
-        ? '官方輸入／計算已驗算'
-        : '官方已核實';
+      : point.verification_kind === 'bloomberg'
+        ? 'Bloomberg 年增率已核對'
+        : point.verification_kind === 'calculated'
+          ? '官方輸入／計算已驗算'
+          : '官方已核實';
   return (
     <article
       data-observation-id={point.id}
@@ -205,7 +207,26 @@ export function PointCard({
                 <p>
                   版本 {p.release_vintage} · 核對 {p.verified_at}
                 </p>
-                <Source url={p.source_url} />
+                <Source
+                  url={p.source_url}
+                  label={
+                    p.verification_kind === 'bloomberg'
+                      ? 'Bloomberg 歷史資料'
+                      : '原始來源'
+                  }
+                />
+                {p.reference_url && (
+                  <div>
+                    <Source
+                      url={p.reference_url}
+                      label={
+                        p.period === '2025-10'
+                          ? 'BLS 當月未發布 CPI，查看缺值說明'
+                          : '對照當月 BLS 公告'
+                      }
+                    />
+                  </div>
+                )}
               </div>
             ))}
           </div>

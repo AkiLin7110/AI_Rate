@@ -16,8 +16,8 @@ from backend.validation.data_audit import build_data_quality_report
 from backend.validation.official_bank_facts import verified_central_banks
 from backend.validation.official_fiscal_facts import verified_fiscal
 from backend.validation.official_industry_facts import verified_regional_industry
-from backend.validation.regional_review import regional_review
 from backend.validation.official_international_facts import verified_international
+from backend.validation.regional_review import regional_review
 
 CATEGORIES = {
     "inflation": "通膨",
@@ -305,6 +305,7 @@ def project(audit, updates):
                 "verified_at",
                 "source_url",
                 "source_artifact",
+                "reference_url",
                 "observation_notes",
                 "source_flags",
                 "version_label",
@@ -318,7 +319,9 @@ def project(audit, updates):
             category=category,
             source_name=row["current_source"],
             verification_scope=(
-                "official_inputs_and_calculation"
+                "bloomberg_history"
+                if row["verification_kind"] == "bloomberg"
+                else "official_inputs_and_calculation"
                 if row["verification_kind"] == "calculated"
                 else (
                     "published_observation"
