@@ -7,18 +7,17 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 from backend.runtime import browser_launch_options
-from backend.market.region_maps import reference_maps
+from backend.validation.official_industry_facts import verified_regional_industry
+from backend.validation.regional_review import regional_review
 from backend.settings import ROOT
 from tests.e2e.test_macro_heatmap_browser import workspace_fixture
 
 
 def main():
     fixture = workspace_fixture()
-    reviewed = json.loads((ROOT / "config/verified_regional_industry.json").read_text())
-    maps = reference_maps()
+    reviewed = verified_regional_industry()
+    fixture["regional_review"] = regional_review()
     snapshots = json.loads((ROOT / "config/regional_structure.json").read_text())
-    for code, market in reviewed["markets"].items():
-        market["map"] = maps[code]
     fixture["regional_industry"] = reviewed
     fixture["regional_structure"] = {
         **snapshots,
@@ -90,39 +89,86 @@ def main():
                         "heading", name="大型股指數產業權重", exact=True
                     )
                 )
-                expect(equity_card).to_contain_text(
-                    "待核實" if code == "FR" else "已恢復"
-                )
-                page.get_by_role(
-                    "button", name="查看地方執政／反對黨", exact=True
+                expect(equity_card).to_contain_text("已恢復")
+                review = fixture["regional_review"]["markets"][code]
+                if code == "FR":
+                    navigation.get_by_role(
+                        "button", name="股市產業結構", exact=True
+                    ).click()
+                    expect(
+                        page.get_by_text("資料期：2026-11-30", exact=False)
+                    ).to_be_visible()
+                    expect(page.get_by_text("28.56%", exact=True)).to_be_visible()
+                navigation.get_by_role(
+                    "button", name="代表公司營收", exact=True
                 ).click()
-                expect(
-                    page.get_by_text("原記錄日期：2026-08-30", exact=False)
-                ).to_be_visible()
-                expected_rows = len(
-                    fixture["regional_structure"]["markets"][code]["administration"][
-                        "regions"
-                    ]
-                )
-                expect(page.locator("tbody tr")).to_have_count(expected_rows)
+                for company in review["companies"]:
+                    expect(
+                        page.get_by_role("heading", name=company["name"], exact=True)
+                    ).to_be_visible()
+                    expect(
+                        page.get_by_text(company["period"], exact=False).first
+                    ).to_be_visible()
                 navigation.get_by_role("button", name="區域經濟帳", exact=True).click()
+                for release in review["economics"]:
+                    if release["rows"]:
+                        table = page.get_by_role(
+                            "table",
+                            name=f'{release["title"]} · {release["period"]}',
+                            exact=True,
+                            include_hidden=True,
+                        )
+                        expect(table.locator("tbody tr")).to_have_count(
+                            len(release["rows"])
+                        )
                 expect(
                     page.get_by_text("歷史快照已恢復 · 待逐列核實", exact=True)
                 ).to_be_visible()
                 expect(
                     page.get_by_role("img", name=f"{label}人口占比熱度地圖", exact=True)
                 ).to_be_visible()
-                if code == "UK":
-                    expect(
-                        page.get_by_role(
-                            "link", name="ONS 修訂公告（2026-12-12 回查）", exact=False
-                        )
-                    ).to_be_visible()
                 navigation.get_by_role(
                     "button", name="原先有哪些內容", exact=True
                 ).click()
+                expect(
+                    navigation.get_by_role("button", name="地方政治舊快照", exact=True)
+                ).to_have_count(0)
+                page.get_by_role(
+                    "button", name="查看地方執政／反對黨", exact=True
+                ).click()
+                workspace = page.get_by_role("navigation", name="國家工作區")
+                expect(
+                    workspace.get_by_role("button", name="政治風險地圖", exact=True)
+                ).to_have_attribute("aria-pressed", "true")
+                current = page.get_by_role("table", name="本次核對政治首長", exact=True)
+                expect(current.locator("tbody tr")).to_have_count(
+                    len(review["politics"])
+                )
+                history = (
+                    page.locator("details")
+                    .filter(
+                        has=page.locator("summary").filter(has_text="地方政治歷史快照")
+                    )
+                    .first
+                )
+                history.locator("summary").first.click()
+                expect(
+                    history.get_by_text("原記錄日期：2026-08-30", exact=False)
+                ).to_be_visible()
+                expected_rows = len(
+                    fixture["regional_structure"]["markets"][code]["administration"][
+                        "regions"
+                    ]
+                )
+                expect(history.locator("tbody tr")).to_have_count(expected_rows)
+                if code == "ES":
+                    page.screenshot(
+                        path=str(output / "politics-updated-desktop.png"),
+                        full_page=True,
+                    )
+                workspace.get_by_role("button", name="區域與產業", exact=True).click()
                 print(
-                    f"PASS {code}: inventory, politics {expected_rows} rows, regional geometry",
+                    f"PASS {code}: companies, {len(review['economics'])} economics releases, {len(review['politics'])} current + {expected_rows} historic political records",
                     flush=True,
                 )
             page.screenshot(path=str(output / "inventory-desktop.png"), full_page=True)
@@ -131,6 +177,9 @@ def main():
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
             )
             page.get_by_role("button", name="查看地方執政／反對黨", exact=True).click()
+            expect(
+                page.get_by_role("table", name="本次核對政治首長", exact=True)
+            ).to_be_visible()
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
             )
