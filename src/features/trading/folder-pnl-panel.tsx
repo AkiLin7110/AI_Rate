@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, errorMessage } from '@/shared/api-client';
-import { PnlPeriodCards, pnlPeriods } from './pnl-period-cards';
+import { PnlPeriodCards, pnlPeriods, pnlTone } from './pnl-period-cards';
 import { pnlMoney, type PnlPeriod } from './position-pnl-types';
 import { FolderHoldings, type LedgerHoldingsData } from './folder-holdings';
 
@@ -176,13 +176,13 @@ export function FolderPnlPanel({
                   {report.missing_weekdays.join('、')}（可能含休市日）。
                 </p>
               )}
-              <div className="max-w-full overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table className="w-full min-w-[610px] text-left text-xs tabular-nums">
                   <thead>
-                    <tr className="border-b text-slate-500">
-                      <th className="p-2">交易簿／債券組合</th>
+                    <tr className="border-b border-slate-200 bg-slate-100/80 text-slate-600">
+                      <th className="px-3 py-2.5">交易簿／債券組合</th>
                       {pnlPeriods.map(([key, label]) => (
-                        <th key={key} className="p-2 text-right">
+                        <th key={key} className="px-3 py-2.5 text-right">
                           {label}
                         </th>
                       ))}
@@ -190,9 +190,14 @@ export function FolderPnlPanel({
                   </thead>
                   <tbody>
                     {report.rows.map((row) => (
-                      <tr key={row.id} className="border-b last:border-0">
-                        <td className="p-2">
-                          <p className="font-medium">{row.label}</p>
+                      <tr
+                        key={row.id}
+                        className="border-b border-slate-100 last:border-0 hover:bg-cyan-50/40"
+                      >
+                        <td className="px-3 py-2.5">
+                          <p className="mb-0.5 font-semibold wrap-anywhere">
+                            {row.label}
+                          </p>
                           <p className="text-slate-500">
                             {row.source_file} · {row.source_ref}
                           </p>
@@ -200,11 +205,11 @@ export function FolderPnlPanel({
                         {pnlPeriods.map(([key]) => (
                           <td
                             key={key}
-                            className="whitespace-nowrap p-2 text-right tabular-nums"
+                            className={`whitespace-nowrap px-3 py-2.5 text-right align-top font-medium ${pnlTone(row[key])}`}
                           >
                             {money(row[key])}
                             {key === 'week' && (
-                              <p className="text-slate-500">
+                              <p className="mt-0.5 font-normal text-slate-500">
                                 {row.week_available}/{report.week_dates.length}{' '}
                                 份日報有資料
                               </p>
@@ -218,7 +223,7 @@ export function FolderPnlPanel({
               </div>
               {report.source === 'bonds' && (
                 <details>
-                  <summary className="cursor-pointer text-sm">
+                  <summary className="w-fit cursor-pointer text-sm font-medium text-cyan-800">
                     查看債券損益組成
                   </summary>
                   <div className="mt-2 grid gap-3 lg:grid-cols-2">
@@ -227,12 +232,12 @@ export function FolderPnlPanel({
                       .map((row) => (
                         <div
                           key={row.id}
-                          className="min-w-0 overflow-x-auto rounded border p-2"
+                          className="min-w-0 overflow-x-auto rounded-xl border border-slate-200 bg-white p-3"
                         >
                           <p className="text-sm font-medium">
-                            {row.label} · TWD
+                            {row.label} · {report.currency}
                           </p>
-                          <table className="mt-2 w-full text-xs">
+                          <table className="mt-2 w-full whitespace-nowrap text-xs tabular-nums">
                             <thead>
                               <tr>
                                 <th className="p-1 text-left">項目</th>
@@ -252,7 +257,7 @@ export function FolderPnlPanel({
                                   {(['day', 'month', 'year'] as const).map(
                                     (key) => (
                                       <td
-                                        className="whitespace-nowrap p-1 text-right tabular-nums"
+                                        className={`p-1 text-right ${pnlTone(component[key])}`}
                                         key={key}
                                       >
                                         {money(component[key])}
