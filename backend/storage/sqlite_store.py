@@ -86,6 +86,11 @@ def init_databases() -> None:
                 fetched_at TEXT NOT NULL,
                 PRIMARY KEY (ticker, stage, period)
             )""",
+            """CREATE TABLE IF NOT EXISTS bloomberg_surprise_calendar (
+                ticker TEXT NOT NULL,
+                release_at TEXT NOT NULL,
+                PRIMARY KEY (ticker, release_at)
+            )""",
             """CREATE TABLE IF NOT EXISTS bloomberg_surprise_moves (
                 market TEXT NOT NULL,
                 release_at TEXT NOT NULL,
