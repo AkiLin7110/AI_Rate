@@ -385,7 +385,7 @@ export function RatesDashboard() {
             )}
             {view === 'backtest' && <BacktestView />}
             {view === 'pricing' && <PricingView workspace={workspace} />}
-            {view === 'surprise' && <SurpriseView workspace={workspace} />}
+            {view === 'surprise' && <SurpriseView />}
             {view === 'carry' && <CarryView />}
             {view === 'daily-anomalies' && <DailyAnomalyView />}
             {view === 'funding' && <FundingDashboardView />}

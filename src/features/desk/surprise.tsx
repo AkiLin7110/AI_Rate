@@ -1,29 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
-import { countryNames, Source } from '@/shared/workspace-helpers';
-import type { Workspace } from '../workspace/workspace-types';
-import { unifiedCalendarEvents } from '../calendar/calendar-data';
-import { calendarCheckedAt } from '../calendar/calendar-schedule';
+import { RefreshCw } from 'lucide-react';
+import { errorMessage } from '@/shared/api-client';
+import { countryNames } from '@/shared/workspace-helpers';
 import { calendarCountries } from '../calendar/calendar-types';
-import { useDeskRecords } from './desk-records';
-import { surpriseHistory, surpriseSources } from './surprise-history';
-import type { SurpriseRecord } from './desk-types';
 import {
-  calendarSeed,
+  loadSurpriseMoves,
   marketIndex,
+  reactions,
   similarReleases,
   surpriseResults,
+  syncSurprise,
   taipeiMinute,
+  type SurpriseFeed,
+  type SurpriseMoves,
   type SurpriseResult,
   type SurpriseScale,
 } from './surprise-data';
 
-const schedule = unifiedCalendarEvents()
-  .filter((e) => e.type === 'economic')
-  .map((event) => ({ event, seed: calendarSeed(event) }));
 const heading = 'font-semibold text-slate-900';
 const note = 'text-xs leading-5 text-slate-500';
 const scroll =
-  'mt-3 max-h-72 overflow-auto [&_thead]:sticky [&_thead]:top-0 [&_thead]:bg-slate-50';
+  'mt-3 max-h-80 overflow-auto [&_thead]:sticky [&_thead]:top-0 [&_thead]:bg-slate-50';
 
 function number(value: number | null, signed = false, digits = 4) {
   return value == null || !Number.isFinite(value)
@@ -35,52 +32,92 @@ function number(value: number | null, signed = false, digits = 4) {
 }
 const delta = (value: number | null) => number(value, true, 3);
 const stamp = (at: string) => at.replace('T', ' ');
+function fetched(at: string | null) {
+  const ms = Date.parse(at ?? '');
+  return Number.isFinite(ms) ? stamp(taipeiMinute(ms)) : '—';
+}
 const releaseKey = (row: SurpriseResult) =>
   JSON.stringify([row.key, row.record.period, row.record.releaseAt]);
-type Edit = ((seed: Partial<SurpriseRecord>) => void) | undefined;
 
-export function SurpriseView({ workspace }: { workspace: Workspace | null }) {
+function useSurpriseFeed() {
+  const [feed, setFeed] = useState<SurpriseFeed | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number;
+    let due = 0;
+    let mode: Parameters<typeof syncSurprise>[0] = refresh ? 'force' : 'open';
+    async function update() {
+      if (Date.now() < due || document.visibilityState === 'hidden') return;
+      window.clearTimeout(timer);
+      due = Infinity;
+      setLoading(true);
+      try {
+        const result = await syncSurprise(mode, controller.signal, setFeed);
+        if (!result || controller.signal.aborted) return;
+        setError('');
+        mode = result.refreshing ? 'poll' : 'auto';
+      } catch (reason) {
+        if (controller.signal.aborted) return;
+        setError(errorMessage(reason));
+        mode = 'open';
+      }
+      setLoading(false);
+      const delay = mode === 'poll' ? 2000 : 300_000;
+      due = Date.now() + delay;
+      timer = window.setTimeout(update, delay);
+    }
+    void update();
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [refresh]);
+  return {
+    feed,
+    error,
+    busy: loading || (!!feed?.refreshing && !error),
+    refresh: () => setRefresh((id) => id + 1),
+  };
+}
+
+export function SurpriseView() {
+  const { feed, error, busy, refresh } = useSurpriseFeed();
+  const cached =
+    !busy &&
+    !!feed?.attemptedAt &&
+    (!feed.updatedAt || feed.attemptedAt > feed.updatedAt);
   const [market, setMarket] = useState('all');
-  const {
-    rows,
-    editor,
-    edit: openEditor,
-    ready,
-    historical,
-  } = useDeskRecords(
-    'surprise',
-    {
-      market: calendarCountries.find((code) => code === market),
-    },
-    { rows: surpriseHistory, sources: surpriseSources },
-  );
-  const edit = ready ? openEditor : undefined;
-  const [scale, setScale] = useState<SurpriseScale>('surveyZ');
+  const [scale, setScale] = useState<SurpriseScale>('historyZ');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
-  const results = useMemo(() => surpriseResults(rows, now), [rows, now]);
+  const results = useMemo(
+    () => surpriseResults(feed?.rows ?? [], now),
+    [feed, now],
+  );
   const visible = results.filter(
     (row) => market === 'all' || row.record.market === market,
   );
-  const today = taipeiMinute(now).slice(0, 10);
   return (
     <div className="desk-view" aria-label="Economic Surprise">
       <section className="desk-panel">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">
               Economic Surprise · 經濟數據驚喜
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              {rows.length
-                ? '比較近 90 日各市場驚喜指數，點選市場查看公布前共識、初值與利率變動。'
-                : '從排程或 Macro 帶入指標，補上公布前共識及初值後比較預期差，再登錄 2Y、10Y 與政策定價變動。'}
+              Bloomberg 公布值與調查中位數 · 近 90 日驚喜指數
             </p>
           </div>
-          {!!rows.length && (
+          <div className="flex flex-wrap gap-2">
             <select
               className="desk-input"
               aria-label="驚喜指數標準化方式"
@@ -89,29 +126,79 @@ export function SurpriseView({ workspace }: { workspace: Workspace | null }) {
                 setScale(e.target.value === 'surveyZ' ? 'surveyZ' : 'historyZ')
               }
             >
-              <option value="surveyZ">當期調查 Z</option>
               <option value="historyZ">歷史預期差 Z</option>
+              <option value="surveyZ">當期調查 Z</option>
             </select>
-          )}
+            <button className="desk-primary" onClick={refresh} disabled={busy}>
+              <RefreshCw
+                size={15}
+                className={busy ? 'animate-spin' : ''}
+                aria-hidden
+              />
+              更新 Bloomberg
+            </button>
+          </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <output
+          className="mt-3 block rounded-lg bg-slate-50 p-3 text-sm text-slate-700 [overflow-wrap:anywhere]"
+          aria-label="Bloomberg 同步狀態"
+        >
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            <span className="font-medium">
+              {busy
+                ? '正在同步 Bloomberg…'
+                : error
+                  ? '同步中斷'
+                  : cached
+                    ? 'Bloomberg 未更新'
+                    : 'Bloomberg 自動同步'}
+            </span>
+            <span>上次成功（台北） {fetched(feed?.updatedAt ?? null)}</span>
+            {!!feed?.total && (
+              <span>
+                有資料的指標 {feed.covered} / {feed.total}
+              </span>
+            )}
+          </div>
+          {error ? (
+            <p className="mt-1 text-amber-800" role="alert">
+              {error} {results.length > 0 && '顯示上次載入的資料。'}
+            </p>
+          ) : (
+            feed?.message && (
+              <p
+                className={
+                  cached || feed.missing.length || !feed.updatedAt
+                    ? 'mt-1 text-amber-800'
+                    : 'mt-1'
+                }
+              >
+                {feed.message}
+              </p>
+            )
+          )}
+          <div className={note + ' mt-1'}>
+            {feed?.attemptedAt &&
+              '最近嘗試（台北） ' + fetched(feed.attemptedAt) + ' · '}
+            瀏覽時每 5 分鐘檢查一次，平時每 30 分鐘更新，公布前後加密至每 5
+            分鐘。
+          </div>
+          {!!feed?.missing.length && (
+            <details className="mt-1 text-xs leading-5 text-amber-800">
+              <summary className="cursor-pointer">
+                查看缺少的指標（{feed.missing.length}）
+              </summary>
+              {feed.missing.join('、')}
+            </details>
+          )}
+        </output>
+        <nav className="mt-3 flex flex-wrap gap-2" aria-label="經濟數據市場">
           {['all', ...calendarCountries].map((code) => {
-            if (!rows.length)
-              return (
-                <button
-                  key={code}
-                  className={market === code ? 'desk-primary' : 'desk-button'}
-                  aria-pressed={market === code}
-                  onClick={() => setMarket(code)}
-                >
-                  {countryNames[code] ?? '全部市場'}
-                </button>
-              );
             const all = code === 'all';
             const index = marketIndex(results, code, scale, now);
-            const next = schedule.find(
-              ({ event }) => event.country === code && event.date >= today,
-            )?.event;
+            const count = all
+              ? results.length
+              : results.filter((r) => r.record.market === code).length;
             return (
               <button
                 key={code}
@@ -123,53 +210,50 @@ export function SurpriseView({ workspace }: { workspace: Workspace | null }) {
                   {countryNames[code] ?? '全部市場'}
                 </span>
                 <strong className="block text-xl tabular-nums text-slate-900">
-                  {all ? rows.length : number(index.value, true, 2)}
+                  {all ? count : number(index.value, true, 2)}
                 </strong>
-                <span className={note} title={next?.title}>
+                <span className={note}>
                   {all
-                    ? historical
-                      ? '筆快照'
-                      : '筆登錄'
+                    ? '筆資料'
                     : index.count
                       ? index.count + ' 筆有效'
-                      : next
-                        ? '排程 ' + next.date.slice(5).replace('-', '/')
-                        : '無有效樣本'}
+                      : count
+                        ? count + ' 筆 · 缺 Z'
+                        : '無資料'}
                 </span>
               </button>
             );
           })}
-        </div>
-        {!!rows.length && (
-          <p className={note + ' mt-3'}>
-            截至台北 {stamp(taipeiMinute(now))}，各市場取有效 Z
-            乘指標方向後的等權平均。無有效樣本時顯示「—」及下一個已收錄的排程日期。
-          </p>
-        )}
+        </nav>
+        <p className={note + ' mt-3'}>
+          各市場取有效 Z
+          乘以指標方向後的等權平均。資料不足時仍可查看單次預期差。欄位缺值以「—」表示。
+        </p>
         <details className={note + ' mt-2'}>
           <summary className="cursor-pointer font-medium text-cyan-800">
-            計算方式與資料要求
+            資料來源與計算方式
           </summary>
-          預期差為首次公布值減公布前市場共識。調查 Z
-          為預期差除以本次調查標準差。歷史 Z
-          為預期差減過去均值，再除以樣本標準差，採同市場、同指標及同單位前 24
-          筆有效公布，至少 5
-          筆。標準差為零或資料不足時留空。方向只用於指數，失業率這類低於預期代表較強的指標可填
-          −1。請將年增、月增及不同版本分開命名，並在來源註明共識及行情出處。
+          Bloomberg 同一代碼、同次公布的 ACTUAL_RELEASE 減 BN_SURVEY_MEDIAN
+          即為預期差。歷史調查不提供截止時刻。調查 Z
+          為預期差除以當期調查標準差。歷史 Z
+          為預期差減過去均值，再除以樣本標準差，採同市場、同指標、同代碼及同單位前
+          24 筆有效公布，至少 5 筆。標準差為零或資料不足時留空。
+          失業率等反向指標的 Z 乘以 −1
+          後彙入市場指數。前值採前一期初值。僅有公布日的資料沿用 Bloomberg
+          日期，有時分者顯示台北時間。
         </details>
       </section>
-      {editor}
       {visible.length ? (
-        <Releases rows={visible} all={results} edit={edit} />
-      ) : rows.length ? (
-        <p className={note}>此市場尚無登錄。</p>
-      ) : null}
-      <ReferenceData
-        workspace={workspace}
-        market={market}
-        today={today}
-        edit={edit}
-      />
+        <Releases key={market} rows={visible} all={results} />
+      ) : (
+        !busy && (
+          <p className="desk-panel text-sm text-slate-600">
+            {results.length
+              ? '此市場尚無 Bloomberg 資料。'
+              : '尚無 Bloomberg 公布資料。請確認終端機連線及資料權限。'}
+          </p>
+        )
+      )}
     </div>
   );
 }
@@ -177,34 +261,92 @@ export function SurpriseView({ workspace }: { workspace: Workspace | null }) {
 function Releases({
   rows,
   all,
-  edit,
 }: {
   rows: SurpriseResult[];
   all: SurpriseResult[];
-  edit: Edit;
 }) {
   const [selected, setSelected] = useState('');
+  const [quotes, setQuotes] = useState<Record<string, SurpriseMoves>>({});
   const [query, setQuery] = useState('');
-  const filtered = rows.filter(({ record: r }) =>
-    [r.indicator, r.period, r.releaseAt].some((v) =>
-      v.toLowerCase().includes(query.trim().toLowerCase()),
+  const [tab, setTab] = useState<string | null>(null);
+  const [limit, setLimit] = useState(100);
+  const search = query.trim().toLowerCase();
+  const found = rows.filter(({ record: r }) =>
+    [r.indicator, r.ticker, r.period, r.releaseAt].some((v) =>
+      v.toLowerCase().includes(search),
     ),
   );
+  const published = found.filter((row) => row.actual != null);
+  const upcoming = found.filter((row) => !row.released).reverse();
+  const unavailable = found.filter((row) => row.released && row.actual == null);
+  const groups = [
+    { label: '已公布', items: published },
+    { label: '待公布', items: upcoming },
+    { label: '缺公布值', items: unavailable },
+  ];
+  const active =
+    groups.find((g) => g.label === tab && g.items.length) ??
+    groups.find((g) => g.items.length) ??
+    groups[0];
+  const matching = active.items;
+  const filtered = matching.slice(0, limit);
   const current =
     filtered.find((row) => releaseKey(row) === selected) ??
-    filtered.find((row) => row.released) ??
-    filtered.at(-1);
+    filtered.find((row) => row.actual != null) ??
+    filtered[0];
+  const requested =
+    current &&
+    selected === releaseKey(current) &&
+    !current.blocked &&
+    !quotes[selected];
+  const ticker = current?.record.ticker;
+  const releaseAt = current?.record.releaseAt;
+  useEffect(() => {
+    if (!requested) return;
+    const controller = new AbortController();
+    const receive = (response: SurpriseMoves) => {
+      if (!controller.signal.aborted) {
+        setQuotes((previous) => ({ ...previous, [selected]: response }));
+      }
+    };
+    void loadSurpriseMoves(ticker, releaseAt, controller.signal)
+      .then(receive)
+      .catch((reason) =>
+        receive({ moves: {}, sources: [], message: errorMessage(reason) }),
+      );
+    return () => controller.abort();
+  }, [requested, selected, ticker, releaseAt]);
   return (
     <section className="desk-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className={heading}>公布與預期差 · {filtered.length} 筆</h2>
+        <h2 className={heading}>公布與預期差 · {matching.length} 筆</h2>
+        <div className="flex flex-wrap gap-2">
+          {groups.map((group) => (
+            <button
+              key={group.label}
+              className={group === active ? 'desk-primary' : 'desk-button'}
+              aria-pressed={group === active}
+              disabled={!group.items.length}
+              onClick={() => {
+                setTab(group.label);
+                setLimit(100);
+              }}
+            >
+              {group.label} {group.items.length}
+            </button>
+          ))}
+        </div>
         <input
           className="desk-input"
           type="search"
           aria-label="搜尋經濟公布"
           value={query}
-          placeholder="指標、統計期或公布日期"
-          onChange={(e) => setQuery(e.target.value)}
+          placeholder="指標、代碼、統計期或公布日"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setTab(null);
+            setLimit(100);
+          }}
         />
       </div>
       <div className={scroll}>
@@ -212,18 +354,19 @@ function Releases({
           <thead>
             <tr>
               {[
-                '公布時間（台北）',
+                '公布日／台北時間',
                 '市場／指標',
                 '統計期',
                 '單位',
-                '前值',
-                '修正後',
-                '修正幅度',
                 '共識',
                 '初值',
                 '預期差',
-                '調查 Z',
                 '歷史 Z',
+                '調查 Z',
+                '前值',
+                '修正後',
+                '修正幅度',
+                'Bloomberg 代碼',
               ].map((label) => (
                 <th key={label}>{label}</th>
               ))}
@@ -242,29 +385,51 @@ function Releases({
                     <button
                       className="font-medium text-cyan-800 underline"
                       aria-pressed={current === row}
-                      onClick={() => setSelected(releaseKey(row))}
+                      onClick={() => {
+                        const id = releaseKey(row);
+                        setSelected(id);
+                        setQuotes((previous) => {
+                          const copy = { ...previous };
+                          delete copy[id];
+                          return copy;
+                        });
+                      }}
                     >
                       {r.market} · {r.indicator}
                     </button>
                   </td>
-                  <td>{r.period}</td>
+                  <td>{r.period || '—'}</td>
                   <td>{r.unit}</td>
-                  <td>{number(r.previous)}</td>
-                  <td>{row.released ? number(r.revised) : '—'}</td>
-                  <td>{delta(row.revision)}</td>
                   <td>{row.surveyReady ? number(r.consensus) : '—'}</td>
                   <td>{row.released ? number(row.actual) : '待公布'}</td>
                   <td className="font-semibold">{delta(row.error)}</td>
-                  <td>{delta(row.surveyZ)}</td>
                   <td>{delta(row.historyZ)}</td>
+                  <td>{delta(row.surveyZ)}</td>
+                  <td>{number(r.previous)}</td>
+                  <td>{row.released ? number(r.revised) : '—'}</td>
+                  <td>{delta(row.revision)}</td>
+                  <td>{r.ticker}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      {matching.length > limit && (
+        <button
+          className="desk-button mt-2"
+          onClick={() => setLimit((n) => n + 100)}
+        >
+          載入更多（已顯示 {filtered.length} / {matching.length}）
+        </button>
+      )}
       {current ? (
-        <Reaction row={current} all={all} edit={edit} />
+        <Reaction
+          row={current}
+          all={all}
+          quotes={quotes}
+          requested={requested}
+        />
       ) : (
         <p className={note}>查無符合的公布紀錄。</p>
       )}
@@ -275,36 +440,37 @@ function Releases({
 function Reaction({
   row,
   all,
-  edit,
+  quotes,
+  requested,
 }: {
   row: SurpriseResult;
   all: SurpriseResult[];
-  edit: Edit;
+  quotes: Record<string, SurpriseMoves>;
+  requested: boolean;
 }) {
   const r = row.record;
+  const quote = row.blocked ? undefined : quotes[releaseKey(row)];
+  const combined = { ...r, ...quote?.moves };
+  const moves = reactions(combined, row.elapsed);
   const similar = similarReleases(all, row);
   const concurrent = all.filter(
-    (other) => other !== row && other.time === row.time,
+    (other) => row.time != null && other !== row && other.time === row.time,
   );
   return (
     <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className={heading}>
-          {countryNames[r.market]} · {r.indicator} · {r.period}（{r.unit}）
+          {countryNames[r.market]} · {r.indicator}（{r.unit}） ·{' '}
+          {stamp(r.releaseAt)}
         </h3>
-        <button
-          className="desk-button"
-          disabled={!edit}
-          onClick={() => edit?.(r)}
-        >
-          帶入公布與行情
-        </button>
+        <span className={note}>
+          {r.ticker} · 取得時間（台北） {fetched(r.fetchedAt)}
+        </span>
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
-        <span>
-          共識時間{' '}
-          {row.surveyReady && r.consensusAt ? stamp(r.consensusAt) : '待核實'}
-        </span>
+        {row.surveyReady && r.consensusAt && (
+          <span>共識時間 {stamp(r.consensusAt)}</span>
+        )}
         <span>
           預測區間{' '}
           {row.surveyReady && r.low != null && r.high != null
@@ -313,6 +479,7 @@ function Reaction({
           {row.range}
         </span>
         <span>調查標準差 {row.surveyReady ? number(r.sd) : '—'}</span>
+        <span>調查家數 {row.surveyReady ? number(r.surveyCount) : '—'}</span>
         <span>歷史樣本 {row.sample} 筆</span>
         <span>指數方向 {r.direction === -1 ? '反向' : '正向'}</span>
       </div>
@@ -336,30 +503,41 @@ function Reaction({
                   <th>2Y</th>
                   <th>10Y</th>
                   <th>10Y − 2Y</th>
-                  <th>政策定價</th>
+                  <th>政策代理</th>
                 </tr>
               </thead>
               <tbody>
-                {row.moves.map((move) => (
-                  <tr key={move.window}>
-                    <td>
-                      {move.window === 'Close'
-                        ? '收盤'
-                        : '+' + move.window + ' 分'}
-                    </td>
-                    <td>{delta(move.two)}</td>
-                    <td>{delta(move.ten)}</td>
-                    <td>{delta(move.slope)}</td>
-                    <td>{delta(move.policy)}</td>
-                  </tr>
-                ))}
+                {moves
+                  .filter((move) => move.window !== 'Close')
+                  .map((move) => (
+                    <tr key={move.window}>
+                      <td>+{move.window} 分</td>
+                      <td>{delta(move.two)}</td>
+                      <td>{delta(move.ten)}</td>
+                      <td>{delta(move.slope)}</td>
+                      <td>{delta(move.policy)}</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
+          <output
+            className={note + ' block [overflow-wrap:anywhere]'}
+            aria-label="事件窗行情狀態"
+          >
+            {row.blocked ??
+              (quote
+                ? quote.message
+                : requested
+                  ? '正在讀取 Bloomberg 盤中行情…'
+                  : '點選上方指標即可查詢 Bloomberg 盤中行情。')}
+            {quote?.sources?.length ? ' ' + quote.sources.join('、') : ''}
+          </output>
           <p className={note}>
             以公布前 5 分鐘為基準。
-            {r.policyLabel && '政策定價採 ' + r.policyLabel + '。'}
-            盤中與收盤變動需另行登錄，可能受其他消息影響，缺值不以日線補齊。
+            {combined.policyLabel &&
+              '政策代理採 ' + combined.policyLabel + '。'}
+            缺值不以日線補齊。
           </p>
         </div>
         <div className="min-w-0">
@@ -375,13 +553,17 @@ function Reaction({
                     <th>預期差</th>
                     <th>2Y</th>
                     <th>10Y</th>
-                    <th>政策定價</th>
+                    <th>政策代理</th>
                     <th>期限</th>
                   </tr>
                 </thead>
                 <tbody>
                   {similar.map((item) => {
-                    const move = item.moves[1];
+                    const previous = {
+                      ...item.record,
+                      ...quotes[releaseKey(item)]?.moves,
+                    };
+                    const move = reactions(previous, item.elapsed)[1];
                     return (
                       <tr key={releaseKey(item)}>
                         <td>{item.record.releaseAt.slice(0, 10)}</td>
@@ -389,7 +571,7 @@ function Reaction({
                         <td>{delta(move.two)}</td>
                         <td>{delta(move.ten)}</td>
                         <td>{delta(move.policy)}</td>
-                        <td>{item.record.policyLabel || '—'}</td>
+                        <td>{previous.policyLabel || '—'}</td>
                       </tr>
                     );
                   })}
@@ -398,168 +580,10 @@ function Reaction({
             </div>
           )}
           <p className={note}>
-            同市場、指標及單位，取先前預期差同號且最接近的 5 筆。
+            同市場、同指標、同代碼及同單位，取先前預期差同號且最接近的 5 筆。
           </p>
         </div>
       </div>
-    </div>
-  );
-}
-
-function ReferenceData({
-  market,
-  workspace,
-  today,
-  edit,
-}: {
-  market: string;
-  workspace: Workspace | null;
-  today: string;
-  edit: Edit;
-}) {
-  const [past, setPast] = useState(false);
-  const [query, setQuery] = useState('');
-  const events = schedule.filter(
-    ({ event }) =>
-      (market === 'all' || event.country === market) &&
-      (past ? event.date < today : event.date >= today),
-  );
-  const series = workspace?.series.filter(
-    (s) =>
-      (market === 'all' || s.country === market) &&
-      s.latest.status === 'verified' &&
-      s.latest.value != null &&
-      !s.series_id.startsWith('MACRO_') &&
-      (s.label + ' ' + s.series_id)
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  );
-  return (
-    <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-      <section className="desk-panel">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className={heading}>經濟發布排程 · {events.length} 筆</h2>
-          <button className="desk-button" onClick={() => setPast(!past)}>
-            {past ? '查看今日起排程' : '查看過去排程'}
-          </button>
-        </div>
-        <p className={note}>
-          行事曆核對於 {calendarCheckedAt}
-          。日期沿用來源所在地，僅已核實美東或英國時間者換算台北時間。
-        </p>
-        <div className={scroll}>
-          <table className="desk-table" aria-label="經濟發布排程">
-            <thead>
-              <tr>
-                <th>當地日期</th>
-                <th>台北時間</th>
-                <th>市場／發布</th>
-                <th>登錄</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(past ? events.reverse() : events).map(({ event, seed }) => (
-                <tr key={event.id}>
-                  <td>{event.date}</td>
-                  <td>{seed.releaseAt?.slice(11) ?? '待核對'}</td>
-                  <td>
-                    <div className="min-w-32 max-w-60 whitespace-normal">
-                      {event.country} ·{' '}
-                      <Source label={event.title} url={event.sources[0].url} />
-                    </div>
-                  </td>
-                  <td>
-                    <button
-                      className="desk-button"
-                      aria-label={'帶入排程 ' + event.title}
-                      disabled={!edit}
-                      onClick={() => edit?.(seed)}
-                    >
-                      帶入
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!events.length && <p className={note}>此範圍無已核實排程。</p>}
-        </div>
-      </section>
-      <section className="desk-panel">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className={heading}>Macro 最新版本參考</h2>
-          <input
-            className="desk-input"
-            type="search"
-            placeholder="搜尋總經指標"
-            aria-label="搜尋總經指標"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-        <p className={note}>
-          已核實數值可能經過修訂，僅帶入市場、指標、統計期與單位。請另查初值與公布前共識。
-        </p>
-        <div className={scroll}>
-          <table className="desk-table" aria-label="總經最新版本">
-            <thead>
-              <tr>
-                <th>市場／指標</th>
-                <th>統計期</th>
-                <th>最新值</th>
-                <th>登錄</th>
-              </tr>
-            </thead>
-            <tbody>
-              {series?.map(({ country, label, series_id, latest }) => {
-                const code = calendarCountries.find((c) => c === country);
-                return (
-                  code && (
-                    <tr key={latest.id}>
-                      <td>
-                        <div className="min-w-32 max-w-60 whitespace-normal">
-                          {code} ·{' '}
-                          {latest.source_url ? (
-                            <Source label={label} url={latest.source_url} />
-                          ) : (
-                            label
-                          )}
-                        </div>
-                      </td>
-                      <td>{latest.period}</td>
-                      <td>
-                        {number(latest.value)} {latest.unit}
-                      </td>
-                      <td>
-                        <button
-                          className="desk-button"
-                          aria-label={'帶入指標 ' + label}
-                          disabled={!edit}
-                          onClick={() =>
-                            edit?.({
-                              market: code,
-                              indicator: label + ' (' + series_id + ')',
-                              period: latest.period,
-                              unit: latest.unit,
-                            })
-                          }
-                        >
-                          帶入
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                );
-              })}
-            </tbody>
-          </table>
-          {!series?.length && (
-            <p className={note}>
-              {workspace ? '查無已核實序列。' : '總經快照尚未載入。'}
-            </p>
-          )}
-        </div>
-      </section>
     </div>
   );
 }

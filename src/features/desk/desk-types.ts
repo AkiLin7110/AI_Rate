@@ -10,6 +10,9 @@ export type PricingRecord = {
 };
 
 export type SurpriseRecord = {
+  ticker: string;
+  fetchedAt: string;
+  surveyCount: number | null;
   market: 'US' | 'UK' | 'EA' | 'DE' | 'FR' | 'IT' | 'ES';
   indicator: string;
   period: string;
