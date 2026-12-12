@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { unifiedCalendarEvents } from '../../../src/features/calendar/calendar-data.ts';
 import type { SurpriseRecord } from '../../../src/features/desk/desk-types.ts';
 import { SurpriseView } from '../../../src/features/desk/surprise.tsx';
-import type { Workspace } from '../../../src/features/workspace/workspace-types.ts';
 import {
-  calendarSeed,
+  checkSurpriseFeed,
+  loadSurpriseMoves,
+  reactions,
+  syncSurprise,
+  type SurpriseFeed,
   marketIndex,
   similarReleases,
   surpriseResults,
@@ -16,23 +18,29 @@ import {
 
 const now = Date.parse('2026-12-13T18:00+08:00');
 
-test('empty workspace still exposes calendar and verified reference data without manufacturing a surprise', () => {
-  const workspace = {
-    series: ['verified', 'official_missing'].map((status) => ({
-      country: 'US',
-      series_id: status,
-      label: 'Indicator-' + status,
-      latest: { status, value: 0, unit: '%', period: '2026-11', id: status },
-    })),
-  } as Workspace;
-  const markup = renderToStaticMarkup(
-    createElement(SurpriseView, { workspace }),
+test('surprises render only the Bloomberg view with no manual, CSV or public fallback', () => {
+  const markup = renderToStaticMarkup(createElement(SurpriseView));
+  assert.match(markup, /Bloomberg 同步狀態/);
+  assert.match(markup, /更新 Bloomberg/);
+  assert.match(markup, /驚喜指數標準化方式/);
+  for (const country of [
+    '美國',
+    '英國',
+    '歐元區',
+    '德國',
+    '法國',
+    '義大利',
+    '西班牙',
+  ]) {
+    assert.match(markup, new RegExp(country));
+  }
+  assert.doesNotMatch(
+    markup,
+    /登錄|匯入|帶入|公開歷史快照|Macro|Scotiabank|BLS/,
   );
-  assert.match(markup, /經濟發布排程/);
-  assert.match(markup, /Indicator-verified/);
-  assert.doesNotMatch(markup, /Indicator-official_missing/);
   assert.doesNotMatch(markup, /<table[^>]+aria-label="公布與預期差"/);
 });
+
 function release(
   day: number,
   changes: Partial<SurpriseRecord> = {},
@@ -43,9 +51,11 @@ function release(
     indicator: 'Test',
     period: date,
     unit: '%',
-    source: 'test',
+    source: 'Bloomberg',
+    ticker: 'TEST Index',
+    fetchedAt: '2026-12-13T08:00:00Z',
     releaseAt: date + 'T12:00',
-    consensusAt: date + 'T11:15',
+    consensusAt: null,
     direction: 1,
     previous: 0.2,
     revised: 0.1,
@@ -54,6 +64,7 @@ function release(
     low: -0.1,
     high: 0.1,
     sd: 0.1,
+    surveyCount: 20,
     policyLabel: 'next',
     two5: 2,
     two30: 4,
@@ -96,9 +107,9 @@ test('surprise, revisions and event changes preserve zeros and missing legs', ()
   assert.equal(zero.range, '區間內');
 });
 
-test('no backfilled consensus or moves from future release windows', () => {
+test('explicit late survey timestamps and future release windows are rejected', () => {
   for (const changes of [
-    { consensusAt: null },
+    { consensusAt: '2026-12-12T11:15-invalid' },
     { consensusAt: '2026-12-12T12:00' },
     { consensusAt: '2026-12-12T12:01' },
     { low: 0.01 },
@@ -125,6 +136,45 @@ test('no backfilled consensus or moves from future release windows', () => {
   assert.equal(live.moves[2].ten, null);
 });
 
+test('only a timed, published event within 120 days can request intraday data', async (t) => {
+  for (const record of [
+    release(13, { actual: null }),
+    release(13, { releaseAt: '2026-12-13T17:56' }),
+    release(14),
+    release(13, { releaseAt: '2026-12-13' }),
+    release(13, { releaseAt: '2026-08-15T17:59' }),
+  ]) {
+    const [row] = surpriseResults([record], now);
+    assert.ok(row.blocked);
+    assert.ok(row.moves.every((m) => m.two == null && m.ten == null));
+  }
+  const [current] = surpriseResults([release(13, { actual: 0 })], now);
+  assert.equal(current.blocked, null);
+  const { ticker, releaseAt } = current.record;
+  const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/desk/surprise/moves');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), { ticker, releaseAt });
+    return Response.json({
+      moves: { two30: 0, ten30: -2 },
+      sources: ['2Y', '10Y'],
+      message: '',
+    });
+  });
+  const result = await loadSurpriseMoves(
+    ticker,
+    releaseAt,
+    new AbortController().signal,
+  );
+  assert.equal(mock.mock.callCount(), 1);
+  const moves = reactions(
+    { ...current.record, ...result.moves },
+    current.elapsed,
+  );
+  assert.equal(moves[1].slope, -2);
+  assert.equal(current.moves[1].slope, null);
+});
+
 test('historical Z and similar releases exclude concurrent events, other units, markets, series and later data', () => {
   const current = release(10, { actual: 3 });
   const rows = surpriseResults(
@@ -134,6 +184,7 @@ test('historical Z and similar releases exclude concurrent events, other units, 
       release(10, { period: 'other', actual: 20 }),
       release(1, { market: 'UK' }),
       release(1, { unit: 'k' }),
+      release(1, { ticker: 'OTHER Index' }),
       release(2, { indicator: 'Other' }),
       ...[-2, -1, 0, 1, 2].map((actual, i) => release(i + 3, { actual })),
     ],
@@ -181,28 +232,117 @@ test('ninety day market index uses explicit direction and one scale only', () =>
   });
 });
 
-test('calendar uses documented US and UK clocks, handles DST and leaves unknown times blank', () => {
-  const calendar = unifiedCalendarEvents();
-  const seed = (id: string) => calendarSeed(calendar.find((e) => e.id === id)!);
-  assert.equal(seed('us-cpi-2026-11').releaseAt, '2026-12-10T21:30');
-  assert.equal(seed('us-cpi-2027-06').releaseAt, '2027-07-14T20:30');
-  assert.equal(seed('uk-ons-labour-2026-12-15').releaseAt, '2026-12-15T15:00');
-  assert.equal(seed('uk-ons-labour-2026-12-15').period, '');
-  assert.equal(seed('de-wholesale-2026-12-15').releaseAt, undefined);
+test('Bloomberg dates without a clock support surprises but not intraday windows or same-day ordering', () => {
+  const observed = release(10, { releaseAt: '2026-12-10', period: '' });
+  const rows = surpriseResults(
+    [
+      observed,
+      release(10, { period: 'another series vintage' }),
+      release(9, { releaseAt: '2026-12-09' }),
+      release(14, { releaseAt: '2026-12-14' }),
+    ],
+    now,
+  );
+  const row = rows.find((r) => r.record === observed)!;
+  assert.equal(row.error, 0.2);
+  assert.equal(row.sample, 1);
+  assert.equal(row.time, null);
+  assert.ok(
+    row.moves.every((m) => m.two == null && m.ten == null && m.policy == null),
+  );
+  assert.equal(rows[0].error, null);
+  assert.equal(rows[1].sample, 1);
+  assert.equal(similarReleases(rows, rows[1]).length, 1);
+  assert.deepEqual(marketIndex(rows, 'US', 'surveyZ', now), {
+    count: 3,
+    value: 2,
+  });
   assert.equal(
     taipeiMinute(Date.parse('2026-12-12T16:00Z')),
     '2026-12-13T00:00',
   );
 });
 
-test('public releases keep the reported consensus, revision and missing intraday observations separate', async () => {
-  const { surpriseHistory } =
-    await import('../../../src/features/desk/surprise-history.tsx');
-  const results = surpriseResults(surpriseHistory, now);
-  const payroll = results.find((r) => r.record.unit === '千人')!;
-  assert.equal(payroll.revision, -21);
-  assert.equal(payroll.error, -96);
-  assert.equal(payroll.range, '低於下緣');
-  assert.equal(payroll.surveyZ, null);
-  assert.ok(payroll.moves.every((r) => r.two == null && r.ten == null));
+const feed: SurpriseFeed = {
+  rows: [release(10)],
+  refreshing: false,
+  updatedAt: '2026-12-13T08:00:00Z',
+  attemptedAt: '2026-12-13T07:58:00Z',
+  message: '',
+  total: 2,
+  covered: 1,
+  missing: ['OTHER Index'],
+};
+
+test('old desk input payloads and rows without a ticker or Bloomberg receipt are rejected', () => {
+  assert.throws(() =>
+    checkSurpriseFeed({ rows: [], revision: 'v' } as unknown as SurpriseFeed),
+  );
+  for (const changes of [{ ticker: '' }, { fetchedAt: '' }]) {
+    assert.throws(() =>
+      checkSurpriseFeed({ ...feed, rows: [release(10, changes)] }),
+    );
+  }
+});
+
+test('opening shows cached releases before automatic Bloomberg sync, polling never launches another sync', async (t) => {
+  const calls: unknown[] = [];
+  let refreshing = false;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push([
+      new URL(url).pathname,
+      options.method ?? 'GET',
+      options.body && JSON.parse(options.body),
+    ]);
+    if (options.method === 'POST') refreshing = true;
+    return Response.json({ ...feed, refreshing });
+  });
+  const signal = new AbortController().signal;
+  const seen: boolean[] = [];
+  const receive = (value: SurpriseFeed) => seen.push(value.refreshing);
+  await syncSurprise('open', signal, receive);
+  await syncSurprise('open', signal, receive);
+  refreshing = false;
+  await syncSurprise('poll', signal, receive);
+  await syncSurprise('auto', signal, receive);
+  refreshing = false;
+  await syncSurprise('force', signal, receive);
+  const get = ['/api/desk/surprise', 'GET', undefined];
+  const post = (force: boolean) => [
+    '/api/desk/surprise/refresh',
+    'POST',
+    { force },
+  ];
+  assert.deepEqual(calls, [
+    get,
+    post(false),
+    get,
+    get,
+    post(false),
+    post(true),
+  ]);
+  assert.deepEqual(seen, [false, true, true, false, true, true]);
+});
+
+test('failed automatic updates preserve cached results and aborted views ignore late responses', async (t) => {
+  const controller = new AbortController();
+  const seen: SurpriseFeed[] = [];
+  const receive = (value: SurpriseFeed) => seen.push(value);
+  const mock = t.mock.method(globalThis, 'fetch', async (_, options) => {
+    if (options.method === 'POST')
+      return Response.json({ error: '離線' }, { status: 503 });
+    return Response.json(feed);
+  });
+  await assert.rejects(
+    syncSurprise('open', controller.signal, receive),
+    /離線/,
+  );
+  assert.deepEqual(seen, [feed]);
+  mock.mock.mockImplementation(async () => {
+    controller.abort();
+    return Response.json(feed);
+  });
+  await syncSurprise('open', controller.signal, receive);
+  assert.equal(seen.length, 1);
+  assert.equal(mock.mock.callCount(), 3);
 });
