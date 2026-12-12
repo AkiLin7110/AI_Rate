@@ -29,6 +29,8 @@ CATEGORIES = {
 }
 HIDDEN_WORKSPACE_SERIES = {
     ("US", "US_INDUSTRIAL_PRODUCTION"),
+    # Keep the annual medians in the audit. The live survey card uses monthly data.
+    ("US", "MACRO_US_SURVEYS_HEADLINE"),
     # The legacy macro-detail projection mirrors US_GDP under this ID.
     # Keep one official GDP card in the trader workspace.
     ("US", "GDP_US_REAL"),
