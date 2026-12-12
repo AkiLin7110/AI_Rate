@@ -2,7 +2,7 @@ import { CentralBankForecastPaths } from '@/features/central-banks/forecast-path
 import { MacroIntegrationGuide } from '@/features/macro/market-integration-guide';
 import { MacroPolicyHeatmap } from '@/features/macro/policy-heatmap';
 import { WageBargainingPanel } from '@/features/macro/wage-bargaining-panel';
-import { WageCalendarPanel } from '@/features/macro/wage-calendar-panel';
+import { CalendarPanel } from '@/features/calendar/calendar-panel';
 import { PoliticalRiskMap } from '@/features/politics/risk-map';
 import { ProductReactions } from '@/features/products/product-reactions';
 import { useState } from 'react';
@@ -489,7 +489,7 @@ export function TraderWorkspaceView({
             />
           )}
           {tab === 'calendar' && (
-            <WageCalendarPanel key={country} country={country} />
+            <CalendarPanel key={country} country={country} />
           )}
           {![
             'overview',

@@ -8,7 +8,7 @@ import {
   validCalendarDay,
   wageCalendarEvents,
 } from '../../../src/features/macro/wage-calendar-data.ts';
-import { WageCalendarPanel } from '../../../src/features/macro/wage-calendar-panel.tsx';
+import { CalendarPanel } from '../../../src/features/calendar/calendar-panel.tsx';
 
 test('Calendar admits only published, explicitly reviewed bargaining and expiry dates', () => {
   const rows = wageCalendarEvents();
@@ -64,7 +64,7 @@ test('free-text dates, pending dates, invalid dates and unreviewed future checks
 
 test('month-only expiry remains a monthly card and never becomes a day-one event', () => {
   const html = renderToStaticMarkup(
-    createElement(WageCalendarPanel, { country: 'DE' }),
+    createElement(CalendarPanel, { country: 'DE', initialType: 'wages' }),
   );
   assert.ok(html.includes('僅月份，未公布日'));
   assert.ok(html.includes('2026-12-01，0 筆已核實事件'));

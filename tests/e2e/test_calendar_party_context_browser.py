@@ -20,19 +20,22 @@ def main():
             countries = page.get_by_role("navigation", name="國家選擇")
             workspace = page.get_by_role("navigation", name="國家工作區")
             workspace.get_by_role("button", name="Calendar", exact=True).click()
-            calendar = page.get_by_role("region", name="調薪協商 Calendar", exact=True)
+            calendar = page.get_by_role("region", name="統一事件 Calendar", exact=True)
             expect(calendar).to_be_visible()
-            calendar.get_by_role("button", name="全部市場", exact=True).click()
+            calendar.get_by_label("Calendar 國家", exact=True).select_option("all")
+            calendar.get_by_label("Calendar 事件類型", exact=True).select_option(
+                "wages"
+            )
             monthly = calendar.get_by_role("region", name="僅月份排程", exact=True)
             expect(monthly).to_contain_text("Deutsche Post")
-            days = calendar.get_by_label("協商日期月曆", exact=True)
+            days = calendar.get_by_label("事件日期月曆", exact=True)
             expect(
                 days.get_by_role(
                     "button", name="2026-12-01，0 筆已核實事件", exact=True
                 )
             ).to_be_visible()
             assert days.get_by_role("button").count() == 31
-            index = calendar.get_by_role("list", name="已核實協商排程索引", exact=True)
+            index = calendar.get_by_role("list", name="已核實事件排程索引", exact=True)
             expect(index.locator("li")).to_have_count(12)
             expect(index).not_to_contain_text("ECB wage tracker")
             expect(index).not_to_contain_text("Istat")
@@ -97,7 +100,10 @@ def main():
             ), "political page mobile overflow"
             context.screenshot(path=str(output / "live-mobile-politics.png"))
             workspace.get_by_role("button", name="Calendar", exact=True).click()
-            calendar.get_by_role("button", name="全部市場", exact=True).click()
+            calendar.get_by_label("Calendar 國家", exact=True).select_option("all")
+            calendar.get_by_label("Calendar 事件類型", exact=True).select_option(
+                "wages"
+            )
             calendar.get_by_label("Calendar 月份", exact=True).fill("2028-04")
             days.get_by_role(
                 "button", name="2028-04-30，1 筆已核實事件", exact=True
