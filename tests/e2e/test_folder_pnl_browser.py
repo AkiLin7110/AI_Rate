@@ -70,10 +70,22 @@ def main():
                         )
                     ).to_be_visible()
                     panel = page.get_by_role("region", name="Curve 組合總覽")
-                    panel.get_by_label("組合損益來源", exact=True).select_option(
-                        label="人工帳本"
-                    )
-                    panel.get_by_label("組合統計日期", exact=True).fill("2026-12-08")
+                    selector = panel.get_by_label("組合損益來源", exact=True)
+                    as_of = panel.get_by_label("組合統計日期", exact=True)
+                    as_of.fill("2026-12-08")
+                    periods = ("Daily", "Weekly", "Monthly", "Yearly")
+                    selector_x = selector.bounding_box()["x"]
+                    for label in ("BBG 估算", "手動登錄"):
+                        selector.select_option(label=label)
+                        for period in periods:
+                            card = panel.get_by_role(
+                                "article", name=f"{period} 部位損益", exact=True
+                            )
+                            expect(card).to_be_visible()
+                        expect(as_of).to_have_value("2026-12-08")
+                        assert abs(selector.bounding_box()["x"] - selector_x) <= 1
+
+                    selector.select_option(label="人工帳本")
                     reports = panel.get_by_role("region", name="人工帳本資料夾損益")
                     murex = reports.get_by_role(
                         "article", name="Murex 交易簿 Daily", exact=True
@@ -85,6 +97,18 @@ def main():
                         ).get_by_text("+2.00", exact=True)
                     ).to_be_visible()
                     holdings = reports.get_by_role("region", name="帳本持倉")
+                    expect(as_of).to_have_value("2026-12-08")
+                    assert abs(selector.bounding_box()["x"] - selector_x) <= 1
+                    expect(holdings).to_be_visible()
+                    holdings_top = holdings.bounding_box()["y"]
+                    for label in ("Murex 交易簿", "債券損益"):
+                        for period in periods:
+                            card = reports.get_by_role(
+                                "article", name=f"{label} {period}", exact=True
+                            )
+                            expect(card).to_be_visible()
+                            box = card.bounding_box()
+                            assert box["y"] + box["height"] <= holdings_top
                     expect(
                         holdings.get_by_role(
                             "article", name="Murex 持有筆數"
@@ -118,11 +142,11 @@ def main():
                     expect(reports.get_by_text("資金成本", exact=True)).to_have_count(2)
                     reports.screenshot(path=str(output / "desktop.png"))
 
-                    panel.get_by_label("組合統計日期", exact=True).fill("2026-12-07")
+                    as_of.fill("2026-12-07")
                     expect(
                         reports.get_by_text("所選日以前尚無損益報表。", exact=False)
                     ).to_be_visible()
-                    panel.get_by_label("組合統計日期", exact=True).fill("2026-12-09")
+                    as_of.fill("2026-12-09")
                     expect(
                         reports.get_by_text(
                             "所選日沒有報表，以下顯示 2026-12-08 報表日的績效。",
