@@ -3040,10 +3040,14 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.desk_curves import curve_nodes
 
                 self._send(curve_nodes())
-            elif path in {"/api/desk/pricing", "/api/desk/surprise"}:
+            elif path == "/api/desk/pricing":
                 from backend.market.desk_inputs import records
 
-                self._send(records(path.rsplit("/", 1)[-1]))
+                self._send(records("pricing"))
+            elif path == "/api/desk/surprise":
+                from backend.market.economic_surprise import snapshot
+
+                self._send(snapshot())
             elif path.startswith("/api/market-brief/summaries/"):
                 from backend.market.market_brief_digest import digest_status
 
@@ -3623,11 +3627,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if reference_errors:
                     self._send({"errors": reference_errors}, 422)
                     return
-            if path in {"/api/desk/pricing", "/api/desk/surprise"}:
+            if path == "/api/desk/pricing":
                 from backend.market.desk_inputs import change_records
 
-                result, status = change_records(path.rsplit("/", 1)[-1], payload)
+                result, status = change_records("pricing", payload)
                 self._send(result, status, persist=False)
+            elif path == "/api/desk/surprise":
+                self._send({"error": "Economic Surprise 僅接受 Bloomberg 資料"}, 405)
+            elif path == "/api/desk/surprise/refresh":
+                from backend.market.economic_surprise import refresh
+
+                self._send(refresh(payload), persist=False)
             elif path == "/api/connection/reconnect":
                 try:
                     result = request_reconnect(payload.get("source", "auto"))
