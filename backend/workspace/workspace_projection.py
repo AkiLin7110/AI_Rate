@@ -176,6 +176,38 @@ def sovereign_context_snapshots():
     return {country["code"]: country for country in raw.get("countries", [])}
 
 
+def tax_system_snapshots():
+    """Expose tax system, revenue mix, reforms, and fixed income tax rules."""
+    path = ROOT / "config" / "tax_system.json"
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    as_of = raw.get("as_of", "")
+    return {
+        market["code"]: {**market, "as_of": as_of}
+        for market in raw.get("markets", [])
+    }
+
+
+def fiscal_playbook_snapshots():
+    """Expose budget process and political calendar per country."""
+    path = ROOT / "config" / "country_playbook.json"
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    as_of = raw.get("as_of", "")
+    return {
+        market["code"]: {
+            "code": market["code"],
+            "name": market.get("name", ""),
+            "as_of": as_of,
+            "budget_process": market.get("budget_process"),
+            "political_calendar": market.get("political_calendar", []),
+        }
+        for market in raw.get("markets", [])
+    }
+
+
 def navigation_labels():
     labels = {}
     data = json.loads((ROOT / "config/macro_detail.json").read_text())
@@ -390,6 +422,8 @@ def project(audit, updates):
         unavailable=unavailable,
         country_ledger=ledger_with_scores,
         sovereign_context=sovereign_context_snapshots(),
+        tax_system=tax_system_snapshots(),
+        fiscal_playbook=fiscal_playbook_snapshots(),
         energy_monitor=desk_energy_monitor(),
         fiscal_review=verified_fiscal(),
         central_bank_frameworks=verified_central_banks(),
