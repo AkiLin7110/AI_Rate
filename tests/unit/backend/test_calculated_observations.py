@@ -29,7 +29,7 @@ class CalculatedObservationTests(unittest.TestCase):
         )
 
     def test_complete_reproducible_evidence(self):
-        self.assertEqual(len(self.rows), 38)
+        self.assertEqual(len(self.rows), 39)
         for r in self.rows:
             self.assertEqual(recompute(r), r["value"])
             self.assertTrue(r["cutoff_period"])
@@ -44,6 +44,21 @@ class CalculatedObservationTests(unittest.TestCase):
                 for r in self.rows
             },
         )
+
+    def test_bea_september_revision_rechecks_levels_not_rounded_growth(self):
+        rows = sorted(
+            (r for r in self.rows if r["series_id"] == "MACRO_US_GROWTH_HEADLINE"),
+            key=lambda r: r["release_vintage"],
+        )
+        self.assertEqual(
+            [r["release_vintage"] for r in rows], ["2026-09-27", "2026-09-30"]
+        )
+        self.assertNotEqual(rows[0]["inputs"], rows[1]["inputs"])
+        self.assertEqual(recompute(rows[-1]), 2.4)
+        wrong = copy.deepcopy(rows[-1])
+        wrong["inputs"][0]["values"] = rows[0]["inputs"][0]["values"]
+        with self.assertRaises(ValueError):
+            recompute(wrong)
 
     def test_reject_changed_input(self):
         r = copy.deepcopy(self.rows[0])
@@ -120,7 +135,7 @@ class CalculatedObservationTests(unittest.TestCase):
             self.assertTrue(all(r["status"] != "verified" for r in affected))
         self.assertEqual(
             build_data_quality_report()["summary"]["verified_calculated_observations"],
-            38,
+            39,
         )
 
     def test_reject_fabricated_numeric_value_for_official_missing(self):
