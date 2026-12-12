@@ -16,6 +16,7 @@ from backend.validation.data_audit import build_data_quality_report
 from backend.validation.official_bank_facts import verified_central_banks
 from backend.validation.official_fiscal_facts import verified_fiscal
 from backend.validation.official_industry_facts import verified_regional_industry
+from backend.validation.regional_review import regional_review
 from backend.validation.official_international_facts import verified_international
 
 CATEGORIES = {
@@ -429,6 +430,7 @@ def project(audit, updates):
         central_bank_frameworks=verified_central_banks(),
         regional_industry=verified_regional_industry(),
         regional_structure=regional_structure_snapshot(),
+        regional_review=regional_review(),
         central_bank_analysis=central_bank_analysis(),
         central_bank_forecasts=central_bank_forecasts(),
         hicp_breadth=euro_area_hicp_breadth(),

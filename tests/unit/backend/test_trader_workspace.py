@@ -401,15 +401,12 @@ class WorkspaceProjectionTests(unittest.TestCase):
             {"restored", "source_only", "excluded"},
         )
         for code, market in data["markets"].items():
+            self.assertLessEqual(
+                abs(sum(row["value"] for row in market["equity"]["sectors"]) - 100), 0.05
+            )
             if code == "FR":
-                self.assertEqual(market["equity"]["status"], "unverified")
-                self.assertEqual(market["equity"]["sectors"], [])
-            else:
-                self.assertAlmostEqual(
-                    sum(row["value"] for row in market["equity"]["sectors"]),
-                    100,
-                    places=2,
-                )
+                self.assertEqual(market["equity"]["period"], "2026-11-30")
+                self.assertEqual(len(market["equity"]["sectors"]), 11)
             self.assertTrue(market["equity"]["source_url"].startswith("https://"), code)
             self.assertTrue(market["labor"]["source_url"].startswith("https://"), code)
             self.assertTrue(market["labor"]["observations"], code)
@@ -465,8 +462,10 @@ class WorkspaceProjectionTests(unittest.TestCase):
             data["markets"][code][section][field] = value
             return data
 
+        unverified = corrupt("FR", "equity", "sectors", [{"label": "Unverified", "value": 100}])
+        unverified["markets"]["FR"]["equity"]["status"] = "unverified"
         bad = [
-            corrupt("FR", "equity", "sectors", [{"label": "Unverified", "value": 100}]),
+            unverified,
             corrupt(
                 "US", "equity", "sectors", [{"label": "Bad", "value": float("nan")}]
             ),

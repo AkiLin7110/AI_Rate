@@ -6,11 +6,13 @@ from urllib.parse import urlsplit
 
 from backend.market.region_maps import reference_maps
 from backend.storage.sqlite_store import ROOT
+from backend.validation.regional_review import regional_review
 
 ISSUER_HOSTS = {
     "www.franklintempleton.com",
     "www.ishares.com",
     "www.amundietf.com",
+    "www.amundietf.lu",
     "live.euronext.com",
 }
 STATISTICS_HOSTS = {"www.bls.gov", "www.ons.gov.uk", "ec.europa.eu"}
@@ -90,6 +92,10 @@ def verified_regional_industry():
     data = json.loads(
         (ROOT / "config/verified_regional_industry.json").read_text(encoding="utf-8")
     )
+    review = regional_review()
+    for country, market in review["markets"].items():
+        if market.get("equity"):
+            data["markets"][country]["equity"] = market["equity"]
     validate_regional_industry(data)
     maps = reference_maps()
     for country, market in data["markets"].items():

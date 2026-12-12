@@ -441,6 +441,69 @@ export type RegionalSnapshotDetail = {
   opposition?: string;
 };
 
+export type ReviewSource = {
+  source_name: string;
+  source_url: string;
+  checked_at: string;
+  period?: string;
+  published_at?: string;
+  note?: string;
+};
+
+export type RegionalReviewMarket = {
+  companies: Array<
+    ReviewSource & {
+      name: string;
+      headquarters: string;
+      headquarters_source_url?: string;
+      revenue: number;
+      currency: string;
+      unit: string;
+      measure: string;
+      scope: string;
+      components?: Array<{ label: string; value: number }>;
+    }
+  >;
+  economics: Array<
+    ReviewSource & {
+      id: string;
+      title: string;
+      unit: string;
+      scope: string;
+      geography: string;
+      rows: Array<{
+        code: string;
+        name: string;
+        value: number;
+        status?: string;
+      }>;
+      missing_rows?: Array<{ code: string; name: string; reason: string }>;
+    }
+  >;
+  politics: Array<
+    ReviewSource & {
+      code: string;
+      name: string;
+      office: string;
+      holder: string;
+      party?: string | null;
+      party_source_url?: string;
+      scope?: string;
+    }
+  >;
+  pending: Array<{
+    topic: 'equity' | 'companies' | 'economics' | 'politics';
+    detail: string;
+    source_url?: string;
+  }>;
+};
+
+export type RegionalReview = {
+  checked_at: string;
+  methodology: string;
+  markets: Record<string, RegionalReviewMarket>;
+};
+
 export type RegionalStructureSnapshot = {
   as_of: string;
   methodology: string;
@@ -676,6 +739,7 @@ export type Workspace = {
   hicp_breadth: EuroAreaHicpBreadth;
   regional_industry: VerifiedRegionalIndustry;
   regional_structure: RegionalStructureSnapshot;
+  regional_review?: RegionalReview;
   fiscal_review: VerifiedFiscal;
   quotes: unknown[];
   international_events: VerifiedInternational;
