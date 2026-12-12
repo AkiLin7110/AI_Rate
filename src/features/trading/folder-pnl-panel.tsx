@@ -80,8 +80,11 @@ export function FolderPnlPanel({
   const current = loadedContext === context;
   return (
     <section aria-label="人工帳本資料夾損益" className="min-w-0 space-y-4">
-      <div className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
-        <p className="font-semibold">
+      <details className="text-xs leading-relaxed text-slate-600">
+        <summary className="w-fit cursor-pointer font-medium text-cyan-800">
+          估值口徑與資料範圍
+        </summary>
+        <p className="mt-2 font-semibold">
           來源：Murex及債券損益／YYYYMMDD_mpl.xlsx
         </p>
         <p>
@@ -92,12 +95,12 @@ export function FolderPnlPanel({
           Daily、Monthly、Yearly 沿用報表日值；Weekly 加總該報表當週可用日報的
           Daily。缺日不補零，月／年累計不跨檔相加。
         </p>
-        {sourceId && (
-          <p className="mt-1 font-medium text-amber-800">
-            資料夾報表為完整交易簿，尚未對應來源交易計畫；此處不套用計畫篩選。
-          </p>
-        )}
-      </div>
+      </details>
+      {sourceId && (
+        <p className="text-sm font-medium text-amber-800">
+          資料夾報表為完整交易簿，尚未對應來源交易計畫；此處不套用計畫篩選。
+        </p>
+      )}
       {!current && (
         <output className="block text-sm">正在讀取資料夾損益…</output>
       )}
@@ -113,18 +116,19 @@ export function FolderPnlPanel({
             {data.latest_data_date ?? '尚無資料'}
           </p>
           {data.latest_data_date && data.latest_data_date < asOf && (
-            <p className="text-sm text-amber-800">
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
               所選日沒有報表，以下顯示 {data.latest_data_date} 報表日的績效。
             </p>
           )}
           {data.warnings.map((warning) => (
-            <p key={warning} role="alert" className="text-sm text-amber-800">
+            <p
+              key={warning}
+              role="alert"
+              className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900"
+            >
               {warning}
             </p>
           ))}
-          {data.holdings && (
-            <FolderHoldings key={data.holdings.file} data={data.holdings} />
-          )}
           {!data.reports.length && (
             <p className="text-sm text-slate-500">
               所選日以前尚無損益報表。請將 YYYYMMDD_mpl.xlsx 放入專案根目錄的
@@ -266,6 +270,9 @@ export function FolderPnlPanel({
               )}
             </section>
           ))}
+          {data.holdings && (
+            <FolderHoldings key={data.holdings.file} data={data.holdings} />
+          )}
         </>
       )}
     </section>
