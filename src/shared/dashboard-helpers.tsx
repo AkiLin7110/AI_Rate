@@ -57,12 +57,6 @@ export const navSections = [
     items: [
       ['overview', LayoutDashboard, '總覽'],
       ['market-brief', Newspaper, '每日市場快訊'],
-      ['international', ShieldAlert, '國際政治與互動'],
-      ['market', Landmark, '國家市場地圖'],
-      ['products', ChartNoAxesCombined, '商品反應'],
-      ['pricing', Percent, 'Central Bank Pricing'],
-      ['surprise', EqualApproximately, 'Economic Surprise'],
-      ['carry', ChartNoAxesColumn, 'Carry & Roll-down'],
     ],
   },
   {
@@ -75,6 +69,12 @@ export const navSections = [
   {
     title: null,
     items: [
+      ['international', ShieldAlert, '國際政治與互動'],
+      ['market', Landmark, '國家市場地圖'],
+      ['products', ChartNoAxesCombined, '商品反應'],
+      ['pricing', Percent, 'Central Bank Pricing'],
+      ['surprise', EqualApproximately, 'Economic Surprise'],
+      ['carry', ChartNoAxesColumn, 'Carry & Roll-down'],
       ['daily-anomalies', ChartNoAxesCombined, '每日異常掃描'],
       ['backtest', ChartNoAxesCombined, '回測與機會'],
       ['positions', WalletCards, '績效表現'],
