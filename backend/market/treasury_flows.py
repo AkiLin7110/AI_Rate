@@ -1,4 +1,4 @@
-"""TIC Form SLT, Table 1. Dollar amounts are in millions, as published."""
+"""TIC Form SLT. Dollar amounts are in millions, as published."""
 
 import calendar
 import csv
@@ -44,11 +44,11 @@ def _amount(raw):
     return int(text)
 
 
-def _parse(text: str, today: date) -> dict:
+def read_table(text: str, today: date, markets: dict, fields: tuple) -> dict:
     lines = csv.reader(StringIO(text), delimiter="\t")
     header = next((line for line in lines if line[:1] == ["country"]), [])
-    columns = [header.index(k) for k in ("country_code", "date", *FIELDS)]
-    series = {code: {} for code in RESIDENTS}
+    columns = [header.index(k) for k in ("country_code", "date", *fields)]
+    series = {code: {} for code in markets}
     for line in lines:
         if len(line) <= columns[0] or line[columns[0]] not in series:
             continue
@@ -63,6 +63,16 @@ def _parse(text: str, today: date) -> dict:
         if holding is not None and holding < 0:
             raise ValueError("TIC 持有額格式不符")
         series[code][month] = dict(holding=holding, net=net, valuation=valuation)
+    return series
+
+
+def month_end(month: str) -> str:
+    last = date.fromisoformat(month + "-01")
+    return last.replace(day=calendar.monthrange(last.year, last.month)[1]).isoformat()
+
+
+def _parse(text: str, today: date) -> dict:
+    series = read_table(text, today, RESIDENTS, FIELDS)
     months = sorted(series["99996"])[-36:]
     if not months or any(
         max(dates, default="") > months[-1] for dates in series.values()
@@ -78,11 +88,8 @@ def _parse(text: str, today: date) -> dict:
         )
         if abs(difference) > 1:
             raise ValueError("TIC 官方與非官方交易額未能核對")
-    last = date.fromisoformat(months[-1] + "-01")
     return {
-        "asOf": last.replace(
-            day=calendar.monthrange(last.year, last.month)[1]
-        ).isoformat(),
+        "asOf": month_end(months[-1]),
         "months": months,
         "residents": [
             dict(code=code, name=name, history=[series[code].get(m) for m in months])
