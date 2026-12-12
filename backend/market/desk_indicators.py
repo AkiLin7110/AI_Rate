@@ -1,4 +1,4 @@
-"""Independent, durable snapshots of official Treasury market datasets."""
+"""Independent, durable snapshots of official market datasets."""
 
 from __future__ import annotations
 
@@ -19,6 +19,12 @@ SOURCES = {
     "term-premium": ("term_premium", timedelta(hours=6)),
     "bond-supply": ("bond_supply", timedelta(hours=1)),
     "treasury-flows": ("treasury_flows", timedelta(hours=24)),
+    "foreign-flows": ("foreign_flows", timedelta(hours=24)),
+    "euro-flows": ("euro_flows", timedelta(hours=24)),
+    **{
+        f"bond-supply-{market}": (f"auctions_{market}", timedelta(hours=1))
+        for market in ("uk", "ea", "de", "fr", "it", "es")
+    },
 }
 _lock = threading.Lock()
 _running: set[str] = set()
@@ -57,11 +63,24 @@ def _save(source, payload):
             raise ValueError("Provider returned an older vintage")
 
 
+def _stored(source):
+    with connect(SHARED_DB) as conn:
+        _prepare(conn)
+        return conn.execute(
+            "SELECT payload,fetched_at FROM desk_indicators WHERE source=?",
+            (source,),
+        ).fetchone()
+
+
 def _download(source):
     if os.environ.get("RATES_TESTING") == "1":
         raise RuntimeError("External requests are disabled during tests")
     module, _ = SOURCES[source]
-    return import_module(f"backend.market.{module}").fetch()
+    provider = import_module(f"backend.market.{module}")
+    if source == "bond-supply-ea":
+        stored = _stored(source)
+        return provider.fetch(json.loads(stored["payload"]) if stored else None)
+    return provider.fetch()
 
 
 def _refresh(source):
@@ -72,7 +91,10 @@ def _refresh(source):
         error = "無法連線至官方資料來源，請稍後重試。"
     except Exception:
         logging.getLogger(__name__).exception("Cannot update %s", source)
-        error = "未能核對或儲存最新資料，請稍後重試。"
+        error = {
+            "bond-supply-uk": "未能核對英國 DMO 的 D2.1A 報表，官網可能要求驗證。",
+            "bond-supply-fr": "未能核對法國最新標售，請查閱 AFT 公告。",
+        }.get(source, "未能核對或儲存最新資料，請稍後重試。")
     finally:
         with _lock:
             _running.discard(source)
@@ -85,12 +107,7 @@ def _refresh(source):
 def snapshot(source: str, *, force=False) -> dict:
     _, interval = SOURCES[source]
     with _lock:
-        with connect(SHARED_DB) as conn:
-            _prepare(conn)
-            row = conn.execute(
-                "SELECT payload,fetched_at FROM desk_indicators WHERE source=?",
-                (source,),
-            ).fetchone()
+        row = _stored(source)
         now = datetime.now(timezone.utc)
         last = row["fetched_at"] if row else None
         due = not last or now - datetime.fromisoformat(last) >= interval
