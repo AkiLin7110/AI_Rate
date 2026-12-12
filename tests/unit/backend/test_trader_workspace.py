@@ -482,7 +482,10 @@ class WorkspaceProjectionTests(unittest.TestCase):
     def test_fiscal_inventory_and_facts_have_explicit_review_boundaries(self):
         data = project(self.audit, EMPTY_UPDATES)["fiscal_review"]
         self.assertEqual(data["verified_at"], "2026-10-06")
-        self.assertEqual(len(data["legacy_inventory"]), 16)
+        self.assertEqual(len(data["legacy_inventory"]), 15)
+        self.assertNotIn(
+            "殖利率曲線與 OIS", {r["title"] for r in data["legacy_inventory"]}
+        )
         self.assertEqual(len(data["corrections"]), 5)
         self.assertEqual(
             set(data["markets"]), {"US", "UK", "EA", "DE", "FR", "IT", "ES"}
