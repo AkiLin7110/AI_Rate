@@ -167,16 +167,20 @@ export function Header({
   failed: boolean;
   asOf?: string;
 }) {
+  // The communications inventory already includes official profiles.
   const pendingVerification = quality
     ? (quality.unverified_observations ?? 0) +
-      (quality.unverified_communications ?? 0) +
-      (quality.unverified_official_profiles ?? 0)
+      (quality.unverified_communications ??
+        quality.unverified_official_profiles ??
+        0)
     : 0;
   const verificationFailed = failed || (quality?.errors ?? 0) > 0;
   const verificationComplete =
     !loading &&
     !verificationFailed &&
-    Boolean(quality) &&
+    quality?.errors === 0 &&
+    Number.isFinite(quality.unverified_observations) &&
+    Number.isFinite(quality.unverified_communications) &&
     pendingVerification === 0;
   const verificationLabel = verificationFailed
     ? '來源核對異常'
