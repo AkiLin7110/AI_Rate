@@ -38,6 +38,16 @@ export function PointCard({
     point.value != null && previous?.value != null
       ? point.value - previous.value
       : null;
+  const historyTooltip = (
+    <Tooltip
+      formatter={(value, _name, { payload }) => [
+        value == null
+          ? '缺值'
+          : `${Array.isArray(value) ? value.join(', ') : String(value)} ${payload?.unit ?? point.unit}`,
+        '觀測值',
+      ]}
+    />
+  );
   const badge =
     point.status === 'official_missing'
       ? '官方確認缺值'
@@ -179,12 +189,7 @@ export function PointCard({
                   minTickGap={45}
                 />
                 <YAxis hide domain={['auto', 'auto']} />
-                <Tooltip
-                  formatter={(v) => [
-                    `${Array.isArray(v) ? v.join(', ') : String(v ?? '')} ${point.unit}`,
-                    '觀測值',
-                  ]}
-                />
+                {historyTooltip}
                 <Line
                   dataKey="value"
                   stroke="#0891b2"
@@ -242,14 +247,7 @@ export function PointCard({
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="period" tick={{ fontSize: 9 }} />
                 <YAxis tick={{ fontSize: 10 }} domain={['auto', 'auto']} />
-                <Tooltip
-                  formatter={(value) => [
-                    value === null
-                      ? '缺值'
-                      : `${Array.isArray(value) ? value.join(', ') : String(value ?? '')} ${point.unit}`,
-                    '觀測值',
-                  ]}
-                />
+                {historyTooltip}
                 <Line
                   dataKey="value"
                   stroke="#0891b2"
