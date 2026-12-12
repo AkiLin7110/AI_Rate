@@ -5,11 +5,10 @@ from tests.support.database_sandbox import ensure_test_database
 ensure_test_database()
 
 import unittest
-from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from backend.market.desk_curves import curve_nodes
-from backend.market.desk_inputs import TAIPEI, change_records, records
+from backend.market.desk_inputs import change_records, records
 from backend.storage.sqlite_store import SHARED_DB, connect, init_databases
 
 
@@ -28,19 +27,6 @@ class DeskInputs(unittest.TestCase):
             source="desk test",
             base=4,
             rate=3.85,
-        )
-        self.event = dict(
-            market="US",
-            indicator="CPI MoM",
-            period="2025-08",
-            unit="%",
-            releaseAt="2025-09-11T20:30",
-            consensusAt="2025-09-11T20:00",
-            source="test",
-            consensus="0.2",
-            actual=0.0,
-            two5=0,
-            ten30="-2",
         )
 
     def update(self, kind, rows, action="save", revision=None):
@@ -71,7 +57,6 @@ class DeskInputs(unittest.TestCase):
         self.assertEqual(len(saved["rows"]), 1)
         self.assertIsNone(saved["rows"][0]["broker"])
         self.assertEqual(saved, records("pricing"))
-        self.assertEqual(records("surprise")["rows"], [])
         self.assertEqual(self.update("pricing", saved["rows"], "delete")["rows"], [])
 
     def test_stale_updates_and_deletes_cannot_overwrite_changes(self):
@@ -116,51 +101,37 @@ class DeskInputs(unittest.TestCase):
                 change_records("pricing", dict(action="preview", csv=csv))
         self.assertEqual(records("pricing")["rows"], [])
 
-    def test_partial_pre_release_then_results_retain_zero_and_null(self):
-        preview = self.update("surprise", [self.event], "preview")
-        saved = self.update("surprise", preview["rows"])
-        row = saved["rows"][0]
-        self.assertEqual(
-            [row["direction"], row["actual"], row["two5"], row["ten30"]], [1, 0, 0, -2]
-        )
-        self.assertIsNone(row["sd"])
-        self.assertIsNone(row["twoClose"])
-        changed = self.update(
-            "surprise", [{**row, "previous": -1, "revised": 0, "direction": -1}]
-        )
-        self.assertEqual(len(changed["rows"]), 1)
-        self.assertEqual(changed["rows"][0]["previous"], -1)
-        self.assertEqual(changed["rows"][0]["revised"], 0)
+    def test_only_pricing_accepts_desk_records(self):
+        for kind in ("surprise", "unknown", None):
+            with (
+                self.subTest(kind=kind),
+                self.assertRaisesRegex(ValueError, "央行定價"),
+            ):
+                records(kind)
+            for action in ("preview", "save", "delete"):
+                with (
+                    self.subTest(kind=kind, action=action),
+                    self.assertRaisesRegex(ValueError, "央行定價"),
+                ):
+                    change_records(kind, {"action": action, "rows": [self.quote]})
+        self.assertEqual(records("pricing")["rows"], [])
 
-    def test_survey_and_window_validation(self):
-        recent = (datetime.now(TAIPEI) - timedelta(minutes=15)).strftime(
-            "%Y-%m-%dT%H:%M"
-        )
-        for extra in [
-            {"consensusAt": None},
-            {"consensusAt": self.event["releaseAt"]},
-            {"consensusAt": "2025-09-11T20:31"},
-            {"releaseAt": "2025-09-11"},
-            {"unit": ""},
-            {"releaseAt": "2099-01-01T12:00"},
-            {"low": 1},
-            {"sd": -1},
-            {"direction": 0},
-            {"high": -1},
-            {"policy30": 5},
-            {"releaseAt": recent},
-            {"market": "XX"},
-        ]:
-            with self.subTest(extra=extra), self.assertRaises(ValueError):
-                self.update("surprise", [{**self.event, **extra}])
-        planned = {
-            **self.event,
-            "releaseAt": "2099-01-01T12:00",
-            "actual": None,
-            "two5": None,
-            "ten30": None,
-        }
-        self.assertIsNone(self.update("surprise", [planned])["rows"][0]["actual"])
+    def test_legacy_surprise_rows_stay_untouched(self):
+        legacy = ("surprise", "legacy", '{"indicator":"CPI"}', "2025-09-11")
+        with connect(SHARED_DB) as conn:
+            conn.execute(
+                "INSERT INTO desk_records(kind,record_key,data,updated_at) VALUES(?,?,?,?)",
+                legacy,
+            )
+        self.assertEqual(records("pricing")["rows"], [])
+        saved = self.update("pricing", [self.quote])
+        self.assertEqual(len(saved["rows"]), 1)
+        self.update("pricing", saved["rows"], "delete")
+        with connect(SHARED_DB) as conn:
+            row = conn.execute(
+                "SELECT kind,record_key,data,updated_at FROM desk_records WHERE kind='surprise'"
+            ).fetchone()
+        self.assertEqual(tuple(row), legacy)
 
     def test_curve_endpoint_excludes_other_products_and_future_points(self):
         rows = {
