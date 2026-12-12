@@ -41,6 +41,7 @@ export type RegimeEvidence = {
   sourceUrl?: string;
   signal: 'hot' | 'cool' | 'neutral' | 'warning';
   policySignal: PolicySignal;
+  valueAvailable?: boolean;
   unavailableReason?: string;
   statusNote?: string;
   releaseVintage?: string;
@@ -550,6 +551,7 @@ export function classifyCurrentRegime(
   ): RegimeEvidence => ({
     label,
     value: display(s),
+    valueAvailable: current(s),
     reading,
     signal,
     policySignal: current(s) ? policySignal : 'unavailable',
