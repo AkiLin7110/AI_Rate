@@ -149,23 +149,43 @@ export function TraderWorkspaceView({
     releaseVintage: series.latest.release_vintage,
     history: series.history,
   }));
+  const isCountryMacro = view !== 'overview';
+  const schedulesOpen = isCountryMacro && macroView === 'wage-bargaining';
   const categoryTabs = (
     <nav aria-label="經濟數據分類" className="mb-4 flex flex-wrap gap-2">
       {[['heatmap', 'Heatmap'], ...Object.entries(data.categories)].map(
-        ([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={`${button} ${category === key ? 'bg-cyan-100' : ''}`}
-            aria-pressed={category === key}
-            onClick={() => {
-              setCategory(key);
-              setOverviewCountry(null);
-            }}
-          >
-            {label}
-          </button>
-        ),
+        ([key, label]) => {
+          const selected = category === key && !schedulesOpen;
+          const categoryButton = (
+            <button
+              key={key}
+              type="button"
+              className={`${button} ${selected ? 'bg-cyan-100' : ''}`}
+              aria-pressed={selected}
+              onClick={() => {
+                setCategory(key);
+                setOverviewCountry(null);
+                if (isCountryMacro) setMacroView('indicators');
+              }}
+            >
+              {label}
+            </button>
+          );
+          if (!isCountryMacro || key !== 'surveys') return categoryButton;
+          return (
+            <div key={key} className="flex max-w-full flex-wrap gap-2">
+              {categoryButton}
+              <button
+                type="button"
+                className={`${button} ${schedulesOpen ? 'bg-cyan-100' : ''}`}
+                aria-pressed={schedulesOpen}
+                onClick={() => setMacroView('wage-bargaining')}
+              >
+                調薪協商排程與慣例
+              </button>
+            </div>
+          );
+        },
       )}
     </nav>
   );
@@ -365,9 +385,9 @@ export function TraderWorkspaceView({
             <>
               <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-100 p-1.5">
                 <button
-                  className={`${button} ${macroView === 'indicators' ? 'bg-white text-cyan-800 shadow-sm' : 'border-transparent bg-transparent text-slate-600'}`}
+                  className={`${button} ${macroView !== 'integration-guide' ? 'bg-white text-cyan-800 shadow-sm' : 'border-transparent bg-transparent text-slate-600'}`}
                   onClick={() => setMacroView('indicators')}
-                  aria-pressed={macroView === 'indicators'}
+                  aria-pressed={macroView !== 'integration-guide'}
                 >
                   指標資料
                 </button>
@@ -378,14 +398,8 @@ export function TraderWorkspaceView({
                 >
                   如何將這些指標結合起來看
                 </button>
-                <button
-                  className={`${button} ${macroView === 'wage-bargaining' ? 'bg-white text-cyan-800 shadow-sm' : 'border-transparent bg-transparent text-slate-600'}`}
-                  onClick={() => setMacroView('wage-bargaining')}
-                  aria-pressed={macroView === 'wage-bargaining'}
-                >
-                  調薪協商排程與慣例
-                </button>
               </div>
+              {macroView !== 'integration-guide' && categoryTabs}
               {macroView === 'wage-bargaining' ? (
                 <WageBargainingPanel country={country} onCountry={setCountry} />
               ) : macroView === 'integration-guide' ? (
@@ -401,7 +415,6 @@ export function TraderWorkspaceView({
                   {country === 'EA' && category !== 'heatmap' && (
                     <EuroAreaHicpBreadthPanel data={data.hicp_breadth} />
                   )}
-                  {categoryTabs}
                   {category === 'heatmap' ? (
                     heatmap
                   ) : (
