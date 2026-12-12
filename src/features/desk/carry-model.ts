@@ -26,7 +26,7 @@ export const tenors = [1, 2, 3, 5, 7, 10, 20, 30];
 export const shorter = (years: number) =>
   tenors[tenors.indexOf(years) - 1] ?? 0.25;
 export const horizons = ['1W', '1M', '3M', '6M'] as const;
-type Horizon = (typeof horizons)[number];
+export type Horizon = (typeof horizons)[number];
 export type Leg = {
   country: string;
   years: number;
@@ -67,16 +67,18 @@ export function editCurve(legs: Leg[], index: number, patch: Partial<Leg>) {
 // Require the same observation date for every endpoint of every leg.
 export function alignCurves(
   rows: CurveRow[],
-  asset: Asset,
+  asset: Asset | Asset[],
   legs: Leg[],
   today: string,
 ) {
-  const endpoints = legs.flatMap((leg) =>
+  if (!legs.length || (Array.isArray(asset) && asset.length !== legs.length))
+    return null;
+  const endpoints = legs.flatMap((leg, i) =>
     [leg.years, shorter(leg.years)].map((years) => {
       const row = rows.find(
         (r) =>
           r.country === leg.country &&
-          r.asset_class === asset &&
+          r.asset_class === (Array.isArray(asset) ? asset[i] : asset) &&
           r.tenor === `${years}Y`,
       );
       const history = new Map(
@@ -88,6 +90,7 @@ export function alignCurves(
     }),
   );
   const date = [...endpoints[0].history.keys()]
+    .sort()
     .reverse()
     .find((d) => endpoints.every((e) => e.history.has(d)));
   if (!date) return null;
@@ -102,7 +105,7 @@ export function alignCurves(
   };
 }
 
-function calendarDays(date: string, horizon: Horizon) {
+export function calendarDays(date: string, horizon: Horizon) {
   if (horizon === '1W') return 7;
   const start = new Date(date);
   const month = start.getUTCMonth() + parseInt(horizon, 10);
@@ -117,6 +120,22 @@ function calendarDays(date: string, horizon: Horizon) {
 
 export const asNumber = (s: string) => (s.trim() ? Number(s) : NaN);
 
+// Signed yield pickup, available even before the trader sizes the leg.
+export function rollDownBp(leg: Leg, quote: Quote, days: number) {
+  const { direction, years } = leg;
+  const fraction = days / 365 / (years - shorter(years));
+  if (
+    !direction ||
+    !tenors.includes(years) ||
+    ![quote.rate, quote.shortRate, fraction].every(Number.isFinite) ||
+    fraction <= 0 ||
+    fraction > 1
+  )
+    return null;
+  const bp = direction * (quote.rate - quote.shortRate) * 100 * fraction;
+  return Number.isFinite(bp) ? bp : null;
+}
+
 function legPnl(
   asset: Asset,
   leg: Leg,
@@ -124,37 +143,25 @@ function legPnl(
   days: number,
   fx: number,
 ) {
-  const { direction, years, fixedBasis, fundingBasis } = leg;
-  const { rate, shortRate } = quote;
+  const { direction, fixedBasis, fundingBasis } = leg;
   const notional = asNumber(leg.notional);
   const dv01 = asNumber(leg.dv01);
   const costBp = asNumber(leg.cost);
   const fundingRate = asNumber(leg.funding);
   const cash = asset === 'cash';
   const price = cash ? asNumber(leg.price) : 100;
-  const fixed = !cash && !leg.coupon.trim() ? rate : asNumber(leg.coupon);
-  const fraction = days / 365 / (years - shorter(years));
+  const fixed = !cash && !leg.coupon.trim() ? quote.rate : asNumber(leg.coupon);
+  const rollBp = rollDownBp(leg, quote, days);
   if (
-    !direction ||
-    ![
-      rate,
-      shortRate,
-      fixed,
-      fundingRate,
-      notional,
-      dv01,
-      costBp,
-      fx,
-      price,
-      fraction,
-    ].every(Number.isFinite) ||
+    rollBp == null ||
+    ![fixed, fundingRate, notional, dv01, costBp, fx, price].every(
+      Number.isFinite,
+    ) ||
     price <= 0 ||
     notional <= 0 ||
     dv01 <= 0 ||
     costBp < 0 ||
-    fx <= 0 ||
-    fraction > 1 ||
-    fraction <= 0
+    fx <= 0
   )
     return null;
 
@@ -166,13 +173,64 @@ function legPnl(
     (fundingRate / 100) *
     (days / fundingBasis);
   const carry = income + funding;
-  const rollBp = (rate - shortRate) * 100 * fraction;
   const signedDv01 = direction * dv01 * fx;
-  const roll = signedDv01 * rollBp;
+  const roll = dv01 * fx * rollBp;
   const cost = costBp * dv01 * fx;
   const net = carry + roll - cost;
   if (!signedDv01 || !Number.isFinite(net / signedDv01)) return null;
   return { carry, roll, cost, net, signedDv01, income, funding };
+}
+
+// All legs must be priced together in the first leg's currency. A missing
+// input on any leg invalidates the total, including the break-even move.
+export function estimatePortfolio(
+  assets: Asset[],
+  legs: Leg[],
+  quotes: Quote[],
+  date: string,
+  horizon: Horizon,
+  fx: number[],
+) {
+  if (
+    !legs.length ||
+    legs.length > 20 ||
+    assets.length !== legs.length ||
+    quotes.length !== legs.length ||
+    fx.length !== legs.length ||
+    fx[0] !== 1
+  )
+    return null;
+  const days = calendarDays(date, horizon);
+  const parts = [];
+  let carry = 0,
+    roll = 0,
+    cost = 0,
+    net = 0,
+    parallel = 0;
+  for (let i = 0; i < legs.length; i++) {
+    if (!legs[i] || !assets[i] || !quotes[i]) return null;
+    const part = legPnl(assets[i], legs[i], quotes[i], days, fx[i]);
+    if (!part) return null;
+    parts.push(part);
+    carry += part.carry;
+    roll += part.roll;
+    cost += part.cost;
+    net += part.net;
+    parallel -= part.signedDv01;
+  }
+  const spread =
+    legs.length === 2 &&
+    (assets[0] !== assets[1] ||
+      legs[0].country !== legs[1].country ||
+      legs[0].years !== legs[1].years);
+  // Equal and opposite moves in A and B widen B−A by one basis point.
+  const delta = spread
+    ? (parts[0].signedDv01 - parts[1].signedDv01) / 2
+    : parallel;
+  if (![carry, roll, cost, net, parallel, delta].every(Number.isFinite))
+    return null;
+  const breakeven = delta ? -net / delta : null;
+  return { days, carry, roll, cost, net, parallel, breakeven, spread, parts };
 }
 
 export function estimate(
@@ -212,7 +270,7 @@ export function importLeg(
     .trim()
     .toLowerCase();
   const asset =
-    kind === 'irs' || kind === 'ois'
+    kind === 'irs' || kind === 'ois' || kind === 'swap'
       ? 'irs'
       : kind === 'bond' || kind === 'cash'
         ? 'cash'
