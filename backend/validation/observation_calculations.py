@@ -164,6 +164,8 @@ def load_checks():
     if not p.exists():
         return []
     rows = json.loads(p.read_text())["observations"]
+    if (ROOT / "data/official_sources/bea_section1_20261009.xlsx").is_file():
+        rows.append(revised_us_growth())
     for r in rows:
         if urlparse(r["source_url"]).hostname not in {
             "ec.europa.eu",
@@ -179,3 +181,37 @@ def load_checks():
         if recompute(r) != r["value"]:
             raise ValueError("Derived value differs from primary-input calculation")
     return rows
+
+
+def revised_us_growth():
+    """Recompute the September NIPA revision separately from the August vintage."""
+    artifact = "data/official_sources/bea_section1_20261009.xlsx"
+    spec = dict(
+        artifact=artifact,
+        sha256="28689cdede2e4936b16de46a802e9308fba75c39e14b3ddc4752aa3102f8ebc8",
+        format="xlsx",
+        sheet="T10106-Q",
+        identity_cells={"C9": "A191RX", "A5": "Data published September 30, 2026"},
+        period_row=8,
+        value_row=9,
+    )
+    row = dict(
+        country="US",
+        series_id="MACRO_US_GROWTH_HEADLINE",
+        period="2026 YTD",
+        release_vintage="2026-09-30",
+        source_url="https://apps.bea.gov/national/Release/XLS/Survey/Section1All_xls.xlsx",
+        definition="BEA NIPA 1.1.6 實質 GDP 季調年率，2026 年前兩季合計相對去年同期的變動率。以官方修訂值驗算至小數一位。",
+        inputs=[
+            dict(spec, periods=["2026Q1", "2026Q2"], values=["24274383", "24408011"]),
+            dict(spec, periods=["2025Q1", "2025Q2"], values=["23650213", "23884563"]),
+        ],
+        formula="same_period_ratio",
+        unit="% YTD same-period change",
+        cutoff_period="2026Q2",
+        verified_at="2026-12-13",
+        version_label="BEA 官方輸入發布日",
+        verification_kind="calculated",
+    )
+    row["value"] = recompute(row)
+    return row
