@@ -329,7 +329,7 @@ for _speech in _reviewed_speeches["communications"]:
 
 OFFICIAL_SOURCE_EXCERPT_CHECKS = {}
 SPEECH_REVIEW_BLOCKERS = {}
-for _review_path in (ROOT / "data/official_sources/fed_speech_reviews.json", ROOT / "data/official_sources/european_speech_reviews.json", ROOT / "data/official_sources/fomc_statement_reviews.json"):
+for _review_path in (ROOT / "data/official_sources/fed_speech_reviews.json", ROOT / "data/official_sources/european_speech_reviews.json", ROOT / "data/official_sources/fomc_statement_reviews.json", ROOT / "data/official_sources/boe_news_reviews_20261213.json"):
     if not _review_path.exists():
         continue
     import hashlib
@@ -730,13 +730,13 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
     profile_reviews_path = ROOT / "data/official_sources/official_profile_source_reviews_20260927.json"
     profile_reviews = {(r["bank"], r["speaker"]): r for r in json.loads(profile_reviews_path.read_text())["reviews"]} if profile_reviews_path.exists() else {}
     original_speech_claims = {}
-    for archive_name in ("fed_speech_original_claims.json", "boe_speech_original_claims.json", "ecb_speech_original_claims.json"):
+    for archive_name in ("fed_speech_original_claims.json", "boe_speech_original_claims.json", "ecb_speech_original_claims.json", "bank_claims_20261213.json"):
         archive = ROOT / "data/audits" / archive_name
         if archive.exists():
             for original in json.loads(archive.read_text())["rows"]:
                 original_speech_claims[(original["bank"], original["id"])] = original
     profile_source_checks = {}
-    for filename in ('reviewed_official_profile_votes_20260927.json', 'reviewed_official_profile_summaries_20260927.json'):
+    for filename in ('reviewed_official_profile_votes_20260927.json', 'reviewed_official_profile_summaries_20260927.json', 'reviewed_official_profile_summaries_20261213.json'):
         proof_path = ROOT / 'data/official_sources' / filename
         if proof_path.exists():
             for proof in json.loads(proof_path.read_text())['reviews']:
