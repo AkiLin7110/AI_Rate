@@ -22,6 +22,7 @@ export function VerifiedDataView({
   const [country, setCountry] = useState('ALL');
   const [page, setPage] = useState(0);
   const [pendingOnly, setPendingOnly] = useState(false);
+  const [speaker, setSpeaker] = useState('');
   const [speechBank, setSpeechBank] = useState('ALL');
   const [speechPage, setSpeechPage] = useState(0);
   const inventory = (dataQuality?.observation_inventory ?? []).filter(
@@ -32,7 +33,9 @@ export function VerifiedDataView({
         item.status === 'mismatch'),
   );
   const speeches = (dataQuality?.speech_inventory ?? []).filter(
-    (item) => speechBank === 'ALL' || item.bank === speechBank,
+    (item) =>
+      (speechBank === 'ALL' || item.bank === speechBank) &&
+      item.speaker.toLowerCase().includes(speaker.trim().toLowerCase()),
   );
   const pageSize = 40;
   const downloadChecklist = (kind: 'observations' | 'speeches') => {
@@ -354,6 +357,16 @@ export function VerifiedDataView({
                 講者、日期、摘要與立場須逐一對照原文；「neutral」等既有分類不視為官方立場。
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
+                <input
+                  className="rounded-md border px-3 py-1 text-sm"
+                  aria-label="搜尋官員姓名"
+                  placeholder="搜尋官員姓名"
+                  value={speaker}
+                  onChange={(event) => {
+                    setSpeaker(event.target.value);
+                    setSpeechPage(0);
+                  }}
+                />
                 {['ALL', 'FED', 'BOE', 'ECB'].map((bank) => (
                   <Button
                     key={bank}
