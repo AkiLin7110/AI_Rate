@@ -265,14 +265,16 @@ export function estimate(
 // Never infer an entry price as the bond's coupon, or a batch's initial size as today's exposure.
 export function importLeg(
   record: RecordData,
-): { leg: Leg; asset: Asset } | null {
+): { leg: Leg; asset: Asset; isFuture: boolean } | null {
   const kind = String(record.asset_class ?? '')
     .trim()
     .toLowerCase();
+  // Use the national cash curve only for this estimate. Keep the actual contract intact.
+  const isFuture = kind === 'future' || kind === 'futures';
   const asset =
     kind === 'irs' || kind === 'ois' || kind === 'swap'
       ? 'irs'
-      : kind === 'bond' || kind === 'cash'
+      : kind === 'bond' || kind === 'cash' || isFuture
         ? 'cash'
         : null;
   let country = String(record.country ?? '')
@@ -317,5 +319,5 @@ export function importLeg(
     fixedBasis: asset === 'cash' || country === 'UK' ? 365 : 360,
     fundingBasis: country === 'UK' ? 365 : 360,
   };
-  return { leg, asset };
+  return { leg, asset, isFuture };
 }

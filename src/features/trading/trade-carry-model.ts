@@ -74,7 +74,7 @@ export function tradeCarryLeg(raw: ManualLeg) {
     leg.fixedBasis = Number(raw.carry_fixed_basis);
   if ([360, 365].includes(Number(raw.carry_funding_basis)))
     leg.fundingBasis = Number(raw.carry_funding_basis);
-  return { leg, asset, scaled, ccy: currency(leg.country) };
+  return { ...input, scaled, ccy: currency(leg.country) };
 }
 
 export function editTradeLeg(

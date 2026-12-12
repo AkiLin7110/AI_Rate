@@ -203,7 +203,7 @@ test('import respects verified DV01, batch sizes, currency, and security type', 
   assert.equal(batch.dv01, '');
   assert.equal(batch.notional, '');
   assert.equal(importLeg({ ...raw, currency: 'USD' }), null);
-  assert.equal(importLeg({ ...raw, asset_class: 'future' }), null);
+  assert.equal(importLeg({ ...raw, asset_class: 'fx_swap' }), null);
   assert.equal(importLeg({ ...raw, asset_class: 'bond' })!.leg.coupon, '');
   assert.equal(importLeg({ ...raw, tenor_bucket: '4Y' }), null);
 });

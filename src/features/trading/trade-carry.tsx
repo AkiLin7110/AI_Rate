@@ -129,8 +129,9 @@ function LegInputs({
     <section className="min-w-0 space-y-2.5 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs text-slate-600">
         <strong className="text-sm text-slate-900">
-          {prefix} · {leg.country} {leg.years}Y {cash ? '公債' : 'IRS／OIS'} ·{' '}
-          {direction} · {ccy}
+          {prefix} · {leg.country} {leg.years}Y{' '}
+          {item.isFuture ? '期貨' : cash ? '公債' : 'IRS／OIS'} · {direction} ·{' '}
+          {ccy}
         </strong>
         {raw.ticker && (
           <span className="[overflow-wrap:anywhere]">{raw.ticker}</span>
@@ -176,11 +177,13 @@ function LegInputs({
         {manual && field('carry_short_rate', '短端利率 %')}
       </div>
       <div className="text-xs leading-5 text-slate-600">
-        {cash
-          ? '請核對每百元含息全價，進場價格不會自動套用。'
-          : leg.coupon
-            ? '固定端採進場利率 ' + leg.coupon + '%。'
-            : '進場利率空白，固定端採同天期曲線平價。'}
+        {item.isFuture
+          ? '按同國、同天期公債現券試算。請填等值本金與現券參數，期貨口數及進場價不會代入。'
+          : cash
+            ? '請核對每百元含息全價，進場價格不會自動套用。'
+            : leg.coupon
+              ? '固定端採進場利率 ' + leg.coupon + '%。'
+              : '進場利率空白，固定端採同天期曲線平價。'}
         {scaled && (
           <span className="block font-semibold text-cyan-800">
             DV01 已按本金比例換算，請核對或直接修改。
@@ -282,6 +285,8 @@ function Totals({
           '各腿資料及同日曲線齊備後才計算整組淨收益。缺值以「—」顯示。'
         )}
         假設曲線不變，以整腿 DV01 線性試算，未計凸性、匯兌及避險損益。
+        {preview.previews.some((item) => item?.isFuture) &&
+          '期貨採公債現券估算，未計期貨基差與轉倉損益。'}
       </p>
     </div>
   );
@@ -342,7 +347,8 @@ export function TradeCarry({
       </div>
       {!legs.length ? (
         <p className="text-sm text-slate-600">
-          新增公債或 IRS／OIS 交易腿後，可先看各期騎乘，再補齊成本試算淨收益。
+          新增公債、期貨或 IRS／OIS
+          交易腿後，可先看各期騎乘，再補齊成本試算淨收益。
         </p>
       ) : (
         <>
@@ -351,7 +357,9 @@ export function TradeCarry({
               <>
                 試算起日 {cutoff}
                 {execution && ' · 依最早交易日，最晚採台北今日'} ·{' '}
-                {manual ? (
+                {!previews.some(Boolean) ? (
+                  '請先核對下方交易腿。'
+                ) : manual ? (
                   '各腿採手填利率，請使用同日曲線。'
                 ) : aligned ? (
                   <>
@@ -403,7 +411,7 @@ export function TradeCarry({
                   className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
                 >
                   第{i + 1}
-                  腿尚無可用曲線。請核對國家、商品（bond、cash、IRS、OIS）、對應幣別及
+                  腿無法對應試算曲線。請核對國家、商品（bond、cash、future、IRS、OIS）、對應幣別及
                   1、2、3、5、7、10、20、30Y 天期。
                 </p>
               ),

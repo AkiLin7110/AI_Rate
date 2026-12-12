@@ -227,7 +227,8 @@ function ImportControl({ apply }: { apply: (item: InputLeg) => void }) {
           choices.push({
             ...item,
             label:
-              label + ' · ' + item.leg.country + ' ' + item.leg.years + 'Y',
+              `${label} · ${item.leg.country} ${item.leg.years}Y` +
+              (item.isFuture ? ' · 期貨按公債現券試算' : ''),
           });
       }
       for (const row of positions.items)
@@ -243,7 +244,7 @@ function ImportControl({ apply }: { apply: (item: InputLeg) => void }) {
         );
       setItems(choices);
       if (!choices.length)
-        setStatus('沒有市場、幣別與標準天期可對應的公債或交換交易。');
+        setStatus('沒有市場、幣別與標準天期可對應的公債、期貨或交換交易。');
     } catch (error) {
       setStatus(errorMessage(error));
     } finally {

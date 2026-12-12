@@ -180,7 +180,7 @@ test('missing nodes and unsupported legs leave partial roll visible but never ap
   assert.equal(mixed.previews[1]?.rolls[0], null);
   assert.equal(mixed.results[0].value, null);
   for (const leg of [
-    { asset_class: 'future' },
+    { asset_class: 'fx_swap' },
     { currency: 'EUR' },
     { tenor: '2s10s' },
   ]) {
