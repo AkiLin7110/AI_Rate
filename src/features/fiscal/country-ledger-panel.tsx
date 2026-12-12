@@ -950,6 +950,25 @@ function RestoredFiscalDetails({
                 </div>
               )}
             </div>
+            {debt?.amount != null && (
+              <div className="mt-3 rounded border border-cyan-200 bg-cyan-50 p-3 text-xs text-slate-700">
+                <p className="font-semibold text-slate-900">
+                  升息 25bp 債務敏感度（靜態全額重定價上限情境）
+                </p>
+                <p className="mt-1">
+                  以債務存量 {debt.amount} {debt.unit ?? ''} × 0.25%
+                  推算，全額重定價之年度利息上限變化約{' '}
+                  <span className="font-mono font-semibold">
+                    {(debt.amount * 0.0025).toLocaleString('zh-TW', {
+                      maximumFractionDigits: 4,
+                    })}{' '}
+                    {debt.unit ?? ''}
+                  </span>
+                  （換算為基礎貨幣單位之靜態情境；實際首年影響視到期結構與固定／浮動比例而定，不採用未核實之固定首年重定價
+                  proxy）。
+                </p>
+              </div>
+            )}
           </section>
         )}
 
@@ -1211,6 +1230,12 @@ function FiscalReview({
     analysis: '分析／情境',
     moved: '另頁已提供',
   };
+  const statusTones = {
+    partial: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    pending: 'border-amber-200 bg-amber-50 text-amber-800',
+    analysis: 'border-cyan-200 bg-cyan-50 text-cyan-800',
+    moved: 'border-slate-200 bg-slate-50 text-slate-700',
+  };
   const tabs = [
     ['inventory', '原先有哪些內容'],
     ['metrics', '財政與債務數值'],
@@ -1249,7 +1274,9 @@ function FiscalReview({
                 <article key={row.title} className="rounded-lg border p-3">
                   <div className="flex flex-wrap justify-between gap-2">
                     <h3 className="text-sm font-semibold">{row.title}</h3>
-                    <span className="rounded-full border bg-slate-50 px-2 py-1 text-xs">
+                    <span
+                      className={`rounded-full border px-2 py-1 text-xs ${statusTones[row.status]}`}
+                    >
                       {labels[row.status]}
                     </span>
                   </div>
