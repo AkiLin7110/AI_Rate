@@ -1,12 +1,49 @@
 import { RefreshCw } from 'lucide-react';
-import { useEffect, useState, type ComponentType } from 'react';
+import {
+  useEffect,
+  useState,
+  type ReactNode,
+  type ComponentProps,
+} from 'react';
 import { errorMessage, request } from '@/shared/api-client';
+import { countryNames } from '@/shared/workspace-helpers';
+import { IssuerFlowsView, type IssuerFlowsData } from './issuer-flows';
+import {
+  InternationalAuctionsView,
+  type InternationalAuctionData,
+} from './international-auctions';
 import { PositioningView } from './positioning';
 import { TermPremiumView } from './term-premium';
 import { BondSupplyView } from './bond-supply';
 import { TreasuryFlowsView } from './treasury-flows';
 
+function auctionSource(country: string) {
+  return {
+    name:
+      (country === 'EA' ? '歐盟共同發債' : countryNames[country]) +
+      ' · 標售公告與結果',
+    stamp: '最近標售日',
+    maxAge: 18,
+  };
+}
+
 const sources = {
+  'bond-supply-uk': auctionSource('UK'),
+  'bond-supply-ea': auctionSource('EA'),
+  'bond-supply-de': auctionSource('DE'),
+  'bond-supply-fr': auctionSource('FR'),
+  'bond-supply-it': auctionSource('IT'),
+  'bond-supply-es': auctionSource('ES'),
+  'foreign-flows': {
+    name: '美國財政部 · TIC 月報（表 2）',
+    stamp: '統計月份',
+    maxAge: 90,
+  },
+  'euro-flows': {
+    name: '歐洲央行 · 國際收支月報',
+    stamp: '統計月份',
+    maxAge: 90,
+  },
   positioning: {
     name: 'CFTC · TFF 期貨週報',
     stamp: '部位日',
@@ -29,6 +66,9 @@ const sources = {
   },
 };
 type Source = keyof typeof sources;
+function isSource(source: string): source is Source {
+  return Object.hasOwn(sources, source);
+}
 type Snapshot<T> = {
   data: T | null;
   source: Source;
@@ -47,10 +87,10 @@ function checked(at: string | null) {
 
 function Feed<T extends { asOf: string }>({
   source,
-  view: View,
+  children,
 }: {
   source: Source;
-  view: ComponentType<{ data: T }>;
+  children: (data: T) => ReactNode;
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot<T> | null>(null);
   const [busy, setBusy] = useState(true);
@@ -114,9 +154,7 @@ function Feed<T extends { asOf: string }>({
             {data && (
               <span>
                 {config.stamp}{' '}
-                {source === 'treasury-flows'
-                  ? data.asOf.slice(0, 7)
-                  : data.asOf}
+                {source.endsWith('-flows') ? data.asOf.slice(0, 7) : data.asOf}
               </span>
             )}
             {snapshot?.fetchedAt && (
@@ -128,8 +166,8 @@ function Feed<T extends { asOf: string }>({
           {busy && (
             <p className="mt-1 text-xs text-cyan-800">
               {data
-                ? '正在核對官方最新資料，畫面保留上次快取。'
-                : '正在讀取官方資料，首次下載可能需要一分鐘。'}
+                ? '正在核對最新資料，畫面保留上次快取。'
+                : '正在讀取資料，首次下載可能需要一分鐘。'}
             </p>
           )}
           {!busy && message && (
@@ -165,7 +203,7 @@ function Feed<T extends { asOf: string }>({
           更新資料
         </button>
       </div>
-      {data && <View data={data} />}
+      {data && children(data)}
     </>
   );
 }
@@ -173,10 +211,8 @@ function Feed<T extends { asOf: string }>({
 const titles = {
   positioning: '市場部位與擁擠程度',
   'term-premium': '期限溢酬',
-  'bond-supply': '公債供需與資金流',
 };
 export function DeskIndicatorView({ page }: { page: keyof typeof titles }) {
-  const [flows, showFlows] = useState(false);
   return (
     <div className="desk-view" aria-label={titles[page]}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -186,35 +222,105 @@ export function DeskIndicatorView({ page }: { page: keyof typeof titles }) {
             美國公債
           </span>
         </h2>
-        {page === 'bond-supply' && (
-          <fieldset aria-label="公債供需分析" className="flex flex-wrap gap-1">
-            {['公債標售', '跨境資金流'].map((label, i) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={flows === !!i}
-                className={flows === !!i ? 'desk-primary' : 'desk-button'}
-                onClick={() => showFlows(!!i)}
-              >
-                {label}
-              </button>
-            ))}
-          </fieldset>
-        )}
       </div>
       {page === 'positioning' ? (
-        <Feed key={page} source={page} view={PositioningView} />
-      ) : page === 'term-premium' ? (
-        <Feed key={page} source={page} view={TermPremiumView} />
-      ) : flows ? (
-        <Feed
-          key="treasury-flows"
-          source="treasury-flows"
-          view={TreasuryFlowsView}
-        />
+        <Feed<ComponentProps<typeof PositioningView>['data']>
+          key={page}
+          source={page}
+        >
+          {(data) => <PositioningView data={data} />}
+        </Feed>
       ) : (
-        <Feed key={page} source={page} view={BondSupplyView} />
+        <Feed<ComponentProps<typeof TermPremiumView>['data']>
+          key={page}
+          source={page}
+        >
+          {(data) => <TermPremiumView data={data} />}
+        </Feed>
       )}
     </div>
+  );
+}
+
+export function CountryBondSupply({ country }: { country: string }) {
+  const [flows, showFlows] = useState(false);
+  const [allInvestors, showAll] = useState(false);
+  const auction =
+    country === 'US' ? 'bond-supply' : `bond-supply-${country.toLowerCase()}`;
+  if (!isSource(auction) || !countryNames[country]) return null;
+  const hasEcb = country !== 'US' && country !== 'UK';
+  const ecb = hasEcb && allInvestors;
+  const source = ecb ? 'euro-flows' : 'foreign-flows';
+  return (
+    <section className="desk-view" aria-label="公債供需與資金流">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-900">
+          公債供需與資金流
+          <span className="text-sm font-medium text-slate-500">
+            Bond Supply &amp; Demand
+          </span>
+          <span className="rounded bg-cyan-50 px-2 py-1 text-xs font-medium text-cyan-900">
+            {countryNames[country]}
+          </span>
+        </h2>
+        <fieldset aria-label="公債供需分析" className="flex flex-wrap gap-1">
+          {['公債標售', '跨境資金流'].map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={flows === !!i}
+              className={flows === !!i ? 'desk-primary' : 'desk-button'}
+              onClick={() => showFlows(!!i)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+      </div>
+      {flows && hasEcb && (
+        <fieldset aria-label="資金流統計口徑" className="flex flex-wrap gap-1">
+          {['美國投資人 · USD', '全部境外投資人 · EUR'].map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={ecb === !!i}
+              className={ecb === !!i ? 'desk-primary' : 'desk-button'}
+              onClick={() => showAll(!!i)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {flows ? (
+        country === 'US' ? (
+          <Feed<ComponentProps<typeof TreasuryFlowsView>['data']>
+            key="treasury-flows"
+            source="treasury-flows"
+          >
+            {(data) => <TreasuryFlowsView data={data} />}
+          </Feed>
+        ) : (
+          <Feed<IssuerFlowsData> key={source} source={source}>
+            {(data) => (
+              <IssuerFlowsView data={data} country={country} ecb={ecb} />
+            )}
+          </Feed>
+        )
+      ) : country === 'US' ? (
+        <Feed<ComponentProps<typeof BondSupplyView>['data']>
+          key="bond-supply"
+          source="bond-supply"
+        >
+          {(data) => <BondSupplyView data={data} />}
+        </Feed>
+      ) : (
+        <Feed<InternationalAuctionData> key={auction} source={auction}>
+          {(data) => (
+            <InternationalAuctionsView data={data} country={country} />
+          )}
+        </Feed>
+      )}
+    </section>
   );
 }

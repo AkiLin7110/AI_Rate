@@ -386,9 +386,7 @@ export function RatesDashboard() {
             {view === 'backtest' && <BacktestView />}
             {view === 'pricing' && <PricingView workspace={workspace} />}
             {view === 'surprise' && <SurpriseView />}
-            {(view === 'positioning' ||
-              view === 'term-premium' ||
-              view === 'bond-supply') && (
+            {(view === 'positioning' || view === 'term-premium') && (
               <DeskIndicatorView key={view} page={view} />
             )}
             {view === 'daily-anomalies' && <DailyAnomalyView />}
@@ -408,7 +406,6 @@ export function RatesDashboard() {
               view !== 'surprise' &&
               view !== 'positioning' &&
               view !== 'term-premium' &&
-              view !== 'bond-supply' &&
               view !== 'reports' &&
               view !== 'backtest' &&
               view !== 'daily-anomalies' &&

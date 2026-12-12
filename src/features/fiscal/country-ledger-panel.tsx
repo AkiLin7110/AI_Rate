@@ -24,6 +24,7 @@ import type {
   TaxSystemMarket,
   VerifiedFiscal,
 } from '../workspace/workspace-types';
+import { CountryBondSupply } from '../desk/desk-indicators';
 import { SovereignFundingPanel } from './sovereign-funding-panel';
 
 const countryLedgerAccounts = [
@@ -1297,7 +1298,12 @@ function FiscalReview({
           </div>
         </Panel>
       )}
-      {section === 'funding' && <SovereignFundingPanel country={country} />}
+      {section === 'funding' && (
+        <>
+          <CountryBondSupply country={country} />
+          <SovereignFundingPanel country={country} />
+        </>
+      )}
       {['funding', 'tax', 'budget'].includes(section) && (
         <Panel title={tabs.find(([key]) => key === section)?.[1] ?? ''}>
           <div className="grid gap-3 lg:grid-cols-2">
