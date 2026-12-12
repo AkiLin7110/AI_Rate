@@ -282,7 +282,7 @@ class SourceProvenanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             extract(content, {**row, "published_date": "2026-09-10"})
 
-    def test_profile_checks_keep_specific_identity_conflicts_unverified(self):
+    def test_profile_checks_require_named_sources_for_corrected_signals(self):
         report = build_data_quality_report()
         rows = [
             r for r in report["speech_inventory"] if r["kind"] == "official_profile"
@@ -315,8 +315,29 @@ class SourceProvenanceTests(unittest.TestCase):
             )
         )
         wunsch = next(r for r in rows if r["speaker"] == "Pierre Wunsch")
-        self.assertIn("不一致", wunsch["reason"])
-        self.assertIn("Christine Lagarde", wunsch["reason"])
+        self.assertEqual(wunsch["status"], "verified")
+        self.assertEqual(wunsch["date"], "2026-10-08")
+        self.assertTrue(wunsch["source_url"].startswith("https://www.nbb.be/"))
+        self.assertNotEqual(wunsch["source_url"], wunsch["original_source_url"])
+        self.assertIn("ecb.is260910", wunsch["original_source_url"])
+        self.assertEqual(wunsch["original_stance"], "hawkish")
+        self.assertEqual(wunsch["stance"], "unclassified")
+
+    def test_bailey_news_quote_does_not_infer_a_policy_signal(self):
+        (row,) = [
+            r
+            for r in build_data_quality_report()["speech_inventory"]
+            if r["bank"] == "BOE"
+            and r["date"] == "2020-07-16"
+            and r["speaker"] == "Andrew Bailey"
+        ]
+        self.assertEqual(row["status"], "verified")
+        self.assertEqual(row["stance"], "unclassified")
+        self.assertIn("financial education", row["original_excerpt"])
+        self.assertIn("薪資通膨", row["original_claim"])
+        self.assertNotIn("薪資通膨", row["summary"])
+        self.assertIn("/news/2020/july/", row["source_url"])
+        self.assertIn("/speech/2020/", row["original_source_url"])
 
     def test_cbi_july_orders_retain_august_release_reference(self):
         from scripts.source_review.verify_cbi_history import parse

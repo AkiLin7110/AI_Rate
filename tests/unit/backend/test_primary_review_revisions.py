@@ -30,8 +30,13 @@ class PrimaryReviewRevisions(unittest.TestCase):
             for r in build_data_quality_report()["speech_inventory"]
             if r["speaker"] == "Álvaro Santos Pereira"
         )
-        self.assertEqual(row["status"], "unverified")
-        self.assertIn("題名及日期均不一致", row["reason"])
+        self.assertEqual(row["status"], "verified")
+        self.assertIn("financial-sector-assessment-program", row["source_url"])
+        self.assertNotIn("artificial-intelligence", row["source_url"])
+        self.assertEqual(row["date"], "2026-10-13")
+        self.assertIn("BIS 出版", row["date_scope"])
+        self.assertIn("2026-09-22", row["date_scope"])
+        self.assertEqual(row["stance"], "unclassified")
 
     def test_bis_date_conflict_requires_originating_bank_programme(self):
         from backend.validation.data_audit import build_data_quality_report
@@ -185,12 +190,11 @@ class PrimaryReviewRevisions(unittest.TestCase):
                 for r in rows
             )
         )
-        pending = [r for r in rows if r["status"] != "verified"]
-        self.assertGreater(len(pending), 0)
+        self.assertEqual([r["speaker"] for r in rows if r["status"] != "verified"], [])
         self.assertTrue(
             all(
                 r["original_claim"] and r["identity_source_url"] and r["next_action"]
-                for r in pending
+                for r in rows
             )
         )
 
