@@ -41,7 +41,9 @@ Global 包含全部市場；UK、EUR、Asia 依文字線索篩選，跨市場消
 - 執行 `./run.sh python -m backend.official_data.heatmap_backfill` 可補取英國月度GDP、LFS失業率、常態薪資，以及德法義西月度HICP與歐元區／各國季度薪資，並重取ECFIN官方ESI。原始回應、核實manifest與匯入報告保存在本機 `.runtime/workspace/data/`；程式從原始bytes重新解碼、比對完整口徑與發布版本後才採用，保留舊版本及年度背景。完成後重啟工作台載入新證據。EA季度薪資全段採EA21，與舊年度EA20分開；官方估計值／初值在格子內標示，ESI依自身短期趨勢判讀，不套PMI的50門檻。
 - Macro Heatmap的通膨格補充PPI、PCE或RPI等當地適用指標，成長格補充PMI及官方／主要景氣調查；每個延伸指標都保留Trailing 12M歷史。詳細通膨區顯示六個component過去12個月heatmap，DE、FR、IT、ES使用各自國家統計機關及本國component分類，不沿用EA aggregate分類。
 - 每個國家頁面包含左右分欄的Macro & Political Calendar：左側月份日期格直接在日期下顯示事件title，右側依日期排列Upcoming Event rows，並以小型Weekly／Monthly計數保留重大事件概覽；另有薪資協商制度與時程，以及逐步列明提出者、審核者及時點的預算流程。
-- 股市產業組成可展開查看代表公司、總部行政區、指數權重與Revenue/GDP規模proxy；該proxy不是國內增加值或官方GDP貢獻。
+- 「區域與產業」預設開啟原內容清單，依所選市場分列已恢復、歷史快照、Desk 計算與待核實，並提供查看內容按鈕。股市產業權重沿用已審閱的發行商快照；法國 CAC 40 完整權重仍待核實。現存區域快照沒有可核對的代表公司、總部及營收明細，Revenue/GDP proxy 不展示數值。
+- 「區域經濟帳」保留全國人口與名目 GDP、重點區域人口及 GDP 占比、行政區產業與薪資舊快照，顯示原期間與來源入口；尚未逐列重新核實。原「相對生產力」改稱 GDP／人口占比比值，逐列顯示算式及輸入；不是官方勞動生產力，人口占比為零時不計算。英國頁另列 ONS 區域帳修訂公告。
+- 「地方政治舊快照」恢復原行政／統計區的執政與反對黨文字、原記錄日期及來源入口，僅供回查；尚未逐區重新核實，不代表現任政府或最新選舉結果。原版的中央政府／州長等代理標籤不升級為正式地方控制結論。
 - US、UK、EA、DE、FR、IT、ES各國頁面均保存官方來源的主權債市場快照：發債機構與年度／季度供給計畫、主要承銷與持有人群、官方債務存量／GDP口徑，以及國會、元首、政府首長、選制與rates傳導管道。
 - 左側導覽在「國家市場地圖」上方設置獨立的「國際政治與互動」工作區，以摘要指標、風險register、rates傳導、下一催化劑及緊湊型會議Calendar分層呈現；Calendar左側日期格直接顯示事件、右側列出Upcoming rows。工作區追蹤EU-US貿易、Ukraine／歐洲國防融資、UK-EU互動、NATO支出、EU共同發債，以及俄羅斯伊爾庫茨克疑似鼠疫事件的跨境公衛通報與資訊透明度；另納入Jackson Hole、UN、IMF／World Bank、European Council及G20國際會議。供給數字保留原始gross／net／cash requirement口徑，避免錯誤跨國相加。
 - FED、BOE、ECB 的 Mandate、決策委員組成、最近投票與官方發言保存在各國資料庫。
