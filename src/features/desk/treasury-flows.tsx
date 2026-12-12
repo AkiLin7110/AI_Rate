@@ -10,10 +10,11 @@ import {
   YAxis,
 } from 'recharts';
 
-type Flow = {
-  holding: number | null;
+export type Flow = {
+  holding?: number | null;
   net: number | null;
-  valuation: number | null;
+  status?: string;
+  valuation?: number | null;
 };
 type Market = { code: string; name: string; history: (Flow | null)[] };
 export type TreasuryFlowsData = {
@@ -22,7 +23,7 @@ export type TreasuryFlowsData = {
   residents: Market[];
 };
 
-const amount = (v: number | null | undefined, signed = true) =>
+export const amount = (v: number | null | undefined, signed = true) =>
   v == null
     ? '—'
     : (v / 1000).toLocaleString('en-US', {
@@ -30,10 +31,14 @@ const amount = (v: number | null | undefined, signed = true) =>
         maximumFractionDigits: 3,
         signDisplay: signed ? 'exceptZero' : 'auto',
       });
-const ink = (v: number | null | undefined) =>
+export const ink = (v: number | null | undefined) =>
   !v ? 'text-slate-700' : v > 0 ? 'text-teal-700' : 'text-rose-700';
 
-export function cumulativeFlow(months: string[], market: Market, n: number) {
+export function cumulativeFlow(
+  months: string[],
+  market: Pick<Market, 'history'>,
+  n: number,
+) {
   if (months.length < n || market.history.length !== months.length) return null;
   let sum = 0;
   let next: number | undefined;
@@ -53,15 +58,19 @@ export function cumulativeFlow(months: string[], market: Market, n: number) {
   return sum;
 }
 
-export function TreasuryFlowsView({ data }: { data: TreasuryFlowsData }) {
-  const [code, select] = useState('99996');
+export function NetFlowChart({
+  months,
+  history,
+  unit,
+}: {
+  months: string[];
+  history: Market['history'];
+  unit: string;
+}) {
   const [length, setLength] = useState(12);
-  const { months, residents } = data;
-  const selected = residents.find((m) => m.code === code) ?? residents[0];
-  const last = selected.history.at(-1);
   const series = months
     .map((month, i) => {
-      const value = selected.history[i]?.net;
+      const value = history[i]?.net;
       return {
         month,
         inflow: value != null && value >= 0 ? value / 1000 : null,
@@ -69,6 +78,85 @@ export function TreasuryFlowsView({ data }: { data: TreasuryFlowsData }) {
       };
     })
     .slice(-length);
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">每月淨買賣 · {unit}</h4>
+        <div className="flex gap-1">
+          {[12, 24, 36].map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={n === length}
+              className={n === length ? 'desk-primary' : 'desk-button'}
+              onClick={() => setLength(n)}
+            >
+              {n}M
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="h-60 min-w-0 text-xs">
+        <ResponsiveContainer
+          width="100%"
+          height="100%"
+          initialDimension={{ width: 320, height: 240 }}
+        >
+          <BarChart
+            data={series}
+            margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+          >
+            <CartesianGrid
+              vertical={false}
+              stroke="#e2e8f0"
+              strokeDasharray="3 3"
+            />
+            <ReferenceLine y={0} stroke="#64748b" />
+            <XAxis
+              dataKey="month"
+              minTickGap={14}
+              tickFormatter={(m: string) => m.slice(2).replace('-', '/')}
+            />
+            <YAxis width={55} />
+            <Tooltip
+              formatter={(v) =>
+                typeof v === 'number' ? v.toFixed(3) + ' ' + unit : '—'
+              }
+              cursor={{ fill: '#f1f5f9' }}
+            />
+            <Bar
+              dataKey="inflow"
+              name="淨買入"
+              fill="#0f766e"
+              stackId="net"
+              maxBarSize={44}
+              isAnimationActive={false}
+            />
+            <Bar
+              dataKey="outflow"
+              name="淨賣出"
+              fill="#be3956"
+              stackId="net"
+              maxBarSize={44}
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      {series.some((p) => p.inflow == null && p.outflow == null) && (
+        <p className="text-xs text-amber-800">
+          部分月份未提供淨買賣，圖中留空。
+        </p>
+      )}
+    </>
+  );
+}
+
+export function TreasuryFlowsView({ data }: { data: TreasuryFlowsData }) {
+  const [code, select] = useState('99996');
+  const { months, residents } = data;
+  const selected = residents.find((m) => m.code === code) ?? residents[0];
+  const last = selected.history.at(-1);
   const cells = [
     { title: '當月淨買入', value: last?.net },
     { title: '近 3 個月淨買入', value: cumulativeFlow(months, selected, 3) },
@@ -115,74 +203,11 @@ export function TreasuryFlowsView({ data }: { data: TreasuryFlowsData }) {
             </div>
           ))}
         </dl>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-sm font-semibold">每月淨買賣 · 十億美元</h4>
-          <div className="flex gap-1">
-            {[12, 24, 36].map((n) => (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={n === length}
-                className={n === length ? 'desk-primary' : 'desk-button'}
-                onClick={() => setLength(n)}
-              >
-                {n}M
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="h-60 min-w-0 text-xs">
-          <ResponsiveContainer
-            width="100%"
-            height="100%"
-            initialDimension={{ width: 320, height: 240 }}
-          >
-            <BarChart
-              data={series}
-              margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
-            >
-              <CartesianGrid
-                vertical={false}
-                stroke="#e2e8f0"
-                strokeDasharray="3 3"
-              />
-              <ReferenceLine y={0} stroke="#64748b" />
-              <XAxis
-                dataKey="month"
-                minTickGap={14}
-                tickFormatter={(m: string) => m.slice(2).replace('-', '/')}
-              />
-              <YAxis width={55} />
-              <Tooltip
-                formatter={(v) =>
-                  typeof v === 'number' ? v.toFixed(3) + ' 十億美元' : '—'
-                }
-                cursor={{ fill: '#f1f5f9' }}
-              />
-              <Bar
-                dataKey="inflow"
-                name="淨買入"
-                fill="#0f766e"
-                stackId="net"
-                maxBarSize={44}
-                isAnimationActive={false}
-              />
-              <Bar
-                dataKey="outflow"
-                name="淨賣出"
-                fill="#be3956"
-                stackId="net"
-                maxBarSize={44}
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-        {series.some((p) => p.inflow == null && p.outflow == null) && (
-          <p className="text-xs text-amber-800">
-            部分月份未提供淨買賣，圖中留空。
-          </p>
-        )}
+        <NetFlowChart
+          months={months}
+          history={selected.history}
+          unit="十億美元"
+        />
       </section>
       <section className="desk-panel">
         <h3 className="font-semibold">境外投資人與主要市場</h3>
