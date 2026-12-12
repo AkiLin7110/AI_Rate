@@ -19,6 +19,12 @@ import type {
 } from '../workspace/workspace-types';
 import { PositionList } from './position-list';
 import { PositionGroups, type CurveGroup } from './position-groups';
+import { TradeCarry } from './trade-carry';
+import {
+  appendTradeLeg,
+  editTradeLeg,
+  removeTradeLeg,
+} from './trade-carry-model';
 import { ExecutionConfirmation } from './execution-confirmation';
 import {
   PositionPnlWorkspace,
@@ -878,11 +884,7 @@ export function ManualWorkspace({
                           className={input}
                           value={leg[k] ?? ''}
                           onChange={(e) =>
-                            setLegs(
-                              legs.map((l, j) =>
-                                j === i ? { ...l, [k]: e.target.value } : l,
-                              ),
-                            )
+                            setLegs(editTradeLeg(legs, i, k, e.target.value))
                           }
                         />
                       </label>
@@ -890,7 +892,7 @@ export function ManualWorkspace({
                     <button
                       type="button"
                       className={button}
-                      onClick={() => setLegs(legs.filter((_, j) => i !== j))}
+                      onClick={() => setLegs(removeTradeLeg(legs, i))}
                     >
                       移除此腿
                     </button>
@@ -900,20 +902,27 @@ export function ManualWorkspace({
                   type="button"
                   className={button}
                   onClick={() =>
-                    setLegs([
-                      ...legs,
-                      {
+                    setLegs(
+                      appendTradeLeg(legs, {
                         country: form.country,
                         asset_class: form.asset_class,
                         tenor: form.tenor,
                         direction: 1,
-                      },
-                    ])
+                      }),
+                    )
                   }
                 >
                   新增交易腿
                 </button>
               </div>
+            )}
+            {view === 'trades' && (
+              <TradeCarry
+                api={api}
+                legs={legs}
+                holdingPeriod={form.holding_period}
+                onChange={setLegs}
+              />
             )}
             <div className="flex flex-wrap gap-2">
               <button className={button} disabled={busy} type="submit">
