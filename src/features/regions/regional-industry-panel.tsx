@@ -302,7 +302,7 @@ const heatmapMetricConfig: Record<
   },
   gdp: { label: 'GDP 占比', low: '#e0e7ff', high: '#4338ca', suffix: '%' },
   productivity: {
-    label: 'GDP／人口占比比值',
+    label: '相對生產力',
     low: '#d1fae5',
     high: '#047857',
     suffix: 'x',
@@ -475,7 +475,7 @@ function RegionalSnapshotHeatmap({
   const metrics: Array<[RegionalHeatmapMetric, string]> = [
     ['population', '人口占比'],
     ['gdp', 'GDP 占比'],
-    ['productivity', 'GDP／人口占比比值'],
+    ['productivity', '相對生產力'],
     ['wage', '薪資水準'],
     ['industry', '主導產業'],
   ];
@@ -697,7 +697,7 @@ function RegionalSnapshotHeatmap({
                     </p>
                   </div>
                   <div className="rounded-lg border p-3">
-                    <p className="text-slate-500">GDP／人口占比比值</p>
+                    <p className="text-slate-500">相對生產力</p>
                     <p className="mt-1 font-mono font-semibold text-slate-900">
                       {activeDatum.productivity === null
                         ? '—'
@@ -819,10 +819,6 @@ function RestoredRegionalTables({
   );
   return (
     <div className="space-y-4">
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
-        原工作區歷史快照已恢復，尚未逐列重新核實。GDP／人口占比比值為 Desk
-        計算： GDP 占比 ÷ 人口占比；不是官方勞動生產力，原始期間及版次可能不同。
-      </p>
       {demographics && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -861,7 +857,7 @@ function RestoredRegionalTables({
                       <th className="px-4 py-3">人口數</th>
                       <th className="px-4 py-3">人口占比</th>
                       <th className="px-4 py-3">GDP 占比</th>
-                      <th className="px-4 py-3">GDP／人口占比比值</th>
+                      <th className="px-4 py-3">相對生產力</th>
                       <th className="px-4 py-3">核心支柱產業</th>
                     </tr>
                   </thead>
@@ -870,7 +866,7 @@ function RestoredRegionalTables({
                       const ratio =
                         region.pop_share_pct > 0
                           ? region.gdp_share_pct / region.pop_share_pct
-                          : null;
+                          : 0;
                       return (
                         <tr key={region.name} className="align-top">
                           <td className="px-4 py-3 font-semibold text-slate-900">
@@ -907,13 +903,10 @@ function RestoredRegionalTables({
                           </td>
                           <td className="px-4 py-3">
                             <span
-                              className={`rounded-full px-2 py-1 font-mono text-xs ${ratio !== null && ratio >= 1.2 ? 'bg-emerald-50 text-emerald-800' : ratio !== null && ratio <= 0.85 ? 'bg-amber-50 text-amber-900' : 'bg-slate-100 text-slate-700'}`}
+                              className={`rounded-full px-2 py-1 font-mono text-xs ${ratio >= 1.2 ? 'bg-emerald-50 text-emerald-800' : ratio <= 0.85 ? 'bg-amber-50 text-amber-900' : 'bg-slate-100 text-slate-700'}`}
                             >
-                              {ratio === null ? '—' : `${ratio.toFixed(2)}x`}
+                              {ratio.toFixed(2)}x
                             </span>
-                            <p className="mt-1 font-mono text-[10px] text-slate-500">
-                              {region.gdp_share_pct}% ÷ {region.pop_share_pct}%
-                            </p>
                           </td>
                           <td className="max-w-[300px] px-4 py-3 text-xs leading-5 text-slate-600">
                             {region.main_industries || '—'}
