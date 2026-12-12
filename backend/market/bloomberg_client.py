@@ -511,7 +511,10 @@ def fetch_batch(
     configured_start = (
         (date.today() - timedelta(days=200)).isoformat()
         if mode != "backfill"
-        and all(i["series_id"].startswith("PRODUCT_FXSWAP_") for i in items)
+        and all(
+            i["series_id"].startswith(("PRODUCT_FXSWAP_", "PRODUCT_FXRATE_"))
+            for i in items
+        )
         else "2021-08-29"
     )
     latest = _latest_observation(country, [i["series_id"] for i in items])

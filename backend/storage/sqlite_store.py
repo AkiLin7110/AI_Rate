@@ -452,6 +452,7 @@ def init_databases() -> None:
                 )
         conn.execute("PRAGMA optimize")
 
+    from backend.market.fx_rate_curves import fx_rate_instruments
     from backend.market.product_reactions import (
         fx_swap_instruments,
         product_instruments,
@@ -462,6 +463,7 @@ def init_databases() -> None:
         *universe["instruments"],
         *product_instruments(),
         *fx_swap_instruments(),
+        *fx_rate_instruments(),
     ]
     for country in COUNTRIES:
         path = COUNTRY_DIR / f"market_{country.lower()}.sqlite3"
