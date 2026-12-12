@@ -1,0 +1,111 @@
+"""Offline regression tests for FX swap year-end funding monitor."""
+
+import unittest
+from datetime import date, timedelta
+
+from scripts.research import monitor_fx_turn as m
+
+
+class TurnTests(unittest.TestCase):
+    def setUp(self):
+        self.cfg = m.DEFAULTS.copy()
+        self.day = date(2026, 12, 11)
+        self.prices = {k: (1.1, 1.1) for k in m.FX}
+        self.settle = {}
+        for c in ("EUR", "CAD"):
+            for term, offset in zip(("", *m.TENORS), (3, 10, 18, 24, 33)):
+                self.settle[c + term + " Curncy"] = self.day + timedelta(days=offset)
+            self.prices[c + "2W Curncy"] = (2, 3)
+            self.prices[c + "3W Curncy"] = (6, 8)
+        self.rates = {k: 0.03 for k in m.RATES}
+        self.prices.update({k: (96, 96) for k in m.contracts(self.day)})
+        self.fix = {self.day - timedelta(days=x): 0.04 for x in range(1, 16)}
+
+    def market(self):
+        return m.market_rows(self.day, self.prices, self.settle, self.rates, self.fix)[
+            0
+        ]
+
+    def test_known_direct_results(self):
+        for pair, s, d, loc, usd, p, be, pnl in [
+            ("EUR", 1.1795, 7, 0.0193, 0.0384422, 4.58, 4.724402, -12.24265),
+            ("CAD", 1.37865, 15, 0.0225065, 0.037593, -9.90, -9.601613, 21.64344),
+        ]:
+            row = dict(
+                near="",
+                ccy=pair,
+                spot=s,
+                days=d,
+                wait=0,
+                na=0,
+                nb=0,
+                bid=p,
+                ask=p,
+                local=loc * d / (360 if pair == "EUR" else 365),
+                fixed=usd * d / 360,
+                rolling=usd * d / 360,
+            )
+            x = m.value(row, self.cfg)
+            self.assertAlmostEqual(x["fixed_be"], be, 5)
+            self.assertAlmostEqual(x["fixed_net"], pnl, 4)
+            self.assertEqual(x["fixed_net"], x["rolling_net"])
+            self.assertAlmostEqual(
+                m.value(dict(row, ask=be, bid=be), self.cfg)["fixed_net"], 0, 3
+            )
+
+    def test_two_sided_forward_and_reserve(self):
+        for r in (r for r in self.market() if r["trade"] == "2W×3W"):
+            self.assertEqual((r["bid"], r["ask"], r["days"], r["wait"]), (3, 6, 6, 15))
+            a = m.value(r, self.cfg)
+            self.assertEqual(a["points"], 3 if r["ccy"] == "EUR" else 6)
+            self.assertAlmostEqual(
+                a["notional"] * (a["m"] if r["ccy"] == "EUR" else 1), 1e6
+            )
+            b = m.value(r, dict(self.cfg, reserve_bp=0))
+            self.assertAlmostEqual(b["fixed_net"] - a["fixed_net"], 50)
+            self.assertAlmostEqual(a["fixed_fee"], 80)
+            self.assertAlmostEqual(
+                m.value(r, dict(self.cfg, roll_bp=13))["rolling_net"],
+                a["rolling_net"] - 6 / 3.6,
+            )
+            self.assertEqual(m.signal(a, False), "僅參考")
+
+    def test_strip_and_compound(self):
+        rates, months = m.project(self.day, self.fix, self.prices)
+        self.assertEqual(months[0]["unknown"], 21)
+        self.assertAlmostEqual(months[0]["forecast"], 0.04)
+        self.assertAlmostEqual(
+            m.compound(self.day, self.day + 3 * m.DAY, rates), 0.04 * 3 / 360
+        )
+        for mon in months:
+            self.assertAlmostEqual(
+                mon["known_sum"] + mon["forecast"] * mon["unknown"], 0.04 * mon["days"]
+            )
+        with self.assertRaises(ValueError):
+            m.project(self.day, {}, self.prices)
+
+    def test_only_matched_reversal(self):
+        prev = m.value(
+            next(r for r in self.market() if r["trade"] == "2W×3W"), self.cfg
+        )
+        history = [dict(asof="2026-12-11", rows=[prev], cost=self.cfg)]
+        direct = dict(prev, near="", trade="1W", spot=prev["m"], ask=prev["points"] - 1)
+        deal = m.exits([direct], history, self.cfg)[0]
+        self.assertAlmostEqual(deal["exit_net"], prev["notional"] / 10000 - 65)
+        for key in ("start", "end"):
+            self.assertFalse(
+                m.exits([{**direct, key: "2027-01-01"}], history, self.cfg)
+            )
+
+    def test_invalid_stale_and_nonturn(self):
+        with self.assertRaises(ValueError):
+            m.check_settings(dict(self.cfg, ticket=None))
+        self.assertEqual(m.signal({"turn": False}, True), "未跨年")
+        ok = dict(
+            turn=True, fixed_net=1, rolling_net=2, fixed_stress=1, rolling_stress=-1
+        )
+        self.assertEqual(m.signal(ok, True), "固定詢價")
+        self.assertEqual(m.signal(ok, False), "僅參考")
+        self.prices["CAD1W Curncy"] = (1, -1)
+        with self.assertRaises(ValueError):
+            self.market()
