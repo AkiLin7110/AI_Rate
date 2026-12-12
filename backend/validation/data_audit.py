@@ -4,17 +4,11 @@ import hashlib
 import json
 import math
 from collections import Counter
-from pathlib import Path
 from threading import RLock
 from time import monotonic
 from typing import Any, Dict, Iterable, List
 from urllib.parse import urlparse
 
-from backend.research.pdf_validation import (
-    report_pdf_available,
-    report_pdf_digest,
-    report_pdf_matches,
-)
 from backend.storage.sqlite_store import (
     COUNTRY_DIR,
     ROOT,
@@ -23,6 +17,7 @@ from backend.storage.sqlite_store import (
     get_macro_data,
     utc_now,
 )
+from backend.validation.report_audit import audit_report_sources
 
 OFFICIAL_DOMAINS = {
     "api.beta.ons.gov.uk",
@@ -804,45 +799,17 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                 "current_source": row["source_url"], "official_source_url": proof['source_url'] if matched else "", "verified_at": proof['verified_at'] if matched else "",
             })
 
-    # A database record alone is not proof that the broker's original document
-    # was captured.  Reject missing, corrupt, and reused local PDFs.
-    seen_pdf_hashes: Dict[str, str] = {}
     with connect(SHARED_DB) as conn:
         report_rows = conn.execute(
-            "SELECT id,source_url,pdf_filename FROM reports"
+            """SELECT id,source_url,pdf_filename,original_format,source_name,report_type,
+                      title,published_date,
+                      CASE WHEN original_format='html' THEN body ELSE '' END AS body
+               FROM reports"""
         ).fetchall()
-    for report in report_rows:
-        filename = report["pdf_filename"]
-        path = ROOT / "data" / "uploads" / "reports" / Path(str(filename)).name if filename else None
-        reason = ""
-        if not report["source_url"]:
-            reason = "缺少報告來源連結"
-        # Every crawled report invalidates the audit cache. Per-file results
-        # keep a crawl from re-parsing all PDFs on each workspace load.
-        elif not path or not report_pdf_available(path, str(filename)):
-            reason = (
-                "PDF 沒有可讀頁面或無法解析"
-                if path and report_pdf_matches(path, str(filename))
-                else "缺少原版 PDF，或 PDF 與報告不符"
-            )
-        if reason:
-            findings.append({
-                "severity": "error", "code": "unverified_report_pdf", "country": "ALL",
-                "series_id": str(report["id"]), "message": reason,
-                "source_url": report["source_url"],
-            })
-            continue
-        digest = report_pdf_digest(path)
-        prior = seen_pdf_hashes.get(digest)
-        if prior:
-            findings.append({
-                "severity": "error", "code": "duplicate_report_pdf", "country": "ALL",
-                "series_id": str(report["id"]),
-                "message": f"與報告 {prior} 使用相同 PDF 內容，需核對歸屬",
-                "source_url": report["source_url"],
-            })
-        else:
-            seen_pdf_hashes[digest] = str(report["id"])
+    report_findings, report_counts = audit_report_sources(
+        ROOT / "data" / "uploads" / "reports", report_rows
+    )
+    findings.extend(report_findings)
 
     # Verify the exact API contract used by both macro summary cards and the
     # detailed official paths.  Every displayed field must come from the same
@@ -917,6 +884,8 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
             "database_rows_checked": checked_rows,
             "errors": errors,
             "warnings": warnings,
+            "verified_report_web_originals": report_counts["verified_report_web_originals"],
+            "report_news_references": report_counts["report_news_references"],
             "core_series_available": available_count,
             "core_series_expected": len(coverage),
             "surface_series_checked": surface_series_checked,
@@ -965,7 +934,9 @@ def _quality_db_stamp() -> tuple:
     with connect(SHARED_DB) as conn:
         report_stamp = tuple(
             tuple(row) for row in conn.execute(
-                "SELECT id,source_url,pdf_filename FROM reports ORDER BY id"
+                """SELECT id,source_url,pdf_filename,original_format,source_name,report_type,
+                          CASE WHEN original_format='html' THEN updated_at ELSE '' END
+                   FROM reports ORDER BY id"""
             ).fetchall()
         )
     # Proof files can be replaced without changing a database. Include their

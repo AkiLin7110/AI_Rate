@@ -154,12 +154,28 @@ def accept_web_original(run, row, payload):
     run.checkpoint()
 
 
-def validate_web_artifact(item):
-    path = Path(item["path"])
+def _read_web_artifact(path):
     if not path.name.endswith(".web.json") or path.stat().st_size > 10_000_000:
         raise ValueError("Citi 網頁原文檔案格式不正確")
-    payload = json.loads(path.read_text())
-    _, text = validate_snapshot(payload, item)
+    content = path.read_bytes()
+    payload = json.loads(content)
+    if not isinstance(payload, dict) or payload.get("schema") != "citi-web-v1":
+        raise ValueError("Citi 網頁原文快照格式不正確")
     if payload != canonical_snapshot(payload):
         raise ValueError("Citi 網頁快照需使用去除存取參數的標準格式")
-    return path, hashlib.sha256(path.read_bytes()).hexdigest(), text
+    return content, payload
+
+
+def validate_web_artifact(item):
+    path = Path(item["path"])
+    content, payload = _read_web_artifact(path)
+    _, text = validate_snapshot(payload, item)
+    return path, hashlib.sha256(content).hexdigest(), text
+
+
+def validate_saved_web_original(path, report):
+    _, payload = _read_web_artifact(path)
+    item = dict(report, source_section=payload["source_section"])
+    _, text = validate_snapshot(payload, item)
+    if text != report["body"]:
+        raise ValueError("Citi 網頁原文與資料庫內文不符")
