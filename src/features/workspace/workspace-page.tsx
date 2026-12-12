@@ -445,6 +445,9 @@ export function TraderWorkspaceView({
               ledger={data.country_ledger}
               reviewed={data.fiscal_review}
               unavailable={data.unavailable[tab]}
+              sovereignContext={data.sovereign_context?.[country]}
+              taxSystem={data.tax_system?.[country]}
+              playbook={data.fiscal_playbook?.[country]}
             />
           )}
           {tab === 'regional' && (

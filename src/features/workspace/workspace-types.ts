@@ -125,10 +125,138 @@ export type SovereignGdpAnalysis = {
   }>;
 };
 
-type SovereignContextSnapshot = {
+export type SovereignContextSnapshot = {
   code: string;
   name: string;
   gdp_analysis?: SovereignGdpAnalysis;
+  debt?: {
+    headline?: string;
+    amount?: number;
+    unit?: string;
+    ratio_gdp?: number;
+    reference_period?: string;
+    definition?: string;
+    trend?: string;
+    source_url?: string;
+  };
+  fiscal?: {
+    period?: string;
+    interest_amount?: number;
+    interest_unit?: string;
+    interest_eur_bn?: number;
+    interest_pct_gdp?: number;
+    balance_pct_gdp?: number;
+    expenditure_pct_gdp?: number;
+    revenue_pct_gdp?: number;
+    source_name?: string;
+    source_url?: string;
+    note?: string;
+  };
+  politics?: {
+    system?: string;
+    head_of_state?: string;
+    head_of_government?: string;
+    legislature?: string;
+    government_status?: string;
+    electoral_mechanism?: string;
+    next_vote?: string;
+    market_channel?: string;
+    source_url?: string;
+  };
+  political_parties?: Array<{
+    party: string;
+    philosophy?: string;
+    fiscal_stance?: string;
+    rates_impact?: string;
+  }>;
+  mortgage_anchoring?: {
+    benchmark_tenor?: string;
+    benchmark_product?: string;
+    current_average_rate?: string;
+    fixed_rate_share_pct?: number;
+    refinance_cliff?: string;
+    transmission_channel?: string;
+  };
+  debt_auctions?: Array<{
+    date: string;
+    tenor: string;
+    amount?: string;
+    stop_yield?: string;
+    wi_yield?: string;
+    tail_bp?: number;
+    btc?: number;
+    dealer_pct?: number;
+    attitude?: string;
+  }>;
+  market_conventions_and_flows?: Array<{
+    name: string;
+    description: string;
+  }>;
+  trading_themes?: Array<{
+    title: string;
+    narrative: string;
+    rates_impact: string;
+  }>;
+};
+
+export type TaxSystemMarket = {
+  code: string;
+  name: string;
+  as_of?: string;
+  headline?: string;
+  tax_to_gdp?: {
+    value: number;
+    year: string;
+    source: string;
+    source_url: string;
+  };
+  revenue_mix?: Array<{ label: string; share: number }>;
+  taxes?: Array<{
+    category: string;
+    headline_rate: string;
+    base: string;
+    effective_from?: string;
+    regional?: string;
+    source_url?: string;
+  }>;
+  reforms?: Array<{
+    date: string;
+    title: string;
+    status: string;
+    impact: string;
+    source_url?: string;
+  }>;
+  transmission?: string[];
+  fixed_income_tax_regime?: {
+    wht_exemption?: string;
+    capital_gains_regime?: string;
+    stamp_duty_transaction?: string;
+    desk_trading_implications?: string;
+  };
+};
+
+export type FiscalPlaybookMarket = {
+  code: string;
+  name: string;
+  as_of?: string;
+  budget_process?: {
+    title: string;
+    current_stage?: string;
+    source_url?: string;
+    steps?: Array<{
+      step: string;
+      title: string;
+      owner: string;
+      reviewer: string;
+      timing: string;
+    }>;
+  };
+  political_calendar?: Array<{
+    date: string;
+    title: string;
+    market_channel: string;
+    source_url?: string;
+  }>;
 };
 
 export type OfficialSource = { name: string; url: string };
@@ -533,6 +661,8 @@ export type Workspace = {
   unavailable: Record<string, string>;
   country_ledger: CountryLedgerHistory;
   sovereign_context?: Record<string, SovereignContextSnapshot>;
+  tax_system?: Record<string, TaxSystemMarket>;
+  fiscal_playbook?: Record<string, FiscalPlaybookMarket>;
   energy_monitor?: DeskEnergyMonitor;
   central_bank_frameworks: VerifiedCentralBanks;
   central_bank_analysis: CentralBankDeskAnalysisData;

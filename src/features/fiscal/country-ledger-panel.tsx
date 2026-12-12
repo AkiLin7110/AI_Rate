@@ -19,6 +19,9 @@ import type {
   CountryLedgerHistory,
   CountryLedgerScorecard,
   CountryLedgerSeries,
+  FiscalPlaybookMarket,
+  SovereignContextSnapshot,
+  TaxSystemMarket,
   VerifiedFiscal,
 } from '../workspace/workspace-types';
 
@@ -677,12 +680,526 @@ function CountryLedgerHistoryPanel({
   );
 }
 
+function RestoredFiscalDetails({
+  country,
+  sovereignContext,
+  taxSystem,
+  playbook,
+}: {
+  country: string;
+  sovereignContext?: SovereignContextSnapshot;
+  taxSystem?: TaxSystemMarket;
+  playbook?: FiscalPlaybookMarket;
+}) {
+  if (!sovereignContext && !taxSystem && !playbook) return null;
+  const debt = sovereignContext?.debt;
+  const fiscal = sovereignContext?.fiscal;
+  const interestDisplay =
+    fiscal?.interest_amount != null
+      ? `${fiscal.interest_amount} ${fiscal.interest_unit ?? ''}`.trim()
+      : fiscal?.interest_eur_bn != null
+        ? `${fiscal.interest_eur_bn} EUR bn`
+        : null;
+  const regime = taxSystem?.fixed_income_tax_regime;
+  const politics = sovereignContext?.politics;
+  const mortgage = sovereignContext?.mortgage_anchoring;
+  const budget = playbook?.budget_process;
+
+  return (
+    <Panel title={`已恢復顯示的財政與市場明細 · ${countryNames[country]}`}>
+      <p className="mb-4 text-xs text-slate-500">
+        已移除殖利率曲線與
+        OIS；其餘舊版財政、稅制、債務、標售、政治與房貸內容已依修正後口徑恢復顯示。
+      </p>
+      <div className="space-y-4">
+        {taxSystem &&
+          (taxSystem.tax_to_gdp || taxSystem.revenue_mix?.length) && (
+            <section className="rounded-lg border p-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                稅收／GDP 與稅收組成
+              </h3>
+              {taxSystem.headline && (
+                <p className="mt-1 text-xs text-slate-600">
+                  {taxSystem.headline}
+                </p>
+              )}
+              {taxSystem.tax_to_gdp && (
+                <p className="mt-2 text-sm">
+                  總稅負／GDP：
+                  <span className="font-mono font-semibold">
+                    {taxSystem.tax_to_gdp.value}%
+                  </span>{' '}
+                  <span className="text-xs text-slate-500">
+                    ({taxSystem.tax_to_gdp.year} ·{' '}
+                    <Source
+                      url={taxSystem.tax_to_gdp.source_url}
+                      label={taxSystem.tax_to_gdp.source}
+                    />
+                    )
+                  </span>
+                </p>
+              )}
+              {taxSystem.revenue_mix && taxSystem.revenue_mix.length > 0 && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {taxSystem.revenue_mix.map((item) => (
+                    <div
+                      key={item.label}
+                      className="flex items-center justify-between rounded border bg-slate-50 px-3 py-2 text-xs"
+                    >
+                      <span className="text-slate-700">{item.label}</span>
+                      <span className="font-mono font-semibold">
+                        {item.share}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+        {taxSystem &&
+          (taxSystem.taxes?.length || taxSystem.reforms?.length) && (
+            <section className="rounded-lg border p-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                主要稅制與稅改
+              </h3>
+              {taxSystem.taxes && taxSystem.taxes.length > 0 && (
+                <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                  {taxSystem.taxes.map((t) => (
+                    <div
+                      key={`${t.category}-${t.headline_rate}`}
+                      className="rounded border bg-slate-50 p-3 text-xs"
+                    >
+                      <div className="flex flex-wrap justify-between gap-2 font-semibold text-slate-900">
+                        <span>{t.category}</span>
+                        <span className="font-mono">{t.headline_rate}</span>
+                      </div>
+                      <p className="mt-1 text-slate-600">{t.base}</p>
+                      {t.regional && (
+                        <p className="mt-1 text-slate-500">{t.regional}</p>
+                      )}
+                      {t.source_url && (
+                        <div className="mt-1">
+                          <Source url={t.source_url} label="官方來源" />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {taxSystem.reforms && taxSystem.reforms.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <p className="text-xs font-semibold text-slate-700">
+                    稅改動向
+                  </p>
+                  {taxSystem.reforms.map((r) => (
+                    <div
+                      key={`${r.date}-${r.title}`}
+                      className="rounded border p-2.5 text-xs"
+                    >
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span className="font-semibold">{r.title}</span>
+                        <span className="text-slate-500">
+                          {r.date} · {r.status}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-slate-600">{r.impact}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+        {regime && (
+          <section className="rounded-lg border p-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              公債投資稅務（已依官方口徑修正）
+            </h3>
+            <dl className="mt-2 space-y-2 text-xs leading-5 text-slate-700">
+              {regime.wht_exemption && (
+                <div>
+                  <dt className="font-semibold text-slate-900">利息預扣稅</dt>
+                  <dd>{regime.wht_exemption}</dd>
+                </div>
+              )}
+              {regime.capital_gains_regime && (
+                <div>
+                  <dt className="font-semibold text-slate-900">資本利得稅制</dt>
+                  <dd>{regime.capital_gains_regime}</dd>
+                </div>
+              )}
+              {regime.stamp_duty_transaction && (
+                <div>
+                  <dt className="font-semibold text-slate-900">
+                    印花稅與交易稅
+                  </dt>
+                  <dd>{regime.stamp_duty_transaction}</dd>
+                </div>
+              )}
+              {regime.desk_trading_implications && (
+                <div>
+                  <dt className="font-semibold text-slate-900">交易室影響</dt>
+                  <dd>{regime.desk_trading_implications}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        )}
+
+        {budget && (
+          <section className="rounded-lg border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                預算制度與時程：{budget.title}
+              </h3>
+              {budget.source_url && (
+                <Source url={budget.source_url} label="官方程序來源" />
+              )}
+            </div>
+            {budget.current_stage && (
+              <p className="mt-1 text-xs text-slate-600">
+                參考階段：{budget.current_stage}
+              </p>
+            )}
+            {budget.steps && budget.steps.length > 0 && (
+              <ol className="mt-3 grid gap-2 md:grid-cols-2">
+                {budget.steps.map((s) => (
+                  <li
+                    key={s.step}
+                    className="rounded border bg-slate-50 p-2.5 text-xs"
+                  >
+                    <p className="font-semibold text-slate-900">
+                      {s.step}. {s.title}
+                    </p>
+                    <p className="mt-1 text-slate-600">
+                      主辦：{s.owner} · 審查：{s.reviewer}
+                    </p>
+                    <p className="text-slate-500">時程：{s.timing}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )}
+
+        {(debt || fiscal) && (
+          <section className="rounded-lg border p-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              債務存量、赤字與利息概況
+            </h3>
+            <div className="mt-3 grid gap-3 lg:grid-cols-2">
+              {debt && (
+                <div className="rounded border bg-slate-50 p-3 text-xs">
+                  <p className="font-semibold text-slate-900">
+                    {debt.headline ?? '政府債務'}
+                  </p>
+                  <p className="mt-1 font-mono text-sm font-semibold">
+                    {debt.amount} {debt.unit}
+                    {debt.ratio_gdp != null ? ` (${debt.ratio_gdp}% GDP)` : ''}
+                  </p>
+                  {debt.reference_period && (
+                    <p className="mt-1 text-slate-500">
+                      口徑期間：{debt.reference_period}
+                    </p>
+                  )}
+                  {debt.definition && (
+                    <p className="mt-1 text-slate-600">{debt.definition}</p>
+                  )}
+                  {debt.trend && (
+                    <p className="mt-1 text-slate-600">{debt.trend}</p>
+                  )}
+                  {debt.source_url && (
+                    <div className="mt-1">
+                      <Source url={debt.source_url} label="官方債務來源" />
+                    </div>
+                  )}
+                </div>
+              )}
+              {fiscal && (
+                <div className="rounded border bg-slate-50 p-3 text-xs">
+                  <p className="font-semibold text-slate-900">
+                    財政收支與利息 ({fiscal.period})
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 font-mono">
+                    {fiscal.balance_pct_gdp != null && (
+                      <div>財政餘額：{fiscal.balance_pct_gdp}% GDP</div>
+                    )}
+                    {fiscal.interest_pct_gdp != null && (
+                      <div>利息／GDP：{fiscal.interest_pct_gdp}%</div>
+                    )}
+                    {fiscal.revenue_pct_gdp != null && (
+                      <div>收入／GDP：{fiscal.revenue_pct_gdp}%</div>
+                    )}
+                    {fiscal.expenditure_pct_gdp != null && (
+                      <div>支出／GDP：{fiscal.expenditure_pct_gdp}%</div>
+                    )}
+                    {interestDisplay && <div>利息金額：{interestDisplay}</div>}
+                  </div>
+                  {fiscal.note && (
+                    <p className="mt-2 text-slate-600">{fiscal.note}</p>
+                  )}
+                  {fiscal.source_url && (
+                    <div className="mt-1">
+                      <Source
+                        url={fiscal.source_url}
+                        label={fiscal.source_name ?? '官方財政來源'}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {sovereignContext?.debt_auctions &&
+          sovereignContext.debt_auctions.length > 0 && (
+            <section className="rounded-lg border p-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                公債標售紀錄
+              </h3>
+              <div className="mt-3 overflow-x-auto">
+                <table className="min-w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2">日期</th>
+                      <th className="px-3 py-2">天期</th>
+                      <th className="px-3 py-2">得標利率</th>
+                      <th className="px-3 py-2">Tail (bp)</th>
+                      <th className="px-3 py-2">BTC</th>
+                      <th className="px-3 py-2">Dealer %</th>
+                      <th className="px-3 py-2">市場反應</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sovereignContext.debt_auctions.map((a) => (
+                      <tr
+                        key={`${a.date}-${a.tenor}`}
+                        className="border-t font-mono"
+                      >
+                        <td className="px-3 py-2">{a.date}</td>
+                        <td className="px-3 py-2">{a.tenor}</td>
+                        <td className="px-3 py-2">{a.stop_yield ?? '—'}</td>
+                        <td className="px-3 py-2">{a.tail_bp ?? '—'}</td>
+                        <td className="px-3 py-2">{a.btc ?? '—'}</td>
+                        <td className="px-3 py-2">{a.dealer_pct ?? '—'}</td>
+                        <td className="px-3 py-2 font-sans">
+                          {a.attitude ?? '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+        {(politics ||
+          sovereignContext?.political_parties?.length ||
+          playbook?.political_calendar?.length) && (
+          <section className="rounded-lg border p-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              政治制度、政黨偏好與投票時程
+            </h3>
+            {politics && (
+              <div className="mt-2 space-y-1 text-xs leading-5 text-slate-700">
+                {politics.system && (
+                  <p>
+                    <span className="font-semibold">政體：</span>
+                    {politics.system}
+                  </p>
+                )}
+                {politics.legislature && (
+                  <p>
+                    <span className="font-semibold">立法機構：</span>
+                    {politics.legislature}
+                  </p>
+                )}
+                {politics.government_status && (
+                  <p>
+                    <span className="font-semibold">執政狀態：</span>
+                    {politics.government_status}
+                  </p>
+                )}
+                {politics.next_vote && (
+                  <p>
+                    <span className="font-semibold">下次選舉／投票：</span>
+                    {politics.next_vote}
+                  </p>
+                )}
+                {politics.market_channel && (
+                  <p>
+                    <span className="font-semibold">利率傳導管道：</span>
+                    {politics.market_channel}
+                  </p>
+                )}
+                {politics.source_url && (
+                  <div>
+                    <Source url={politics.source_url} label="官方制度來源" />
+                  </div>
+                )}
+              </div>
+            )}
+            {sovereignContext?.political_parties &&
+              sovereignContext.political_parties.length > 0 && (
+                <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                  {sovereignContext.political_parties.map((p) => (
+                    <div
+                      key={p.party}
+                      className="rounded border bg-slate-50 p-3 text-xs"
+                    >
+                      <p className="font-semibold text-slate-900">{p.party}</p>
+                      {p.fiscal_stance && (
+                        <p className="mt-1 text-slate-600">
+                          財政立場：{p.fiscal_stance}
+                        </p>
+                      )}
+                      {p.rates_impact && (
+                        <p className="mt-1 text-slate-600">
+                          利率影響：{p.rates_impact}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            {playbook?.political_calendar &&
+              playbook.political_calendar.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <p className="text-xs font-semibold text-slate-700">
+                    政治與財政時程
+                  </p>
+                  {playbook.political_calendar.map((ev) => (
+                    <div
+                      key={`${ev.date}-${ev.title}`}
+                      className="flex flex-wrap justify-between gap-2 rounded border p-2 text-xs"
+                    >
+                      <span>
+                        <span className="font-mono font-semibold">
+                          {ev.date}
+                        </span>{' '}
+                        · {ev.title}
+                      </span>
+                      <span className="text-slate-500">
+                        {ev.market_channel}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+          </section>
+        )}
+
+        {mortgage && (
+          <section className="rounded-lg border p-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              房貸利率錨與重定價機制
+            </h3>
+            <dl className="mt-2 space-y-1.5 text-xs leading-5 text-slate-700">
+              {mortgage.benchmark_tenor && (
+                <div>
+                  <dt className="inline font-semibold">基準天期：</dt>
+                  <dd className="inline">{mortgage.benchmark_tenor}</dd>
+                </div>
+              )}
+              {mortgage.benchmark_product && (
+                <div>
+                  <dt className="inline font-semibold">定價錨：</dt>
+                  <dd className="inline">{mortgage.benchmark_product}</dd>
+                </div>
+              )}
+              {mortgage.current_average_rate && (
+                <div>
+                  <dt className="inline font-semibold">參考利率：</dt>
+                  <dd className="inline font-mono">
+                    {mortgage.current_average_rate}
+                    {mortgage.fixed_rate_share_pct != null
+                      ? `（固定利率占比 ${mortgage.fixed_rate_share_pct}%）`
+                      : ''}
+                  </dd>
+                </div>
+              )}
+              {mortgage.refinance_cliff && (
+                <div>
+                  <dt className="inline font-semibold">重定價斷崖：</dt>
+                  <dd className="inline">{mortgage.refinance_cliff}</dd>
+                </div>
+              )}
+              {mortgage.transmission_channel && (
+                <div>
+                  <dt className="inline font-semibold">傳導管道：</dt>
+                  <dd className="inline">{mortgage.transmission_channel}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        )}
+
+        {(sovereignContext?.market_conventions_and_flows?.length ||
+          sovereignContext?.trading_themes?.length) && (
+          <section className="rounded-lg border p-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              市場慣例、資金流與交易主題
+            </h3>
+            {sovereignContext.market_conventions_and_flows &&
+              sovereignContext.market_conventions_and_flows.length > 0 && (
+                <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                  {sovereignContext.market_conventions_and_flows.map((flow) => (
+                    <div
+                      key={flow.name}
+                      className="rounded border bg-slate-50 p-3 text-xs"
+                    >
+                      <p className="font-semibold text-slate-900">
+                        {flow.name}
+                      </p>
+                      <p className="mt-1 leading-5 text-slate-600">
+                        {flow.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            {sovereignContext.trading_themes &&
+              sovereignContext.trading_themes.length > 0 && (
+                <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                  {sovereignContext.trading_themes.map((theme) => (
+                    <div
+                      key={theme.title}
+                      className="rounded border p-3 text-xs"
+                    >
+                      <p className="font-semibold text-slate-900">
+                        {theme.title}
+                      </p>
+                      <p className="mt-1 leading-5 text-slate-600">
+                        {theme.narrative}
+                      </p>
+                      <p className="mt-1 leading-5 text-slate-700">
+                        利率影響：{theme.rates_impact}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+          </section>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 function FiscalReview({
   country,
   data,
+  sovereignContext,
+  taxSystem,
+  playbook,
 }: {
   country: string;
   data: VerifiedFiscal;
+  sovereignContext?: SovereignContextSnapshot;
+  taxSystem?: TaxSystemMarket;
+  playbook?: FiscalPlaybookMarket;
 }) {
   const [section, setSection] = useState<
     'inventory' | 'metrics' | 'funding' | 'tax' | 'budget'
@@ -743,6 +1260,12 @@ function FiscalReview({
               ))}
             </div>
           </Panel>
+          <RestoredFiscalDetails
+            country={country}
+            sovereignContext={sovereignContext}
+            taxSystem={taxSystem}
+            playbook={playbook}
+          />
           <Panel title="本次修正的錯誤與口徑">
             <div className="space-y-3">
               {data.corrections.map((row) => (
@@ -849,11 +1372,17 @@ export function CountryRatesFiscal({
   ledger,
   reviewed,
   unavailable,
+  sovereignContext,
+  taxSystem,
+  playbook,
 }: {
   country: string;
   ledger: CountryLedgerHistory;
   reviewed: VerifiedFiscal;
   unavailable: string;
+  sovereignContext?: SovereignContextSnapshot;
+  taxSystem?: TaxSystemMarket;
+  playbook?: FiscalPlaybookMarket;
 }) {
   const [section, setSection] = useState<'review' | 'history' | 'framework'>(
     'review',
@@ -890,7 +1419,14 @@ export function CountryRatesFiscal({
         </button>
       </nav>
       {section === 'review' ? (
-        <FiscalReview key={country} country={country} data={reviewed} />
+        <FiscalReview
+          key={country}
+          country={country}
+          data={reviewed}
+          sovereignContext={sovereignContext}
+          taxSystem={taxSystem}
+          playbook={playbook}
+        />
       ) : section === 'history' ? (
         <CountryLedgerHistoryPanel country={country} ledger={ledger} />
       ) : (
