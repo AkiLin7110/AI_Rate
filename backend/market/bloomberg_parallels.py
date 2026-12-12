@@ -360,7 +360,11 @@ def historical_rows(
 
 
 def reference_rows(
-    securities: list[str], fields: list[str], *, config: dict | None = None
+    securities: list[str],
+    fields: list[str],
+    *,
+    config: dict | None = None,
+    overrides: dict[str, str] | None = None,
 ) -> list[dict]:
     """Static reference data: [{security, fields, invalid, error?}] per security."""
     response = _execute(
@@ -368,6 +372,11 @@ def reference_rows(
         configuration() if config is None else config,
         securities=securities,
         fields=fields,
+        **(
+            {"overrides": [{"fieldId": k, "value": v} for k, v in overrides.items()]}
+            if overrides
+            else {}
+        ),
     )
     rows = response.get("rows")
     if not isinstance(rows, list):

@@ -64,14 +64,17 @@ for _stage, _label in (("P", "初估"), ("F", "終值")):
 SERIES[("ECCPEMUY Index", "F")] = ("EA", "HICP 年增率 · 終值", "%", 1)
 
 
-def history_args(today: date) -> dict:
+def history_args(today: date, since: date | None = None) -> dict:
+    start = today - timedelta(days=950)
+    if since:
+        start = max(start, since)
     return {
         "groups": [
             dict(stage=stage, securities=[s for s, v in SERIES if v == stage])
             for stage in ("", "P", "F")
         ],
         "fields": FIELDS,
-        "start": (today - timedelta(days=950)).strftime("%Y%m%d"),
+        "start": start.strftime("%Y%m%d"),
         "end": (today + timedelta(days=35)).strftime("%Y%m%d"),
     }
 
@@ -102,9 +105,14 @@ def _windows_history(blp, groups, fields, start, end):
     return rows
 
 
-def _schedule(tickers, transport):
+def _schedule(tickers, transport, today):
+    # The default BDS list starts at January of the previous year.
+    bounds = {
+        "START_DT": (today - timedelta(days=950)).strftime("%Y%m%d"),
+        "END_DT": (today + timedelta(days=45)).strftime("%Y%m%d"),
+    }
     if transport == "windows":
-        frame = client._get_blp().bds(tickers=tickers, flds=CALENDAR)
+        frame = client._get_blp().bds(tickers=tickers, flds=CALENDAR, **bounds)
         if frame is None or frame.empty:
             return []
         return [
@@ -120,7 +128,7 @@ def _schedule(tickers, transport):
     config = (
         bloomberg_ssh.configuration() if transport == "ssh" else bridge.configuration()
     )
-    return bridge.reference_rows(tickers, [CALENDAR], config=config)
+    return bridge.reference_rows(tickers, [CALENDAR], config=config, overrides=bounds)
 
 
 def release_times(rows: list[dict]) -> dict[tuple[str, str], str]:
@@ -163,14 +171,14 @@ def release_times(rows: list[dict]) -> dict[tuple[str, str], str]:
     return clocks if {"20:30", "21:30"} <= anchors else {}
 
 
-def fetch_releases(today: date):
+def fetch_releases(today: date, since: date | None = None):
     if os.environ.get("RATES_TESTING") == "1":
         raise RuntimeError("Live Bloomberg access is disabled during tests")
     status = client.connection_status(force=True)
     if not status.get("connected"):
         raise ConnectionError("Bloomberg 未連線")
     transport = status["transport"]
-    args = history_args(today)
+    args = history_args(today, since)
     if transport == "windows":
         rows = _windows_history(client._get_blp(), **args)
     elif sys.platform == "darwin" and transport in ("parallels", "ssh"):
@@ -186,7 +194,7 @@ def fetch_releases(today: date):
         raise ConnectionError("Bloomberg 連線方式不支援")
     tickers = list(dict.fromkeys(s for s, _ in SERIES))
     try:
-        clocks = release_times(_schedule(tickers, transport))
+        clocks = release_times(_schedule(tickers, transport, today))
     except (OSError, ValueError, RuntimeError, KeyError, TypeError):
         # A missing scheduling entitlement must not discard the BDH release.
         clocks = {}

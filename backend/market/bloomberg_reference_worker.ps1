@@ -27,6 +27,11 @@ try {
     $req = $session.GetService('//blp/refdata').CreateRequest('ReferenceDataRequest')
     foreach ($s in $in.securities) { $req.GetElement('securities').AppendValue([string]$s) }
     foreach ($f in $in.fields) { $req.GetElement('fields').AppendValue([string]$f) }
+    foreach ($v in $in.overrides) {
+        $ov = $req.GetElement('overrides').AppendElement()
+        $ov.SetElement('fieldId',[string]$v.fieldId)
+        $ov.SetElement('value',[string]$v.value)
+    }
     [void]$session.SendRequest($req, $null)
     $rows = New-Object System.Collections.ArrayList
     $done = $false; $deadline = [DateTime]::UtcNow.AddSeconds(60)
