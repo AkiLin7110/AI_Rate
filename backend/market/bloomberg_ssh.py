@@ -1,6 +1,7 @@
 """Run a Bloomberg worker over SSH using a locally configured Windows target."""
 
 import base64
+import gzip
 import json
 import os
 import re
@@ -12,8 +13,12 @@ from backend.settings import RUNTIME_DIR
 
 _RUNNER = base64.b64encode(
     (
-        "$source=[Text.Encoding]::UTF8.GetString("
+        "$stream=[IO.MemoryStream]::new("
         "[Convert]::FromBase64String([Console]::In.ReadToEnd()));"
+        "$gzip=[IO.Compression.GZipStream]::new("
+        "$stream,[IO.Compression.CompressionMode]::Decompress);"
+        "$reader=[IO.StreamReader]::new($gzip);"
+        "$source=$reader.ReadToEnd();$reader.Dispose();"
         "& ([ScriptBlock]::Create($source))"
     ).encode("utf-16-le")
 ).decode("ascii")
@@ -86,7 +91,7 @@ def run(script: str, config: dict, timeout: int) -> subprocess.CompletedProcess:
     )
     result = subprocess.run(
         command,
-        input=base64.b64encode(script.encode("utf-8")),
+        input=base64.b64encode(gzip.compress(script.encode("utf-8"))),
         capture_output=True,
         timeout=timeout,
     )

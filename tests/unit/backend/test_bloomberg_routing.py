@@ -1,8 +1,12 @@
+import base64
+import gzip
+import subprocess
 import unittest
 from unittest.mock import patch
 
 from backend.market import bloomberg_client as client
 from backend.market import bloomberg_parallels as bridge
+from backend.market import bloomberg_ssh
 
 
 class BloombergRoutingTests(unittest.TestCase):
@@ -85,3 +89,29 @@ class BloombergRoutingTests(unittest.TestCase):
         self.assertFalse(status["connected"])
         self.assertIn("未回傳驗證報價", status["message"])
         self.assertEqual(worker.call_args.args, ("reference", config))
+
+    def test_ssh_sends_the_full_worker_as_compressed_input(self):
+        config = {
+            "ssh_host": "windows.example",
+            "ssh_port": 22,
+            "ssh_user": "Windows User",
+            "identity_file": None,
+        }
+        worker = "# Bloomberg worker\n" * 600
+        with (
+            patch.object(bloomberg_ssh.shutil, "which", return_value="/usr/bin/ssh"),
+            patch.object(
+                bloomberg_ssh.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 0, b"", b""),
+            ) as run,
+        ):
+            bloomberg_ssh.run(worker, config, 25)
+
+        args = run.call_args.args[0]
+        self.assertEqual(args[args.index("-l") + 1], "Windows User")
+        self.assertIn("StrictHostKeyChecking=yes", args)
+        self.assertEqual(
+            gzip.decompress(base64.b64decode(run.call_args.kwargs["input"])).decode(),
+            worker,
+        )
