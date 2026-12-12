@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChartNoAxesCombined, RefreshCw } from 'lucide-react';
 import { apiRequest, createMutationClient } from '@/shared/api-client';
 import { button, input } from '@/shared/workspace-helpers';
 import type { RecordData } from '../workspace/workspace-types';
@@ -150,76 +151,87 @@ export function PositionGroups({
   const available = positions.filter(
     (p) => !p.group_id && (!sourceId || p.linked_trade_sheet_id === sourceId),
   );
+  const panelClass = 'mb-6 min-w-0 space-y-4 border-y border-slate-200 py-5';
   const header = (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h3 className="font-semibold">績效總覽</h3>
-        <p className="text-xs text-slate-500">
-          依損益來源查看績效，並核對交易簿、債券組合或部位明細。
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <label className="text-sm">
-          統計日期
-          <input
-            aria-label="組合統計日期"
-            type="date"
-            className={input}
-            value={asOf}
-            max={taipeiDate()}
-            onChange={(e) => {
-              setAsOf(e.target.value);
+    <div className="@container">
+      <div className="grid items-center gap-3 @min-[54rem]:grid-cols-[1fr_auto]">
+        <div className="flex items-center gap-3">
+          <span className="rounded-xl bg-cyan-50 p-2.5 text-cyan-800">
+            <ChartNoAxesCombined size={22} aria-hidden="true" />
+          </span>
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">績效總覽</h3>
+            <p className="text-xs text-slate-500">
+              依損益來源查看績效，並核對交易簿、債券組合或部位明細。
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 text-xs font-medium text-slate-600 @min-[33rem]:grid-cols-[10.5rem_auto_8.5rem_auto] @min-[33rem]:justify-start">
+          <label className="min-w-0">
+            統計日期
+            <input
+              aria-label="組合統計日期"
+              type="date"
+              className={`${input} @max-[18rem]:px-2!`}
+              value={asOf}
+              max={taipeiDate()}
+              onChange={(e) => {
+                setAsOf(e.target.value);
+                setPage(0);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className={button}
+            onClick={() => {
+              setAsOf(taipeiDate());
               setPage(0);
             }}
-          />
-        </label>
-        <button
-          type="button"
-          className={button}
-          onClick={() => {
-            setAsOf(taipeiDate());
-            setPage(0);
-          }}
-        >
-          今天
-        </button>
-        <label className="text-sm">
-          損益來源
-          <select
-            aria-label="組合損益來源"
-            className={input}
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
           >
-            <option value="bloomberg">BBG 估算</option>
-            <option value="folder">人工帳本</option>
-            <option value="manual">手動登錄</option>
-          </select>
-        </label>
-        <button
-          className={button}
-          onClick={() => setVersion((v) => v + 1)}
-          disabled={busy}
-        >
-          重新整理總覽
-        </button>
-        {source === 'bloomberg' && (
-          <PositionBbgRefresh
-            api={api}
-            asOf={asOf}
-            sourceId={sourceId}
-            onUpdated={bbgUpdated}
-          />
-        )}
+            今天
+          </button>
+          <label className="min-w-0 @min-[33rem]:ml-2">
+            損益來源
+            <select
+              aria-label="組合損益來源"
+              className={input}
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            >
+              <option value="bloomberg">BBG 估算</option>
+              <option value="folder">人工帳本</option>
+              <option value="manual">手動登錄</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-white hover:bg-cyan-900 disabled:opacity-50"
+            onClick={() => setVersion((v) => v + 1)}
+            disabled={busy}
+          >
+            <RefreshCw
+              size={15}
+              aria-hidden="true"
+              className="@max-[18rem]:hidden"
+            />
+            重新整理總覽
+          </button>
+        </div>
       </div>
+      {source === 'bloomberg' && (
+        <PositionBbgRefresh
+          api={api}
+          asOf={asOf}
+          sourceId={sourceId}
+          onUpdated={bbgUpdated}
+        />
+      )}
     </div>
   );
   if (source === 'folder') {
     return (
-      <section
-        aria-label="Curve 組合總覽"
-        className="mb-5 min-w-0 space-y-3 rounded-2xl border border-cyan-200 p-4"
-      >
+      <section aria-label="Curve 組合總覽" className={panelClass}>
         {header}
         <FolderPnlPanel
           api={api}
@@ -231,13 +243,12 @@ export function PositionGroups({
     );
   }
   return (
-    <section
-      aria-label="Curve 組合總覽"
-      className="mb-5 min-w-0 space-y-3 rounded-2xl border border-cyan-200 p-4"
-    >
+    <section aria-label="Curve 組合總覽" className={panelClass}>
       {header}
-      <details className="text-xs text-slate-500">
-        <summary className="cursor-pointer">估值口徑與資料範圍</summary>
+      <details className="text-xs leading-relaxed text-slate-600">
+        <summary className="w-fit cursor-pointer font-medium text-cyan-800">
+          估值口徑與資料範圍
+        </summary>
         <p className="mt-2">
           BBG 與手動登錄分開顯示。BBG
           開倉至今需完整逐批成交；固定規模回放無此數值。已登錄批次成本納入逐批回放，carry

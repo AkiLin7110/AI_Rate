@@ -144,17 +144,20 @@ export function PositionBbgRefresh({
     }
   };
   return (
-    <div aria-label="BBG 行情更新" className="space-y-1">
+    <div
+      aria-label="BBG 行情更新"
+      className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5"
+    >
       <button
         type="button"
-        className={button}
+        className={`${button} min-h-8! py-1! text-xs`}
         disabled={starting || jobRunning}
         onClick={() => void refresh()}
       >
         更新 BBG 行情
       </button>
       {job && (
-        <output className="block max-w-sm text-xs text-slate-500">
+        <output className="min-w-48 flex-1 text-xs leading-relaxed text-slate-600">
           {job.message}
           {jobRunning
             ? job.progress > 0
@@ -164,7 +167,7 @@ export function PositionBbgRefresh({
         </output>
       )}
       {(error || pollError) && (
-        <p role="alert" className="max-w-sm text-xs text-red-700">
+        <p role="alert" className="min-w-48 flex-1 text-xs text-red-700">
           {error || pollError}
           <button
             type="button"
