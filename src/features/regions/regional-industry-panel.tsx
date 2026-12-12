@@ -30,13 +30,25 @@ import {
   ReviewedEconomics,
   ReviewPending,
 } from './reviewed-regional-data';
+import {
+  mapRegionScope,
+  mapReviewSummary,
+  outsideMapUnits,
+  reviewedMapRegion,
+  reviewedStatisticalUnits,
+} from './regional-map-data';
+import { RegionalMapDetails } from './regional-map-details';
 
 function RegionReferenceMap({
   country,
   map,
+  review,
+  onOpenPolitics,
 }: {
   country: string;
   map: ReferenceMap;
+  review?: RegionalReviewMarket;
+  onOpenPolitics?: () => void;
 }) {
   const [geometry, setGeometry] = useState<ReferenceGeometry | null>(null);
   const [selected, setSelected] = useState('');
@@ -66,7 +78,14 @@ function RegionReferenceMap({
         );
         if (data.country !== country || data.regions.length !== map.unit_count)
           throw new Error('地圖的國家或區域範圍不一致。');
-        if (!abort.signal.aborted) setGeometry(data);
+        if (!abort.signal.aborted) {
+          setGeometry(data);
+          setSelected((current) =>
+            data.regions.some((region) => region.id === current)
+              ? current
+              : (data.regions[0]?.id ?? ''),
+          );
+        }
       } catch (reason) {
         if (!abort.signal.aborted)
           setError(reason instanceof Error ? reason.message : '地圖讀取失敗。');
@@ -76,6 +95,16 @@ function RegionReferenceMap({
     return () => abort.abort();
   }, [country, map.asset, map.asset_sha256, map.unit_count, retry]);
   const active = geometry?.regions.find((region) => region.id === selected);
+  const outsideUnits = outsideMapUnits(country, review);
+  const outside = selected.startsWith('stat:')
+    ? outsideUnits.find((unit) => unit.code === selected.slice(5))
+    : undefined;
+  const activeReview = outside
+    ? reviewedStatisticalUnits([outside.code], review)
+    : reviewedMapRegion(country, active?.name ?? '', review);
+  const coverage = (geometry?.regions ?? []).map((region) =>
+    reviewedMapRegion(country, region.name, review),
+  );
   return (
     <Panel title={map.title}>
       <div data-region-map={country} className="space-y-4">
@@ -87,6 +116,10 @@ function RegionReferenceMap({
             邊界年份 {map.vintage}
           </span>
         </div>
+        <p className="text-xs leading-5 text-slate-600">
+          點選地圖、使用選單或鍵盤查看逐區 GDP／GVA、薪資及已核對首長。
+          行政單位對照供資料查閱；地圖邊界年份與官方統計分類可能不同，數值範圍以各來源為準。
+        </p>
         {error ? (
           <div>
             <Missing reason={error} />
@@ -110,7 +143,10 @@ function RegionReferenceMap({
               data-map-geometry={country}
             >
               <title>{map.title}</title>
-              <desc>{map.scope}。可透過下方選單或點選區域查看名稱。</desc>
+              <desc>
+                {map.scope}
+                。可透過下方選單或點選區域查看已核對資料、期間與來源。
+              </desc>
               {geometry.regions.map((region) => (
                 <path
                   key={region.id}
@@ -134,7 +170,12 @@ function RegionReferenceMap({
                     }
                   }}
                 >
-                  <title>{region.name}</title>
+                  <title>
+                    {region.name} ·{' '}
+                    {mapReviewSummary(
+                      reviewedMapRegion(country, region.name, review),
+                    )}
+                  </title>
                 </path>
               ))}
               {geometry.panels.map((panel) => (
@@ -149,6 +190,24 @@ function RegionReferenceMap({
                 </text>
               ))}
             </svg>
+            <div
+              className="flex flex-wrap gap-2 text-xs"
+              aria-label="區域地圖資料覆蓋"
+            >
+              <span className="rounded-full border bg-slate-50 px-3 py-1">
+                經濟總量明細{' '}
+                {coverage.filter((row) => row.income.length).length}/
+                {geometry.regions.length} 選區
+              </span>
+              <span className="rounded-full border bg-slate-50 px-3 py-1">
+                薪資明細 {coverage.filter((row) => row.wages.length).length}/
+                {geometry.regions.length} 選區
+              </span>
+              <span className="rounded-full border bg-slate-50 px-3 py-1">
+                首長資料 {coverage.filter((row) => row.politics.length).length}/
+                {geometry.regions.length} 選區
+              </span>
+            </div>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="text-sm font-medium text-slate-700">
                 選擇區域
@@ -164,6 +223,15 @@ function RegionReferenceMap({
                       {region.name}
                     </option>
                   ))}
+                  {!!outsideUnits.length && (
+                    <optgroup label="地圖範圍外的已核對地區">
+                      {outsideUnits.map((unit) => (
+                        <option key={unit.code} value={`stat:${unit.code}`}>
+                          {unit.name}（未繪入地圖）
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </label>
               <div
@@ -171,16 +239,28 @@ function RegionReferenceMap({
                 className="rounded-lg border bg-cyan-50 p-3"
               >
                 <p className="text-sm font-semibold">
-                  {active?.name ?? '點選地圖或選擇區域'}
+                  {active?.name ?? outside?.name ?? '點選地圖或選擇區域'}
                 </p>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
                   {active
                     ? `區域代碼 ${active.id}`
-                    : '支援滑鼠、觸控與鍵盤 Enter／空白鍵。'}{' '}
-                  · 尚未附上逐區核實的 GDP、薪資或政治資料。
+                    : outside
+                      ? '此統計區未繪入目前地圖。'
+                      : '支援滑鼠、觸控與鍵盤 Enter／空白鍵。'}
                 </p>
               </div>
             </div>
+            {(active || outside) && (
+              <RegionalMapDetails
+                title={active?.name ?? outside!.name}
+                review={activeReview}
+                scopeNote={
+                  active ? mapRegionScope(country, active.name) : undefined
+                }
+                outsideMap={Boolean(outside)}
+                onOpenPolitics={onOpenPolitics}
+              />
+            )}
           </>
         )}
         <p className="text-xs leading-5 text-slate-600">{map.scope}</p>
@@ -1067,7 +1147,13 @@ export function RegionalIndustryWorkspace({
       </div>
 
       {section === 'map' && (
-        <RegionReferenceMap key={country} country={country} map={market.map} />
+        <RegionReferenceMap
+          key={country}
+          country={country}
+          map={market.map}
+          review={review}
+          onOpenPolitics={onOpenPolitics}
+        />
       )}
       {section === 'inventory' && (
         <>
