@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChartLine, ListOrdered } from 'lucide-react';
 import {
   CartesianGrid,
   Line,
@@ -10,6 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import { input } from '@/shared/workspace-helpers';
+import { pnlPeriods, pnlTone } from './pnl-period-cards';
 import { pnlMoney, type PnlPeriod } from './position-pnl-types';
 import {
   PositionExplanation,
@@ -58,12 +60,6 @@ export const rankPositions = (
       a.position_id.localeCompare(b.position_id)
     );
   });
-const labels: Record<PnlPeriod, string> = {
-  day: 'Daily',
-  week: 'Weekly',
-  month: 'Monthly',
-  year: 'Yearly',
-};
 const compact = (value: number) =>
   new Intl.NumberFormat('zh-TW', {
     notation: 'compact',
@@ -108,17 +104,26 @@ export function PositionPerformance({
     <div className="grid min-w-0 gap-3 lg:grid-cols-2">
       <section
         aria-label="累積損益圖"
-        className="min-w-0 rounded-xl border bg-white p-3"
+        className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
       >
         <div className="flex flex-wrap justify-between gap-2">
           <div>
-            <h5 className="font-semibold">本年累積損益</h5>
+            <h5 className="mb-1 flex items-center gap-2 font-semibold">
+              <ChartLine
+                size={18}
+                aria-hidden="true"
+                className="text-cyan-700"
+              />
+              本年累積損益
+            </h5>
             <p className="text-xs text-slate-500">
               {amount?.currency ?? '—'} · 依可用估值日累計
             </p>
           </div>
           <div className="text-right">
-            <p className="font-semibold tabular-nums">
+            <p
+              className={`font-semibold tabular-nums ${pnlTone(latest?.value)}`}
+            >
               {latest ? pnlMoney(latest.value) : '尚無累積資料'}
             </p>
             <p className="text-xs text-slate-500">
@@ -138,17 +143,25 @@ export function PositionPerformance({
                 data={curve}
                 margin={{ top: 12, right: 16, bottom: 0, left: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid
+                  stroke="#e2e8f0"
+                  strokeDasharray="4 4"
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="date"
                   tickFormatter={(d) => String(d).slice(5)}
                   minTickGap={32}
-                  tick={{ fontSize: 10 }}
+                  tick={{ fontSize: 11, fill: '#64748b' }}
+                  tickLine={false}
+                  axisLine={false}
                 />
                 <YAxis
                   width={55}
                   tickFormatter={compact}
-                  tick={{ fontSize: 10 }}
+                  tick={{ fontSize: 11, fill: '#64748b' }}
+                  tickLine={false}
+                  axisLine={false}
                 />
                 <ReferenceLine y={0} stroke="#94a3b8" />
                 <Tooltip
@@ -189,7 +202,7 @@ export function PositionPerformance({
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="flex h-52 items-center justify-center text-sm text-slate-500">
+          <p className="my-3 flex h-44 items-center justify-center rounded-lg bg-slate-50 px-4 text-center text-sm text-slate-500">
             尚無可用損益，請更新行情或登錄損益。
           </p>
         )}
@@ -201,18 +214,25 @@ export function PositionPerformance({
       </section>
       <section
         aria-label="部位損益排行"
-        className="min-w-0 rounded-xl border bg-white p-3"
+        className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h5 className="font-semibold">哪些部位在賺錢</h5>
-          <div className="flex gap-1">
+          <h5 className="flex items-center gap-2 font-semibold">
+            <ListOrdered
+              size={18}
+              aria-hidden="true"
+              className="text-cyan-700"
+            />
+            哪些部位在賺錢
+          </h5>
+          <div className="flex flex-wrap gap-1">
             <select
               aria-label="部位排行期間"
-              className={`${input} !w-auto !py-1 text-xs`}
+              className={`${input} mt-0! min-h-8! w-auto! px-2! py-1! text-xs`}
               value={period}
               onChange={(e) => onPeriod(e.target.value as PnlPeriod)}
             >
-              {Object.entries(labels).map(([key, label]) => (
+              {pnlPeriods.map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
                 </option>
@@ -220,7 +240,7 @@ export function PositionPerformance({
             </select>
             <select
               aria-label="部位排行順序"
-              className={`${input} !w-auto !py-1 text-xs`}
+              className={`${input} mt-0! min-h-8! w-auto! px-2! py-1! text-xs`}
               value={losersFirst ? 'loss' : 'gain'}
               onChange={(e) => setLosersFirst(e.target.value === 'loss')}
             >
@@ -229,20 +249,28 @@ export function PositionPerformance({
             </select>
           </div>
         </div>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-slate-500">
           {amount?.currency ?? '—'} · 獲利 {winners} 筆 · 虧損 {losers} 筆 ·
           未估值 {missing} 筆
         </p>
-        <ul className="mt-2 space-y-1" aria-label="部位損益貢獻">
+        <ul
+          className="mt-3 divide-y divide-slate-100 border-t border-slate-100"
+          aria-label="部位損益貢獻"
+        >
           {rows.slice(activePage * 6, (activePage + 1) * 6).map((row) => {
             const value = row.values[period];
+            const hasExplanation =
+              explanationContext && value != null && value !== 0;
             return (
               <li
                 key={row.position_id}
-                className="flex min-w-0 items-center justify-between gap-2 border-b border-slate-100 py-2 text-xs"
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3 text-xs"
               >
-                <div className="min-w-0">
-                  <p className="truncate font-medium" title={row.ticker}>
+                <div className="row-span-2 min-w-0">
+                  <p
+                    className="truncate text-sm font-semibold"
+                    title={row.ticker}
+                  >
                     {row.ticker}
                   </p>
                   <p className="truncate text-slate-500">
@@ -256,21 +284,21 @@ export function PositionPerformance({
                     · {row.group_name ?? '未分組'} ·{' '}
                     {row.status === 'closed' ? '已關閉' : '持倉中'}
                   </p>
-                  <p className="truncate text-[10px] text-slate-400">
+                  <p className="truncate text-[11px] text-slate-500">
                     {row.book} · {row.external_position_id}
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 font-semibold tabular-nums ${value == null ? 'text-slate-400' : value > 0 ? 'text-emerald-700' : value < 0 ? 'text-red-700' : 'text-slate-600'}`}
+                  className={`text-right font-semibold tabular-nums ${pnlTone(value)} ${hasExplanation ? '' : 'row-span-2'}`}
                 >
                   {value == null
                     ? '未估值'
                     : `${value > 0 ? '▲ ' : value < 0 ? '▼ ' : ''}${pnlMoney(value)}`}
                 </span>
-                {explanationContext && value != null && value !== 0 && (
+                {hasExplanation && (
                   <button
                     type="button"
-                    className="shrink-0 text-xs text-cyan-800 underline"
+                    className="cursor-pointer justify-self-end text-xs font-medium text-cyan-800 underline-offset-2 hover:underline"
                     onClick={() => setExplanation(row)}
                     aria-label={`${row.ticker} ${value > 0 ? '獲利原因' : '損益原因'}`}
                   >
