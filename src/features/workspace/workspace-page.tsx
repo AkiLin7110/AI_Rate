@@ -456,6 +456,8 @@ export function TraderWorkspaceView({
               data={data.regional_industry}
               snapshotData={data.regional_structure}
               country={country}
+              onOpenPolitics={() => setTab('political-risk')}
+              review={data.regional_review?.markets[country]}
             />
           )}
           {tab === 'political-risk' && (
@@ -463,6 +465,8 @@ export function TraderWorkspaceView({
               key={country}
               country={country}
               map={data.regional_industry.markets[country]?.map}
+              snapshot={data.regional_structure.markets[country]}
+              review={data.regional_review?.markets[country]}
             />
           )}
           {tab === 'energy' && (

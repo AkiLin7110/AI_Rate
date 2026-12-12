@@ -15,6 +15,7 @@ import type {
   RegionalDemographicRow,
   RegionalHeatmapMetric,
   RegionalMarketSnapshot,
+  RegionalReviewMarket,
   RegionalSnapshotDetail,
   RegionalStructureSnapshot,
   VerifiedRegionalIndustry,
@@ -24,6 +25,11 @@ import {
   restorationLabels,
   type RegionalSection,
 } from './regional-restoration';
+import {
+  ReviewedCompanies,
+  ReviewedEconomics,
+  ReviewPending,
+} from './reviewed-regional-data';
 
 function RegionReferenceMap({
   country,
@@ -995,81 +1001,31 @@ export function RestoredRegionalTables({
   );
 }
 
-export function RegionalPoliticalSnapshot({
-  snapshot,
-}: {
-  snapshot?: RegionalMarketSnapshot;
-}) {
-  const administration = snapshot?.administration;
-  const rows = (administration?.regions ?? []).filter(
-    (row): row is RegionalSnapshotDetail =>
-      typeof row !== 'string' && Boolean(row.governing_party || row.opposition),
-  );
-  return (
-    <Panel title="地方執政／反對黨 · 原始歷史快照">
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
-        僅恢復原記錄供回查，尚未逐區重新核實；不代表現任政府或最新選舉結果。
-        原記錄日期：{administration?.politics_as_of || '未註明'}。
-        舊版可能以州長、中央政府或策略主管機關代理地方執政；反對黨也不是完整名單。
-      </p>
-      <p className="mt-3 text-xs text-slate-500">{administration?.level}</p>
-      {administration?.politics_source_url && (
-        <div className="mt-3 text-xs">
-          <Source
-            url={administration.politics_source_url}
-            label="原快照政治來源入口（非逐筆證據）"
-          />
-        </div>
-      )}
-      {rows.length ? (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-600">
-              <tr>
-                <th className="px-4 py-3">行政／統計區</th>
-                <th className="px-4 py-3">原記錄執政／代理標籤</th>
-                <th className="px-4 py-3">原記錄反對黨</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map((row) => (
-                <tr key={row.code}>
-                  <td className="px-4 py-3 font-semibold">{row.name}</td>
-                  <td className="px-4 py-3">{row.governing_party || '—'}</td>
-                  <td className="px-4 py-3">{row.opposition || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <Missing reason="原快照沒有可恢復的地方政治明細。" />
-      )}
-    </Panel>
-  );
-}
-
 export function RegionalIndustryWorkspace({
   data,
   snapshotData,
   country,
+  onOpenPolitics,
+  review,
 }: {
   data: VerifiedRegionalIndustry;
   snapshotData: RegionalStructureSnapshot;
   country: string;
+  onOpenPolitics?: () => void;
+  review?: RegionalReviewMarket;
 }) {
   const [section, setSection] = useState<RegionalSection>('inventory');
   const market = data.markets[country];
   const snapshot = snapshotData.markets[country];
   if (!market) return <Missing reason="此國家尚無完成核實的區域與產業資料。" />;
-  const inventory = regionalRestorationInventory(market, snapshot);
+  const inventory = regionalRestorationInventory(market, snapshot, review);
   const sections: Array<[typeof section, string]> = [
     ['map', '區域地圖'],
     ['inventory', '原先有哪些內容'],
     ['equity', '股市產業結構'],
+    ['companies', '代表公司營收'],
     ['labor', '產業薪資'],
     ['regional', '區域經濟帳'],
-    ['politics', '地方政治舊快照'],
   ];
   return (
     <div className="space-y-5">
@@ -1087,7 +1043,9 @@ export function RegionalIndustryWorkspace({
             </p>
           </div>
           <span className="rounded-full border border-emerald-300 bg-white px-3 py-1 text-xs font-medium text-emerald-800">
-            既有事實審閱日 · {data.verified_at}；舊快照另列核實狀態
+            {review?.companies[0]?.checked_at
+              ? `本次補充回查 · ${review.companies[0].checked_at}；既有資料審閱 ${data.verified_at}`
+              : `既有事實審閱日 · ${data.verified_at}；舊快照另列核實狀態`}
           </span>
         </div>
         <nav
@@ -1132,11 +1090,14 @@ export function RegionalIndustryWorkspace({
                     <p className="mt-2 text-xs leading-5 text-slate-600">
                       {item.detail}
                     </p>
-                    {item.section && (
+                    {(item.section || (item.destination && onOpenPolitics)) && (
                       <button
                         type="button"
                         className={`${button} mt-3`}
-                        onClick={() => setSection(item.section!)}
+                        onClick={() => {
+                          if (item.destination) onOpenPolitics?.();
+                          else if (item.section) setSection(item.section);
+                        }}
                         aria-label={`查看${item.title}`}
                       >
                         查看內容
@@ -1168,9 +1129,7 @@ export function RegionalIndustryWorkspace({
         </>
       )}
 
-      {section === 'politics' && (
-        <RegionalPoliticalSnapshot snapshot={snapshot} />
-      )}
+      {section === 'companies' && <ReviewedCompanies review={review} />}
 
       {section === 'equity' && (
         <Panel title={`${market.equity.benchmark} · 產業權重`}>
@@ -1219,7 +1178,9 @@ export function RegionalIndustryWorkspace({
                 ))}
               </div>
               <p className="mt-3 text-xs leading-5 text-slate-500">
-                Other 為 100% 減去所列產業的計算餘額，含未列產業與四捨五入差額。
+                保留來源產業分類及原始權重；完整產業表可能因四捨五入而略偏離
+                100%。 既有 Other
+                列依原快照的合併餘額口徑顯示，不另調整發行商原始權重。
               </p>
             </>
           )}
@@ -1229,6 +1190,7 @@ export function RegionalIndustryWorkspace({
               label={market.equity.source_name}
             />
           </div>
+          <ReviewPending review={review} topic="equity" />
         </Panel>
       )}
 
@@ -1272,6 +1234,7 @@ export function RegionalIndustryWorkspace({
 
       {section === 'regional' && (
         <div className="space-y-4">
+          <ReviewedEconomics review={review} />
           <div className="grid gap-4 xl:grid-cols-2">
             <article className="rounded-xl border bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
