@@ -43,7 +43,16 @@ test('expiry and statistical releases are distinct from negotiations and pay imp
   );
   assert.deepEqual(
     wageBargainingMarkets.DE.schedule.map((row) => row.when),
-    ['2026-12', '2027-03', '2027-05', '2027-09'],
+    [
+      '2026-12',
+      '2027-01',
+      '2027-02',
+      '2027-03',
+      '2027-04',
+      '2027-05',
+      '2027-06',
+      '2027-09',
+    ],
   );
   const it = wageBargainingMarkets.IT.schedule.find(
     (row) => row.when === '2027-01-28',
