@@ -65,7 +65,7 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
   return (
     <section
       aria-label="帳本持倉"
-      className="min-w-0 space-y-3 rounded-xl border border-cyan-200 bg-cyan-50/30 p-3"
+      className="min-w-0 space-y-4 rounded-2xl bg-slate-50 p-3 sm:p-4"
     >
       <div>
         <h4 className="font-semibold">目前持有部位（帳本辨識）</h4>
@@ -81,7 +81,7 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
       <div className="grid gap-2 sm:grid-cols-3">
         <article
           aria-label="Murex 持有筆數"
-          className="rounded-lg bg-white p-3"
+          className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs"
         >
           <p className="text-xs text-slate-500">Murex 未到期／到期當日 LIVE</p>
           <p className="mt-1 text-xl font-semibold">
@@ -90,7 +90,7 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
         </article>
         <article
           aria-label="Murex 待核對筆數"
-          className="rounded-lg bg-white p-3"
+          className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs"
         >
           <p className="text-xs text-slate-500">Murex 待核對交易</p>
           <p className="mt-1 text-xl font-semibold">
@@ -101,7 +101,7 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
         </article>
         <article
           aria-label="債券持有組合數"
-          className="rounded-lg bg-white p-3"
+          className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs"
         >
           <p className="text-xs text-slate-500">債券非零規模／BPV 組合</p>
           <p className="mt-1 text-xl font-semibold">
@@ -122,12 +122,12 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
             {!!murex.unknown_count &&
               ` · 另有 ${murex.unknown_count} 筆狀態無法辨識`}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <label className="text-xs">
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="min-w-0 text-xs font-medium text-slate-600">
               持倉範圍
               <select
                 aria-label="帳本持倉範圍"
-                className={input}
+                className={`${input} bg-white!`}
                 value={state}
                 onChange={(event) => {
                   setState(event.target.value);
@@ -141,11 +141,11 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
                 </option>
               </select>
             </label>
-            <label className="text-xs">
+            <label className="min-w-0 text-xs font-medium text-slate-600">
               交易簿
               <select
                 aria-label="帳本持倉交易簿"
-                className={input}
+                className={`${input} bg-white!`}
                 value={book}
                 onChange={(event) => {
                   setBook(event.target.value);
@@ -160,11 +160,11 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
                   ))}
               </select>
             </label>
-            <label className="text-xs">
+            <label className="min-w-0 text-xs font-medium text-slate-600">
               商品類別
               <select
                 aria-label="帳本持倉商品類別"
-                className={input}
+                className={`${input} bg-white!`}
                 value={product}
                 onChange={(event) => {
                   setProduct(event.target.value);
@@ -180,13 +180,13 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
               </select>
             </label>
           </div>
-          <div className="max-w-full overflow-x-auto">
+          <div className="max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table
               aria-label="Murex 帳本持倉明細"
               className="w-full min-w-[740px] text-left text-xs"
             >
               <thead>
-                <tr className="border-b text-slate-500">
+                <tr className="border-b border-slate-200 bg-slate-100/80 text-slate-600">
                   {[
                     '商品／類別',
                     '交易簿／交易編號',
@@ -194,7 +194,7 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
                     '到期日／辨識狀態',
                     '原表位置',
                   ].map((label) => (
-                    <th className="p-2" key={label}>
+                    <th className="px-3 py-2" key={label}>
                       {label}
                     </th>
                   ))}
@@ -204,17 +204,20 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
                 {filtered
                   .slice(currentPage * 12, (currentPage + 1) * 12)
                   .map((trade) => (
-                    <tr key={trade.id} className="border-b last:border-0">
-                      <td className="p-2">
-                        <p className="font-medium">{trade.label}</p>
-                        <p>{trade.product}</p>
+                    <tr
+                      key={trade.id}
+                      className="border-b border-slate-100 last:border-0 hover:bg-cyan-50/40"
+                    >
+                      <td className="px-3 py-2">
+                        <p className="font-semibold">{trade.label}</p>
+                        <p className="text-slate-500">{trade.product}</p>
                       </td>
-                      <td className="p-2">
+                      <td className="px-3 py-2">
                         <p>{trade.book}</p>
-                        <p>{trade.trade_number}</p>
+                        <p className="text-slate-500">{trade.trade_number}</p>
                       </td>
-                      <td className="p-2">{trade.currency}</td>
-                      <td className="p-2">
+                      <td className="px-3 py-2">{trade.currency}</td>
+                      <td className="px-3 py-2">
                         <p>{trade.maturity ?? '日期未提供'}</p>
                         <p
                           className={
@@ -226,7 +229,7 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
                           {trade.reason}
                         </p>
                       </td>
-                      <td className="p-2">{trade.source_ref}</td>
+                      <td className="px-3 py-2">{trade.source_ref}</td>
                     </tr>
                   ))}
               </tbody>
@@ -267,13 +270,13 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
           債券表日期不符或沒有可用資料，無法確認持倉。
         </p>
       ) : (
-        <div className="max-w-full overflow-x-auto">
+        <div className="max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table
             aria-label="債券帳本持倉明細"
-            className="w-full min-w-[600px] text-left text-xs"
+            className="w-full min-w-[600px] text-left text-xs [&_th:nth-child(3)]:text-right [&_th:nth-child(4)]:text-right"
           >
             <thead>
-              <tr className="border-b text-slate-500">
+              <tr className="border-b border-slate-200 bg-slate-100/80 text-slate-600">
                 {[
                   '債券組合',
                   '持倉辨識',
@@ -281,7 +284,7 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
                   'BPV（USD）',
                   '原表位置',
                 ].map((label) => (
-                  <th className="p-2" key={label}>
+                  <th className="px-3 py-2" key={label}>
                     {label}
                   </th>
                 ))}
@@ -289,23 +292,28 @@ export function FolderHoldings({ data }: { data: LedgerHoldingsData }) {
             </thead>
             <tbody>
               {data.bonds.items.map((bond) => (
-                <tr key={bond.currency} className="border-b last:border-0">
-                  <td className="p-2 font-medium">{bond.label}</td>
-                  <td className="p-2">
+                <tr
+                  key={bond.currency}
+                  className="border-b border-slate-100 last:border-0 hover:bg-cyan-50/40"
+                >
+                  <td className="px-3 py-2 font-semibold">{bond.label}</td>
+                  <td className="px-3 py-2">
                     {bond.state === 'held'
                       ? '有持倉訊號'
                       : bond.state === 'flat'
                         ? '規模與 BPV 皆為 0'
                         : '資料不足，待核對'}
                   </td>
-                  <td className="p-2 tabular-nums">
+                  <td className="px-3 py-2 text-right align-top tabular-nums">
                     <p>{number(bond.size)}</p>
                     <p className="text-slate-500">
                       {bond.size_label || '單位未註明'}
                     </p>
                   </td>
-                  <td className="p-2 tabular-nums">{number(bond.bpv_usd)}</td>
-                  <td className="p-2">{bond.source_ref}</td>
+                  <td className="px-3 py-2 text-right align-top tabular-nums">
+                    {number(bond.bpv_usd)}
+                  </td>
+                  <td className="px-3 py-2">{bond.source_ref}</td>
                 </tr>
               ))}
             </tbody>
