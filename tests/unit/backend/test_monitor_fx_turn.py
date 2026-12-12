@@ -26,6 +26,34 @@ class TurnTests(unittest.TestCase):
             0
         ]
 
+    def test_joint_turn_windows(self):
+        eur = m.timing_sessions("EUR", 2024, "3W×1M")
+        self.assertEqual(list(eur)[:3], ["2024-11-29", "2024-12-02", "2024-12-03"])
+        cad = m.timing_sessions("CAD", 2025, "1W×1M")
+        self.assertEqual(next(iter(cad)), "2025-11-28")
+        self.assertEqual(cad["2025-11-28"][0], "2025-12-08")
+
+    def test_turn_dates_reference_only(self):
+        sessions = m.timing_sessions("EUR", 2026, "3W×1M")
+        day = list(sessions)[1]
+        near, far = sessions[day]
+        row = dict(ccy="EUR", trade="3W×1M", near="3W", start=near, end=far, turn=True)
+        snap = dict(asof=day, rows=[dict(near=""), row])
+        history = [
+            dict(ccy="EUR", trade=row["trade"], seq=i, n=n, fixed=f, rolling=r)
+            for i, n, f, r in [(1, 6, 1, 2), (2, 6, 2, 1), (3, 5, 5, 5)]
+        ]
+        self.assertEqual(m.timing_table(snap, []), [])
+        self.assertEqual(m.timing_table(dict(snap, asof="2025-12-01"), history), [])
+        (result,) = m.timing_table(snap, history)
+        self.assertEqual(result["fixed"]["target"], day)
+        self.assertEqual(result["rolling"]["target"], next(iter(sessions)))
+        self.assertEqual(result["current"]["seq"], 2)
+        row["end"] = "2027-01-29"
+        (mismatch,) = m.timing_table(snap, history)
+        self.assertIsNone(mismatch["current"])
+        self.assertEqual(mismatch["status"], "核對交割")
+
     def test_known_direct_results(self):
         for pair, s, d, loc, usd, p, be, pnl in [
             ("EUR", 1.1795, 7, 0.0193, 0.0384422, 4.58, 4.724402, -12.24265),
