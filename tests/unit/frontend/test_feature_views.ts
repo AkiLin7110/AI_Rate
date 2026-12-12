@@ -21,12 +21,15 @@ const workspaceProps = {
 
 test('dashboard includes backtesting and preserves existing navigation destinations', () => {
   const html = render(RatesDashboard);
-  assert.equal(navItems.length, 14);
+  assert.equal(navItems.length, 17);
+  for (const key of ['pricing', 'surprise', 'carry'])
+    assert.ok(navItems.some(([view]) => view === key));
   assert.ok(navItems.some(([key]) => key === 'funding'));
   assert.ok(navItems.some(([key]) => key === 'market-brief'));
   assert.ok(navItems.some(([key]) => key === 'backtest'));
   assert.ok(navItems.some(([key]) => key === 'daily-anomalies'));
-  for (const [, , label] of navItems) assert.ok(html.includes(label), label);
+  for (const [, , label] of navItems)
+    assert.ok(html.includes(label.replaceAll('&', '&amp;')), label);
   assert.match(html, /正在載入已核實資料/);
 });
 

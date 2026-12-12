@@ -1,5 +1,8 @@
 import { WorkspaceDataStatus } from '@/features/data/workspace-status';
 import { BacktestView } from '@/features/backtest/backtest-page';
+import { CarryView } from '@/features/desk/carry';
+import { PricingView } from '@/features/desk/pricing';
+import { SurpriseView } from '@/features/desk/surprise';
 import { DailyAnomalyView } from '@/features/market/daily-anomaly-view';
 import { MarketBriefView } from '@/features/market/market-brief-page';
 import { FxLiquidityView } from '@/features/fx-liquidity/fx-liquidity-page';
@@ -381,6 +384,9 @@ export function RatesDashboard() {
               />
             )}
             {view === 'backtest' && <BacktestView />}
+            {view === 'pricing' && <PricingView workspace={workspace} />}
+            {view === 'surprise' && <SurpriseView workspace={workspace} />}
+            {view === 'carry' && <CarryView />}
             {view === 'daily-anomalies' && <DailyAnomalyView />}
             {view === 'funding' && <FundingDashboardView />}
             {view === 'market-brief' && (
@@ -394,6 +400,9 @@ export function RatesDashboard() {
               />
             )}
             {view !== 'data' &&
+              view !== 'pricing' &&
+              view !== 'surprise' &&
+              view !== 'carry' &&
               view !== 'reports' &&
               view !== 'backtest' &&
               view !== 'daily-anomalies' &&
