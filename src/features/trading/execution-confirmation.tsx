@@ -1,8 +1,11 @@
 import type { SyntheticEvent } from 'react';
 import { button, input } from '@/shared/workspace-helpers';
 import type { ManualLeg, RecordData } from '../workspace/workspace-types';
+import { TradeCarry } from './trade-carry';
+import { editTradeLeg } from './trade-carry-model';
 
 export function ExecutionConfirmation({
+  api,
   trade,
   legs,
   busy,
@@ -10,6 +13,7 @@ export function ExecutionConfirmation({
   onConfirm,
   onCancel,
 }: {
+  api: string;
   trade: RecordData;
   legs: ManualLeg[];
   busy: boolean;
@@ -59,11 +63,7 @@ export function ExecutionConfirmation({
                   value={leg[key] ?? ''}
                   disabled={busy}
                   onChange={(e) =>
-                    onChange(
-                      legs.map((item, j) =>
-                        i === j ? { ...item, [key]: e.target.value } : item,
-                      ),
-                    )
+                    onChange(editTradeLeg(legs, i, key, e.target.value))
                   }
                 />
               </label>
@@ -71,6 +71,15 @@ export function ExecutionConfirmation({
           </div>
         </fieldset>
       ))}
+      <fieldset disabled={busy} className="min-w-0">
+        <TradeCarry
+          api={api}
+          legs={legs}
+          holdingPeriod={trade.holding_period}
+          execution
+          onChange={onChange}
+        />
+      </fieldset>
       <div className="flex gap-2">
         <button className={button} disabled={busy} type="submit">
           確認成交並建立部位

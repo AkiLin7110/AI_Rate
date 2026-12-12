@@ -590,7 +590,15 @@ export function ManualWorkspace({
       const result = await mutate<{ items: RecordData[] }>(
         `/trade-sheets/${encodeURIComponent(executionTrade.id || '')}/positions`,
         {
-          execution_legs: executionLegs,
+          execution_legs: executionLegs.map(
+            ({ book, trade_date, entry_price, quantity, notional }) => ({
+              book,
+              trade_date,
+              entry_price,
+              quantity,
+              notional,
+            }),
+          ),
           expected_plan_legs: executionTrade.manual_legs,
         },
       );
@@ -1187,6 +1195,7 @@ export function ManualWorkspace({
                 executionTrade &&
                 executionTrade.id === r.id && (
                   <ExecutionConfirmation
+                    api={api}
                     trade={executionTrade}
                     legs={executionLegs}
                     busy={busy}
