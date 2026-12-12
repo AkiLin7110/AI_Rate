@@ -15,7 +15,7 @@ def main():
         try:
             page = browser.new_page(viewport={"width": 1440, "height": 1050})
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto("http://127.0.0.1:7110/", wait_until="networkidle")
+            page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
             page.get_by_role("button", name="國家市場地圖", exact=True).first.click()
             countries = page.get_by_role("navigation", name="國家選擇")
             workspace = page.get_by_role("navigation", name="國家工作區")
@@ -63,7 +63,20 @@ def main():
             block.screenshot(path=str(output / "live-uk-nine-regions.png"))
             svg.screenshot(path=str(output / "live-uk-map-geometry.png"))
             workspace.get_by_role("button", name="Macro", exact=True).click()
-            page.get_by_role("button", name="調薪協商排程與慣例", exact=True).click()
+            categories = page.get_by_role("navigation", name="經濟數據分類")
+            surveys = categories.get_by_role("button", name="調查", exact=True)
+            wages = categories.get_by_role(
+                "button", name="調薪協商排程與慣例", exact=True
+            )
+            labels = categories.get_by_role("button").all_text_contents()
+            assert labels[labels.index("調查") + 1] == "調薪協商排程與慣例"
+            expect(
+                page.get_by_role("button", name="調薪協商排程與慣例", exact=True)
+            ).to_have_count(1)
+            wages.click()
+            expect(wages).to_have_attribute("aria-pressed", "true")
+            expect(surveys).to_have_attribute("aria-pressed", "false")
+            categories.screenshot(path=str(output / "live-macro-category-nav.png"))
             panel = page.get_by_role("region", name="調薪協商排程與慣例", exact=True)
             samples = {
                 "US": "60 日",
@@ -112,12 +125,23 @@ def main():
                     panel.screenshot(path=str(output / "live-de-wage-calendar.png"))
             page.get_by_role("button", name="指標資料", exact=True).click()
             expect(panel).to_have_count(0)
-            page.get_by_role("button", name="調薪協商排程與慣例", exact=True).click()
+            wages.click()
+            surveys.click()
+            expect(surveys).to_have_attribute("aria-pressed", "true")
+            expect(wages).to_have_attribute("aria-pressed", "false")
+            expect(panel).to_have_count(0)
+            wages.click()
             panel.get_by_role("button", name="查看英國調薪協商", exact=True).click()
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= innerWidth"
             ), "mobile page overflow"
+            surveys_bounds, wages_bounds = surveys.bounding_box(), wages.bounding_box()
+            assert abs(surveys_bounds["y"] - wages_bounds["y"]) <= 1
+            assert surveys_bounds["x"] < wages_bounds["x"]
+            categories.screenshot(
+                path=str(output / "live-mobile-macro-category-nav.png")
+            )
             panel.screenshot(path=str(output / "live-mobile-wage-calendar.png"))
             workspace.get_by_role("button", name="區域與產業", exact=True).click()
             page.get_by_role("navigation", name="區域與產業內容").get_by_role(
