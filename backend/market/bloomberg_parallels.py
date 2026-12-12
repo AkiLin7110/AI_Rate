@@ -1,4 +1,4 @@
-"""Run Bloomberg's installed .NET API in the logged-in Parallels guest.
+"""Run Bloomberg's installed Windows .NET API from macOS.
 
 Only JSON crosses the VM boundary. The Windows worker never opens a database,
 needs no Python installation, and is sent in memory rather than via a share.
@@ -20,6 +20,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from backend.market import bloomberg_ssh
 from backend.settings import RUNTIME_DIR
 
 _MARKER = "RATES_BBG_JSON:"
@@ -56,14 +57,19 @@ def configuration() -> dict[str, str]:
 
 
 def _execute(
-    operation: str, config: dict, *, compact_worker: bool = False, **parameters: Any
+    operation: str,
+    config: dict,
+    *,
+    compact_worker: bool = False,
+    timeout_seconds: int | None = None,
+    **parameters: Any,
 ) -> dict:
     if os.environ.get("RATES_TESTING") == "1":
         raise RuntimeError("Live Bloomberg access is disabled during automated tests")
-    executable = shutil.which("prlctl")
-    if not executable:
-        raise RuntimeError("找不到 Parallels，請先安裝並啟動 Windows 與 Bloomberg。")
-    payload = dict(operation=operation, dll_path=config["dll_path"], **parameters)
+    ssh = "ssh_host" in config
+    payload = dict(
+        operation=operation, dll_path=config.get("dll_path", _DEFAULT_DLL), **parameters
+    )
     encoded_payload = base64.b64encode(json.dumps(payload).encode()).decode()
     worker = (
         _CURVE_WORKER
@@ -86,6 +92,49 @@ def _execute(
             if line.strip() and not line.lstrip().startswith("#")
         )
     script = f"$payloadBase64='{encoded_payload}'\n" + source
+    timeout = timeout_seconds or (45 if operation == "status" else 110)
+    if not _worker_lock.acquire(timeout=10):
+        raise RuntimeError("Bloomberg 正在處理其他請求，請稍後重試。")
+    try:
+        if ssh:
+            result = bloomberg_ssh.run(script, config, timeout)
+        else:
+            result = _run_in_guest(script, config, timeout)
+    except subprocess.TimeoutExpired as exc:
+        target = "內網 Windows" if ssh else "Windows 虛擬機"
+        raise RuntimeError(
+            f"{target}／Bloomberg 回應逾時，請確認 Terminal 正常。"
+        ) from exc
+    finally:
+        _worker_lock.release()
+    output = result.stdout.decode("utf-8-sig", errors="replace")
+    lines = [line for line in output.splitlines() if line.startswith(_MARKER)]
+    if not lines:
+        # Do not echo arbitrary shell output or the encoded command to the UI.
+        if ssh:
+            raise RuntimeError(
+                "內網 Windows 未回傳 Bloomberg 資料，請確認 PowerShell 與 Terminal"
+            )
+        raise RuntimeError(
+            f"無法從 Parallels 的 {config['vm']} 取得回應，請啟動 Windows、登入 Bloomberg，並確認 Parallels Tools 可用。"
+        )
+    try:
+        response = json.loads(lines[-1][len(_MARKER) :])
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Windows 回傳的 Bloomberg 資料格式錯誤。") from exc
+    if not isinstance(response, dict) or response.get("version") != 1:
+        raise RuntimeError("Windows 回傳的 Bloomberg 協定版本錯誤。")
+    if result.returncode or response.get("ok") is not True:
+        raise RuntimeError(response.get("error") or "Bloomberg API request failed")
+    return response
+
+
+def _run_in_guest(
+    script: str, config: dict, timeout: int
+) -> subprocess.CompletedProcess:
+    executable = shutil.which("prlctl")
+    if not executable:
+        raise RuntimeError("找不到 Parallels，請先安裝並啟動 Windows 與 Bloomberg。")
     compressed = base64.b64encode(gzip.compress(script.encode("utf-8"))).decode()
     # Parallels may invoke cmd.exe, whose limit is smaller than CreateProcess's.
     # Expand only our trusted worker code; user parameters remain base64 JSON.
@@ -113,37 +162,52 @@ def _execute(
         "-Command",
         quoted_loader,
     ]
-    if not _worker_lock.acquire(timeout=10):
-        raise RuntimeError("Bloomberg 正在處理其他請求，請稍後重試。")
+    return subprocess.run(command, capture_output=True, timeout=timeout)
+
+
+def probe_ssh(*, verify_quote: bool) -> dict:
+    result = dict(
+        supported=True,
+        connected=False,
+        transport="ssh",
+        packages={"dotnet": False},
+        errors=[],
+        checked_at=datetime.now(timezone.utc).isoformat(),
+    )
     try:
-        try:
-            result = subprocess.run(
-                command,
-                capture_output=True,
-                timeout=45 if operation == "status" else 110,
+        config = bloomberg_ssh.configuration()
+        result.update(host=config["ssh_host"], port=config["ssh_port"])
+        if verify_quote:
+            response = _execute(
+                "reference",
+                config,
+                timeout_seconds=25,
+                securities=["USGG10YR Index"],
+                fields=["PX_LAST"],
             )
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(
-                "Windows／Bloomberg 回應逾時，請確認虛擬機與 Terminal 正常。"
-            ) from exc
-    finally:
-        _worker_lock.release()
-    output = result.stdout.decode("utf-8-sig", errors="replace")
-    lines = [line for line in output.splitlines() if line.startswith(_MARKER)]
-    if not lines:
-        # Do not echo arbitrary shell output or the encoded command to the UI.
-        raise RuntimeError(
-            f"無法從 Parallels 的 {config['vm']} 取得回應，請啟動 Windows、登入 Bloomberg，並確認 Parallels Tools 可用。"
+            quote = next(
+                (
+                    row.get("fields", {}).get("PX_LAST")
+                    for row in response.get("rows", [])
+                    if row.get("security") == "USGG10YR Index"
+                ),
+                None,
+            )
+            if quote is None or not math.isfinite(float(quote)):
+                raise RuntimeError("內網 Windows 已回應，但 Bloomberg 未回傳驗證報價")
+        else:
+            _execute("status", config, timeout_seconds=25)
+        result.update(
+            connected=True,
+            packages={"dotnet": True},
+            message="Bloomberg 已透過 SSH 連線至內網 Windows",
         )
-    try:
-        response = json.loads(lines[-1][len(_MARKER) :])
-    except (ValueError, TypeError) as exc:
-        raise RuntimeError("Windows 回傳的 Bloomberg 資料格式錯誤。") from exc
-    if not isinstance(response, dict) or response.get("version") != 1:
-        raise RuntimeError("Windows 回傳的 Bloomberg 協定版本錯誤。")
-    if result.returncode or response.get("ok") is not True:
-        raise RuntimeError(response.get("error") or "Bloomberg API request failed")
-    return response
+    except (OSError, RuntimeError, ValueError) as exc:
+        reason = " ".join(str(exc).split())
+        if "CONNECTION_FAILURE" in reason:
+            reason = "Bloomberg API 尚未就緒，請確認內網 Windows 的 Terminal 已登入"
+        result.update(message=reason, errors=[reason])
+    return result
 
 
 def _probe_status(config: dict) -> dict:
@@ -253,10 +317,11 @@ def historical_rows(
     end: str,
     *,
     trading_days_only: bool = False,
+    config: dict | None = None,
 ) -> list[dict]:
     response = _execute(
         "history",
-        configuration(),
+        configuration() if config is None else config,
         tickers=tickers,
         field=field,
         start=start,
@@ -290,10 +355,15 @@ def historical_rows(
     return rows
 
 
-def reference_rows(securities: list[str], fields: list[str]) -> list[dict]:
+def reference_rows(
+    securities: list[str], fields: list[str], *, config: dict | None = None
+) -> list[dict]:
     """Static reference data: [{security, fields, invalid, error?}] per security."""
     response = _execute(
-        "reference", configuration(), securities=securities, fields=fields
+        "reference",
+        configuration() if config is None else config,
+        securities=securities,
+        fields=fields,
     )
     rows = response.get("rows")
     if not isinstance(rows, list):

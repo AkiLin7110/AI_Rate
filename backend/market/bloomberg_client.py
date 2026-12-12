@@ -11,6 +11,7 @@ import time
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Tuple
 
+from backend.market import bloomberg_ssh
 from backend.storage.sqlite_store import (
     COUNTRY_DIR,
     SHARED_DB,
@@ -21,10 +22,19 @@ from backend.storage.sqlite_store import (
 )
 
 _refresh_lock = threading.Lock()
-_connection_lock = threading.Lock()
+_connection_lock = threading.Condition()
 _reconnect_status: dict | None = None
 _reconnect_time = 0.0
 _connection_generation = 0
+_active_transport: str | None = None
+
+
+def _ssh_available() -> bool:
+    return (
+        sys.platform == "darwin"
+        and os.environ.get("RATES_TESTING") != "1"
+        and bloomberg_ssh.configured()
+    )
 
 
 def _begin_probe() -> tuple[int, dict]:
@@ -35,6 +45,7 @@ def _begin_probe() -> tuple[int, dict]:
         "connected": False,
         "checking": True,
         "message": "正在重新連接 Bloomberg",
+        "ssh_available": _ssh_available(),
         "errors": [],
         "checked_at": utc_now(),
     }
@@ -42,8 +53,12 @@ def _begin_probe() -> tuple[int, dict]:
     return _connection_generation, dict(_reconnect_status)
 
 
-def request_reconnect() -> dict:
-    """Start one explicit probe without making an HTTP request wait for the VM."""
+def request_reconnect(source: str = "auto") -> dict:
+    """Start one explicit connection check and return immediately."""
+    if source not in ("auto", "ssh"):
+        raise ValueError("無效的 Bloomberg 連線方式")
+    if source == "ssh" and not _ssh_available():
+        raise ValueError("請先設定內網 Windows 的 Bloomberg SSH 連線")
     with _connection_lock:
         if (
             _reconnect_status
@@ -52,19 +67,26 @@ def request_reconnect() -> dict:
         ):
             return dict(_reconnect_status)
         generation, pending = _begin_probe()
-    threading.Thread(target=_finish_reconnect, args=(generation,), daemon=True).start()
+    threading.Thread(
+        target=_finish_reconnect,
+        args=(generation, "127.0.0.1", 8194, source),
+        daemon=True,
+    ).start()
     return pending
 
 
 def _finish_reconnect(
-    generation: int | None = None, host: str = "127.0.0.1", port: int = 8194
+    generation: int | None = None,
+    host: str = "127.0.0.1",
+    port: int = 8194,
+    source: str | None = None,
 ) -> dict:
-    global _reconnect_status, _reconnect_time
+    global _active_transport, _reconnect_status, _reconnect_time
     if generation is None:
         with _connection_lock:
             generation, _ = _begin_probe()
     try:
-        result = _probe_connection_status(host, port, force=True)
+        result = _probe_routes(host, port, source)
     except Exception as exc:
         result = {
             "connected": False,
@@ -72,11 +94,53 @@ def _finish_reconnect(
             "errors": [str(exc)],
             "checked_at": utc_now(),
         }
+    result = dict(result, checking=False, ssh_available=_ssh_available())
     with _connection_lock:
         if generation == _connection_generation:
-            _reconnect_status = dict(result, checking=False)
+            if result.get("connected"):
+                _active_transport = result.get("transport")
+            _reconnect_status = result
             _reconnect_time = time.monotonic()
+            _connection_lock.notify_all()
     return result
+
+
+def _probe_routes(host: str, port: int, source: str | None) -> dict:
+    if not _ssh_available():
+        return _probe_connection_status(host, port, force=True)
+    from backend.market import bloomberg_parallels
+
+    active = _active_transport
+    ssh_first = source == "ssh" or (source is None and active == "ssh")
+    probes = [
+        ("Parallels", lambda: _probe_connection_status(host, port, force=True)),
+        (
+            "內網 Windows",
+            lambda: bloomberg_parallels.probe_ssh(verify_quote=active != "ssh"),
+        ),
+    ]
+    if ssh_first:
+        probes.reverse()
+    errors = []
+    for name, probe in probes:
+        try:
+            result = probe()
+        except (OSError, RuntimeError, ValueError) as exc:
+            result = dict(connected=False, message=str(exc))
+        if result.get("connected"):
+            if errors:
+                result = dict(
+                    result, message=f"{probes[0][0]} 未連線，{result['message']}"
+                )
+            return result
+        errors.append(f"{name}：{result['message']}")
+    return dict(
+        supported=True,
+        connected=False,
+        checked_at=utc_now(),
+        message="Bloomberg 未連線。" + "；".join(errors),
+        errors=errors,
+    )
 
 
 def connection_status(
@@ -84,6 +148,16 @@ def connection_status(
 ) -> Dict[str, Any]:
     if force:
         with _connection_lock:
+            if (
+                _ssh_available()
+                and _reconnect_status
+                and _reconnect_status.get("checking")
+            ):
+                if _connection_lock.wait_for(
+                    lambda: not _reconnect_status.get("checking"), timeout=95
+                ):
+                    return dict(_reconnect_status)
+                return dict(_reconnect_status, message="Bloomberg 連線檢查逾時")
             generation, _ = _begin_probe()
         return _finish_reconnect(generation, host, port)
     with _connection_lock:
@@ -91,6 +165,12 @@ def connection_status(
             _reconnect_status.get("checking") or time.monotonic() - _reconnect_time < 30
         ):
             return json.loads(json.dumps(_reconnect_status))
+        if _ssh_available():
+            generation, pending = _begin_probe()
+            threading.Thread(
+                target=_finish_reconnect, args=(generation,), daemon=True
+            ).start()
+            return pending
     return _probe_connection_status(host, port)
 
 
@@ -257,6 +337,15 @@ def _historical_rows(
     if sys.platform == "darwin":
         from backend.market.bloomberg_parallels import historical_rows
 
+        if _active_transport == "ssh":
+            return historical_rows(
+                tickers,
+                field,
+                start,
+                end,
+                trading_days_only=trading_days_only,
+                config=bloomberg_ssh.configuration(),
+            )
         return historical_rows(
             tickers, field, start, end, trading_days_only=trading_days_only
         )
@@ -299,6 +388,10 @@ def _reference_rows(securities: list[str], fields: list[str]) -> list[dict]:
     if sys.platform == "darwin":
         from backend.market.bloomberg_parallels import reference_rows
 
+        if _active_transport == "ssh":
+            return reference_rows(
+                securities, fields, config=bloomberg_ssh.configuration()
+            )
         return reference_rows(securities, fields)
     blp = _get_blp()
     rows = {

@@ -27,8 +27,10 @@ export type Overview = {
     message: string;
     checked_at: string;
     errors?: string[];
-    transport?: 'windows' | 'parallels';
+    transport?: 'windows' | 'parallels' | 'ssh';
+    host?: string;
     vm?: string;
+    ssh_available?: boolean;
     checking?: boolean;
   };
   risk: Risk | null;

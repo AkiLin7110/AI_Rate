@@ -3616,7 +3616,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send({"errors": reference_errors}, 422)
                     return
             if path == "/api/connection/reconnect":
-                self._send({"connection": request_reconnect()}, 202, persist=False)
+                try:
+                    result = request_reconnect(payload.get("source", "auto"))
+                except ValueError as exc:
+                    self._send({"error": str(exc)}, 422, persist=False)
+                else:
+                    self._send({"connection": result}, 202, persist=False)
             elif path == "/api/market-brief/summaries":
                 from backend.market.market_brief_digest import request_digest
 

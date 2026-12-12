@@ -8,7 +8,7 @@ export function Sidebar({
   setView,
   connected,
   connectionMessage,
-  connectionTransport,
+  connectionTarget,
   connectionChecking,
   collapsed,
   onToggleCollapse,
@@ -17,7 +17,7 @@ export function Sidebar({
   setView: (v: ViewKey) => void;
   connected: boolean;
   connectionMessage?: string;
-  connectionTransport?: 'windows' | 'parallels';
+  connectionTarget?: string;
   connectionChecking?: boolean;
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -95,7 +95,11 @@ export function Sidebar({
           className={`flex items-center gap-2 text-xs font-medium ${
             collapsed ? 'justify-center' : ''
           } ${connected ? 'text-emerald-300' : 'text-amber-300'}`}
-          title={connectionMessage || 'Bloomberg 未連線'}
+          title={
+            connected
+              ? connectionTarget
+              : connectionMessage || 'Bloomberg 未連線'
+          }
         >
           <span
             className={`size-2 shrink-0 rounded-full ${
@@ -105,11 +109,9 @@ export function Sidebar({
             }`}
           />
           {!collapsed && (
-            <span className="truncate">
+            <span className="min-w-0 break-words">
               {connected
-                ? connectionTransport === 'parallels'
-                  ? 'Bloomberg · Parallels'
-                  : 'Bloomberg Desktop'
+                ? (connectionTarget ?? 'Bloomberg Desktop')
                 : connectionChecking
                   ? 'Bloomberg 連線檢查中'
                   : 'Bloomberg 未連線'}

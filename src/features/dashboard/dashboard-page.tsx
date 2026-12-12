@@ -46,6 +46,12 @@ export function RatesDashboard() {
   const [connection, setConnection] = useState<Overview['connection'] | null>(
     null,
   );
+  const connectionTarget =
+    connection?.transport === 'ssh'
+      ? `Bloomberg · SSH · 內網 Windows ${connection.host ?? ''}`.trimEnd()
+      : connection?.transport === 'parallels'
+        ? `Bloomberg · Parallels · ${connection.vm ?? 'Windows 虛擬機'}`
+        : 'Bloomberg Desktop · 本機 Windows';
   const [reconnecting, setReconnecting] = useState(false);
   const reconnectingRef = useRef(false);
   const [reports, setReports] = useState<Record<string, unknown>[]>([]);
@@ -138,14 +144,14 @@ export function RatesDashboard() {
   const updateConnection = useCallback((next: Overview['connection']) => {
     if (!reconnectingRef.current) setConnection(next);
   }, []);
-  const reconnect = async () => {
+  const reconnect = async (source: 'auto' | 'ssh') => {
     if (reconnectingRef.current) return;
     reconnectingRef.current = true;
     setReconnecting(true);
     try {
       const result = await request<{ connection: Overview['connection'] }>(
         '/connection/reconnect',
-        { method: 'POST', body: '{}' },
+        { method: 'POST', body: JSON.stringify({ source }) },
       );
       setConnection(result.connection);
       if (!result.connection.checking) {
@@ -153,12 +159,13 @@ export function RatesDashboard() {
         setReconnecting(false);
       }
     } catch (error) {
-      setConnection({
+      setConnection((current) => ({
+        ...current,
         connected: false,
         checking: false,
         message: errorMessage(error),
         checked_at: new Date().toISOString(),
-      });
+      }));
       reconnectingRef.current = false;
       setReconnecting(false);
     }
@@ -281,7 +288,7 @@ export function RatesDashboard() {
           setView={navigate}
           connected={Boolean(connection?.connected)}
           connectionMessage={connection?.message}
-          connectionTransport={connection?.transport}
+          connectionTarget={connectionTarget}
           connectionChecking={connection?.checking}
           collapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
@@ -309,14 +316,31 @@ export function RatesDashboard() {
               </button>
               <button
                 disabled={reconnecting || Boolean(connection?.checking)}
-                onClick={() => void reconnect()}
+                onClick={() => void reconnect('auto')}
+                title="優先連線本機 Parallels，失敗時自動改用已設定的內網 Windows"
                 className="rounded border px-3 py-2 disabled:opacity-50"
               >
                 {reconnecting || connection?.checking
                   ? 'Bloomberg 重新連線中…'
                   : '重新連線 Bloomberg'}
               </button>
-              <output>{connection?.message}</output>
+              {connection?.ssh_available && (
+                <button
+                  disabled={reconnecting || Boolean(connection.checking)}
+                  onClick={() => void reconnect('ssh')}
+                  className="rounded border px-3 py-2 disabled:opacity-50"
+                >
+                  連線內網 Windows BBG
+                </button>
+              )}
+              <output className="min-w-0">
+                {connection?.connected && (
+                  <span className="mr-2 font-medium text-emerald-700">
+                    {connectionTarget}
+                  </span>
+                )}
+                {connection?.message}
+              </output>
             </div>
             {error && (
               <Alert variant="destructive">
