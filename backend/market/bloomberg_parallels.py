@@ -29,6 +29,9 @@ _WORKER = Path(__file__).with_name("bloomberg_worker.ps1")
 _REFERENCE_WORKER = Path(__file__).with_name("bloomberg_reference_worker.ps1")
 _VERIFICATION_WORKER = Path(__file__).with_name("bloomberg_verification_worker.ps1")
 _CURVE_WORKER = Path(__file__).with_name("bloomberg_curve_worker.ps1")
+_HISTORY_WORKERS = {
+    "economic_history": Path(__file__).with_name("bloomberg_economic_worker.ps1"),
+}
 # Measured 2026-11-22: a guest command of ~4.3k characters never starts
 # (prlctl exec hangs until timeout) while ~3.8k works, so fail fast below that.
 _GUEST_COMMAND_LIMIT = 4000
@@ -81,7 +84,7 @@ def _execute(
             else _REFERENCE_WORKER if operation == "reference" else _WORKER
         )
     )
-    source = worker.read_text(encoding="utf-8")
+    source = _HISTORY_WORKERS.get(operation, worker).read_text(encoding="utf-8")
     if compact_worker:
         # The research backfill needs more securities per request. Whole-line
         # comments/blank lines have no PowerShell semantics, but push the
