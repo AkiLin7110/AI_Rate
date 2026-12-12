@@ -194,6 +194,84 @@ test('missing nodes and unsupported legs leave partial roll visible but never ap
   }
 });
 
+test('US 10Y future shows cash roll before sizing, then matches a bond in draft and confirmation', () => {
+  const rows = [node('7Y', 4), node('10Y', 4.5)];
+  const future = {
+    country: 'US',
+    asset_class: 'future',
+    tenor: '10Y',
+    direction: 1,
+  };
+  const draft = tradeCarryPreview([future], rows, today);
+  const item = draft.previews[0]!;
+  assert.equal(item.isFuture, true);
+  assert.equal(item.ccy, 'USD');
+  assert.equal(draft.aligned?.date, '2026-12-12');
+  assert.ok(Math.abs(item.rolls[0]! - (50 * 7) / (3 * 365)) < 1e-8);
+  assert.ok(draft.results.every(({ value }) => value === null));
+
+  for (const carry_mode of ['daily', 'manual']) {
+    const raw = {
+      ...inputs,
+      ...future,
+      carry_mode,
+      trade_date: '2026-11-05',
+      direction: -1,
+      entry_price: '112.5',
+    };
+    const cash = { ...raw, asset_class: 'bond' };
+    for (const execution of [false, true]) {
+      const result = tradeCarryPreview([raw], rows, today, execution);
+      const reference = tradeCarryPreview([cash], rows, today, execution);
+      assert.ok(result.results.every(({ value }) => value && value.roll < 0));
+      assert.deepEqual(result.results, reference.results);
+      assert.equal(result.previews[0]?.leg.price, '101');
+      assert.equal(raw.asset_class, 'future');
+    }
+  }
+  const markup = renderToStaticMarkup(
+    createElement(TradeCarry, {
+      api: '/api',
+      legs: [future],
+      onChange: () => {},
+    }),
+  );
+  assert.match(markup, /期貨/);
+  assert.match(markup, /公債現券/);
+  assert.match(markup, /第1腿 Repo 年率 %/);
+  assert.doesNotMatch(markup, /尚無可用曲線/);
+});
+
+test('a 2s10s futures pair uses the same dated endpoints and spread estimate as two cash legs', () => {
+  const rows = [
+    node('1Y', 3),
+    node('2Y', 3.5),
+    node('7Y', 4),
+    node('10Y', 4.5),
+  ];
+  const legs = ['2Y', '10Y'].map((tenor, i) => ({
+    ...inputs,
+    asset_class: 'future',
+    carry_mode: 'daily',
+    tenor,
+    direction: i ? -1 : 1,
+  }));
+  const result = tradeCarryPreview(legs, rows, today);
+  assert.equal(result.results[0].value?.spread, true);
+  assert.deepEqual(
+    result.results,
+    tradeCarryPreview(
+      legs.map((leg) => ({ ...leg, asset_class: 'bond' })),
+      rows,
+      today,
+    ).results,
+  );
+  const incomplete = tradeCarryPreview(legs, rows.slice(1), today);
+  assert.equal(incomplete.aligned, null);
+  assert.equal(incomplete.results[0].value, null);
+  assert.ok(incomplete.previews[1]?.rolls[0]! < 0);
+});
+
 test('preview is advisory, is not a nested form and highlights only a matching holding period', () => {
   assert.equal(planHorizon('1 週'), '1W');
   assert.equal(planHorizon('3個月'), '3M');

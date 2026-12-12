@@ -208,6 +208,34 @@ test('import respects verified DV01, batch sizes, currency, and security type', 
   assert.equal(importLeg({ ...raw, tenor_bucket: '4Y' }), null);
 });
 
+test('imported futures use the national bond curve without treating contract points as cash inputs', () => {
+  const raw = {
+    country: 'DE',
+    currency: 'EUR',
+    asset_class: 'future',
+    tenor_bucket: '10Y',
+    bbg_model: 'future_points',
+    bbg_multiplier: 1000,
+    entry_price: 115,
+    direction: -1,
+    quantity: 4,
+  };
+  const item = importLeg(raw)!;
+  assert.deepEqual(importLeg({ ...raw, asset_class: ' Futures ' }), item);
+  assert.equal(item.asset, 'cash');
+  assert.equal(item.isFuture, true);
+  assert.equal(item.leg.country, 'DE');
+  assert.equal(item.leg.direction, -1);
+  assert.equal(item.leg.years, 10);
+  assert.equal(item.leg.notional, '');
+  assert.equal(item.leg.price, '');
+  assert.equal(item.leg.coupon, '');
+  assert.equal(item.leg.dv01, '');
+  assert.equal(importLeg({ ...raw, currency: 'USD' }), null);
+  assert.equal(importLeg({ ...raw, country: 'EA' }), null);
+  assert.equal(importLeg({ ...raw, tenor_bucket: '2s10s' }), null);
+});
+
 test('carry page separates saved curves and manual assumptions before data is loaded', () => {
   const html = renderToStaticMarkup(createElement(CarryView));
   for (const text of [
