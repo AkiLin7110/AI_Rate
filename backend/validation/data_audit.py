@@ -18,6 +18,11 @@ from backend.storage.sqlite_store import (
     utc_now,
 )
 from backend.validation.report_audit import audit_report_sources
+from backend.validation.vintage_evidence import (
+    REVIEW_DATE,
+    historical_checks,
+    resolve_imports,
+)
 
 OFFICIAL_DOMAINS = {
     "api.beta.ons.gov.uk",
@@ -440,9 +445,36 @@ def _series_ids(country: str) -> set[str]:
 
 
 CALCULATED_OBSERVATION_KEYS: set = set()
+HISTORICAL_KEYS: set = set()
+
+
+def _clear_history():
+    for k in HISTORICAL_KEYS:
+        for mapping in (OFFICIAL_OBSERVATION_CHECKS, OBSERVATION_DETAILS,
+                        OBSERVATION_PROOF_PATHS, OBSERVATION_VERIFIED_DATES,
+                        OBSERVATION_VERSION_LABELS):
+            mapping.pop(k, None)
+    HISTORICAL_KEYS.clear()
+
+
+def _load_history():
+    _clear_history()
+    history = historical_checks()
+    for k, proof in sorted(history.items()):
+        if k in OFFICIAL_OBSERVATION_CHECKS and k in OBSERVATION_PROOF_PATHS:
+            continue
+        HISTORICAL_KEYS.add(k)
+        OFFICIAL_OBSERVATION_CHECKS[k] = (proof["value"], proof["unit"], proof["source_url"])
+        OBSERVATION_DETAILS[k] = proof.get("definition", "")
+        OBSERVATION_PROOF_PATHS[k] = proof["source_artifact"]
+        OBSERVATION_VERIFIED_DATES[k] = max(REVIEW_DATE, k[3])
+        OBSERVATION_VERSION_LABELS[k] = proof.get("version_label", "發布版本")
+    return history
+
 
 def _build_data_quality_report_uncached() -> Dict[str, Any]:
     from backend.validation.observation_calculations import load_checks
+    history = _load_history()
     for key in CALCULATED_OBSERVATION_KEYS:
         OFFICIAL_OBSERVATION_CHECKS.pop(key, None)
         OBSERVATION_DETAILS.pop(key, None)
@@ -555,11 +587,12 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                     "series_id": "", "message": f"{seeded_quotes} 筆殖利率觀測來自示範批次，已排除正式行情畫面；需以可追溯行情重建。",
                 })
             rows = conn.execute(
-                """SELECT series_id,reference_period,release_vintage,value,unit,source,source_url
+                """SELECT series_id,reference_period,release_vintage,value,unit,source,source_url,received_at
                    FROM macro_release_vintages"""
             ).fetchall()
         checked_rows += len(rows)
-        for row in rows:
+        for row, correction in resolve_imports(country, rows, OFFICIAL_OBSERVATION_CHECKS):
+            record_key = (country, row["series_id"], row["reference_period"], row["release_vintage"])
             value = row["value"]
             source_url = str(row["source_url"] or "")
             source_name = str(row["source"] or "")
@@ -578,6 +611,10 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
             elif missing:
                 reason = "與官方確認缺值的紀錄不一致；不得替缺值補造數值或更換來源"
                 findings.append({"severity": "error", "code": "official_missing_mismatch", "country": country, "series_id": row["series_id"], "message": reason, "source_url": missing["source_url"]})
+            elif exact_match and correction:
+                reason = f"原匯入誤用設定檔日期 {correction['original_vintage']}，單位為 {correction['original_unit']}。已逐筆對照原始來源，按下列正式版本及單位顯示，同一發布只展示一次。"
+            elif exact_match and OBSERVATION_VERSION_LABELS.get(record_key) == "指數對存檔日":
+                reason = "已用留存的兩期指數驗算年增率，並比對前後兩份 BLS 原檔。當日完整 API 回應未留存。"
             elif exact_match:
                 reason = "官方輸入值已逐項核對，並依明示截止期與公式重新驗算；非官方公布的彙整值" if (country, row["series_id"], row["reference_period"], row["release_vintage"]) in calculated_checks else "已對照官方公告或 API 的相同期別、統計口徑與發布版本"
             elif official_check and not has_primary_artifact:
@@ -620,6 +657,8 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
             elif row['series_id'] == 'MACRO_US_SURVEYS_HEADLINE' and row['reference_period'] == '2026 YTD':
                 action = "取得2026年3–9月公開樣本、估計权重與可重現官方中位數的程序，或官方指定截至期合併樣本結果；方法要求方向性缺答分配及插值，不能直接取樣本中位數。下載資料僅至2月，不可宣稱目前YTD已核實。官方月度序列仍正常展示；已保存微觀CSV、codebook、方法PDF與逐月樣本數於remaining_observation_primary_inputs_20260927.json。"
             observation_inventory.append({
+                **correction,
+                "supporting_artifacts": history.get(record_key, {}).get("supporting_artifacts", []),
                 "country": country,
                 "series_id": row["series_id"],
                 "period": row["reference_period"],
@@ -641,6 +680,8 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                 "official_source_url": missing['source_url'] if missing_match else official_check[2] if official_check else "",
                 "verified_at": missing['verified_at'] if missing_match else OBSERVATION_VERIFIED_DATES.get((country, row["series_id"], row["reference_period"], row["release_vintage"]), ("2026-09-27" if row["series_id"] in {"RPI_UK", "CPI_US_ALL", "CPI_US_CORE", "PPI_US_FINAL", "PPI_UK_OUTPUT", "CPI_UK", "CPIH_UK", "CPI_UK_CORE", "CPI_UK_SERVICES", "BOE_DMP_1Y_CPI", "BOE_DMP_WAGE_EXP", "BOE_DMP_OUTPUT_PRICES", "ECI_US", "PPI_EA", "NYFED_SCE_1Y", "UMICH_1Y_INFL", "UMICH_5Y_INFL", "PCE_US_ALL", "PCE_US_CORE", "ECB_SPF_LONG_TERM", "IFO_GERMANY_BUSINESS"} else "2026-09-25")) if exact_match else "",
             })
+            if correction and exact_match:
+                observation_inventory[-1]["verified_at"] = REVIEW_DATE
             if value is not None and not math.isfinite(float(value)):
                 findings.append({
                     "severity": "error", "code": "non_finite_value", "country": country,
@@ -890,6 +931,7 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
             "core_series_expected": len(coverage),
             "surface_series_checked": surface_series_checked,
             "surface_mismatches": surface_mismatches,
+            "corrected_imports": sum(bool(item.get("original_vintage")) for item in observation_inventory),
             "unverified_observations": sum(item["status"] not in {"verified", "official_missing"} for item in observation_inventory),
             "verified_calculated_observations": sum(item["status"] == "verified" and item["verification_kind"] == "calculated" for item in observation_inventory),
             "official_missing_observations": sum(item['status'] == 'official_missing' for item in observation_inventory),
@@ -967,6 +1009,7 @@ def reload_dynamic_official_checks() -> None:
     """Keep refreshed proof maps atomic relative to audit and receipt readers."""
     global _quality_cached
     with _quality_lock:
+        _clear_history()
         _reload_dynamic_official_checks_unlocked()
         _quality_cached = None
 
