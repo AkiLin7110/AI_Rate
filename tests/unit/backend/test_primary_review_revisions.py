@@ -224,6 +224,18 @@ class PrimaryReviewRevisions(unittest.TestCase):
                     len(list((root / "data/official_sources").iterdir())), 1
                 )
 
+    def test_latest_verified_decisions_include_us_uk_and_ea(self):
+        from backend.workspace.workspace_projection import trader_workspace
+
+        decisions = trader_workspace()["decisions"]
+        by_country = {d["country"]: d for d in reversed(decisions)}
+        for code in ("US", "UK", "EA"):
+            self.assertIn(code, by_country)
+            self.assertIn(
+                by_country[code]["verification_scope"],
+                ("reviewed_decision_facts", "reviewed_summary_or_decision"),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
