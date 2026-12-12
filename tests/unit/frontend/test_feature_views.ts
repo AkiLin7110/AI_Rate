@@ -21,8 +21,9 @@ const workspaceProps = {
 
 test('dashboard includes backtesting and preserves existing navigation destinations', () => {
   const html = render(RatesDashboard);
-  assert.equal(navItems.length, 19);
+  assert.equal(navItems.length, 18);
   assert.doesNotMatch(html, /Carry &amp; Roll-down/);
+  assert.ok(!navItems.some(([key]) => String(key) === 'bond-supply'));
   for (const key of [
     'pricing',
     'surprise',
@@ -30,7 +31,6 @@ test('dashboard includes backtesting and preserves existing navigation destinati
     'positions',
     'positioning',
     'term-premium',
-    'bond-supply',
   ])
     assert.ok(navItems.some(([view]) => view === key));
   assert.ok(navItems.some(([key]) => key === 'funding'));
