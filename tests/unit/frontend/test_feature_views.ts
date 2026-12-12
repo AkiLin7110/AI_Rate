@@ -5,7 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { RatesDashboard } from '../../../src/features/dashboard/dashboard-page.tsx';
 import { TraderWorkspaceView } from '../../../src/features/workspace/workspace-page.tsx';
 import { ReportsView } from '../../../src/features/research/report-library.tsx';
-import { navItems } from '../../../src/shared/dashboard-helpers.tsx';
+import {
+  navItems,
+  navSections,
+} from '../../../src/shared/dashboard-helpers.tsx';
 
 const render = (component, props = {}) =>
   renderToStaticMarkup(createElement(component, props));
@@ -40,6 +43,30 @@ test('dashboard includes backtesting and preserves existing navigation destinati
   for (const [, , label] of navItems)
     assert.ok(html.includes(label.replaceAll('&', '&amp;')), label);
   assert.match(html, /正在載入已核實資料/);
+});
+
+test('market reports follow the country map and daily trading tools form their own group', () => {
+  const market = navSections.find(({ title }) => title === 'Market Info');
+  assert.deepEqual(
+    market?.items.map(([key]) => key),
+    [
+      'international',
+      'market',
+      'reports',
+      'products',
+      'pricing',
+      'surprise',
+      'positioning',
+      'term-premium',
+      'daily-anomalies',
+      'backtest',
+    ],
+  );
+  const daily = navSections.find(({ title }) => title === 'Trader Daily');
+  assert.deepEqual(
+    daily?.items.map(([key]) => key),
+    ['positions', 'trades', 'review'],
+  );
 });
 
 test('workspace loading and unavailable states keep status and retry controls', () => {
