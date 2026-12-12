@@ -1,4 +1,4 @@
-"""Use synthetic Treasury data and a disposable copy of the dashboard API."""
+"""Use synthetic sovereign data and a disposable copy of the dashboard API."""
 
 from tests.support.database_sandbox import ensure_test_database
 
@@ -17,6 +17,15 @@ from backend.market import desk_indicators as d
 from backend.market.positioning import CONTRACTS
 from backend.runtime import browser_launch_options
 from backend.storage.sqlite_store import SHARED_DB, connect, init_databases
+
+MARKETS = {
+    "UK": "英國",
+    "EA": "歐元區",
+    "DE": "德國",
+    "FR": "法國",
+    "IT": "義大利",
+    "ES": "西班牙",
+}
 
 
 def seed():
@@ -101,6 +110,40 @@ def seed():
         dict(asOf=stamp, months=["2025-08", "2025-09"], residents=residents),
     )
 
+    issuers = {}
+    for i, market in enumerate(MARKETS, 1):
+        issuers[market] = [dict(holding=1000, net=i * 1000, valuation=0)]
+        url = "https://example.com/"
+        rows = [
+            dict(
+                auction=stamp,
+                instrument=market,
+                tenor=term,
+                isin=market + "TEST" + term,
+                maturity=None,
+                result=True,
+                awarded=3,
+                bids=6,
+                cover=2,
+                rate=3.5,
+                url=url,
+            )
+            for term in ("2Y", "10Y")
+        ]
+        d._save(
+            "bond-supply-" + market.lower(),
+            dict(asOf=stamp, rows=rows, source=market, url=url, note=""),
+        )
+    d._save("foreign-flows", dict(asOf=stamp, months=["2025-09"], issuers=issuers))
+    d._save(
+        "euro-flows",
+        dict(
+            asOf=stamp,
+            months=["2025-09"],
+            issuers={k: [dict(net=-1000, status="E")] for k in MARKETS if k != "UK"},
+        ),
+    )
+
 
 def exercise(page):
     def button(title):
@@ -139,7 +182,15 @@ def exercise(page):
     expect(tenor).to_have_value("5")
     refresh("term-premium")
 
-    button("Bond Supply & Demand").click()
+    expect(button("Bond Supply & Demand")).to_have_count(0)
+    button("國家市場地圖").click()
+    button("美國 US").click()
+    page.get_by_role("navigation", name="國家工作區").get_by_role(
+        "button", name="財政", exact=True
+    ).click()
+    button("發債與標售").click()
+    expect(page.get_by_role("region", name="公債供需與資金流")).to_be_visible()
+    expect(page.get_by_role("region", name="國債發行、到期與購債")).to_be_visible()
     expect(table("標售結果")).to_contain_text("TEST00010")
     page.get_by_label("標售券別與天期").select_option("2Y")
     expect(table("標售結果")).to_contain_text("TEST00002")
@@ -152,7 +203,32 @@ def exercise(page):
     expect(flow.locator("tbody tr").filter(has_text="台灣")).to_contain_text("+4.500")
     refresh("treasury-flows")
 
+    for i, (market, label) in enumerate(MARKETS.items(), 1):
+        button(f"{label} {market}").click()
+        expect(table("標售結果")).to_contain_text(market + "TEST10Y")
+        expect(table("標售結果")).not_to_contain_text("TEST00002")
+        page.get_by_label("標售券別與天期").select_option(market + " · 2Y")
+        expect(table("標售結果").locator("tbody tr")).to_have_count(1)
+        if market == "DE":
+            refresh("bond-supply-de")
+        button("跨境資金流").click()
+        expect(table("發行市場資金流")).to_contain_text(f"+{i}.000")
+        if market == "UK":
+            expect(button("全部境外投資人 · EUR")).to_have_count(0)
+            refresh("foreign-flows")
+        else:
+            button("全部境外投資人 · EUR").click()
+            expect(table("發行市場資金流")).to_contain_text("-1.000")
+            if market == "DE":
+                refresh("euro-flows")
     page.set_viewport_size({"width": 390, "height": 844})
+    for action, title in [("公債標售", "標售結果"), ("跨境資金流", "發行市場資金流")]:
+        button(action).click()
+        expect(table(title)).to_be_visible()
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        ), title
+    button("美國 US").click()
     for action, title in [
         ("公債標售", "標售結果"),
         ("跨境資金流", "境外投資人資金流"),
