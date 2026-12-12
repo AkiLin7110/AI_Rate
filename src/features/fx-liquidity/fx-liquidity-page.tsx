@@ -3,6 +3,7 @@ import { apiRequest } from '@/shared/api-client';
 import { button, input, Panel } from '@/shared/workspace-helpers';
 import { AudIssuanceFlow } from './aud-issuance-flow';
 import { AudKangarooCalendar } from './aud-kangaroo-calendar';
+import { FxRateCurves } from './fx-rate-curves';
 import { StrategyBacktestDashboard } from './strategy-backtest';
 import {
   PairResearchUpdate,
@@ -981,7 +982,13 @@ function Monitor({
   );
 }
 
-function MorningBrief({ forwards }: { forwards: ProductRow[] }) {
+function MorningBrief({
+  forwards,
+  frames,
+}: {
+  forwards: ProductRow[];
+  frames: ProductData['fx_rate_curves'];
+}) {
   const [selected, setSelected] = useState('all');
   const [copied, setCopied] = useState('');
   const pairs =
@@ -992,7 +999,8 @@ function MorningBrief({ forwards }: { forwards: ProductRow[] }) {
   return (
     <Panel title="90 秒交易晨會摘要模板">
       <p className="-mt-2 mb-2 text-xs text-slate-500">
-        方括號為待填欄位；下方行情參考取自 Bloomberg 遠期點。{cite('p.12')}
+        方括號為待填欄位。下方行情取自 Bloomberg 即期、遠期點與 OIS 日報價。
+        {cite('p.12')}
       </p>
       <fieldset className="mb-2 flex flex-wrap gap-1.5">
         <legend className="sr-only">晨會幣對</legend>
@@ -1081,6 +1089,18 @@ function MorningBrief({ forwards }: { forwards: ProductRow[] }) {
           </tbody>
         </table>
       </div>
+      {frames && (
+        <FxRateCurves
+          pairs={pairs}
+          frames={frames}
+          newerForwards={forwards.some(
+            (row) =>
+              pairs.includes(row.fx_pair ?? '') &&
+              row.latest &&
+              row.latest.date > (frames[0]?.date ?? ''),
+          )}
+        />
+      )}
       <Callout>
         <b className="mr-1">整體策略結論</b>
         {briefConclusion}
@@ -1218,7 +1238,9 @@ export function FxLiquidityView({
         {tab === 'monitor' && (
           <Monitor api={api} forwards={forwards} initialPair={pair.pair} />
         )}
-        {tab === 'brief' && <MorningBrief forwards={forwards} />}
+        {tab === 'brief' && (
+          <MorningBrief forwards={forwards} frames={data?.fx_rate_curves} />
+        )}
         {tab === 'aud-flow' && <AudIssuanceFlow api={api} />}
         {tab === 'kangaroo-cal' && <AudKangarooCalendar api={api} />}
         {tab === 'monetary-backtest' && <StrategyBacktestDashboard api={api} />}

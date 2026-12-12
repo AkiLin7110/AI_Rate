@@ -67,10 +67,23 @@ export type ProductJob = {
   };
 };
 
+type FxRateNode = {
+  implied: number | null;
+  ois: number | null;
+  usd_implied: number | null;
+  usd_ois: number | null;
+};
+
+export type FxRateFrame = {
+  date: string;
+  pairs: Record<string, Record<string, FxRateNode>>;
+};
+
 export type ProductData = {
   generated_at: string;
   countries: string[];
   methodology: string;
   items: ProductRow[];
+  fx_rate_curves?: FxRateFrame[];
   job: ProductJob | null;
 };
