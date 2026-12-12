@@ -19,6 +19,7 @@ MODULES = (
     "tests.e2e.test_daily_anomalies_browser",
     "tests.e2e.test_backtesting_browser",
     "tests.e2e.test_product_reactions_browser",
+    "tests.e2e.test_desk_browser",
     "tests.e2e.test_fx_liquidity_browser",
     "tests.e2e.test_funding_dashboard_browser",
     "tests.e2e.test_trading_workflow_browser",
