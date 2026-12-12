@@ -308,6 +308,11 @@ OFFICIAL_COMMUNICATION_CHECKS = {
         "summary": "MPC 以 6–3 維持 Bank Rate 於 3.75%；三名委員主張升息 25bp 至 4.00%。",
         "source_url": "https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/2026/september-2026",
     },
+    ("ECB", "2026-09-10", "Monetary policy decisions"): {
+        "speaker": "Governing Council of the ECB",
+        "summary": "ECB 管理委員會決議調升三項關鍵利率 25bp：存款機制利率（DFR）至 2.50%、主要再融資利率至 2.65%、邊際放款利率至 2.90%，2026-09-16 生效。",
+        "source_url": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp260910~314e508016.en.html",
+    },
 }
 
 _reviewed_speeches = json.loads((ROOT / "data/official_sources/boe_speeches_reviewed_20260927.json").read_text())
