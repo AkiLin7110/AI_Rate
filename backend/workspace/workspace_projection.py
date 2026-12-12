@@ -31,9 +31,6 @@ HIDDEN_WORKSPACE_SERIES = {
     ("US", "US_INDUSTRIAL_PRODUCTION"),
     # Keep the annual medians in the audit. The live survey card uses monthly data.
     ("US", "MACRO_US_SURVEYS_HEADLINE"),
-    # The legacy macro-detail projection mirrors US_GDP under this ID.
-    # Keep one official GDP card in the trader workspace.
-    ("US", "GDP_US_REAL"),
 }
 BLS_CPI_SERIES = {
     "CPI_US_ALL": ("CUUR0000SA0", "CPI-U：全體城市消費者、全項目"),
@@ -244,22 +241,39 @@ def fallback_label(sid):
     return names.get(sid.partition("_")[2], (sid, "other"))
 
 
-def project(audit, updates):
-    labels = navigation_labels()
+def _workspace_observations(rows):
+    """Group by display series without changing the audit identity of each point."""
     grouped = {}
-    for row in audit["observation_inventory"]:
-        if (row["country"], row["series_id"]) in HIDDEN_WORKSPACE_SERIES:
+    for row in rows:
+        country, sid, period = row["country"], row["series_id"], row["period"]
+        if (country, sid) in HIDDEN_WORKSPACE_SERIES:
             continue
         if row["status"] not in {"verified", "official_missing"}:
             continue
-        key = (row["country"], row["series_id"], row["period"])
+        # The legacy BEA series also holds quarters absent from the release feed.
+        if (country, sid) == ("US", "GDP_US_REAL"):
+            if row["unit"] != "% SAAR" or not re.fullmatch(r"\d{4}-Q[1-4]", period):
+                continue
+            sid = "US_GDP"
+        key = (country, sid, period)
         old = grouped.get(key)
-        if not old or row["release_vintage"] > old["release_vintage"]:
+        # On equal vintages prefer the primary series, independent of input order.
+        if old is None or (row["release_vintage"], row["series_id"] == sid) > (
+            old["release_vintage"],
+            old["series_id"] == sid,
+        ):
             grouped[key] = row
-    current = {
-        (country, "macro:" + sid + ":" + period): row
-        for (country, sid, period), row in grouped.items()
-    }
+    return grouped
+
+
+def _entity_key(row):
+    return f'macro:{row["series_id"]}:{row["period"]}'
+
+
+def project(audit, updates):
+    labels = navigation_labels()
+    grouped = _workspace_observations(audit["observation_inventory"])
+    current = {(row["country"], _entity_key(row)): row for row in grouped.values()}
     items = []
     for receipt in updates["items"]:
         if receipt.get("kind") == "report":
@@ -285,7 +299,7 @@ def project(audit, updates):
     series = {}
     for (country, sid, period), row in grouped.items():
         label, category = labels.get((country, sid), fallback_label(sid))
-        entity_key = "macro:" + sid + ":" + period
+        entity_key = _entity_key(row)
         receipt = changed.get((country, entity_key))
         if receipt and (
             row["value"] is None
@@ -315,7 +329,7 @@ def project(audit, updates):
             )
         }
         point.update(
-            id=f'{country}:{sid}:{period}:{row["release_vintage"]}',
+            id=f'{country}:{row["series_id"]}:{period}:{row["release_vintage"]}',
             entity_key=entity_key,
             label=label,
             category=category,
