@@ -11,6 +11,8 @@ from backend.market.product_reactions import product_instruments
 _TAIPEI = timezone(timedelta(hours=8))
 _WINDOWS = (5, 30, 120)
 _MINUTE = timedelta(minutes=1)
+BATCH_SIZE = 48
+_GUEST_BATCH_SIZE = 16
 
 
 def _instruments(market: str) -> dict:
@@ -40,7 +42,8 @@ def _instruments(market: str) -> dict:
     return result
 
 
-def _windows_bars(tickers, start, end):
+def _windows_bars(windows):
+    """One native session per batch. Match each response to its own ticker and date."""
     import blpapi
 
     session = blpapi.Session()
@@ -49,44 +52,59 @@ def _windows_bars(tickers, start, end):
         if not session.start() or not session.openService("//blp/refdata"):
             raise RuntimeError("Bloomberg 尚未就緒")
         service = session.getService("//blp/refdata")
-        deadline = time.monotonic() + 30
-        for ticker in tickers:
-            request = service.createRequest("IntradayBarRequest")
-            request.set("security", ticker)
-            request.set("eventType", "TRADE")
-            request.set("interval", 1)
-            request.set("startDateTime", start)
-            request.set("endDateTime", end)
-            session.sendRequest(request)
-            while time.monotonic() < deadline:
-                event = session.nextEvent(500)
-                kind = event.eventType()
-                if kind == blpapi.Event.REQUEST_STATUS:
-                    raise RuntimeError("Bloomberg 分鐘行情查詢失敗")
-                if kind not in (blpapi.Event.RESPONSE, blpapi.Event.PARTIAL_RESPONSE):
-                    continue
-                for message in event:
-                    if message.hasElement("responseError"):
-                        continue
-                    bars = message.getElement("barData").getElement("barTickData")
-                    for bar in bars.values():
-                        rows.append(
-                            {
-                                "ticker": ticker,
-                                "time": bar.getElementAsDatetime("time").isoformat(),
-                                "close": bar.getElementAsFloat("close"),
-                            }
-                        )
-                if kind == blpapi.Event.RESPONSE:
-                    break
-            else:
+        pending = {}
+        tasks = [(i, ticker) for i, w in enumerate(windows) for ticker in w["tickers"]]
+        next_task = 0
+        deadline = time.monotonic() + 75
+        while next_task < len(tasks) or pending:
+            if time.monotonic() >= deadline:
                 raise RuntimeError("Bloomberg 分鐘行情查詢逾時")
+            while next_task < len(tasks) and len(pending) < 8:
+                index, ticker = tasks[next_task]
+                next_task += 1
+                request = service.createRequest("IntradayBarRequest")
+                request.set("security", ticker)
+                request.set("eventType", "TRADE")
+                request.set("interval", 1)
+                for key in ("start", "end"):
+                    dt = datetime.fromisoformat(windows[index][key])
+                    request.set(key + "DateTime", dt.replace(tzinfo=timezone.utc))
+                pending[next_task] = index, ticker
+                session.sendRequest(
+                    request, correlationId=blpapi.CorrelationId(next_task)
+                )
+            event = session.nextEvent(500)
+            kind = event.eventType()
+            if kind == blpapi.Event.REQUEST_STATUS:
+                raise RuntimeError("Bloomberg 分鐘行情查詢失敗")
+            if kind not in (blpapi.Event.RESPONSE, blpapi.Event.PARTIAL_RESPONSE):
+                continue
+            for message in event:
+                ids = message.correlationIds()
+                if len(ids) != 1 or ids[0].value() not in pending:
+                    raise RuntimeError("Bloomberg 分鐘回應識別碼不符")
+                key = ids[0].value()
+                index, ticker = pending[key]
+                if message.hasElement("responseError"):
+                    raise RuntimeError("Bloomberg 分鐘行情查詢失敗")
+                bars = message.getElement("barData").getElement("barTickData")
+                for bar in bars.values():
+                    rows.append(
+                        {
+                            "index": index,
+                            "ticker": ticker,
+                            "time": bar.getElementAsDatetime("time").isoformat(),
+                            "close": bar.getElementAsFloat("close"),
+                        }
+                    )
+                if kind == blpapi.Event.RESPONSE:
+                    del pending[key]
     finally:
         session.stop()
     return rows
 
 
-def _bars(tickers, start, end):
+def _bars(windows):
     if os.environ.get("RATES_TESTING") == "1":
         raise RuntimeError("測試環境已停用 Bloomberg 連線")
     status = bloomberg_client.connection_status()
@@ -96,20 +114,36 @@ def _bars(tickers, start, end):
         raise RuntimeError("Bloomberg 未連線，暫無法讀取分鐘行情")
     transport = status.get("transport")
     if transport == "windows":
-        return _windows_bars(tickers, start, end)
+        return _windows_bars(windows)
     if transport not in ("ssh", "parallels"):
         raise RuntimeError("不支援的 Bloomberg 連線")
-    config = bloomberg_ssh if transport == "ssh" else bloomberg_parallels
-    result = bloomberg_parallels._execute(
-        "surprise_moves",
-        config.configuration(),
-        tickers=tickers,
-        start=start.replace(tzinfo=None).isoformat(),
-        end=end.replace(tzinfo=None).isoformat(),
-        compact_worker=True,
-        timeout_seconds=65,
-    )
-    return result.get("rows")
+    config = (
+        bloomberg_ssh if transport == "ssh" else bloomberg_parallels
+    ).configuration()
+    size = _GUEST_BATCH_SIZE if transport == "parallels" else BATCH_SIZE
+    rows = []
+    for offset in range(0, len(windows), size):
+        batch = windows[offset : offset + size]
+        result = bloomberg_parallels._execute(
+            "surprise_moves",
+            config,
+            windows=batch,
+            compact_worker=True,
+            timeout_seconds=115,
+        )
+        if result.get("completed") != sum(
+            len(w["tickers"]) for w in batch
+        ) or not isinstance(result.get("rows"), list):
+            raise RuntimeError("Bloomberg 分鐘回應不完整")
+        for row in result["rows"]:
+            if (
+                not isinstance(row, dict)
+                or type(row.get("index")) is not int
+                or not 0 <= row["index"] < len(batch)
+            ):
+                raise ValueError("Bloomberg 分鐘行情序號錯誤")
+            rows.append({**row, "index": row["index"] + offset})
+    return rows
 
 
 def _moves(instruments, release, end, rows):
@@ -158,23 +192,55 @@ def _moves(instruments, release, end, rows):
             result["sources"].append(f"{name} · {item['ticker']}")
             if key == "policy":
                 result["policyLabel"] = item["name"]
-    if not result["sources"]:
-        raise RuntimeError("Bloomberg 缺少公布前 5 分鐘或對應事件窗的分鐘行情")
+    return result if result["sources"] else {}
+
+
+def fetch_batch(events: list[tuple[str, str]]) -> dict[tuple[str, str], dict]:
+    """Map each unique market and Taipei timestamp to complete-window moves.
+
+    An empty dictionary is a successful response with no matching bar pairs.
+    Provider, entitlement and transport failures raise so callers can retry.
+    """
+    now = datetime.now(timezone.utc)
+    fmt = "%Y-%m-%dT%H:%M"
+    plan = {}
+    for event in dict.fromkeys(events):
+        market, release_at = event
+        instruments = _instruments(market)
+        local = datetime.strptime(release_at, fmt)
+        if local.strftime(fmt) != release_at:
+            raise ValueError("請提供精確至分鐘的台北公布時間")
+        release = local.replace(tzinfo=_TAIPEI).astimezone(timezone.utc)
+        ends = [release + m * _MINUTE for m in _WINDOWS if release + m * _MINUTE <= now]
+        if not ends:
+            raise ValueError("公布後尚未滿 5 分鐘")
+        plan[event] = instruments, release, ends[-1]
+    keys = list(plan)
+    result = {}
+    for offset in range(0, len(keys), BATCH_SIZE):
+        batch = keys[offset : offset + BATCH_SIZE]
+        windows = []
+        for event in batch:
+            instruments, release, end = plan[event]
+            windows.append(
+                {
+                    "tickers": [item["ticker"] for item in instruments.values()],
+                    "start": (release - 6 * _MINUTE).replace(tzinfo=None).isoformat(),
+                    "end": end.replace(tzinfo=None).isoformat(),
+                }
+            )
+        grouped = [[] for _ in batch]
+        for row in _bars(windows):
+            grouped[row["index"]].append(row)
+        for event, rows in zip(batch, grouped):
+            result[event] = _moves(*plan[event], rows)
     return result
 
 
 def fetch_moves(market: str, release_at: str) -> dict:
-    """Return changes in bp relative to the last full bar at T minus 5 min."""
-    instruments = _instruments(market)
-    fmt = "%Y-%m-%dT%H:%M"
-    local = datetime.strptime(release_at, fmt)
-    if local.strftime(fmt) != release_at:
-        raise ValueError("請提供精確至分鐘的台北公布時間")
-    release = local.replace(tzinfo=_TAIPEI).astimezone(timezone.utc)
-    now = datetime.now(timezone.utc)
-    windows = [release + m * _MINUTE for m in _WINDOWS if release + m * _MINUTE <= now]
-    if not windows:
-        raise ValueError("公布後尚未滿 5 分鐘")
-    tickers = [item["ticker"] for item in instruments.values()]
-    rows = _bars(tickers, release - 6 * _MINUTE, windows[-1])
-    return _moves(instruments, release, windows[-1], rows)
+    """Single-event interface for callers that require a populated result."""
+    key = market, release_at
+    result = fetch_batch([key])[key]
+    if not result:
+        raise RuntimeError("Bloomberg 缺少公布前 5 分鐘或對應事件窗的分鐘行情")
+    return result
