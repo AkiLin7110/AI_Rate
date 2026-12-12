@@ -31,6 +31,7 @@ _VERIFICATION_WORKER = Path(__file__).with_name("bloomberg_verification_worker.p
 _CURVE_WORKER = Path(__file__).with_name("bloomberg_curve_worker.ps1")
 _HISTORY_WORKERS = {
     "economic_history": Path(__file__).with_name("bloomberg_economic_worker.ps1"),
+    "surprise_moves": Path(__file__).with_name("bloomberg_moves_worker.ps1"),
 }
 # Measured 2026-11-22: a guest command of ~4.3k characters never starts
 # (prlctl exec hangs until timeout) while ~3.8k works, so fail fast below that.
