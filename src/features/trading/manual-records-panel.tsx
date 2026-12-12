@@ -1,3 +1,4 @@
+import { bloombergBadge } from '@/shared/bloomberg-observations';
 import { apiRequest, createMutationClient } from '@/shared/api-client';
 import { textValue } from '@/shared/dashboard-helpers';
 import {
@@ -1097,7 +1098,7 @@ export function ManualWorkspace({
                           版本 {point.release_vintage} · 核對{' '}
                           {point.verified_at} ·{' '}
                           {point.verification_kind === 'bloomberg'
-                            ? 'Bloomberg 年增率已核對'
+                            ? bloombergBadge(point.series_id)
                             : point.verification_kind === 'calculated'
                               ? '官方輸入／計算已驗算'
                               : '官方已核實'}
