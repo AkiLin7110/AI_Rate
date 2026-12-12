@@ -58,7 +58,7 @@ def parse(content: bytes, source_url: str) -> list[dict]:
             continue
         period = (datetime(1899, 12, 30) + timedelta(days=float(values["A"]))).strftime("%Y-%m")
         if all(values.get(column, "NA") != "NA" for column in columns.values()):
-            months.append((period, values))
+            months.append((period, values, int(row.attrib["r"])))
     months = sorted(months, key=lambda item: item[0])[-12:]
     if len(months) != 12 or any(months[i][0] >= months[i + 1][0] for i in range(11)):
         raise ValueError("ECFIN ESI monthly series is incomplete")
@@ -68,9 +68,9 @@ def parse(content: bytes, source_url: str) -> list[dict]:
              "value": round(float(values[columns[country]]), 1), "unit": "index, SA",
              "source": "European Commission DG ECFIN", "source_url": source_url,
              "workbook_sheet": "MONTHLY", "workbook_column": columns[country],
-             "workbook_row": int(next(row.attrib["r"] for row in rows[1:] if _cells(row, strings).get("A") == values["A"])),
+             "workbook_row": row_number,
              "response_sha256": hashlib.sha256(content).hexdigest()}
-            for period, values in months for country in COUNTRIES]
+            for period, values, row_number in months for country in COUNTRIES]
 
 
 def capture() -> dict:
