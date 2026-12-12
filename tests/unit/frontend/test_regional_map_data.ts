@@ -9,6 +9,7 @@ import {
   outsideMapUnits,
   reviewedMapRegion,
   reviewedStatisticalUnits,
+  ukEnglishRegions,
 } from '../../../src/features/regions/regional-map-data.ts';
 import { RegionalMapDetails } from '../../../src/features/regions/regional-map-details.tsx';
 import { RegionalMapOverview } from '../../../src/features/regions/regional-map-overview.tsx';
@@ -34,7 +35,7 @@ const maps = JSON.parse(
   ),
 ).markets;
 
-test('all 144 map units use reviewed identities and preserve the two grouped selections', () => {
+test('all 152 map units use reviewed identities and preserve the Italian grouped selection', () => {
   const totals = { maps: 0, income: 0, wages: 0, politics: 0, direct: 0 };
   for (const [country, map] of Object.entries(maps)) {
     const review = bundle.markets[country];
@@ -59,9 +60,9 @@ test('all 144 map units use reviewed identities and preserve the two grouped sel
     }
   }
   assert.deepEqual(totals, {
-    maps: 144,
-    direct: 142,
-    income: 144,
+    maps: 152,
+    direct: 151,
+    income: 152,
     wages: 140,
     politics: 143,
   });
@@ -77,13 +78,32 @@ test('US postal identities map to FIPS observations, preserving units and dates'
   assert.equal(facts.politics[0].code, '06');
 });
 
-test('England lists nine ITL1 GVA rows without fabricating an official total, wage or head', () => {
-  const facts = reviewedMapRegion('UK', 'England', bundle.markets.UK);
-  assert.equal(facts.income.length, 9);
-  assert.ok(facts.income.every((fact) => fact.release.title.includes('GVA')));
-  assert.equal(facts.wages.length, 0);
-  assert.equal(facts.politics.length, 0);
-  assert.match(mapRegionScope('UK', 'England'), /九個 ITL1/);
+test('England has nine distinct ITL1 GVA selections without invented wages or regional heads', () => {
+  assert.equal(maps.UK.regions.length, 12);
+  assert.equal(ukEnglishRegions.length, 9);
+  const codes = ukEnglishRegions.map((name) => {
+    const region = maps.UK.regions.find((region) => region.name === name);
+    assert.ok(region, name);
+    const facts = reviewedMapRegion('UK', name, bundle.markets.UK);
+    assert.equal(facts.income.length, 1);
+    assert.ok(facts.income[0].release.title.includes('GVA'));
+    assert.equal(facts.wages.length, 0);
+    assert.equal(facts.politics.length, 0);
+    assert.match(mapRegionScope('UK', name), /不代表獨立權力下放政府/);
+    return facts.codes[0];
+  });
+  assert.deepEqual(codes, [
+    'UKC',
+    'UKD',
+    'UKE',
+    'UKF',
+    'UKG',
+    'UKH',
+    'UKI',
+    'UKJ',
+    'UKK',
+  ]);
+  assert.equal(new Set(maps.UK.regions.map((region) => region.path)).size, 12);
   assert.equal(
     reviewedMapRegion('UK', 'Scotland', bundle.markets.UK).politics.length,
     1,
@@ -197,7 +217,7 @@ test('overview compares all regions with real values, periods and actionable nam
   assert.equal((html.match(/查看 [^"]+ 區域明細/g) || []).length, 51);
 });
 
-test('overview keeps grouped geographies separate and does not fill absent pay or offices', () => {
+test('UK overview lists twelve regions and does not fill absent pay or offices', () => {
   const rows = maps.UK.regions.map((region) => ({
     id: region.id,
     name: region.name,
@@ -210,7 +230,8 @@ test('overview keeps grouped geographies separate and does not fill absent pay o
       onSelect: () => {},
     }),
   );
-  assert.match(html, /9 個統計區分列/);
+  assert.match(html, /12 個地圖選區/);
+  assert.ok(!html.includes('9 個統計區分列'));
   assert.match(html, /待核實／未提供/);
   assert.match(html, /無對應已核實首長/);
   assert.ok(!html.includes('0 USD'));

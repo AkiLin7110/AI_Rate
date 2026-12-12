@@ -25,10 +25,7 @@ test('all markets start with a real numeric overview and retain grouped geograph
   for (const country of Object.keys(mapStatisticalUnits)) {
     const reviews = regions(country);
     const colors = regionalMapColors(reviews, 'income');
-    assert.equal(
-      colors.colored,
-      reviews.length - (['UK', 'IT'].includes(country) ? 1 : 0),
-    );
+    assert.equal(colors.colored, reviews.length - (country === 'IT' ? 1 : 0));
     assert.ok(
       new Set(
         colors.paints
@@ -42,7 +39,7 @@ test('all markets start with a real numeric overview and retain grouped geograph
     );
     assert.equal(
       colors.paints.filter((paint) => paint.status === 'grouped').length,
-      ['UK', 'IT'].includes(country) ? 1 : 0,
+      country === 'IT' ? 1 : 0,
     );
   }
 });

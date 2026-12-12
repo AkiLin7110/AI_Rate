@@ -7,9 +7,9 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 from backend.runtime import browser_launch_options
+from backend.settings import ROOT
 from backend.validation.official_industry_facts import verified_regional_industry
 from backend.validation.regional_review import regional_review
-from backend.settings import ROOT
 from tests.e2e.test_macro_heatmap_browser import workspace_fixture
 
 
@@ -143,7 +143,7 @@ def main():
                 ).to_have_count(0)
                 sample = {
                     "US": "California",
-                    "UK": "England",
+                    "UK": "London",
                     "EA": "Germany",
                     "DE": "Bayern",
                     "FR": "Île-de-France",
@@ -191,7 +191,7 @@ def main():
                 wages = facts.get_by_role("region", name="區域薪資", exact=True)
                 politics = facts.get_by_role("region", name="區域政治", exact=True)
                 expect(income.locator("article")).to_have_count(
-                    9 if code == "UK" else 2 if code == "IT" else 1
+                    2 if code == "IT" else 1
                 )
                 expect(wages.locator("article")).to_have_count(
                     0 if code == "UK" else 2 if code == "IT" else 1

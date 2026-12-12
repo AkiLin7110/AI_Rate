@@ -734,7 +734,15 @@ class WorkspaceProjectionTests(unittest.TestCase):
 
     def test_reference_maps_cover_seven_markets_without_political_proxies(self):
         data = project(self.audit, EMPTY_UPDATES)["regional_industry"]
-        expected = {"US": 51, "UK": 4, "EA": 21, "DE": 16, "FR": 13, "IT": 20, "ES": 19}
+        expected = {
+            "US": 51,
+            "UK": 12,
+            "EA": 21,
+            "DE": 16,
+            "FR": 13,
+            "IT": 20,
+            "ES": 19,
+        }
         for country, count in expected.items():
             record = data["markets"][country]["map"]
             self.assertEqual(record["unit_count"], count)
@@ -745,7 +753,11 @@ class WorkspaceProjectionTests(unittest.TestCase):
             self.assertTrue(
                 record["vintage"] and record["attribution"] and record["license_url"]
             )
-        self.assertIn("非 12 區 ITL1", data["markets"]["UK"]["map"]["classification"])
+        self.assertIn("英格蘭 9 區", data["markets"]["UK"]["map"]["classification"])
+        self.assertIn(
+            "Office for National Statistics",
+            data["markets"]["UK"]["map"]["attribution"],
+        )
         self.assertIn("不含海外", data["markets"]["FR"]["map"]["classification"])
         self.assertIn("非 21 個 NUTS2", data["markets"]["IT"]["map"]["classification"])
 
