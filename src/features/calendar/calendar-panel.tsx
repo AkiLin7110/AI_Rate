@@ -203,9 +203,8 @@ export function CalendarPanel({
           {inMonth.length} 筆／已收錄 {events.length} 筆（跨日會議算一筆）。ECB
           共通政策在適用國可見，全部市場只列一次。
         </p>
-        <div
-          role="group"
-          className="mt-3 flex flex-wrap gap-2"
+        <fieldset
+          className="mt-3 flex min-w-0 flex-wrap gap-2"
           aria-label="事件類型快速篩選"
         >
           {Object.entries(calendarTypes).map(([key, label]) => (
@@ -219,7 +218,7 @@ export function CalendarPanel({
               {label}
             </button>
           ))}
-        </div>
+        </fieldset>
       </Panel>
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[1.2fr_1fr]">
         <Panel title={`${month} · 月曆`}>
