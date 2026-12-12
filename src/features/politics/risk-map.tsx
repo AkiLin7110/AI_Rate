@@ -1,4 +1,5 @@
 import { RegionalPoliticalSnapshot } from './regional-political-snapshot';
+import { NationalPoliticalContext } from './national-political-context';
 import type {
   RegionalMarketSnapshot,
   RegionalReviewMarket,
@@ -198,7 +199,7 @@ export function PoliticalRiskMap({
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-            <p>資料查閱：{politicalRiskAsOf}</p>
+            <p>風險分級快照：{politicalRiskAsOf}</p>
             <p className="mt-1">
               {map.classification} · 邊界 {map.vintage}
             </p>
@@ -206,7 +207,7 @@ export function PoliticalRiskMap({
         </div>
         <p className="mt-4 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-950">
           Desk 分析 ·
-          顏色表示監測優先度；依公開紀錄與制度敏感度分級。已核對首長與黨籍另列於下方；完整執政聯盟、在野名單、民調與事件機率尚未逐區核實。
+          顏色表示監測優先度；依公開紀錄與制度敏感度分級。全國政治架構、執政／主要在野關係與地方首長黨籍另列來源；地方完整聯盟、在野名單、民調與事件機率不由首長黨籍推定。
         </p>
         <details className="mt-3 text-xs leading-6 text-slate-600">
           <summary className="cursor-pointer font-semibold text-slate-800">
@@ -219,6 +220,7 @@ export function PoliticalRiskMap({
         </details>
       </header>
 
+      <NationalPoliticalContext country={country} review={review} />
       <CurrentRegionalGovernance review={review} />
 
       <div
