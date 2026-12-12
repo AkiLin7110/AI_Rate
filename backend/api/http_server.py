@@ -3036,6 +3036,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.product_reactions import product_reactions
 
                 self._send(product_reactions())
+            elif path == "/api/desk/curves":
+                from backend.market.desk_curves import curve_nodes
+
+                self._send(curve_nodes())
             elif path.startswith("/api/market-brief/summaries/"):
                 from backend.market.market_brief_digest import digest_status
 
