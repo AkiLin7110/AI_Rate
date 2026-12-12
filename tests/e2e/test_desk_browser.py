@@ -4,38 +4,58 @@ from tests.support.database_sandbox import ensure_test_database
 
 ensure_test_database()
 
+import json
 import threading
 from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
-from unittest.mock import patch
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
 from backend.api.http_server import ApiHandler
+from backend.market import economic_surprise
 from backend.runtime import browser_launch_options
 from backend.settings import ROOT, SHARED_DB
-from backend.storage.sqlite_store import connect, init_databases
+from backend.storage.sqlite_store import connect, init_databases, utc_now
 
 
-def payroll_sample():
-    day = datetime.now(timezone(timedelta(hours=8))).date() - timedelta(days=7)
-    period = day.replace(day=1) - timedelta(days=1)
+def seed_surprises():
+    now = datetime.now(timezone(timedelta(hours=8)))
     ticker = "NFP TCH Index"
-    return (
-        [
+    records = []
+    clocks = {}
+    receipts = []
+    for age, actual, two, ten, source in [
+        (7, "51", 3, 1, "BBG Test"),
+        (180, "54", -1.25, -4.75, "BBG Archive"),
+    ]:
+        day = now.date() - timedelta(days=age)
+        period = day.replace(day=1) - timedelta(days=1)
+        records.append(
             {
                 "ticker": ticker,
                 "stage": "",
                 "date": period.isoformat(),
                 "ECO_RELEASE_DT": day.strftime("%Y%m%d"),
-                "ACTUAL_RELEASE": "51",
+                "ACTUAL_RELEASE": actual,
                 "BN_SURVEY_MEDIAN": "60",
                 "FORECAST_STANDARD_DEVIATION": "3",
             }
-        ],
-        {(ticker, day.isoformat()): day.isoformat() + "T21:30"},
-    )
+        )
+        at = day.isoformat() + "T21:30"
+        clocks[ticker, day.isoformat()] = at
+        # Include receipts that predate the background worker.
+        payload = json.dumps(
+            {"moves": {"two30": two, "ten30": ten}, "sources": [source], "message": ""}
+        )
+        receipts.append(("US", at, payload, utc_now()))
+    economic_surprise._save(records, clocks, now)
+    with connect(SHARED_DB) as conn:
+        conn.executemany(
+            """INSERT INTO bloomberg_surprise_moves(market,release_at,payload,fetched_at)
+               VALUES(?,?,?,?)""",
+            receipts,
+        )
 
 
 def main():
@@ -44,29 +64,17 @@ def main():
         conn.execute("DELETE FROM desk_records")
         conn.execute("DELETE FROM bloomberg_surprise")
         conn.execute("DELETE FROM bloomberg_surprise_moves")
+        conn.execute("DELETE FROM bloomberg_surprise_calendar")
+    seed_surprises()
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     output = ROOT / "docs/qa/desk"
     output.mkdir(parents=True, exist_ok=True)
     errors = []
+    surprise_requests = []
     try:
-        with (
-            patch(
-                "backend.market.economic_surprise.fetch_releases",
-                return_value=payroll_sample(),
-            ) as fetch_releases,
-            patch(
-                "backend.market.surprise_moves.fetch_moves",
-                return_value={
-                    "two30": 3,
-                    "ten30": 1,
-                    "sources": ["BBG Test"],
-                    "policyLabel": None,
-                },
-            ) as fetch_moves,
-            sync_playwright() as playwright,
-        ):
+        with sync_playwright() as playwright:
             browser = playwright.chromium.launch(
                 **browser_launch_options(), headless=True
             )
@@ -76,6 +84,8 @@ def main():
 
                 def proxy(route):
                     parsed = urlparse(route.request.url)
+                    if parsed.path.startswith("/api/desk/surprise"):
+                        surprise_requests.append((route.request.method, parsed.path))
                     route.fulfill(
                         response=route.fetch(
                             url=base
@@ -134,19 +144,12 @@ def main():
                 click("確認刪除")
                 expect(page.get_by_label("分析資料來源")).to_contain_text("2 筆")
 
-                def is_refresh(response):
-                    return (
-                        response.request.method == "POST"
-                        and urlparse(response.url).path == "/api/desk/surprise/refresh"
-                    )
-
-                with page.expect_response(is_refresh) as auto:
-                    click("Economic Surprise")
-                assert auto.value.ok
-                assert auto.value.request.post_data_json == {"force": False}
+                click("Economic Surprise")
                 view = page.locator(".desk-view")
                 surprises = page.get_by_role("table", name="公布與預期差")
-                refresh = view.get_by_role("button", name="更新 Bloomberg")
+                events = view.get_by_role("table", name="事件窗變動")
+                status = view.get_by_label("事件窗行情狀態")
+                progress = view.get_by_label("Bloomberg 同步狀態")
                 expect(surprises).to_contain_text("NFP TCH Index")
                 expect(
                     surprises.get_by_role("cell", name="-9", exact=True)
@@ -154,10 +157,21 @@ def main():
                 expect(
                     surprises.get_by_role("cell", name="-3", exact=True)
                 ).to_be_visible()
-                expect(refresh).to_be_enabled()
-                fetch_releases.assert_called_once()
-                fetch_moves.assert_not_called()
-                for label in ("單筆登錄", "匯入 CSV", "帶入", "公開歷史快照"):
+                expect(progress).to_contain_text("已查 2 / 2 組事件")
+                expect(progress).to_contain_text("有報價 2 組")
+                expect(events).to_contain_text("-2")
+                expect(status).to_contain_text("BBG Test")
+                expect(view.get_by_role("table", name="相似公布")).to_contain_text(
+                    "-1.25"
+                )
+                for label in (
+                    "單筆登錄",
+                    "匯入 CSV",
+                    "帶入",
+                    "公開歷史快照",
+                    "更新 Bloomberg",
+                    "點選上方指標",
+                ):
                     expect(view).not_to_contain_text(label)
                 expect(view.get_by_label("分析資料來源")).to_have_count(0)
                 page.get_by_label("驚喜指數標準化方式").select_option("surveyZ")
@@ -168,24 +182,23 @@ def main():
                 markets.get_by_role("button", name="美國").click()
                 search = view.get_by_label("搜尋經濟公布")
                 search.fill("NFP TCH")
-                click("US · 非農就業季調月增")
-                expect(page.get_by_role("table", name="事件窗變動")).to_contain_text(
-                    "-2"
-                )
-                expect(view.get_by_label("事件窗行情狀態")).to_contain_text("BBG Test")
-                fetch_moves.assert_called_once()
+                items = surprises.get_by_role("button", name="US · 非農就業季調月增")
+                expect(items).to_have_count(2)
+                items.last.click()
+                expect(events).to_contain_text("-3.5")
+                expect(status).to_contain_text("BBG Archive")
+                items.first.click()
+                expect(events).to_contain_text("-2")
+                expect(status).to_contain_text("BBG Test")
                 page.screenshot(path=output / "surprise.png")
-                with page.expect_response(is_refresh) as forced:
-                    refresh.click()
-                assert forced.value.ok
-                assert forced.value.request.post_data_json == {"force": True}
-                expect(refresh).to_be_enabled()
-                assert fetch_releases.call_count == 2
+                # Finish unrelated workspace requests before this navigation
+                # cancels a still-pending response from the isolated proxy.
+                page.wait_for_load_state("networkidle", timeout=90000)
                 page.reload(wait_until="domcontentloaded")
                 click("Economic Surprise")
-                expect(surprises.locator("tbody tr")).to_have_count(1)
-                expect(surprises).to_contain_text("NFP TCH Index")
-                expect(refresh).to_be_enabled()
+                expect(surprises.locator("tbody tr")).to_have_count(2)
+                expect(events).to_contain_text("-2")
+                expect(status).to_contain_text("BBG Test")
                 click("Carry & Roll-down")
                 expect(view.get_by_text("共同報價日", exact=False)).to_be_visible()
                 expect(view.locator("table").first.locator("tbody tr")).to_have_count(4)
@@ -217,13 +230,18 @@ def main():
                     elif title == "Economic Surprise":
                         expect(view.get_by_label("Bloomberg 同步狀態")).to_be_visible()
                         expect(surprises).to_contain_text("NFP TCH Index")
-                        expect(refresh).to_be_enabled()
+                        expect(events).to_contain_text("-2")
                     else:
                         expect(view.get_by_label("分析資料來源")).to_be_enabled()
                     assert page.evaluate(
                         "document.documentElement.scrollWidth <= window.innerWidth"
                     ), title
+                page.wait_for_load_state("networkidle", timeout=90000)
                 page.unroute_all(behavior="wait")
+                assert len(surprise_requests) >= 3
+                assert set(surprise_requests) == {("GET", "/api/desk/surprise")}, (
+                    surprise_requests
+                )
                 assert not errors, errors
             finally:
                 browser.close()
