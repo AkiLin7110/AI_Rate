@@ -9,8 +9,8 @@ const require = createRequire(path.join(runtime, "package.json"));
 const {Workbook, SpreadsheetFile} = await import(pathToFileURL(require.resolve("@oai/artifact-tool")));
 const data = JSON.parse(await fs.readFile(path.join(out,"data.json"),"utf8"));
 const wb = Workbook.create();
-const sheets = ["今日監控","進出場","跨年紀錄","成本設定","損益模型","報價輸入","資金曲線","說明"].map(n=>wb.worksheets.add(n));
-const [main,exit,trend,cost,build,raw,rates,guide]=sheets;
+const sheets = ["今日監控","進場日曆","進出場","跨年紀錄","成本設定","損益模型","報價輸入","資金曲線","說明"].map(n=>wb.worksheets.add(n));
+const [main,timing,exit,trend,cost,build,raw,rates,guide]=sheets;
 const R=(s,r)=>s.getRange(r);
 const put=(s,r,x)=>{R(s,r).values=[[x]]};
 const form=(s,r,x)=>{R(s,r).formulas=[["="+x]]};
@@ -26,7 +26,7 @@ function head(s,i,labels){
 function init(s,title,note,labels,n,widths=[]){
   const keys=labels.split(" "),end=L(keys.length),body=R(s,"A2:"+end+n);
   body.format.font={name:font,size:10,color:ink};body.format.verticalAlignment="center";body.format.rowHeight=14;
-  s.showGridLines=false;s.tabColor=sheets.indexOf(s)<3?teal:s===cost?"#BF8636":"#6D8BA3";
+  s.showGridLines=false;s.tabColor=sheets.indexOf(s)<4?teal:s===cost?"#BF8636":"#6D8BA3";
   R(s,"A1").format.columnWidth=2.83203125;
   keys.forEach((h,i)=>s.getCell(0,i+1).format.columnWidth=widths[i]||Math.max(14,4+2*h.length));
   put(s,"B2",title);const row=R(s,"B2:"+end+"2");row.format.font={name:font,size:14,color:ink,bold:true};row.format.rowHeight=23;
@@ -35,7 +35,7 @@ function init(s,title,note,labels,n,widths=[]){
   put(s,"B5",note);R(s,"B5").format.font.italic=true;head(s,7,labels);
   if(s!==guide&&s!==cost){s.freezePanes.freezeRows(7);s.freezePanes.freezeColumns(3)}
   check.push("--title",s.name+"!B2:"+end+"2","--gutter",s.name+"!A");
-  print.push(sheets.indexOf(s)<3?"--print-output":"--print-input",s.name);
+  print.push(sheets.indexOf(s)<4?"--print-output":"--print-input",s.name);
 }
 function band(s,row,last,text){
   put(s,"A"+row,"x");R(s,"A"+row).format.font.color="#CBDBE0";
@@ -131,6 +131,31 @@ for(const [j,line] of [
  "滾動以月 SOFR 期貨估計。固定以美元 OIS 作資金基準。預留費設為零時，起息前不計費，起息後按實際天數計息。",
  "同一組報價可能構成多種交易，損益不可加總。試算僅適用表頭報價日。資料擷取時間（台北） "+data.captured
 ].entries())put(main,"B"+(30+j),line);
+put(main,"B34","進場日曆依 2020–2025 年六次跨年比較各天期的最佳觀察日。歷史排名不會觸發詢價訊號。");
+init(timing,"跨年 FF 進場日曆  ｜  "+data.asof,
+ "從遠端首次跨年起算，缺價日照計。各組鎖定與滾動分別按六年平均淨利排名。標示日期為預估，實際交割以 BBG 為準。",
+ "幣別 天期 報價日位置 首日 末日 鎖定觀察日 鎖定序 鎖定均利 勝率 滾動觀察日 滾動序 滾動均利 勝率 同序年數 同序鎖定 同序滾動",26,
+ [10,13,14,14,14,15,10,12,10,15,10,12,10,12,12,12]);
+const calendar=data.timing||[];
+if(!calendar.length)put(timing,"B8","未載入 2020–2025 年回測，或報價日在訓練期內。");
+values(timing,8,calendar.map(r=>{
+ const f=r.fixed.peak,u=r.rolling.peak,c=r.current;
+ return [r.ccy,r.trade,r.status,serial(r.first),serial(r.last),
+   r.fixed.target?serial(r.fixed.target):"無對應日",f?.seq,f?.fixed,f?.wf,
+   r.rolling.target?serial(r.rolling.target):"無對應日",u?.seq,u?.rolling,u?.wr,c?.n,c?.fixed,c?.rolling].map(v=>v??null);
+}));
+columns(timing,"E F G K",datefmt,19);columns(timing,"I M P Q",fmt,19);columns(timing,"J N","0.0%",19);
+for(const [i,r] of calendar.entries()){
+ for(const [mode,block] of [["fixed",["G","J"]],["rolling",["K","N"]]]){
+  if(r.seq&&r[mode].target===data.asof) R(timing,block[0]+(8+i)+":"+block[1]+(8+i)).format.fill=light;
+ }
+}
+band(timing,21,"Q","如何使用  ｜  每個幣別的六個組合有重疊，同日損益不可相加");
+values(timing,22,[
+ ["歷史均利單位為每 100 萬美元的 USD。起息前零成本，起息後合計 12 bp／年，另扣 10 美元及兩腿買賣價差，持有至到期。修改今日成本不會重估歷史。"],
+ ["同序指報價日落在該組合的第幾個跨年交易日，右三欄列出該序號可用年數與均利。淺色只提示觀察日。核對交割時暫停同序比較。"],
+ ["歷史領先日為樣本內結果，每組最多六年。實際詢價仍須使用今日監控的淨利、壓測及即時報價。缺報價或休市不可沿用舊訊號。"]
+]);
 const ffs=idx.filter(o=>o.a.near&&o.a.turn),end=8+ffs.length;
 init(exit,"進出場條件  ｜  遠期起息的兩個交割日都要相同","反手兩平是假設即期沒有變動及尾款為零的初篩值。EUR 等反手 Ask 低於門檻，CAD 等反手 Bid 高於門檻。預留上限為使各自淨利歸零的預留年費率。",
  "幣別 合成 起息 到期 進場 邊際條件 反手條件 反手兩平 固定上限bp 滾動上限bp 固定預留上限bp 滾動預留上限bp",end+15+data.exits.length,[11,16,16,16,12,17,17,14,16,16,19,19]);
@@ -238,7 +263,7 @@ R(cost,"C9").clear({applyTo:"contents"});wb.recalculate();assert.equal(get(main,
 put(cost,"C9",data.cost.fixed_bp);wb.recalculate();close(get(main,"J8"),first.fixed_net,"restore");
 const opts={print:["--middle",...print],style:["--middle",...print,...check],formula:["--business-rule","成本設定!C18","空白資金成本若按零計算會產生錯誤獲利訊號，因此須先確認九項輸入有值。","--direct-link","今日監控!F8:Q27"],order:[]};
 await fs.writeFile(path.join(out,"opts.json"),JSON.stringify(opts));
-for(const [s,i,range] of [[main,0,"A1:Q34"],[exit,1,"A1:K"+(end+10)],[cost,2,"A1:F19"],[build,3,"A1:K12"],[rates,4,"A1:J25"]]){
+for(const [s,i,range] of [[main,0,"A1:Q34"],[exit,1,"A1:K"+(end+10)],[cost,2,"A1:F19"],[build,3,"A1:K12"],[rates,4,"A1:J25"],[timing,5,"A1:Q25"]]){
   const im=await wb.render({sheetName:s.name,range,scale:0.89,format:"png"});
   await fs.writeFile(path.join(out,"view"+i+".png"),new Uint8Array(await im.arrayBuffer()));
 }

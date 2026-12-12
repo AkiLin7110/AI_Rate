@@ -513,6 +513,87 @@ def reprice_reserve(snap, reserve_bp):
     return dict(snap, cost=cost, rows=rows)
 
 
+def timing_sessions(ccy, year, trade):
+    """Expected joint valuation dates, indexed before any quote exclusions."""
+    local = ql.TARGET() if ccy == "EUR" else ql.Canada()
+    joint = ql.JointCalendar(local, ql.UnitedStates(ql.UnitedStates.FederalReserve))
+    near, far = trade.split("×")
+    sessions = {}
+    for offset in range(41, -1, -1):
+        day = date(year, 12, 31) - offset * DAY
+        d = ql.Date(day.day, day.month, year)
+        if not joint.isBusinessDay(d):
+            continue
+        days = 2 if ccy == "EUR" else 1
+        spot = joint.adjust((local if days == 2 else joint).advance(d, days, ql.Days))
+        start = joint.advance(spot, int(near[0]), ql.Weeks, ql.Following)
+        end = (
+            joint.advance(spot, 1, ql.Months, ql.ModifiedFollowing, True)
+            if far == "1M"
+            else joint.advance(spot, int(far[0]), ql.Weeks, ql.Following)
+        )
+        if start.year() == year and end.year() == year + 1:
+            sessions[day.isoformat()] = (
+                start.to_date().isoformat(),
+                end.to_date().isoformat(),
+            )
+    return sessions
+
+
+def timing_table(snap, reference):
+    """Join local six-year research averages without altering live pricing or signals."""
+    asof = snap["asof"]
+    year = date.fromisoformat(asof).year
+    if year <= 2025 or not reference:
+        return []
+    result = []
+    for row in snap["rows"]:
+        if not row["near"]:
+            continue
+        ccy, trade = row["ccy"], row["trade"]
+        sessions = timing_sessions(ccy, year, trade)
+        days = list(sessions)
+        if not days:
+            continue
+        candidates = [q for q in reference if q["ccy"] == ccy and q["trade"] == trade]
+        seq = None
+        if asof in sessions and sessions[asof] == (row["start"], row["end"]):
+            seq = days.index(asof) + 1
+            status = f"第 {seq} 日"
+        elif row["turn"] or asof in sessions:
+            status = "核對交割"
+        elif asof < days[0]:
+            status = "尚未跨年"
+        elif asof > days[-1]:
+            status = "已過窗口"
+        else:
+            status = "休市"
+        now = next((q for q in candidates if q["seq"] == seq), None)
+        out = dict(
+            ccy=ccy,
+            trade=trade,
+            seq=seq,
+            status=status,
+            first=days[0],
+            last=days[-1],
+            current=now,
+        )
+        for mode in ("fixed", "rolling"):
+            peak = max(
+                (q for q in candidates if q["n"] == 6),
+                key=lambda q: (q[mode], -q["seq"]),
+                default=None,
+            )
+            target = (
+                days[peak["seq"] - 1]
+                if peak and 1 <= peak["seq"] <= len(days)
+                else None
+            )
+            out[mode] = dict(target=target, peak=peak)
+        result.append(out)
+    return result
+
+
 def publish(root, snap):
     day = snap["asof"]
     history = root / "history"
@@ -524,6 +605,10 @@ def publish(root, snap):
     ][-35:]
     old = [reprice_reserve(x, snap["cost"]["reserve_bp"]) for x in old]
     pack = dict(snap, exits=exits(snap["rows"], old, snap["cost"]))
+    reference = root / "timing.json"
+    pack["timing"] = timing_table(
+        snap, json.loads(reference.read_text()) if reference.exists() else []
+    )
     pack["trend"] = [
         dict(asof=x["asof"], **r) for x in old + [snap] for r in x["rows"] if r["turn"]
     ]
@@ -560,6 +645,16 @@ def publish(root, snap):
                     r["fixed_be"],
                     r["rolling_be"],
                 ),
+            )
+    for row in pack["timing"]:
+        if row["seq"] or row["status"] == "核對交割":
+            print(
+                row["ccy"],
+                row["trade"],
+                row["status"],
+                "歷史觀察日 固定／滾動",
+                row["fixed"]["target"],
+                row["rolling"]["target"],
             )
     print("同起訖歷史 FF 試算筆數", len(pack["exits"]))
 
