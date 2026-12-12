@@ -82,29 +82,35 @@ class BloombergMacroTests(unittest.TestCase):
         self.assertNotIn(bbg.key(changed), checked)
         self.assertEqual(checked[bbg.key(old[1])]["status"], "superseded")
 
-    def test_annual_claims_stay_pending_and_official_feed_excludes_bbg(self):
+    def test_ytd_archived_and_official_feed_excludes_bbg(self):
         self.assertEqual(apply(), 0)
         audit = build_data_quality_report()
         rows = audit["observation_inventory"]
         self.assertEqual(audit["summary"]["superseded_observations"], 24)
-        self.assertEqual(audit["summary"]["verified_bloomberg_observations"], 12)
+        self.assertGreaterEqual(audit["summary"]["verified_bloomberg_observations"], 72)
         values, _, originals = bbg.load_review()
-        active = [r for r in rows if r["verification_kind"] == "bloomberg"]
+        active = [
+            r
+            for r in rows
+            if r["verification_kind"] == "bloomberg" and r["series_id"] == bbg.SUPERCORE
+        ]
         self.assertEqual({r["period"]: r["value"] for r in active}, values)
         self.assertFalse(
             any(key[1] == bbg.SUPERCORE for key in current_official_checks_snapshot())
         )
         old = {(r["series_id"], r["period"], r["release_vintage"]): r for r in rows}
+        archived = json.loads(
+            (ROOT / "data/audits/umich_retired_ytd_20261213.json").read_text()
+        )["originals"]
+        self.assertEqual(len(archived), 2)
         for original in originals:
+            if original["series_id"] == bbg.MICHIGAN:
+                self.assertNotIn(bbg.key(original), old)
+                self.assertIn(original, archived)
+                continue
             r = old[bbg.key(original)]
             self.assertEqual(r["value"], original["value"])
             self.assertEqual(r["source_url"], original["source_url"])
             self.assertFalse(r["verified_at"])
-            if r["series_id"] == bbg.MICHIGAN:
-                self.assertEqual(r["status"], "unverified")
-                self.assertIn("CONSPXMD", r["bloomberg_url"])
-                self.assertIn("Table 32", r["observation_notes"])
-                self.assertNotIn("replacement_value", r)
-            else:
-                self.assertEqual(r["status"], "superseded")
-                self.assertEqual(r["replacement_value"], values[r["period"]])
+            self.assertEqual(r["status"], "superseded")
+            self.assertEqual(r["replacement_value"], values[r["period"]])

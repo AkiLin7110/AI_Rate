@@ -92,15 +92,11 @@ class VintageEvidenceTests(unittest.TestCase):
         pending = [r for r in audit_rows if r.get("reviewed_at") == "2026-12-13"]
         self.assertEqual(
             Counter(r["series_id"] for r in pending),
-            {"US_SUPERCORE_CPI": 24, "MACRO_US_SURVEYS_HEADLINE": 2},
+            {"US_SUPERCORE_CPI": 24},
         )
         for row in pending:
-            if row["series_id"] == "US_SUPERCORE_CPI":
-                self.assertEqual(row["status"], "superseded")
-                self.assertEqual(row["replacement_vintage"], "2026-12-13")
-            else:
-                self.assertEqual(row["status"], "unverified")
-                self.assertIn("CONSPXMD", row["observation_notes"])
+            self.assertEqual(row["status"], "superseded")
+            self.assertEqual(row["replacement_vintage"], "2026-12-13")
             self.assertFalse(row["verified_at"])
             self.assertTrue(row["supporting_artifacts"])
             self.assertTrue(row["official_source_url"].startswith("https://"))
