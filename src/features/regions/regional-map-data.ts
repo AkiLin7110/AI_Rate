@@ -2,6 +2,17 @@ import type { RegionalReviewMarket } from '../workspace/workspace-types';
 
 // Reviewed administrative identities; these are not polygon/statistical-boundary equivalences.
 // Exact map names fail closed if a future geometry release changes its unit inventory.
+export const ukEnglishRegions = [
+  'North East',
+  'North West',
+  'Yorkshire and The Humber',
+  'East Midlands',
+  'West Midlands',
+  'East of England',
+  'London',
+  'South East',
+  'South West',
+];
 export const mapStatisticalUnits: Record<
   string,
   Record<string, readonly string[]>
@@ -60,7 +71,15 @@ export const mapStatisticalUnits: Record<
     Hawaii: ['15'],
   },
   UK: {
-    England: ['UKC', 'UKD', 'UKE', 'UKF', 'UKG', 'UKH', 'UKI', 'UKJ', 'UKK'],
+    'North East': ['UKC'],
+    'North West': ['UKD'],
+    'Yorkshire and The Humber': ['UKE'],
+    'East Midlands': ['UKF'],
+    'West Midlands': ['UKG'],
+    'East of England': ['UKH'],
+    London: ['UKI'],
+    'South East': ['UKJ'],
+    'South West': ['UKK'],
     'Northern Ireland': ['UKN'],
     Scotland: ['UKM'],
     Wales: ['UKL'],
@@ -251,8 +270,8 @@ export function reviewedMapRegion(
 }
 
 export function mapRegionScope(country: string, name: string) {
-  if (country === 'UK' && name === 'England')
-    return '此選區包含九個 ITL1 統計區，以下逐區分列 GVA；不當作單筆官方 England 總量，也不以英國首相或 London 市長代理地方首長。';
+  if (country === 'UK' && ukEnglishRegions.includes(name))
+    return '此為英格蘭 ITL1 區域；地圖使用 ONS 2021 邊界與明確代碼對照，不代表獨立權力下放政府，也不以英國首相或 London 市長代理區域首長。';
   if (country === 'IT' && name === 'Trentino-Alto Adige')
     return '此地圖大區包含 Bolzano/Bozen 與 Trento 兩個自治省；以下分列 GDP、工時報酬及省首長，不平均薪資或將兩省首長標成大區首長。';
   return '';

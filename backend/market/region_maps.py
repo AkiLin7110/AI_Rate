@@ -9,13 +9,14 @@ from urllib.parse import urlsplit
 
 from backend.storage.sqlite_store import ROOT
 
-COUNTS = {"US": 51, "UK": 4, "EA": 21, "DE": 16, "FR": 13, "IT": 20, "ES": 19}
+COUNTS = {"US": 51, "UK": 12, "EA": 21, "DE": 16, "FR": 13, "IT": 20, "ES": 19}
 HOSTS = {
     "www.geoboundaries.org",
     "github.com",
     "raw.githubusercontent.com",
     "media.githubusercontent.com",
     "tigerweb.geo.census.gov",
+    "services1.arcgis.com",
 }
 
 

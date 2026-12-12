@@ -36,6 +36,7 @@ import {
   outsideMapUnits,
   reviewedMapRegion,
   reviewedStatisticalUnits,
+  ukEnglishRegions,
 } from './regional-map-data';
 import { RegionalMapDetails } from './regional-map-details';
 import { RegionalMapOverview } from './regional-map-overview';
@@ -150,9 +151,9 @@ function RegionReferenceMap({
               onCohort={setColorCohort}
             />
             <svg
-              viewBox="0 0 640 360"
+              viewBox={country === 'UK' ? '200 0 240 360' : '0 0 640 360'}
               aria-label={`${countryNames[country]}可點選的區域地圖`}
-              className="w-full rounded-xl border bg-slate-50"
+              className={`w-full rounded-xl border bg-slate-50 ${country === 'UK' ? 'max-h-[700px]' : ''}`}
               data-map-geometry={country}
               data-map-layer={colorMetric}
               data-map-cohort={colors.cohort?.id}
@@ -174,7 +175,13 @@ function RegionReferenceMap({
                   fill={colors.paints[index].fill}
                   data-color-status={colors.paints[index].status}
                   fillRule="evenodd"
-                  stroke={selected === region.id ? '#0f172a' : '#ffffff'}
+                  stroke={
+                    selected === region.id
+                      ? '#0f172a'
+                      : country === 'UK'
+                        ? '#64748b'
+                        : '#ffffff'
+                  }
                   strokeWidth={selected === region.id ? 2.5 : 0.8}
                   vectorEffect="non-scaling-stroke"
                   className="cursor-pointer outline-none transition-colors hover:stroke-slate-900 focus:stroke-slate-900"
@@ -194,6 +201,52 @@ function RegionReferenceMap({
                   </title>
                 </path>
               ))}
+              {country === 'UK' &&
+                geometry.regions
+                  .filter((region) => ukEnglishRegions.includes(region.name))
+                  .map((region) => (
+                    <g
+                      key={`label-${region.id}`}
+                      aria-hidden="true"
+                      pointerEvents="none"
+                    >
+                      {region.name === 'London' && (
+                        <line
+                          x1={region.label_x}
+                          y1={region.label_y}
+                          x2={region.label_x + 16}
+                          y2={region.label_y - 5}
+                          stroke="#475569"
+                          strokeWidth="0.7"
+                        />
+                      )}
+                      <text
+                        key={`label-${region.id}`}
+                        x={region.label_x + (region.name === 'London' ? 18 : 0)}
+                        y={
+                          region.label_y +
+                          (region.name === 'London'
+                            ? -6
+                            : region.name === 'South East'
+                              ? 8
+                              : 0)
+                        }
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        fontSize="8"
+                        fontWeight="700"
+                        fill="#0f172a"
+                        stroke="white"
+                        strokeWidth="2"
+                        paintOrder="stroke"
+                        pointerEvents="none"
+                        aria-hidden="true"
+                        data-uk-region-label={region.id}
+                      >
+                        {ukEnglishRegions.indexOf(region.name) + 1}
+                      </text>
+                    </g>
+                  ))}
               {geometry.panels.map((panel) => (
                 <text
                   key={panel.name}
@@ -206,6 +259,35 @@ function RegionReferenceMap({
                 </text>
               ))}
             </svg>
+            {country === 'UK' && (
+              <div
+                aria-label="英格蘭九區圖例"
+                className="rounded-lg border bg-slate-50 p-3"
+              >
+                <p className="mb-2 text-xs text-slate-600">
+                  英格蘭九區（ITL1
+                  區域，非九個自治政府）；數字對照圖上邊界，點選名稱查看資料。
+                </p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {ukEnglishRegions.map((name, index) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className={`${button} text-left`}
+                      onClick={() =>
+                        setSelected(
+                          geometry.regions.find(
+                            (region) => region.name === name,
+                          )?.id || '',
+                        )
+                      }
+                    >
+                      {index + 1}. {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div
               className="flex flex-wrap gap-2 text-xs"
               aria-label="區域地圖資料覆蓋"
@@ -316,7 +398,9 @@ function RegionReferenceMap({
             href={
               country === 'US'
                 ? 'https://www.census.gov/'
-                : 'https://www.geoboundaries.org/'
+                : country === 'UK'
+                  ? 'https://www.ons.gov.uk/methodology/geography/licences/'
+                  : 'https://www.geoboundaries.org/'
             }
             target="_blank"
             rel="noreferrer"

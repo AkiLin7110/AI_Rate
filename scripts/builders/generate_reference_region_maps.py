@@ -6,12 +6,13 @@ geometry is projected for navigation, not used to join statistical observations.
 
 from __future__ import annotations
 
+import argparse
 import copy
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from backend.settings import ROOT
@@ -31,6 +32,36 @@ HOSTS = {
     "raw.githubusercontent.com",
     "media.githubusercontent.com",
     "tigerweb.geo.census.gov",
+    "services1.arcgis.com",
+}
+UK_URL = (
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/"
+    "International_Territorial_Level_1_January_2021_UK_BGC_2022/FeatureServer/0/query?"
+    + urlencode(
+        {
+            "where": "1=1",
+            "outFields": "ITL121CD,ITL121NM",
+            "outSR": "4326",
+            "returnGeometry": "true",
+            "geometryPrecision": "5",
+            "maxAllowableOffset": "0.005",
+            "f": "geojson",
+        }
+    )
+)
+UK_REGIONS = {
+    "TLC": "North East",
+    "TLD": "North West",
+    "TLE": "Yorkshire and The Humber",
+    "TLF": "East Midlands",
+    "TLG": "West Midlands",
+    "TLH": "East of England",
+    "TLI": "London",
+    "TLJ": "South East",
+    "TLK": "South West",
+    "TLL": "Wales",
+    "TLM": "Scotland",
+    "TLN": "Northern Ireland",
 }
 EA_MEMBERS = {
     "AUT": "AT",
@@ -243,6 +274,32 @@ def country_map(country, iso, level, title, classification):
     }
 
 
+def uk_map():
+    payload, proof = fetch_json(UK_URL)
+    features = copy.deepcopy(payload["features"])
+    if {f["properties"]["ITL121CD"] for f in features} != set(UK_REGIONS) or len(
+        features
+    ) != 12:
+        raise ValueError(
+            "UK ITL1 inventory must contain nine English regions and three nations"
+        )
+    for feature in features:
+        feature["properties"]["name"] = UK_REGIONS[feature["properties"]["ITL121CD"]]
+    return {
+        "title": "英國區域地圖（英格蘭九區）",
+        "classification": "英格蘭 9 區＋Scotland、Wales、Northern Ireland；12 個 ITL1 單位",
+        "vintage": "2021",
+        "scope": "英格蘭九個區域分別框出；Scotland、Wales 與 Northern Ireland 各為獨立選區，保留完整英國範圍。",
+        "note": "ONS 2021 ITL1 官方概化邊界（2022 版），供區域導航；英格蘭九區不是九個權力下放政府。TLC–TLN 與統計來源 UKC–UKN 依行政身份明確對照，不宣稱邊界年份與統計版本相同。",
+        "attribution": "Source: Office for National Statistics licensed under the Open Government Licence v.3.0 · Contains OS data © Crown copyright and database right 2022",
+        "license_url": "https://www.ons.gov.uk/methodology/geography/licences/",
+        "sources": [{"name": "ONS · ITL1 January 2021 · BGC 2022", "url": UK_URL}],
+        "regions": group(features, (35, 14, 570, 330), "ITL121CD", "name"),
+        "panels": [],
+        "provenance": [proof],
+    }
+
+
 def ea_map():
     def member(pair):
         iso, code = pair
@@ -279,17 +336,28 @@ def ea_map():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--country", choices=["US", "UK", "EA", "DE", "FR", "IT", "ES"])
+    args = parser.parse_args()
     specs = [
-        ("UK", "GBR", "ADM1", "英國構成國地圖", "4 個構成國；非 12 區 ITL1"),
         ("DE", "DEU", "ADM1", "德國邦區域地圖", "16 個 Länder"),
         ("FR", "FRA", "ADM1", "法國本土大區地圖", "13 個本土大區；不含海外大區"),
         ("IT", "ITA", "ADM2", "義大利大區地圖", "20 個行政大區；非 21 個 NUTS2 單位"),
         ("ES", "ESP", "ADM1", "西班牙自治區地圖", "17 個自治區與 2 個自治市"),
     ]
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        built = list(pool.map(lambda args: (args[0], country_map(*args)), specs))
-    maps = {"US": us_map(), **dict(built), "EA": ea_map()}
-    expected = {"US": 51, "UK": 4, "EA": 21, "DE": 16, "FR": 13, "IT": 20, "ES": 19}
+    builders = {
+        "US": us_map,
+        "UK": uk_map,
+        "EA": ea_map,
+        **{spec[0]: lambda spec=spec: country_map(*spec) for spec in specs},
+    }
+    if args.country:
+        maps = json.loads(OUTPUT.read_text())["markets"]
+        maps[args.country] = builders[args.country]()
+    else:
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            maps = dict(pool.map(lambda code: (code, builders[code]()), builders))
+    expected = {"US": 51, "UK": 12, "EA": 21, "DE": 16, "FR": 13, "IT": 20, "ES": 19}
     for code, count in expected.items():
         regions = maps[code]["regions"]
         if (
@@ -299,6 +367,8 @@ def main():
         ):
             raise ValueError(f"{code} region geometry is incomplete")
         print(code, count, "regions", flush=True)
+        if args.country and code != args.country:
+            continue
         # Browser loads only the currently selected country's geometry.
         asset = ROOT / "public/maps" / f"reference-{code.lower()}.json"
         raw = (

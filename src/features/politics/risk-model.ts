@@ -188,9 +188,9 @@ export const politicalRiskMarkets: Record<
   },
   UK: {
     name: '英國',
-    summary: '四個構成國的權力下放、預算協調與共享治理。',
+    summary: '英格蘭九區與三個權力下放構成國的預算協調及共享治理背景。',
     rules:
-      'England 採常規監測；Scotland、Wales 的權力下放與財政協調採加強監測；Northern Ireland 的共享治理採優先監測。分級反映制度協調層次，並非當前政局穩定度。',
+      '英格蘭九個 ITL1 區域共用中央政策及地方預算協調的常規監測背景，不視為九個自治政府；Scotland、Wales 的權力下放與財政協調採加強監測；Northern Ireland 的共享治理採優先監測。分級反映制度協調層次，並非當前政局穩定度。',
     transmission:
       '中央與構成國預算／權限協調 → 公共支出與英國財政預期 → Gilt 期限溢價及 GBP；地方選舉不直接決定 BoE 利率。',
   },
