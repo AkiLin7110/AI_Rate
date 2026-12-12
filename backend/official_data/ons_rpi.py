@@ -14,6 +14,7 @@ from backend.storage.sqlite_store import (
     connect,
     utc_now,
 )
+from backend.validation.evidence_store import retain_response
 
 URL = 'https://www.ons.gov.uk/generator?format=csv&uri=%2Feconomy%2Finflationandpriceindices%2Ftimeseries%2Fczbh%2Fmm23'
 DESTINATION = ROOT / 'data/official_sources/ons_rpi_latest.json'
@@ -49,6 +50,7 @@ def capture():
     response = requests.get(URL, timeout=25)
     response.raise_for_status()
     rows = parse(response.content)
+    retain_response(response)
     evidence = dict(source_name='Office for National Statistics',
                     captured_at=datetime.now(timezone.utc).isoformat(), observations=rows)
     config = json.loads(MACRO_DETAIL_PATH.read_text())
