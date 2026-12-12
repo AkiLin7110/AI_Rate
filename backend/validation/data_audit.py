@@ -17,6 +17,7 @@ from backend.storage.sqlite_store import (
     get_macro_data,
     utc_now,
 )
+from backend.validation.pending_observations import pending_reviews
 from backend.validation.report_audit import audit_report_sources
 from backend.validation.vintage_evidence import (
     REVIEW_DATE,
@@ -475,6 +476,7 @@ def _load_history():
 def _build_data_quality_report_uncached() -> Dict[str, Any]:
     from backend.validation.observation_calculations import load_checks
     history = _load_history()
+    reviewed_gaps = pending_reviews()
     for key in CALCULATED_OBSERVATION_KEYS:
         OFFICIAL_OBSERVATION_CHECKS.pop(key, None)
         OBSERVATION_DETAILS.pop(key, None)
@@ -630,10 +632,6 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                 reason = "BLS 官方 2025 年 10 月指數缺值：政府撥款中斷；既有值沒有官方觀測可核對，禁止補值"
             elif row["series_id"] == "MACRO_EA_EMPLOYMENT_HEADLINE" and row["reference_period"] == "2026 YTD":
                 reason = "已實際讀取 Eurostat une_rt_m：EA20、TOTAL、SA、PC_ACT 的 2026 年結果沒有數值；不能把 EA21 的新組成觀測無聲替換固定 EA20 歷史"
-            elif row["series_id"] == "MACRO_US_SURVEYS_HEADLINE" and row["reference_period"] == "2026 YTD":
-                reason = "已讀取 Michigan Table 32、官方估計方法及41,039筆公開受訪者資料：2026年度表沒有值，微觀資料僅至2026-02，缺少3–9月受訪者與權重；無法重建目前YTD合併樣本中位數，逐月中位數平均不能代替"
-            elif row["series_id"] == "US_SUPERCORE_CPI":
-                reason = "已取得BLS服務除能源、住房指數及2023–2025年相對權重表；Supercore舊值仍缺原始發布者、組件、年度權重、季調與鏈結公式。自訂殘差計算不能證明原值；2025-10兩項官方輸入亦因撥款中斷缺值"
             elif not source_url:
                 reason = "缺少來源網址，無法回查官方原始序列"
             elif source_name == "Official-source desk aggregation":
@@ -650,12 +648,8 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
             else:
                 reason = "僅有來源連結；尚未取得同一期別、口徑與發布版本的官方值逐筆比對"
             action = "取得該指標相同期別、國家、單位與發布版本的官方原始值；比對後修正或保留未核實"
-            if row['series_id'] == 'US_SUPERCORE_CPI':
-                action = "先取得原始序列代碼或發布者的完整公式（組件、能源／住房排除範圍、年度權重、季調與鏈結方法）；逐項取得 BLS 對應輸入並重現所有月份。SASLE 含住房，SASL2RS 含能源，兩者不能直接代替本序列。若為專有行情序列須取得獲授權來源；原 24 筆保留待核。"
-            elif row['series_id'] == 'MACRO_EA_EMPLOYMENT_HEADLINE' and row['reference_period'] == '2026 YTD':
+            if row['series_id'] == 'MACRO_EA_EMPLOYMENT_HEADLINE' and row['reference_period'] == '2026 YTD':
                 action = "取得官方 EA20 2026 月度率或同口徑未失真分子／分母以重建；若改用 EA21，必須整條歷史改為 EA21、明示成員變更並重新查核，不能只更换 YTD。已保存 ytd_eurostat_ea_employment_total_20260927.json 的空值回應。"
-            elif row['series_id'] == 'MACRO_US_SURVEYS_HEADLINE' and row['reference_period'] == '2026 YTD':
-                action = "取得2026年3–9月公開樣本、估計权重與可重現官方中位數的程序，或官方指定截至期合併樣本結果；方法要求方向性缺答分配及插值，不能直接取樣本中位數。下載資料僅至2月，不可宣稱目前YTD已核實。官方月度序列仍正常展示；已保存微觀CSV、codebook、方法PDF與逐月樣本數於remaining_observation_primary_inputs_20260927.json。"
             observation_inventory.append({
                 **correction,
                 "supporting_artifacts": history.get(record_key, {}).get("supporting_artifacts", []),
@@ -682,6 +676,9 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
             })
             if correction and exact_match:
                 observation_inventory[-1]["verified_at"] = REVIEW_DATE
+            if (country == "US" and row["release_vintage"] in ("2026-09-12", "2026-09-16")
+                    and observation_inventory[-1]["status"] == "unverified"):
+                observation_inventory[-1].update(reviewed_gaps.get(record_key[1:3], {}))
             if value is not None and not math.isfinite(float(value)):
                 findings.append({
                     "severity": "error", "code": "non_finite_value", "country": country,
