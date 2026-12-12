@@ -26,6 +26,7 @@ import { InternationalWorkspace } from '../politics/international-panel';
 import { RegionalIndustryWorkspace } from '../regions/regional-industry-panel';
 import { ManualWorkspace } from '../trading/manual-records-panel';
 import { Today } from './today-updates';
+import { CountryOverview } from './country-overview';
 import type {
   RecordData,
   RefreshScope,
@@ -346,36 +347,48 @@ export function TraderWorkspaceView({
               </button>
             ))}
           </nav>
-          {(tab === 'overview' || tab === 'macro') && (
+          {tab === 'overview' && (
+            <CountryOverview
+              key={country}
+              country={country}
+              data={data}
+              series={macroSeries}
+              onOpenMacro={(selectedCategory) => {
+                setCategory(selectedCategory);
+                setMacroView('indicators');
+                setTab('macro');
+              }}
+              onOpenTab={setTab}
+            />
+          )}
+          {tab === 'macro' && (
             <>
-              {tab === 'macro' && (
-                <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-100 p-1.5">
-                  <button
-                    className={`${button} ${macroView === 'indicators' ? 'bg-white text-cyan-800 shadow-sm' : 'border-transparent bg-transparent text-slate-600'}`}
-                    onClick={() => setMacroView('indicators')}
-                    aria-pressed={macroView === 'indicators'}
-                  >
-                    指標資料
-                  </button>
-                  <button
-                    className={`${button} ${macroView === 'integration-guide' ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm hover:bg-emerald-800' : 'border-transparent bg-transparent font-semibold text-emerald-800'}`}
-                    onClick={() => setMacroView('integration-guide')}
-                    aria-pressed={macroView === 'integration-guide'}
-                  >
-                    如何將這些指標結合起來看
-                  </button>
-                  <button
-                    className={`${button} ${macroView === 'wage-bargaining' ? 'bg-white text-cyan-800 shadow-sm' : 'border-transparent bg-transparent text-slate-600'}`}
-                    onClick={() => setMacroView('wage-bargaining')}
-                    aria-pressed={macroView === 'wage-bargaining'}
-                  >
-                    調薪協商排程與慣例
-                  </button>
-                </div>
-              )}
-              {tab === 'macro' && macroView === 'wage-bargaining' ? (
+              <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-100 p-1.5">
+                <button
+                  className={`${button} ${macroView === 'indicators' ? 'bg-white text-cyan-800 shadow-sm' : 'border-transparent bg-transparent text-slate-600'}`}
+                  onClick={() => setMacroView('indicators')}
+                  aria-pressed={macroView === 'indicators'}
+                >
+                  指標資料
+                </button>
+                <button
+                  className={`${button} ${macroView === 'integration-guide' ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm hover:bg-emerald-800' : 'border-transparent bg-transparent font-semibold text-emerald-800'}`}
+                  onClick={() => setMacroView('integration-guide')}
+                  aria-pressed={macroView === 'integration-guide'}
+                >
+                  如何將這些指標結合起來看
+                </button>
+                <button
+                  className={`${button} ${macroView === 'wage-bargaining' ? 'bg-white text-cyan-800 shadow-sm' : 'border-transparent bg-transparent text-slate-600'}`}
+                  onClick={() => setMacroView('wage-bargaining')}
+                  aria-pressed={macroView === 'wage-bargaining'}
+                >
+                  調薪協商排程與慣例
+                </button>
+              </div>
+              {macroView === 'wage-bargaining' ? (
                 <WageBargainingPanel country={country} onCountry={setCountry} />
-              ) : tab === 'macro' && macroView === 'integration-guide' ? (
+              ) : macroView === 'integration-guide' ? (
                 <MacroIntegrationGuide
                   currentCode={country}
                   asOf={data.generated_at}
@@ -415,28 +428,6 @@ export function TraderWorkspaceView({
                     </>
                   )}
                 </>
-              )}
-              {tab === 'overview' && (
-                <Panel title="本國今日更新">
-                  <p className="text-xs text-slate-500">
-                    與總覽使用同一批刷新識別；只有實際變更項目標亮。
-                  </p>
-                  {data.updates.items
-                    .filter((r) => r.country === country)
-                    .map((r) => (
-                      <p
-                        key={r.entity_key}
-                        className="mt-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm"
-                      >
-                        {r.label} · {r.period} · {r.display}
-                      </p>
-                    ))}
-                  {!data.updates.items.some((r) => r.country === country) && (
-                    <p className="mt-2 text-sm">
-                      本國今天沒有合格新資料或變更。
-                    </p>
-                  )}
-                </Panel>
               )}
             </>
           )}
