@@ -95,12 +95,17 @@ class VintageEvidenceTests(unittest.TestCase):
             {"US_SUPERCORE_CPI": 24, "MACRO_US_SURVEYS_HEADLINE": 2},
         )
         for row in pending:
-            self.assertEqual(row["status"], "unverified")
+            if row["series_id"] == "US_SUPERCORE_CPI":
+                self.assertEqual(row["status"], "superseded")
+                self.assertEqual(row["replacement_vintage"], "2026-12-13")
+            else:
+                self.assertEqual(row["status"], "unverified")
+                self.assertIn("CONSPXMD", row["observation_notes"])
             self.assertFalse(row["verified_at"])
             self.assertTrue(row["supporting_artifacts"])
             self.assertTrue(row["official_source_url"].startswith("https://"))
             if row["period"] == "2025-10":
-                self.assertIn("撥款中斷", row["reason"])
+                self.assertIn("撥款中斷", row["observation_notes"])
         archived = [
             r
             for r in audit_rows

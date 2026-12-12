@@ -25,7 +25,13 @@ class SourceProvenanceTests(unittest.TestCase):
         self.assertTrue(
             all(
                 item["status"]
-                in {"unverified", "verified", "mismatch", "official_missing"}
+                in {
+                    "unverified",
+                    "verified",
+                    "mismatch",
+                    "official_missing",
+                    "superseded",
+                }
                 and item["reason"]
                 for item in inventory
             )
@@ -47,11 +53,20 @@ class SourceProvenanceTests(unittest.TestCase):
         )
         self.assertEqual(
             report["summary"]["unverified_observations"],
-            len(inventory) - verified - missing,
+            len(inventory)
+            - verified
+            - missing
+            - sum(item["status"] == "superseded" for item in inventory),
         )
         self.assertTrue(
             all(
                 item["status"] != "verified"
+                or (
+                    item["verification_kind"] == "bloomberg"
+                    and item["source_url"] == item["bloomberg_url"]
+                    and not item["official_source_url"]
+                    and item["source_artifact"]
+                )
                 or (
                     item["country"],
                     item["series_id"],
