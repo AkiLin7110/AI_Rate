@@ -17,6 +17,7 @@ from backend.storage.sqlite_store import (
     get_macro_data,
     utc_now,
 )
+from backend.validation import bloomberg_macro
 from backend.validation.pending_observations import pending_reviews
 from backend.validation.report_audit import audit_report_sources
 from backend.validation.vintage_evidence import (
@@ -593,6 +594,7 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                    FROM macro_release_vintages"""
             ).fetchall()
         checked_rows += len(rows)
+        provider_reviews = bloomberg_macro.resolve_reviews(rows, reviewed_gaps) if country == "US" else {}
         for row, correction in resolve_imports(country, rows, OFFICIAL_OBSERVATION_CHECKS):
             record_key = (country, row["series_id"], row["reference_period"], row["release_vintage"])
             value = row["value"]
@@ -679,6 +681,15 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
             if (country == "US" and row["release_vintage"] in ("2026-09-12", "2026-09-16")
                     and observation_inventory[-1]["status"] == "unverified"):
                 observation_inventory[-1].update(reviewed_gaps.get(record_key[1:3], {}))
+            review = provider_reviews.get(record_key[1:])
+            if review and observation_inventory[-1]["status"] == "unverified":
+                observation_inventory[-1].update(review)
+                if review.get("status") == "mismatch":
+                    findings.append({
+                        "severity": "error", "code": "bloomberg_observation_mismatch",
+                        "country": country, "series_id": row["series_id"],
+                        "message": review["reason"], "source_url": bloomberg_macro.LINK,
+                    })
             if value is not None and not math.isfinite(float(value)):
                 findings.append({
                     "severity": "error", "code": "non_finite_value", "country": country,
@@ -689,7 +700,8 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                     "severity": "error", "code": "missing_source_url", "country": country,
                     "series_id": row["series_id"], "message": f"{row['reference_period']} 缺少來源網址",
                 })
-            elif urlparse(source_url).netloc.lower() not in OFFICIAL_DOMAINS:
+            elif (urlparse(source_url).netloc.lower() not in OFFICIAL_DOMAINS
+                  and observation_inventory[-1]["verification_kind"] != "bloomberg"):
                 findings.append({
                     "severity": "warning", "code": "non_official_domain", "country": country,
                     "series_id": row["series_id"], "message": "來源網域不在官方白名單",
@@ -929,7 +941,9 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
             "surface_series_checked": surface_series_checked,
             "surface_mismatches": surface_mismatches,
             "corrected_imports": sum(bool(item.get("original_vintage")) for item in observation_inventory),
-            "unverified_observations": sum(item["status"] not in {"verified", "official_missing"} for item in observation_inventory),
+            "unverified_observations": sum(item["status"] not in {"verified", "official_missing", "superseded"} for item in observation_inventory),
+            "superseded_observations": sum(item["status"] == "superseded" for item in observation_inventory),
+            "verified_bloomberg_observations": sum(item["status"] == "verified" and item["verification_kind"] == "bloomberg" for item in observation_inventory),
             "verified_calculated_observations": sum(item["status"] == "verified" and item["verification_kind"] == "calculated" for item in observation_inventory),
             "official_missing_observations": sum(item['status'] == 'official_missing' for item in observation_inventory),
             "verified_observations": sum(item["status"] == "verified" for item in observation_inventory),
@@ -951,7 +965,7 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
         "speech_inventory": speech_inventory,
         "coverage": coverage,
         "source_domains": [{"domain": key, "references": value} for key, value in domain_counts.most_common()],
-        "methodology": "結構、來源與跨畫面一致性稽核；摘要卡與官方統計路徑逐一核對 series_id、期別、顯示值、來源及 12M 路徑。來源網址及結構一致均不構成數值核實；每筆觀測需以相同期別、口徑及發布版本的官方值比對，通過前列為未核實且不得作為正式行情展示。",
+        "methodology": "結構、來源與跨畫面一致性稽核；摘要卡與官方統計路徑逐一核對 series_id、期別、顯示值、來源及 12M 路徑。來源網址及結構一致均不構成數值核實；依同一期別與口徑核對官方發布版本。Supercore 另採 Bloomberg 年增率，以代碼和全球識別碼交叉查詢。原始快照保留供追溯，不計入已核實值。",
     }
 
 
