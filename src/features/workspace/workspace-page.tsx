@@ -2,6 +2,7 @@ import { CentralBankForecastPaths } from '@/features/central-banks/forecast-path
 import { MacroIntegrationGuide } from '@/features/macro/market-integration-guide';
 import { MacroPolicyHeatmap } from '@/features/macro/policy-heatmap';
 import { WageBargainingPanel } from '@/features/macro/wage-bargaining-panel';
+import { WageCalendarPanel } from '@/features/macro/wage-calendar-panel';
 import { PoliticalRiskMap } from '@/features/politics/risk-map';
 import { ProductReactions } from '@/features/products/product-reactions';
 import { useState } from 'react';
@@ -487,6 +488,9 @@ export function TraderWorkspaceView({
               onCountryChange={setCountry}
             />
           )}
+          {tab === 'calendar' && (
+            <WageCalendarPanel key={country} country={country} />
+          )}
           {![
             'overview',
             'macro',
@@ -496,6 +500,7 @@ export function TraderWorkspaceView({
             'regional',
             'political-risk',
             'energy',
+            'calendar',
           ].includes(tab) && (
             <Panel title={tabs.find(([k]) => k === tab)?.[1] ?? tab}>
               <Missing reason={data.unavailable[tab]} />

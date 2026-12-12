@@ -7,6 +7,11 @@ export type WageSchedule = {
   title: string;
   detail: string;
   source: Evidence;
+  confirmed_date?: {
+    value: string;
+    precision: 'day' | 'month';
+    checked_at: string;
+  };
 };
 export type WageBargainingMarket = {
   system: string;
@@ -72,6 +77,18 @@ const cct = {
   name: 'MITES · 集體協約月度統計',
   url: 'https://www.mites.gob.es/es/estadisticas/condiciones_trabajo_relac_laborales/CCT/welcome.htm',
 };
+const ford = {
+  name: 'UAW · Ford 2023 協約修訂（Article XI）',
+  url: 'https://uaw.org/wp-content/uploads/2023/11/Ford-Changed-Pages-2023.pdf',
+};
+const ups = {
+  name: 'Teamsters · UPS 現行協約（2026-04）',
+  url: 'https://teamster.org/2026/04/teamsters-reach-strong-settlement-with-ups-on-driver-severance-packages/',
+};
+const metal = {
+  name: 'FIM-CISL · 金屬工業 CCNL 2025–2028（第 39 頁）',
+  url: 'https://www.fim-cisl.it/wp-content/uploads/2026/09/CCNL-FedermeccanicaAssistal-2025_28.pdf',
+};
 
 /** Manually reviewed calendars. No implied national bargaining date or automatic future roll-forward. */
 export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
@@ -81,7 +98,7 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
     cycle: '依各協約到期、續約與分期加薪條款安排，不能用單一年度月份概括。',
     watch:
       '分開追蹤協約到期、提出要求、續約結果、一次性獎金、分期生效與罷工；再核對 ECI／平均時薪的反映。',
-    sources: [nlrb],
+    sources: [nlrb, ford, ups],
     schedule: [
       {
         when: '依協約到期日倒推',
@@ -91,6 +108,34 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
         detail:
           'NLRA 適用情形通常須至少提前 60 日通知對方，醫療機構為 90 日；這是通知期限，並非固定談判開始日。',
         source: nlrb,
+      },
+      {
+        when: '2028-04-30',
+        kind: '協約到期',
+        status: '已公布',
+        title: 'UAW–Ford 協約到期',
+        detail:
+          'Ford 協約 Article XI 列明到期日；只代表該協約，不能推定當天罷工或所有美國汽車協約均到期。',
+        source: ford,
+        confirmed_date: {
+          value: '2028-04-30',
+          precision: 'day',
+          checked_at: '2026-12-12',
+        },
+      },
+      {
+        when: '2028-07-31',
+        kind: '協約到期',
+        status: '已公布',
+        title: 'UPS–Teamsters 全國主協約到期',
+        detail:
+          '工會 2026 年公告確認現行主協約到期日；不代表已公布下一輪談判開始或罷工日期。',
+        source: ups,
+        confirmed_date: {
+          value: '2028-07-31',
+          precision: 'day',
+          checked_at: '2026-12-12',
+        },
       },
       {
         when: '依企業／談判單位協約',
@@ -118,6 +163,11 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
         kind: '協商程序',
         status: '已公布',
         title: 'NHS 2027/28 薪酬程序',
+        confirmed_date: {
+          value: '2026-07-15',
+          precision: 'day',
+          checked_at: '2026-12-12',
+        },
         detail:
           'remit 信函已啟動新一輪程序，要求儘早提交報告；未列固定報告截止日，提交及完成狀態須回查後續公告。各政府自行決定做法。',
         source: nhs,
@@ -171,6 +221,11 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
     schedule: [
       {
         when: '2026-12',
+        confirmed_date: {
+          value: '2026-12',
+          precision: 'month',
+          checked_at: '2026-12-12',
+        },
         kind: '協約到期',
         status: '已公布',
         title: '清潔、Deutsche Post、VW、鋼鐵與連鎖餐飲等',
@@ -178,7 +233,39 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
         source: wsi,
       },
       {
+        when: '2027-01',
+        kind: '協約到期',
+        status: '已公布',
+        title: '公營銀行',
+        detail: 'WSI 列明 Öffentliche Banken 協約到期月份；未公布確切日。',
+        source: wsi,
+        confirmed_date: {
+          value: '2027-01',
+          precision: 'month',
+          checked_at: '2026-12-12',
+        },
+      },
+      {
+        when: '2027-02',
+        kind: '協約到期',
+        status: '已公布',
+        title: 'Nordrhein-Westfalen 民營運輸／物流',
+        detail:
+          'WSI 列明 Speditionen und Logistik 協約到期月份；未公布確切日。',
+        source: wsi,
+        confirmed_date: {
+          value: '2027-02',
+          precision: 'month',
+          checked_at: '2026-12-12',
+        },
+      },
+      {
         when: '2027-03',
+        confirmed_date: {
+          value: '2027-03',
+          precision: 'month',
+          checked_at: '2026-12-12',
+        },
         kind: '協約到期',
         status: '已公布',
         title: '聯邦與地方公部門等、建築業',
@@ -186,7 +273,25 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
         source: wsi,
       },
       {
+        when: '2027-04',
+        kind: '協約到期',
+        status: '已公布',
+        title: '紙、紙板與塑膠加工業',
+        detail: 'WSI 所列產業協約到期月份；未公布確切日。',
+        source: wsi,
+        confirmed_date: {
+          value: '2027-04',
+          precision: 'month',
+          checked_at: '2026-12-12',
+        },
+      },
+      {
         when: '2027-05',
+        confirmed_date: {
+          value: '2027-05',
+          precision: 'month',
+          checked_at: '2026-12-12',
+        },
         kind: '協約到期',
         status: '已公布',
         title: '汽車手工業、保險、油漆業',
@@ -194,7 +299,25 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
         source: wsi,
       },
       {
+        when: '2027-06',
+        kind: '協約到期',
+        status: '已公布',
+        title: 'Berlin 旅宿餐飲業',
+        detail: 'WSI 列明 Gastgewerbe Berlin 到期月份；未公布確切日。',
+        source: wsi,
+        confirmed_date: {
+          value: '2027-06',
+          precision: 'month',
+          checked_at: '2026-12-12',
+        },
+      },
+      {
         when: '2027-09',
+        confirmed_date: {
+          value: '2027-09',
+          precision: 'month',
+          checked_at: '2026-12-12',
+        },
         kind: '協約到期',
         status: '已公布',
         title: '派遣等行業',
@@ -238,7 +361,7 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
     cycle: '各 CCNL 到期、續約及分期加薪日期不同，沒有全國統一年度加薪月份。',
     watch:
       '用 CNEL 協約代碼核對期限、新約、分期生效與補發款；再看 Istat 契約薪資及待續約覆蓋情況。',
-    sources: [cnel, istat],
+    sources: [cnel, istat, metal],
     schedule: [
       {
         when: '依各 CCNL 到期及分期條款',
@@ -248,6 +371,20 @@ export const wageBargainingMarkets: Record<string, WageBargainingMarket> = {
         detail:
           '以 CNEL 官方文本逐份查到期與續約；未核實的產業日期不填入固定月份。',
         source: cnel,
+      },
+      {
+        when: '2028-06-30',
+        kind: '協約到期',
+        status: '已公布',
+        title: '金屬工業／設備安裝 CCNL 到期',
+        detail:
+          'Federmeccanica／Assistal 與 FIM、FIOM、UILM 協約第 39 頁列明有效至當日；不推定談判完成或調薪生效。',
+        source: metal,
+        confirmed_date: {
+          value: '2028-06-30',
+          precision: 'day',
+          checked_at: '2026-12-12',
+        },
       },
       {
         when: '2027-01-28',
