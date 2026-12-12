@@ -93,6 +93,8 @@ export type DataQualityReport = {
     verified_observations: number;
     official_missing_observations?: number;
     verified_calculated_observations?: number;
+    verified_bloomberg_observations?: number;
+    superseded_observations?: number;
     communications_checked: number;
     unverified_communications: number;
     verified_pdf_identities?: number;
@@ -128,8 +130,20 @@ export type DataQualityReport = {
     release_vintage: string;
     value: number | null;
     unit: string;
-    status: 'unverified' | 'verified' | 'mismatch' | 'official_missing';
-    verification_kind?: 'calculated' | 'published' | 'official_missing';
+    status:
+      | 'unverified'
+      | 'verified'
+      | 'mismatch'
+      | 'official_missing'
+      | 'superseded';
+    verification_kind?:
+      | 'calculated'
+      | 'published'
+      | 'official_missing'
+      | 'bloomberg'
+      | 'superseded';
+    bloomberg_url?: string;
+    reference_url?: string;
     reason: string;
     next_action: string;
     current_source: string;

@@ -21,16 +21,17 @@ export function VerifiedDataView({
 }) {
   const [country, setCountry] = useState('ALL');
   const [page, setPage] = useState(0);
-  const [pendingOnly, setPendingOnly] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'pending' | 'bloomberg'>('all');
   const [speaker, setSpeaker] = useState('');
   const [speechBank, setSpeechBank] = useState('ALL');
   const [speechPage, setSpeechPage] = useState(0);
   const inventory = (dataQuality?.observation_inventory ?? []).filter(
     (item) =>
       (country === 'ALL' || item.country === country) &&
-      (!pendingOnly ||
-        item.status === 'unverified' ||
-        item.status === 'mismatch'),
+      (filter === 'all' ||
+        (filter === 'bloomberg' && Boolean(item.bloomberg_url)) ||
+        (filter === 'pending' &&
+          (item.status === 'unverified' || item.status === 'mismatch'))),
   );
   const speeches = (dataQuality?.speech_inventory ?? []).filter(
     (item) =>
@@ -73,7 +74,8 @@ export function VerifiedDataView({
       <CardHeader>
         <CardTitle>資料品質稽核</CardTitle>
         <CardDescription>
-          每筆數值須比對官方相同期別、口徑及發布版本。未完成前均列為未核實，不作為正式市場數據。
+          按期別、口徑及版本比對來源。Bloomberg
+          資料另列，舊快照保留供追溯，未核實值不列入行情。
         </CardDescription>
         <CardAction>
           <Button variant="outline" onClick={() => void onReload()}>
@@ -92,7 +94,10 @@ export function VerifiedDataView({
               央行待核 {dataQuality.summary.unverified_communications} ·
               數值已核實 {dataQuality.summary.verified_observations} /{' '}
               {dataQuality.summary.database_rows_checked} （其中系統計算{' '}
-              {dataQuality.summary.verified_calculated_observations ?? 0} 筆） ·
+              {dataQuality.summary.verified_calculated_observations ?? 0}{' '}
+              筆、Bloomberg{' '}
+              {dataQuality.summary.verified_bloomberg_observations ?? 0} 筆） ·
+              已取代快照 {dataQuality.summary.superseded_observations ?? 0} 筆 ·
               官方確認缺值{' '}
               {dataQuality.summary.official_missing_observations ?? 0} 筆 ·
               央行發言與官員資料已核對{' '}
@@ -222,14 +227,25 @@ export function VerifiedDataView({
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
                   size="sm"
-                  variant={pendingOnly ? 'default' : 'outline'}
-                  aria-pressed={pendingOnly}
+                  variant={filter === 'pending' ? 'default' : 'outline'}
+                  aria-pressed={filter === 'pending'}
                   onClick={() => {
-                    setPendingOnly(!pendingOnly);
+                    setFilter(filter === 'pending' ? 'all' : 'pending');
                     setPage(0);
                   }}
                 >
                   只看待核對
+                </Button>
+                <Button
+                  size="sm"
+                  variant={filter === 'bloomberg' ? 'default' : 'outline'}
+                  aria-pressed={filter === 'bloomberg'}
+                  onClick={() => {
+                    setFilter(filter === 'bloomberg' ? 'all' : 'bloomberg');
+                    setPage(0);
+                  }}
+                >
+                  Bloomberg 對照
                 </Button>
                 {[
                   'ALL',
@@ -276,19 +292,24 @@ export function VerifiedDataView({
                           }
                         >
                           {item.status === 'verified'
-                            ? item.verification_kind === 'calculated'
-                              ? '官方輸入已核對／計算已驗算'
-                              : '官方已核實'
-                            : item.status === 'official_missing'
-                              ? '官方確認缺值'
-                              : item.status === 'mismatch'
-                                ? '與官方不符'
-                                : '未核實'}
+                            ? item.verification_kind === 'bloomberg'
+                              ? 'Bloomberg 年增率已核對'
+                              : item.verification_kind === 'calculated'
+                                ? '官方輸入已核對／計算已驗算'
+                                : '官方已核實'
+                            : item.status === 'superseded'
+                              ? '舊快照已取代'
+                              : item.status === 'official_missing'
+                                ? '官方確認缺值'
+                                : item.status === 'mismatch'
+                                  ? '與來源不符'
+                                  : '未核實'}
                         </span>
                       </p>
                       <p>原因：{item.reason}</p>
                       {item.verified_at && <p>核對日期：{item.verified_at}</p>}
-                      {item.status !== 'verified' && (
+                      {(item.status === 'unverified' ||
+                        item.status === 'mismatch') && (
                         <p>待處理：{item.next_action}</p>
                       )}
                       <p>{item.observation_notes}</p>
@@ -298,7 +319,32 @@ export function VerifiedDataView({
                           ? ` · ${item.version_label || '發布版本'} ${item.release_vintage}`
                           : ''}
                       </p>
+                      {item.bloomberg_url && (
+                        <a
+                          href={item.bloomberg_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-cyan-700 underline"
+                        >
+                          {item.series_id === 'US_SUPERCORE_CPI'
+                            ? 'Bloomberg CSXHSPCY'
+                            : 'Bloomberg CONSPXMD（月資料）'}
+                        </a>
+                      )}
+                      {item.reference_url && (
+                        <a
+                          href={item.reference_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="ml-3 text-cyan-700 underline"
+                        >
+                          {item.period === '2025-10'
+                            ? 'BLS 缺值說明'
+                            : 'BLS 當月公告'}
+                        </a>
+                      )}
                       {item.source_url &&
+                        item.source_url !== item.bloomberg_url &&
                         (!item.reviewed_at || !item.official_source_url) && (
                           <a
                             href={item.source_url}
