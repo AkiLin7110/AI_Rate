@@ -6,9 +6,8 @@ import type { SurpriseRecord } from '../../../src/features/desk/desk-types.ts';
 import { SurpriseView } from '../../../src/features/desk/surprise.tsx';
 import {
   checkSurpriseFeed,
-  loadSurpriseMoves,
-  reactions,
-  syncSurprise,
+  readSurpriseCache,
+  pollDelay,
   type SurpriseFeed,
   marketIndex,
   similarReleases,
@@ -21,7 +20,8 @@ const now = Date.parse('2026-12-13T18:00+08:00');
 test('surprises render only the Bloomberg view with no manual, CSV or public fallback', () => {
   const markup = renderToStaticMarkup(createElement(SurpriseView));
   assert.match(markup, /Bloomberg 同步狀態/);
-  assert.match(markup, /更新 Bloomberg/);
+  assert.match(markup, /自動回補歷史行情/);
+  assert.doesNotMatch(markup, /更新 Bloomberg|點選上方指標|120 天/);
   assert.match(markup, /驚喜指數標準化方式/);
   for (const country of [
     '美國',
@@ -54,6 +54,9 @@ function release(
     source: 'Bloomberg',
     ticker: 'TEST Index',
     fetchedAt: '2026-12-13T08:00:00Z',
+    moveStatus: 'partial',
+    moveSources: ['BBG'],
+    movesAt: '2026-12-13T08:02:00Z',
     releaseAt: date + 'T12:00',
     consensusAt: null,
     direction: 1,
@@ -91,11 +94,11 @@ test('surprise, revisions and event changes preserve zeros and missing legs', ()
   assert.equal(row.historyZ, null);
   assert.deepEqual(
     row.moves.map((m) => m.slope),
-    [-0.8, null, null, -3],
+    [-0.8, null, null],
   );
   assert.deepEqual(
     row.moves.map((m) => m.policy),
-    [0, 1, 2, null],
+    [0, 1, 2],
   );
   const [zero] = surpriseResults(
     [release(12, { actual: 0, sd: 0, previous: null })],
@@ -136,43 +139,61 @@ test('explicit late survey timestamps and future release windows are rejected', 
   assert.equal(live.moves[2].ten, null);
 });
 
-test('only a timed, published event within 120 days can request intraday data', async (t) => {
-  for (const record of [
-    release(13, { actual: null }),
-    release(13, { releaseAt: '2026-12-13T17:56' }),
-    release(14),
-    release(13, { releaseAt: '2026-12-13' }),
-    release(13, { releaseAt: '2026-08-15T17:59' }),
-  ]) {
-    const [row] = surpriseResults([record], now);
-    assert.ok(row.blocked);
-    assert.ok(row.moves.every((m) => m.two == null && m.ten == null));
+test('the selected and similar releases include older Bloomberg cache rows without an age cutoff', () => {
+  const [current, old] = surpriseResults(
+    [
+      release(13, { actual: 0.4, two30: 0, ten30: -2, moveStatus: 'ready' }),
+      release(1, { releaseAt: '2025-04-04T20:30', two30: 1.2, ten30: 0.5 }),
+    ],
+    now,
+  );
+  assert.equal(current.moves[1].slope, -2);
+  assert.match(current.moveMessage, /已取得/);
+  assert.deepEqual(similarReleases([current, old], current), [old]);
+  assert.equal(old.moves[1].slope, -0.7);
+  assert.match(old.moveMessage, /部分事件窗/);
+});
+
+test('intraday status distinguishes missing clocks, unready windows, pending queries and no prices', () => {
+  for (const [changes, message] of [
+    [{ actual: null }, /尚未取得公布值/],
+    [{ releaseAt: '2026-12-13T17:56' }, /滿 5 分鐘/],
+    [{ releaseAt: '2026-12-14T18:00' }, /待公布/],
+    [{ releaseAt: '2026-12-13', moveStatus: 'no_time' }, /缺少公布時刻/],
+  ] as const) {
+    const [row] = surpriseResults([release(13, changes)], now);
+    assert.match(row.moveMessage, message);
+    assert.ok(
+      row.moves.every(
+        (m) => m.two == null && m.ten == null && m.policy == null,
+      ),
+    );
   }
-  const [current] = surpriseResults([release(13, { actual: 0 })], now);
-  assert.equal(current.blocked, null);
-  const { ticker, releaseAt } = current.record;
-  const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(new URL(url).pathname, '/api/desk/surprise/moves');
-    assert.equal(options.method, 'POST');
-    assert.deepEqual(JSON.parse(options.body), { ticker, releaseAt });
-    return Response.json({
-      moves: { two30: 0, ten30: -2 },
-      sources: ['2Y', '10Y'],
-      message: '',
-    });
-  });
-  const result = await loadSurpriseMoves(
-    ticker,
-    releaseAt,
-    new AbortController().signal,
+  const [pending] = surpriseResults(
+    [release(10, { moveStatus: 'pending', two5: 0 })],
+    now,
   );
-  assert.equal(mock.mock.callCount(), 1);
-  const moves = reactions(
-    { ...current.record, ...result.moves },
-    current.elapsed,
+  assert.match(pending.moveMessage, /等待背景更新/);
+  assert.equal(pending.moves[0].two, 0);
+  const [empty] = surpriseResults(
+    [
+      release(10, {
+        moveStatus: 'empty',
+        two5: null,
+        two30: null,
+        ten5: null,
+        ten120: null,
+        policyLabel: null,
+      }),
+    ],
+    now,
   );
-  assert.equal(moves[1].slope, -2);
-  assert.equal(current.moves[1].slope, null);
+  assert.match(empty.moveMessage, /未提供可配對/);
+  assert.ok(
+    empty.moves.every(
+      (m) => m.two == null && m.ten == null && m.policy == null,
+    ),
+  );
 });
 
 test('historical Z and similar releases exclude concurrent events, other units, markets, series and later data', () => {
@@ -272,6 +293,13 @@ const feed: SurpriseFeed = {
   total: 2,
   covered: 1,
   missing: ['OTHER Index'],
+  intraday: {
+    total: 1,
+    complete: 1,
+    available: 1,
+    updatedAt: '2026-12-13T08:02:00Z',
+    message: '',
+  },
 };
 
 test('old desk input payloads and rows without a ticker or Bloomberg receipt are rejected', () => {
@@ -285,64 +313,45 @@ test('old desk input payloads and rows without a ticker or Bloomberg receipt are
   }
 });
 
-test('opening shows cached releases before automatic Bloomberg sync, polling never launches another sync', async (t) => {
+test('initial load and subsequent polls issue only read-only GETs for the local cache', async (t) => {
   const calls: unknown[] = [];
-  let refreshing = false;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push([
       new URL(url).pathname,
       options.method ?? 'GET',
-      options.body && JSON.parse(options.body),
+      options.cache,
+      options.body,
     ]);
-    if (options.method === 'POST') refreshing = true;
-    return Response.json({ ...feed, refreshing });
-  });
-  const signal = new AbortController().signal;
-  const seen: boolean[] = [];
-  const receive = (value: SurpriseFeed) => seen.push(value.refreshing);
-  await syncSurprise('open', signal, receive);
-  await syncSurprise('open', signal, receive);
-  refreshing = false;
-  await syncSurprise('poll', signal, receive);
-  await syncSurprise('auto', signal, receive);
-  refreshing = false;
-  await syncSurprise('force', signal, receive);
-  const get = ['/api/desk/surprise', 'GET', undefined];
-  const post = (force: boolean) => [
-    '/api/desk/surprise/refresh',
-    'POST',
-    { force },
-  ];
-  assert.deepEqual(calls, [
-    get,
-    post(false),
-    get,
-    get,
-    post(false),
-    post(true),
-  ]);
-  assert.deepEqual(seen, [false, true, true, false, true, true]);
-});
-
-test('failed automatic updates preserve cached results and aborted views ignore late responses', async (t) => {
-  const controller = new AbortController();
-  const seen: SurpriseFeed[] = [];
-  const receive = (value: SurpriseFeed) => seen.push(value);
-  const mock = t.mock.method(globalThis, 'fetch', async (_, options) => {
-    if (options.method === 'POST')
-      return Response.json({ error: '離線' }, { status: 503 });
     return Response.json(feed);
   });
-  await assert.rejects(
-    syncSurprise('open', controller.signal, receive),
-    /離線/,
+  const signal = new AbortController().signal;
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await readSurpriseCache(signal), feed);
+  }
+  const get = ['/api/desk/surprise', 'GET', 'no-store', undefined];
+  assert.deepEqual(calls, [get, get]);
+  assert.equal(pollDelay(feed), 60_000);
+  assert.equal(pollDelay({ ...feed, refreshing: true }), 5000);
+  assert.equal(
+    pollDelay({ ...feed, intraday: { ...feed.intraday, complete: 0 } }),
+    5000,
   );
-  assert.deepEqual(seen, [feed]);
+  assert.equal(
+    pollDelay({ ...feed, intraday: { ...feed.intraday, available: 0 } }),
+    60_000,
+  );
+});
+
+test('cache errors never start a Bloomberg request and aborted views ignore late responses', async (t) => {
+  const controller = new AbortController();
+  const mock = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ error: '離線' }, { status: 503 }),
+  );
+  await assert.rejects(readSurpriseCache(controller.signal), /離線/);
   mock.mock.mockImplementation(async () => {
     controller.abort();
     return Response.json(feed);
   });
-  await syncSurprise('open', controller.signal, receive);
-  assert.equal(seen.length, 1);
-  assert.equal(mock.mock.callCount(), 3);
+  assert.equal(await readSurpriseCache(controller.signal), undefined);
+  assert.equal(mock.mock.callCount(), 2);
 });
