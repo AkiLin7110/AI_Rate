@@ -4,6 +4,7 @@ import { apiRequest, createMutationClient } from '@/shared/api-client';
 import { button, input } from '@/shared/workspace-helpers';
 import type { RecordData } from '../workspace/workspace-types';
 import { PositionBbgRefresh } from './bloomberg-position-pnl';
+import { pnlPeriods, pnlTone } from './pnl-period-cards';
 import { FolderPnlPanel } from './folder-pnl-panel';
 import {
   PositionOverview,
@@ -49,13 +50,7 @@ export type CurveGroup = {
     >;
   }[];
 };
-const periods = [
-  ['day', 'Daily'],
-  ['week', 'Weekly'],
-  ['month', 'Monthly'],
-  ['year', 'Yearly'],
-  ['lifetime', '開倉至今'],
-] as const;
+const periods = [...pnlPeriods, ['lifetime', '開倉至今']] as const;
 const actions: Record<string, string> = {
   open: '開倉',
   add: '加碼',
@@ -295,7 +290,7 @@ export function PositionGroups({
           <article
             key={group.id}
             aria-label={group.name}
-            className="min-w-0 rounded-xl border bg-slate-50 p-3"
+            className="min-w-0 rounded-2xl bg-slate-50 p-3 sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
@@ -304,7 +299,7 @@ export function PositionGroups({
                   {group.group_code}
                 </p>
               </div>
-              <span className="text-sm">
+              <span className="rounded-md bg-cyan-100/60 px-2 py-1 text-xs font-medium text-cyan-900">
                 {group.legs.length} 腿 ·{' '}
                 {
                   (
@@ -324,13 +319,18 @@ export function PositionGroups({
                   {native.currency} ·{' '}
                   {source === 'manual' ? '手動登錄' : 'BBG 估算'}
                 </p>
-                <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
                   {periods.map(([key, label]) => {
                     const metric = native.metrics[key];
                     return (
-                      <div key={key} className="rounded bg-white p-2">
+                      <div
+                        key={key}
+                        className="rounded-lg border border-slate-200 bg-white p-3 tabular-nums"
+                      >
                         <p className="text-xs text-slate-500">{label}</p>
-                        <p className="text-sm font-semibold">
+                        <p
+                          className={`my-1 text-sm font-semibold wrap-anywhere ${pnlTone(metric.value)}`}
+                        >
                           {metric.value == null
                             ? '尚無資料'
                             : pnlMoney(metric.value)}
@@ -349,7 +349,7 @@ export function PositionGroups({
               </div>
             ))}
             <details className="mt-3">
-              <summary className="cursor-pointer text-sm font-medium">
+              <summary className="w-fit cursor-pointer text-sm font-medium text-cyan-800">
                 展開各腿與逐批成交
               </summary>
               <div className="mt-2 space-y-2">
