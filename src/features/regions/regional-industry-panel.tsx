@@ -1,5 +1,5 @@
 import { fetchWithTimeout } from '@/shared/api-client';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Missing,
   Panel,
@@ -25,11 +25,7 @@ import {
   restorationLabels,
   type RegionalSection,
 } from './regional-restoration';
-import {
-  ReviewedCompanies,
-  ReviewedEconomics,
-  ReviewPending,
-} from './reviewed-regional-data';
+import { ReviewedEconomics, ReviewPending } from './reviewed-regional-data';
 import {
   mapRegionScope,
   mapReviewSummary,
@@ -1223,6 +1219,8 @@ export function RestoredRegionalTables({
   );
 }
 
+const IndexRevenuePanel = lazy(() => import('./index-revenue-panel'));
+
 export function RegionalIndustryWorkspace({
   data,
   snapshotData,
@@ -1250,7 +1248,7 @@ export function RegionalIndustryWorkspace({
   const sections: Array<[typeof section, string]> = [
     ['map', '區域地圖'],
     ['equity', '股市產業結構'],
-    ['companies', '代表公司營收'],
+    ['companies', '指數成分股營收'],
     ['labor', '產業薪資'],
     ['regional', '區域經濟帳'],
   ];
@@ -1338,17 +1336,10 @@ export function RegionalIndustryWorkspace({
               </button>
             </article>
             <article className="min-w-0 rounded-xl border bg-white p-4">
-              <h3 className="text-sm font-semibold">代表公司營收</h3>
+              <h3 className="text-sm font-semibold">指數成分股營收</h3>
               <p className="mt-2 text-sm">
-                {review?.companies.length
-                  ? `已核對 ${review.companies.length} 家代表公司`
-                  : '營收資料待核實'}
+                {market.equity.benchmark} · 公司年度財報
               </p>
-              {!!review?.companies.length && (
-                <p className="mt-2 text-xs leading-5 text-slate-600">
-                  {review.companies.map((row) => row.name).join('、')}
-                </p>
-              )}
               <button
                 type="button"
                 className={`${button} mt-2`}
@@ -1376,7 +1367,20 @@ export function RegionalIndustryWorkspace({
           )}
         </>
       )}
-      {section === 'companies' && <ReviewedCompanies review={review} />}
+      {section === 'companies' && (
+        <Suspense
+          fallback={
+            <p className="text-sm text-slate-600">正在載入指數成分股營收…</p>
+          }
+        >
+          <IndexRevenuePanel
+            key={country}
+            country={country}
+            benchmark={market.equity.benchmark}
+            review={review}
+          />
+        </Suspense>
+      )}
 
       {section === 'equity' && (
         <Panel title={`${market.equity.benchmark} · 產業權重`}>
