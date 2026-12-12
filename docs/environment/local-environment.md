@@ -59,6 +59,25 @@ Terminal 原文按需讀取已透過使用者明確指定的 Windows 原生 UI A
 
 程式不會自動啟動或恢復虛擬機，也不代為登入 Bloomberg。Windows 暫停、未登入、缺少 API 或逾時時，畫面顯示原因並保留既有行情。一般頁面先顯示「正在確認」並在背景檢查，完成後自動更新側欄，不會阻擋離線功能；狀態快取 30 秒，手動刷新會重新檢查。等候其他取數請求的上限為 10 秒，單一歷史取數最多再等待 90 秒。Windows 原生執行仍直接使用本機 `blpapi`／`xbbg`，不會呼叫 Parallels。
 
+## Mac 透過內網 Windows 取數
+
+在內網 Windows 啟用 OpenSSH 並登入 Bloomberg Terminal。Mac 須能以公鑰登入，
+而且 Windows 的 SSH 主機金鑰須已加入 Mac 的 `known_hosts`。在 Mac 的專案目錄建立
+`.runtime/bloomberg-ssh.json`，填入實際主機、Windows SSH 帳號與私鑰路徑。
+
+```json
+{
+  "host": "bbg-windows.example",
+  "user": "Windows SSH 帳號",
+  "identity_file": "~/.ssh/id_rsa"
+}
+```
+
+`port` 可省略，預設為 22。設定檔留在本機。Dashboard 的「重新連線 Bloomberg」
+優先檢查 Parallels，失敗便使用內網 Windows。「連線內網 Windows BBG」會先檢查 SSH。
+首次切到內網 Windows 前會驗證一筆 Bloomberg 報價，連線列會顯示取數方式及主機。
+行情刷新使用當前已連線的來源。Windows 上的 Bloomberg Desktop API 使用本機的 8194 埠。
+
 ## Mac／Windows 指令逾時與 BBG Session 排查
 
 若 Parallels 顯示 Windows 執行中，但登入使用者的最小指令仍逾時，先測試：
