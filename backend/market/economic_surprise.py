@@ -1,12 +1,15 @@
-"""Release-level Bloomberg cache and single-flight refresh for Economic Surprise."""
+"""Release-driven Bloomberg cache for Economic Surprise."""
 
 from __future__ import annotations
 
 import json
 import math
+import os
 import threading
+import time
 from datetime import date, datetime, timedelta
 
+from backend.market import surprise_cache
 from backend.market.bloomberg_economic import SERIES, TAIPEI, fetch_releases
 from backend.storage.sqlite_store import SHARED_DB, atomic_connection, connect, utc_now
 
@@ -15,7 +18,8 @@ _refreshing = False
 _attempt = None
 _message = ""
 _missing = None
-_moves_lock = threading.Lock()
+_working = False
+_progress = ""
 
 
 def _day(value):
@@ -87,7 +91,18 @@ def _normalize(raw, clocks, now):
 
 
 def _save(raw, clocks, now):
-    records = _normalize(raw, clocks, now)
+    # Keep the embargo even when today's BDS call is temporarily unavailable.
+    # A date-only calendar entry is a wake-up marker, never an exact time.
+    with connect(SHARED_DB) as conn:
+        confirmed = {
+            (ticker, at[:10]): at
+            for ticker, at in conn.execute(
+                """SELECT ticker,release_at FROM bloomberg_surprise WHERE length(release_at)=16
+                   UNION ALL SELECT ticker,release_at FROM bloomberg_surprise_calendar
+                   WHERE length(release_at)=16"""
+            )
+        }
+    records = _normalize(raw, {**confirmed, **clocks}, now)
     paired = {
         (s, stage)
         for (s, stage, _), r in records.items()
@@ -122,6 +137,8 @@ def _save(raw, clocks, now):
                     and row["consensus"] is None
                 ):
                     continue
+                if previous == row:
+                    continue
             inserts.append(
                 (*key, row["releaseAt"], json.dumps(row, allow_nan=False), stamp)
             )
@@ -135,7 +152,43 @@ def _save(raw, clocks, now):
             "DELETE FROM bloomberg_surprise WHERE release_at < ?",
             ((now.date() - timedelta(days=950)).isoformat(),),
         )
+        _schedule_next(conn, clocks, now)
     return set(SERIES) - paired
+
+
+def _schedule_next(conn, clocks, now):
+    # BDS often announces a release before BDH has a survey row for it.
+    # Keep these times out of the observation series. Retry late publications
+    # only during their event window. Never infer a bar timestamp from a date.
+    start = (now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M")
+    known = {ticker for ticker, _ in SERIES}
+    scheduled = {(s, at) for (s, _), at in clocks.items() if s in known and at >= start}
+    if not clocks:
+        scheduled.update(
+            (s, at)
+            for s, at in conn.execute(
+                "SELECT ticker,release_at FROM bloomberg_surprise_calendar WHERE release_at>=?",
+                (start,),
+            )
+        )
+    published = set()
+    for ticker, at, payload in conn.execute(
+        "SELECT ticker,release_at,payload FROM bloomberg_surprise WHERE release_at>=?",
+        (start[:10],),
+    ):
+        if json.loads(payload)["actual"] is not None:
+            published.add((ticker, at))
+        elif len(at) == 16 and at >= start:
+            scheduled.add((ticker, at))
+        elif len(at) == 10 and at >= now.date().isoformat():
+            scheduled.add(
+                (ticker, (date.fromisoformat(at) + timedelta(days=1)).isoformat())
+            )
+    conn.execute("DELETE FROM bloomberg_surprise_calendar")
+    conn.executemany(
+        "INSERT INTO bloomberg_surprise_calendar(ticker,release_at) VALUES(?,?)",
+        sorted(scheduled - published),
+    )
 
 
 def _consecutive(ticker, previous, current):
@@ -145,19 +198,14 @@ def _consecutive(ticker, previous, current):
     return 12 * (b.year - a.year) + b.month - a.month == 1
 
 
-def _read():
+def _read(now):
     rows = []
     last = {}
     with connect(SHARED_DB) as conn:
         saved = conn.execute(
             "SELECT ticker,stage,period,payload,fetched_at FROM bloomberg_surprise ORDER BY period"
         ).fetchall()
-        moves = {
-            (market, at): json.loads(payload)["moves"]
-            for market, at, payload in conn.execute(
-                "SELECT market,release_at,payload FROM bloomberg_surprise_moves"
-            )
-        }
+        moves = surprise_cache.receipts(conn)
     for ticker, stage, period, data, fetched in saved:
         key = ticker, stage
         if key not in SERIES:
@@ -202,14 +250,15 @@ def _read():
                 for m in (5, 30, 120, "Close")
             }
         )
-        row.update(moves.get((market, at), {}))
+        row.update(surprise_cache.describe(market, at, current["actual"], moves, now))
         rows.append(row)
     return rows
 
 
 def snapshot():
     with _lock:
-        rows = _read()
+        now = datetime.now(TAIPEI)
+        rows = _read(now)
         updated = max((row["fetchedAt"] for row in rows), default=None)
         if _missing is None:
             have = {
@@ -225,7 +274,8 @@ def snapshot():
         ]
         return dict(
             rows=rows,
-            refreshing=_refreshing,
+            refreshing=_refreshing or _working,
+            intraday=surprise_cache.statistics(rows, now, _progress),
             attemptedAt=_attempt,
             updatedAt=updated,
             message=_message,
@@ -235,12 +285,27 @@ def snapshot():
         )
 
 
-def _update():
-    global _refreshing, _message, _missing
+def _last_fetch():
+    with connect(SHARED_DB) as conn:
+        last = conn.execute(
+            "SELECT max(fetched_at) FROM bloomberg_surprise"
+        ).fetchone()[0]
+    return datetime.fromisoformat(last).astimezone(TAIPEI) if last else None
+
+
+def _update(now):
+    global _refreshing, _message, _missing, _attempt
+    with _lock:
+        _refreshing = True
+        _attempt = utc_now()
     missing = None
     try:
-        raw, clocks = fetch_releases(datetime.now(TAIPEI).date())
-        missing = _save(raw, clocks, datetime.now(TAIPEI))
+        last = _last_fetch()
+        # BDH indexes by observation date. Allow for publication lag and
+        # revisions, including any time the service was offline.
+        since = last.date() - timedelta(days=120) if last else None
+        raw, clocks = fetch_releases(now.date(), since=since)
+        missing = _save(raw, clocks, now)
         message = "已更新 Bloomberg 公布與調查資料。"
         if missing:
             message = "部分指標未取得配對資料，已保留原有快取。"
@@ -259,104 +324,73 @@ def _update():
 
 
 def _due(now):
-    if _attempt and (now - datetime.fromisoformat(_attempt)).total_seconds() < 290:
-        return False
+    """Only ask for BDH when the local calendar reaches a new release.
+
+    A late publication is allowed to settle, but missing older vintages
+    are not triggers. A missed release on a sleeping host is caught up.
+    """
+    minute = now.strftime("%Y-%m-%dT%H:%M")
     with connect(SHARED_DB) as conn:
-        stamp = conn.execute(
-            "SELECT max(fetched_at) FROM bloomberg_surprise"
+        next_at = conn.execute(
+            "SELECT min(release_at) FROM bloomberg_surprise_calendar"
         ).fetchone()[0]
-        if not stamp or (now - datetime.fromisoformat(stamp)).total_seconds() >= 1800:
+        if next_at:
+            return next_at <= minute
+        # Bootstrap and upgrades from databases without a separate calendar.
+        last = _last_fetch()
+        if last is None:
             return True
-        # Check more often around releases. Reopening the view must not
-        # repeatedly download the entire Bloomberg history.
-        return bool(
-            conn.execute(
-                "SELECT 1 FROM bloomberg_surprise WHERE release_at BETWEEN ? AND ? LIMIT 1",
-                (
-                    (now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
-                    (now + timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M"),
-                ),
-            ).fetchone()
+        since = min(last, now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M")
+        rows = conn.execute(
+            """SELECT release_at,payload FROM bloomberg_surprise
+               WHERE release_at BETWEEN ? AND ?""",
+            (since, minute),
         )
+        return any(json.loads(raw)["actual"] is None for at, raw in rows)
 
 
-def refresh(payload):
-    global _refreshing, _attempt, _message
-    if set(payload) - {"force"} or type(payload.get("force", False)) is not bool:
-        raise ValueError("僅接受 Bloomberg 同步請求")
+def cycle(now, check_calendar=True):
+    """Run at most one batch so a new publication takes priority over history."""
+    global _working, _progress
+    if check_calendar and _due(now):
+        _update(now)
+    jobs = surprise_cache.pending(now)
+    if not jobs:
+        with _lock:
+            _progress = ""
+        return 0
     with _lock:
-        if not _refreshing and (payload.get("force") or _due(datetime.now(TAIPEI))):
-            _attempt = utc_now()
-            _refreshing = True
-            _message = "正在讀取 Bloomberg，完成前保留上次同步結果。"
-            threading.Thread(target=_update, daemon=True).start()
-    return snapshot()
+        _working = True
+        _progress = f"正在查詢 Bloomberg 分鐘行情，尚有 {len(jobs)} 組事件。"
+    try:
+        count = surprise_cache.fill_batch(jobs)
+    finally:
+        with _lock:
+            _working = False
+    with _lock:
+        _progress = "" if count == len(jobs) else f"待查詢 {len(jobs)-count} 組事件。"
+    return len(jobs) - count
 
 
-def event_moves(payload):
-    from backend.market.surprise_moves import fetch_moves
-
-    ticker, at = payload.get("ticker"), payload.get("releaseAt")
-    if (
-        set(payload) != {"ticker", "releaseAt"}
-        or not isinstance(ticker, str)
-        or not isinstance(at, str)
-        or len(at) != 16
-    ):
-        raise ValueError("請選擇有公布時刻的 Bloomberg 紀錄")
-    release = datetime.strptime(at, "%Y-%m-%dT%H:%M").replace(tzinfo=TAIPEI)
-    age = datetime.now(TAIPEI) - release
-    if not timedelta(minutes=5) <= age <= timedelta(days=120):
-        raise ValueError("事件窗限公布滿 5 分鐘至 120 天")
-    with connect(SHARED_DB) as conn:
-        match = conn.execute(
-            "SELECT stage,payload FROM bloomberg_surprise WHERE ticker=? AND release_at=?",
-            (ticker, at),
-        ).fetchone()
-    if (
-        not match
-        or (ticker, match["stage"]) not in SERIES
-        or json.loads(match["payload"])["actual"] is None
-    ):
-        raise ValueError("查無對應的 Bloomberg 公布值")
-    market = SERIES[ticker, match["stage"]][0]
-    with _moves_lock:
-        with connect(SHARED_DB) as conn:
-            saved = conn.execute(
-                "SELECT payload,fetched_at FROM bloomberg_surprise_moves WHERE market=? AND release_at=?",
-                (market, at),
-            ).fetchone()
-        if saved:
-            reached = datetime.fromisoformat(saved["fetched_at"]) - release
-            if all(
-                (age >= timedelta(minutes=m)) == (reached >= timedelta(minutes=m))
-                for m in (30, 120)
-            ):
-                return json.loads(saved["payload"])
+def _monitor():
+    global _progress
+    next_check = 0
+    while True:
         try:
-            values = fetch_moves(market, at)
-        except (RuntimeError, OSError, ValueError):
-            result = (
-                json.loads(saved["payload"]) if saved else dict(moves={}, sources=[])
-            )
-            result["message"] = "Bloomberg 分鐘行情不足或未連線，缺值保留空白。"
-            return result
-        sources = values.pop("sources")
-        result = dict(moves=values, sources=sources, message="Bloomberg 分鐘行情")
-        with atomic_connection(SHARED_DB) as conn:
-            conn.execute(
-                """INSERT INTO bloomberg_surprise_moves(market,release_at,payload,fetched_at)
-                   VALUES(?,?,?,?) ON CONFLICT(market,release_at) DO UPDATE SET
-                   payload=excluded.payload,fetched_at=excluded.fetched_at""",
-                (
-                    market,
-                    at,
-                    json.dumps(result, allow_nan=False, ensure_ascii=False),
-                    utc_now(),
-                ),
-            )
-            conn.execute(
-                "DELETE FROM bloomberg_surprise_moves WHERE release_at < ?",
-                ((datetime.now(TAIPEI).date() - timedelta(days=120)).isoformat(),),
-            )
-        return result
+            check = time.monotonic() >= next_check
+            remaining = cycle(datetime.now(TAIPEI), check_calendar=check)
+            if check:
+                # Only retry due but unpublished surveys, never on a page visit.
+                next_check = time.monotonic() + (
+                    120 if _due(datetime.now(TAIPEI)) else 15
+                )
+            time.sleep(1 if remaining else 15)
+        except Exception:
+            with _lock:
+                _progress = "Bloomberg 尚未完成回覆，已保留已查資料，稍後自動續查。"
+            time.sleep(90)
+
+
+def start_monitor():
+    if os.environ.get("RATES_TESTING") != "1":
+        threading.Thread(target=_monitor, name="economic-releases", daemon=True).start()

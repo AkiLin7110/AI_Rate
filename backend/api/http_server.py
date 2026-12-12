@@ -3632,16 +3632,12 @@ class ApiHandler(BaseHTTPRequestHandler):
 
                 result, status = change_records("pricing", payload)
                 self._send(result, status, persist=False)
-            elif path == "/api/desk/surprise":
-                self._send({"error": "Economic Surprise 僅接受 Bloomberg 資料"}, 405)
-            elif path == "/api/desk/surprise/refresh":
-                from backend.market.economic_surprise import refresh
-
-                self._send(refresh(payload), persist=False)
-            elif path == "/api/desk/surprise/moves":
-                from backend.market.economic_surprise import event_moves
-
-                self._send(event_moves(payload), persist=False)
+            elif path in {
+                "/api/desk/surprise",
+                "/api/desk/surprise/refresh",
+                "/api/desk/surprise/moves",
+            }:
+                self._send({"error": "經濟公布與分鐘行情由後台依公布時刻更新"}, 405)
             elif path == "/api/connection/reconnect":
                 try:
                     result = request_reconnect(payload.get("source", "auto"))
@@ -4489,8 +4485,10 @@ def main() -> None:
 
     server = DashboardHTTPServer((args.host, args.port), ApiHandler)
     from backend.market.daily_refresh import recover_interrupted_runs
+    from backend.market.economic_surprise import start_monitor
 
     recover_interrupted_runs()
+    start_monitor()
     threading.Thread(target=backfill_report_extractions, daemon=True).start()
     print(f"Rates Desk API listening on http://{args.host}:{args.port}")
     try:
