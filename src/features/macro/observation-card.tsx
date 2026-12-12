@@ -1,4 +1,9 @@
 import {
+  bloombergBadge,
+  isMichiganMedian,
+  referenceLabel,
+} from '@/shared/bloomberg-observations';
+import {
   CartesianGrid,
   Line,
   LineChart,
@@ -17,11 +22,27 @@ export function PointCard({
   point: WorkspacePoint;
   history?: WorkspacePoint[];
 }) {
+  const monthlySurvey =
+    isMichiganMedian(point.series_id) &&
+    point.verification_kind === 'bloomberg';
+  const prior = monthlySurvey ? history?.at(-2) : undefined;
+  const priorDate = prior && new Date(prior.period + '-01T00:00:00Z');
+  if (priorDate) priorDate.setUTCMonth(priorDate.getUTCMonth() + 1);
+  const previous =
+    priorDate &&
+    Number.isFinite(priorDate.valueOf()) &&
+    priorDate.toISOString().slice(0, 7) === point.period
+      ? prior
+      : undefined;
+  const change =
+    point.value != null && previous?.value != null
+      ? point.value - previous.value
+      : null;
   const badge =
     point.status === 'official_missing'
       ? '官方確認缺值'
       : point.verification_kind === 'bloomberg'
-        ? 'Bloomberg 年增率已核對'
+        ? bloombergBadge(point.series_id)
         : point.verification_kind === 'calculated'
           ? '官方輸入／計算已驗算'
           : '官方已核實';
@@ -40,22 +61,64 @@ export function PointCard({
           </span>
         )}
       </div>
-      <p className="my-3 break-words font-mono text-2xl font-bold">
-        {point.value === null
-          ? '缺值'
-          : point.value.toLocaleString('en-US', {
-              maximumFractionDigits: 4,
-            })}{' '}
-        <span className="text-sm font-normal">{point.unit}</span>
-      </p>
+      {monthlySurvey && point.value != null ? (
+        <dl className="my-3 grid grid-cols-2 gap-2 text-slate-700">
+          <div className="rounded-lg bg-cyan-50 px-3 py-2">
+            <dt className="text-xs">
+              最新月值 · {point.period} {point.source_flags}
+            </dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold text-cyan-900">
+              {point.value.toFixed(1)}%
+            </dd>
+          </div>
+          <div className="rounded-lg bg-slate-50 px-3 py-2">
+            <dt className="text-xs">
+              前月{previous && ' · ' + previous.period}
+            </dt>
+            <dd className="mt-1 font-mono text-2xl font-semibold">
+              {previous?.value != null
+                ? previous.value.toFixed(1) + '%'
+                : '缺值'}
+            </dd>
+          </div>
+          {change != null && (
+            <div className="col-span-2 flex gap-2 text-sm">
+              <dt>較前月</dt>
+              <dd className="font-medium">
+                {change === 0
+                  ? '持平'
+                  : (change > 0 ? '上升 ' : '下降 ') +
+                    Math.abs(change).toFixed(1) +
+                    ' 個百分點'}
+              </dd>
+            </div>
+          )}
+        </dl>
+      ) : (
+        <p className="my-3 break-words font-mono text-2xl font-bold">
+          {point.value === null
+            ? '缺值'
+            : point.value.toLocaleString('en-US', {
+                maximumFractionDigits: 4,
+              })}{' '}
+          <span className="text-sm font-normal">{point.unit}</span>
+        </p>
+      )}
       <p className="desk-verification text-xs text-emerald-800">{badge}</p>
-      <p className="mt-2 text-sm">統計期間：{point.period}</p>
+      {!monthlySurvey && (
+        <p className="mt-2 text-sm">統計期間：{point.period}</p>
+      )}
       <p className="mt-1 text-xs text-slate-500">
         {point.version_label}：{point.release_vintage} · 核對：
         {point.verified_at}
       </p>
       <div className="mt-2 text-xs">
         <Source url={point.source_url} label={point.source_name} />
+        {monthlySurvey && point.reference_url && (
+          <div className="mt-1">
+            <Source url={point.reference_url} label="密西根大學調查公告" />
+          </div>
+        )}
       </div>
       {point.official_series && (
         <section
@@ -85,6 +148,11 @@ export function PointCard({
             />
           </div>
         </section>
+      )}
+      {monthlySurvey && (
+        <p className="mt-3 text-xs font-medium text-slate-500">
+          近 12 個月走勢
+        </p>
       )}
       {history &&
         history.filter((p) => !p.period.includes('YTD')).length > 1 && (
@@ -192,17 +260,22 @@ export function PointCard({
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-slate-500">
-            缺值保留斷點；YTD另列，不與完整年度連線。
-          </p>
+          {history.some((p) => p.period.includes('YTD')) && (
+            <p className="text-slate-500">
+              缺值保留斷點，YTD 另列，不與完整年度連線。
+            </p>
+          )}
           <div className="mt-2 max-h-64 overflow-y-auto">
-            {history.map((p) => (
+            {(monthlySurvey ? [...history].reverse() : history).map((p) => (
               <div
                 key={p.id}
                 className={`my-1 rounded border p-2 ${p.update ? 'bg-amber-50' : ''}`}
               >
                 <p>
                   {p.period} · {p.value ?? '缺值'} {p.unit}
+                  {monthlySurvey && p.source_flags
+                    ? ' · ' + p.source_flags
+                    : ''}
                 </p>
                 <p>
                   版本 {p.release_vintage} · 核對 {p.verified_at}
@@ -219,11 +292,7 @@ export function PointCard({
                   <div>
                     <Source
                       url={p.reference_url}
-                      label={
-                        p.period === '2025-10'
-                          ? 'BLS 當月未發布 CPI，查看缺值說明'
-                          : '對照當月 BLS 公告'
-                      }
+                      label={referenceLabel(p.series_id, p.period)}
                     />
                   </div>
                 )}
