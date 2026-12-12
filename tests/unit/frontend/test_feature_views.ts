@@ -97,7 +97,7 @@ test('research library preserves consensus, research navigation and refresh cont
   assert.match(html, /報告交易主題/);
 });
 
-test('sidebar distinguishes Parallels from native Bloomberg and shows offline recovery', async () => {
+test('sidebar shows the active Bloomberg transport and target or the offline state', async () => {
   const { Sidebar } =
     await import('../../../src/features/dashboard/dashboard-navigation.tsx');
   const props = {
@@ -110,19 +110,28 @@ test('sidebar distinguishes Parallels from native Bloomberg and shows offline re
   assert.match(
     render(Sidebar, {
       ...props,
-      connectionTransport: 'parallels',
+      connectionTarget: 'Bloomberg · Parallels · Windows 11',
       connectionMessage: 'Bloomberg 已透過 Parallels 連線',
     }),
-    /Bloomberg · Parallels/,
+    /Bloomberg · Parallels · Windows 11/,
   );
   assert.match(
-    render(Sidebar, { ...props, connectionTransport: 'windows' }),
+    render(Sidebar, {
+      ...props,
+      connectionTarget: 'Bloomberg Desktop · 本機 Windows',
+    }),
     /Bloomberg Desktop/,
+  );
+  assert.match(
+    render(Sidebar, {
+      ...props,
+      connectionTarget: 'Bloomberg · SSH · 內網 Windows bbg-windows.example',
+    }),
+    /Bloomberg · SSH · 內網 Windows bbg-windows\.example/,
   );
   const offline = render(Sidebar, {
     ...props,
     connected: false,
-    connectionTransport: 'parallels',
     connectionMessage: '請啟動 Windows 並登入 Bloomberg',
   });
   assert.match(
