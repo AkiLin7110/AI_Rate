@@ -39,6 +39,14 @@ def main():
             ]:
                 category.select_option(event_type)
                 assert index.locator("a").count() > 0, event_type
+            chips = calendar.get_by_role("group", name="事件類型快速篩選")
+            auction = chips.get_by_role("button", name="標售", exact=True)
+            auction.click()
+            expect(category).to_have_value("auction")
+            expect(auction).to_have_attribute("aria-pressed", "true")
+            auction.click()
+            expect(category).to_have_value("all")
+            expect(auction).to_have_attribute("aria-pressed", "false")
             category.select_option("all")
             for code in ["US", "UK", "EA", "DE", "FR", "IT", "ES"]:
                 market.select_option(code)

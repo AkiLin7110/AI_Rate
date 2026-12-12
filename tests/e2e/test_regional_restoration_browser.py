@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -80,9 +81,7 @@ def main():
                     navigation.get_by_role("button", name="區域地圖", exact=True)
                 ).to_have_attribute("aria-pressed", "true")
                 expect(page.get_by_role("region", name="市場產業重點")).to_be_visible()
-                navigation.get_by_role(
-                    "button", name="原先有哪些內容", exact=True
-                ).click()
+                page.get_by_role("button", name="歷史資料索引", exact=True).click()
                 expect(
                     page.get_by_role(
                         "heading", name="原先放在「區域與產業」的內容", exact=True
@@ -227,8 +226,44 @@ def main():
                     ).to_be_visible()
                     expect(page.get_by_text("28.56%", exact=True)).to_be_visible()
                 navigation.get_by_role(
-                    "button", name="代表公司營收", exact=True
+                    "button", name="指數成分股營收", exact=True
                 ).click()
+                directory = page.get_by_role("region", name="指數成分股營收")
+                counts = {
+                    "US": 500,
+                    "UK": 100,
+                    "EA": 50,
+                    "DE": 40,
+                    "FR": 40,
+                    "IT": 40,
+                    "ES": 35,
+                }
+                expect(
+                    directory.get_by_text(f"符合 {counts[code]} 家", exact=True)
+                ).to_be_visible()
+                expect(
+                    directory.get_by_text(
+                        f"{counts[code]} 家公司 · {counts[code]} 家有年度營收"
+                    )
+                ).to_be_visible()
+                if code == "US":
+                    search = directory.get_by_role("searchbox")
+                    search.fill("GOOG")
+                    table = directory.get_by_role(
+                        "table", name="S&P 500 各公司年度營收"
+                    )
+                    expect(table.locator("tbody tr")).to_have_count(1)
+                    expect(table.locator("tbody")).to_contain_text("GOOG")
+                    expect(table.locator("tbody")).to_contain_text("GOOGL")
+                    expect(
+                        table.locator("tbody").get_by_role("link")
+                    ).to_have_attribute(
+                        "href", re.compile("^https://www.sec.gov/Archives/")
+                    )
+                    search.fill("")
+                    directory.get_by_role("button", name="下一頁").click()
+                    expect(directory.get_by_text("第 2／20 頁")).to_be_visible()
+                directory.get_by_text("公司公告與分項營收", exact=True).click()
                 for company in review["companies"]:
                     expect(
                         page.get_by_role("heading", name=company["name"], exact=True)
@@ -255,9 +290,7 @@ def main():
                 expect(
                     page.get_by_role("img", name=f"{label}人口占比熱度地圖", exact=True)
                 ).to_be_visible()
-                navigation.get_by_role(
-                    "button", name="原先有哪些內容", exact=True
-                ).click()
+                page.get_by_role("button", name="歷史資料索引", exact=True).click()
                 expect(
                     navigation.get_by_role("button", name="地方政治舊快照", exact=True)
                 ).to_have_count(0)

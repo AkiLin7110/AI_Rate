@@ -167,7 +167,7 @@ test('workspace opens the market overview and keeps the archive as a separate op
   });
   assert.ok(html.includes('市場產業重點'));
   assert.ok(html.includes('查看政治風險地圖'));
-  assert.ok(html.includes('原先有哪些內容'));
+  assert.ok(html.includes('歷史資料索引'));
   assert.ok(!html.includes('原先放在「區域與產業」的內容'));
   assert.ok(!html.includes('逐項審查完成'));
   assert.ok(!html.includes('STALE INVENTORY'));
