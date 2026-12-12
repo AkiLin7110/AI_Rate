@@ -5,6 +5,10 @@ import type {
 } from '../workspace/workspace-types';
 import type { RegionalReviewMarket } from '../workspace/workspace-types';
 import { ReviewPending } from '../regions/reviewed-regional-data';
+import {
+  partyEvidenceLabel,
+  verifiedPersonalParty,
+} from '../regions/regional-party-data';
 
 export function CurrentRegionalGovernance({
   review,
@@ -15,7 +19,12 @@ export function CurrentRegionalGovernance({
   return (
     <Panel title="地方／成員國首長 · 本次核對版本">
       <p className="text-sm leading-6 text-slate-600">
-        按官方名冊或任職公告逐筆列出職位、姓名與回查日期。首長身分不代表整個地區的政黨控制，未附黨派證據時不推定聯盟或反對黨；下方風險顏色仍依原制度與事件分級。
+        按政府、議會、政黨名冊及有日期的可信報導逐筆列出職位、姓名、政治身份與回查日期。首長身分不代表整個地區的政黨控制，議會組別、政治聯盟與選舉黨別亦不冒充個人黨籍；下方風險顏色仍依原制度與事件分級。
+      </p>
+      <p className="mt-3 text-xs text-slate-600">
+        個人／聯任黨籍或無黨籍已核實 {rows.filter(verifiedPersonalParty).length}
+        /{rows.length}{' '}
+        筆；其餘分別標示僅有議會組別、聯盟或尚待核實，不視為同一種黨籍證據。
       </p>
       {rows.length ? (
         <div className="mt-4 max-h-[580px] overflow-auto">
@@ -27,7 +36,7 @@ export function CurrentRegionalGovernance({
               <tr>
                 <th className="px-4 py-3">地區</th>
                 <th className="px-4 py-3">職位／姓名</th>
-                <th className="px-4 py-3">黨派</th>
+                <th className="px-4 py-3">首長黨籍／證據類別</th>
                 <th className="px-4 py-3">期間與來源</th>
               </tr>
             </thead>
@@ -45,11 +54,24 @@ export function CurrentRegionalGovernance({
                   </td>
                   <td className="px-4 py-3">
                     {row.party || '待逐筆核實'}
+                    <p className="mt-1 text-xs text-slate-500">
+                      {partyEvidenceLabel(row)}
+                    </p>
                     {row.party_source_url && (
                       <div className="mt-1 text-xs">
-                        <Source url={row.party_source_url} label="黨派來源" />
+                        <Source
+                          url={row.party_source_url}
+                          label="政治身份來源"
+                        />
                       </div>
                     )}
+                    {row.party_sources
+                      ?.filter((source) => source.url !== row.party_source_url)
+                      .map((source) => (
+                        <div key={source.url} className="mt-1 text-xs">
+                          <Source url={source.url} label={source.name} />
+                        </div>
+                      ))}
                   </td>
                   <td className="px-4 py-3 text-xs leading-5">
                     <p>

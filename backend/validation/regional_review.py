@@ -1,12 +1,13 @@
 """Dated, source-scoped supplements to the preserved regional workspace snapshot."""
 
-import json
 import hashlib
+import json
 import math
 import re
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
+
 from backend.settings import ROOT
 
 MARKETS = {"US", "UK", "EA", "DE", "FR", "IT", "ES"}
@@ -131,6 +132,54 @@ def validate_regional_review(data):
                 raise ValueError("Political party requires its own supporting source")
             if row.get("party_source_url"):
                 _url(row["party_source_url"])
+            if row.get("party_basis", "party") not in {
+                "party",
+                "independent",
+                "joint_holders",
+                "parliamentary_group",
+                "coalition",
+                "election_party",
+                "political_movement",
+            }:
+                raise ValueError(
+                    "Political party evidence must distinguish personal affiliation and group"
+                )
+            for source in row.get("party_sources", []):
+                _url(source["url"])
+                if not source.get("name"):
+                    raise ValueError("Party source must have a label")
+        national = market.get("national")
+        if national is not None:
+            if not isinstance(national, dict) or not national:
+                raise ValueError(
+                    "National political context must be a non-empty object"
+                )
+            _evidence(national)
+            if (
+                not national.get("system")
+                or not national.get("note")
+                or not national.get("sources")
+            ):
+                raise ValueError("National political context lacks scope and sources")
+            fields = {
+                "structure": ("label", "value"),
+                "leadership": ("office", "holder"),
+                "governing": ("name", "role"),
+                "opposition": ("name", "role"),
+            }
+            for section, required in fields.items():
+                if not isinstance(national.get(section), list):
+                    raise ValueError("National political context section is missing")
+                for fact in national[section]:
+                    if not all(fact.get(key) for key in required):
+                        raise ValueError(
+                            "National political context fact is incomplete"
+                        )
+                    _url(fact["source_url"])
+            for source in national["sources"]:
+                _url(source["url"])
+                if not source.get("name"):
+                    raise ValueError("National political source must have a label")
         for row in market["pending"]:
             if row.get("topic") not in {
                 "equity",
@@ -161,6 +210,8 @@ def validate_regional_review(data):
         records = [*market["companies"], *market["economics"], *market["politics"]]
         if market.get("equity"):
             records.append(market["equity"])
+        if national:
+            records.append(national)
         for record in records:
             if not set(record["evidence_ids"]) <= ids:
                 raise ValueError("Regional observation references unknown evidence")
@@ -172,6 +223,23 @@ def validate_regional_review(data):
                     raise ValueError(
                         "Regional source is not supported by its retained evidence"
                     )
+            nested_urls = [source["url"] for source in record.get("party_sources", [])]
+            if record is national:
+                nested_urls += [source["url"] for source in national["sources"]]
+                nested_urls += [
+                    fact["source_url"]
+                    for section in (
+                        "structure",
+                        "leadership",
+                        "governing",
+                        "opposition",
+                    )
+                    for fact in national[section]
+                ]
+            if not set(nested_urls) <= source_urls:
+                raise ValueError(
+                    "Political facts lack matching retained source evidence"
+                )
     return data
 
 
@@ -187,6 +255,17 @@ def regional_review():
         ):
             available.add(row["id"])
     for market in data["markets"].values():
+        if (
+            market.get("national")
+            and not set(market["national"]["evidence_ids"]) <= available
+        ):
+            market.pop("national")
+            market["pending"].append(
+                {
+                    "topic": "politics",
+                    "detail": "全國政治架構與執政／在野資料的留存證據缺少或指紋不符，暫不展示為已核實。",
+                }
+            )
         for category, topic in (
             ("companies", "companies"),
             ("economics", "economics"),

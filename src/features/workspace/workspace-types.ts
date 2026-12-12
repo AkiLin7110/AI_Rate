@@ -451,6 +451,20 @@ export type ReviewSource = {
 };
 
 export type RegionalReviewMarket = {
+  national?: ReviewSource & {
+    system: string;
+    structure: Array<{ label: string; value: string; source_url: string }>;
+    leadership: Array<{
+      office: string;
+      holder: string;
+      party?: string;
+      source_url: string;
+    }>;
+    governing: Array<{ name: string; role: string; source_url: string }>;
+    opposition: Array<{ name: string; role: string; source_url: string }>;
+    note: string;
+    sources: OfficialSource[];
+  };
   companies: Array<
     ReviewSource & {
       name: string;
@@ -488,6 +502,15 @@ export type RegionalReviewMarket = {
       holder: string;
       party?: string | null;
       party_source_url?: string;
+      party_basis?:
+        | 'party'
+        | 'independent'
+        | 'joint_holders'
+        | 'parliamentary_group'
+        | 'coalition'
+        | 'election_party'
+        | 'political_movement';
+      party_sources?: OfficialSource[];
       scope?: string;
     }
   >;

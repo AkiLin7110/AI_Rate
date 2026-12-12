@@ -2,6 +2,7 @@ import type {
   RegionalMapObservation,
   RegionalMapReview,
 } from './regional-map-data';
+import { partyEvidenceLabel, partyValueLabel } from './regional-party-data';
 
 export type RegionalOverviewRow = {
   id: string;
@@ -129,7 +130,11 @@ export function RegionalMapOverview({
                         {region.review.politics[0].office}
                       </p>
                       <p className="text-slate-500">
-                        黨籍：{region.review.politics[0].party || '待核實'}
+                        {partyValueLabel(region.review.politics[0])}：
+                        {region.review.politics[0].party || '待核實'}
+                      </p>
+                      <p className="text-slate-500">
+                        {partyEvidenceLabel(region.review.politics[0])}
                       </p>
                     </>
                   ) : region.review.politics.length ? (

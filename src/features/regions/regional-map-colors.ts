@@ -1,4 +1,5 @@
 import type { RegionalMapReview } from './regional-map-data';
+import { verifiedPersonalParty } from './regional-party-data';
 
 export type MapColorMetric = 'income' | 'wages' | 'politics';
 export const mapColorMetrics = {
@@ -7,14 +8,6 @@ export const mapColorMetrics = {
   politics: '已核實黨籍',
 };
 const ramp = ['#ccfbf1', '#5eead4', '#14b8a6', '#0f766e', '#134e4a'];
-const partyPalette = [
-  '#2563eb',
-  '#c2410c',
-  '#7c3aed',
-  '#15803d',
-  '#be185d',
-  '#a16207',
-];
 const absent = '#cbd5e1';
 const grouped = '#fbbf24';
 type Paint = {
@@ -26,6 +19,11 @@ type LegendItem = { fill: string; label: string; count: number };
 const format = (value: number) =>
   value.toLocaleString('en-US', { maximumFractionDigits: 3 });
 const partyName = (name: string) => (name === 'Democrat' ? 'Democratic' : name);
+const familiarPartyColors: Record<string, string> = {
+  Democratic: '#2563eb',
+  Republican: '#dc2626',
+  無黨籍: '#64748b',
+};
 
 /** Color only reviewed, comparable observations; grouped geography never invents a total. */
 export function regionalMapColors(
@@ -58,10 +56,8 @@ export function regionalMapColors(
       ...new Set(
         reviews.flatMap((review) => {
           const row = review.politics[0];
-          return review.politics.length === 1 &&
-            row.party &&
-            row.party_source_url
-            ? [partyName(row.party)]
+          return review.politics.length === 1 && verifiedPersonalParty(row)
+            ? [partyName(row.party!)]
             : [];
         }),
       ),
@@ -69,7 +65,8 @@ export function regionalMapColors(
     const colors = new Map(
       parties.map((party, index) => [
         party,
-        partyPalette[index % partyPalette.length],
+        familiarPartyColors[party] ||
+          `hsl(${((index * 137.508) % 360).toFixed(3)} 60% ${42 + (index % 3) * 8}%)`,
       ]),
     );
     paints = reviews.map((review) => {
@@ -80,13 +77,13 @@ export function regionalMapColors(
           status: 'grouped',
         };
       const row = review.politics[0];
-      if (!row?.party || !row.party_source_url)
+      if (!row || !verifiedPersonalParty(row))
         return {
           fill: absent,
           label: '黨籍待核實／無對應職位',
           status: 'missing',
         };
-      const party = partyName(row.party);
+      const party = partyName(row.party!);
       return {
         fill: colors.get(party)!,
         label: `${party} · ${row.holder}（回查 ${row.checked_at}）`,
@@ -100,7 +97,7 @@ export function regionalMapColors(
         count: reviews.filter(
           (review) =>
             review.politics.length === 1 &&
-            review.politics[0].party_source_url &&
+            verifiedPersonalParty(review.politics[0]) &&
             partyName(review.politics[0].party || '') === party,
         ).length,
       });

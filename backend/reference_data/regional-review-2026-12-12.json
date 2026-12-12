@@ -1,6 +1,6 @@
 {
   "checked_at": "2026-12-12",
-  "methodology": "截至2026-12-12回查的官方、指數發行商及公司發布版本。逐項保留統計期、發布日、原幣別、口徑及來源；下載原檔與人工網頁核對筆記分別留存SHA-256。未發布或無可讀證據者明列缺口。新資料不覆蓋舊快照或混算跨期比率，日常刷新不自動重核本版本。",
+  "methodology": "截至2026-12-12回查的官方、指數發行商及公司發布版本。逐項保留統計期、發布日、原幣別、口徑及來源；下載原檔與人工網頁核對筆記分別留存SHA-256。未發布或無可讀證據者明列缺口。新資料不覆蓋舊快照或混算跨期比率，日常刷新不自動重核本版本。 政治身份優先採政府、議會與政黨原始資料；必要時使用有日期的可信媒體直接陳述，逐項標明來源。議會組別、政治聯盟、政治運動與本任選舉黨別不等同現時個人黨籍；未取得足夠證據者保留待核實。",
   "evidence": [
     {
       "id": "e-c612472a42bf9c76-30f31702",
@@ -1341,6 +1341,1167 @@
       "file": "c26787fa4db25194b52c83f462a27bec984ff224d72704ffed9cdf2bce23c72b.json",
       "sha256": "c26787fa4db25194b52c83f462a27bec984ff224d72704ffed9cdf2bce23c72b",
       "bytes": 518,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-6a64d38340335e56250e8095",
+      "source_url": "https://electionresults.dcboe.org/Downloads/Reports/November_8_2022_General_Election_Certified_Results.pdf",
+      "kind": "web_review_notes",
+      "file": "6a64d38340335e56250e809593e8b3ffd44ed211ee5a619c55a5346958ec37f2.json",
+      "sha256": "6a64d38340335e56250e809593e8b3ffd44ed211ee5a619c55a5346958ec37f2",
+      "bytes": 710,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-6807a0265dbd83b2bf89a0c0",
+      "source_url": "https://senedd.wales/people/rhun-ap-iorwerth-ms/",
+      "kind": "web_review_notes",
+      "file": "6807a0265dbd83b2bf89a0c07748451c048bbe64c9143518457d445d73042e48.json",
+      "sha256": "6807a0265dbd83b2bf89a0c07748451c048bbe64c9143518457d445d73042e48",
+      "bytes": 704,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-25136587e22c547442866b37",
+      "source_url": "https://sinnfein.ie/representatives/michelle-oneill-mla/",
+      "kind": "web_review_notes",
+      "file": "25136587e22c547442866b37053bfebe8098b2aa82531fdf112b226e3bb19368.json",
+      "sha256": "25136587e22c547442866b37053bfebe8098b2aa82531fdf112b226e3bb19368",
+      "bytes": 1026,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-5147d8f41e17da3e929cc543",
+      "source_url": "https://mydup.com/our-team/emma-little-pengelly",
+      "kind": "web_review_notes",
+      "file": "5147d8f41e17da3e929cc54323b4b06928f5497c097ec0e2b1fdd506c0447b28.json",
+      "sha256": "5147d8f41e17da3e929cc54323b4b06928f5497c097ec0e2b1fdd506c0447b28",
+      "bytes": 1007,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-aa36e7a9fd7fffda3748eeec",
+      "source_url": "https://andreas-bovenschulte.de/ueber-spd-spitzenkandidat-andreas-bovenschulte-spd-bremen/",
+      "kind": "web_review_notes",
+      "file": "aa36e7a9fd7fffda3748eeec7125866f24dc229ce9a6a597e1dbe60269dfc558.json",
+      "sha256": "aa36e7a9fd7fffda3748eeec7125866f24dc229ce9a6a597e1dbe60269dfc558",
+      "bytes": 725,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-798d1c79736fd0b5ef0b7fb5",
+      "source_url": "https://hessen.de/regierung/ministerpraesident/lebenslauf-des-ministerpraesidenten",
+      "kind": "web_review_notes",
+      "file": "798d1c79736fd0b5ef0b7fb57a28edc8b1f9483c51bb1a2c9dbe212036ae7ff5.json",
+      "sha256": "798d1c79736fd0b5ef0b7fb57a28edc8b1f9483c51bb1a2c9dbe212036ae7ff5",
+      "bytes": 688,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-d5bac551c2e22d4d304a86b1",
+      "source_url": "https://www.landtag-mv.de/abgeordnete-und-fraktionen/abgeordnete/abgeordnetenportraet/manuela-schwesig",
+      "kind": "web_review_notes",
+      "file": "d5bac551c2e22d4d304a86b146c96e795d53862dab6e12d370c3cc77cce4884a.json",
+      "sha256": "d5bac551c2e22d4d304a86b146c96e795d53862dab6e12d370c3cc77cce4884a",
+      "bytes": 726,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-a6aad2b5112aec4780d533a8",
+      "source_url": "https://www.cdu.de/aktuelles/cdu-deutschlands/gordon-schnieder-kurs-auf-aufschwung-und-staerke/",
+      "kind": "web_review_notes",
+      "file": "a6aad2b5112aec4780d533a85a9ac57f9fa82782cfe399251c29cff07384f648.json",
+      "sha256": "a6aad2b5112aec4780d533a85a9ac57f9fa82782cfe399251c29cff07384f648",
+      "bytes": 715,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-9ddba3c8ed25e648a491c5a7",
+      "source_url": "https://www.spd.de/ueber-uns/ministerpraesidentinnen/ministerpraesidentinnen-detailseite/speaker/anke-rehlinger-1",
+      "kind": "web_review_notes",
+      "file": "9ddba3c8ed25e648a491c5a70ec1d59c1028f25a6158a2f7112746e9a1c1752a.json",
+      "sha256": "9ddba3c8ed25e648a491c5a70ec1d59c1028f25a6158a2f7112746e9a1c1752a",
+      "bytes": 754,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-093a3b7e7e66691480b19f3c",
+      "source_url": "https://www.landtag.sachsen.de/de/abgeordnete/abgeordnetensuche/abgeordneter?id=1163&searchinactiverepresentatives=False&searchwithdistrict=False",
+      "kind": "web_review_notes",
+      "file": "093a3b7e7e66691480b19f3c57832b49574445cedd573f6aa34f541d17b6839f.json",
+      "sha256": "093a3b7e7e66691480b19f3c57832b49574445cedd573f6aa34f541d17b6839f",
+      "bytes": 741,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-26614511ecc32cdf38fa002e",
+      "source_url": "https://www.schleswig-holstein.de/DE/landesregierung/ministerien-behoerden/I/Ministerpraesident/zurPerson",
+      "kind": "web_review_notes",
+      "file": "26614511ecc32cdf38fa002e7560cae039239c456e72f917621205e5877702b6.json",
+      "sha256": "26614511ecc32cdf38fa002e7560cae039239c456e72f917621205e5877702b6",
+      "bytes": 739,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-bff30019cf7e8c210e75a13a",
+      "source_url": "https://www.thueringer-landtag.de/abgeordnete/abgeordnete-fraktionen-sitzordnung/abgeordnetendetails/abgeordneter/mario-voigt/",
+      "kind": "web_review_notes",
+      "file": "bff30019cf7e8c210e75a13abe08a218b74f28a127a58e4a4917e2befbaee72e.json",
+      "sha256": "bff30019cf7e8c210e75a13abe08a218b74f28a127a58e4a4917e2befbaee72e",
+      "bytes": 719,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-4ea51d2c51fc81bb54c6579e",
+      "source_url": "https://www.pp.es/estructura/juan-jesus-vivas-lara/",
+      "kind": "web_review_notes",
+      "file": "4ea51d2c51fc81bb54c6579e564e94051c056c2924e19d8f6a7ac4a6cc665155.json",
+      "sha256": "4ea51d2c51fc81bb54c6579e564e94051c056c2924e19d8f6a7ac4a6cc665155",
+      "bytes": 684,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-9c2298314148f839758bd15a",
+      "source_url": "https://www.pp.es/estructura/juan-jose-imbroda-ortiz/",
+      "kind": "web_review_notes",
+      "file": "9c2298314148f839758bd15af5976fe36839fad031f24b0f0d9085a258b06818.json",
+      "sha256": "9c2298314148f839758bd15af5976fe36839fad031f24b0f0d9085a258b06818",
+      "bytes": 678,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-aeaf287f49fdd0604f85466a",
+      "source_url": "https://www.bundeskanzleramt.gv.at/dam/jcr%3A2aecc61b-8d80-4fc5-8d61-0d4f6e9102c5/07032025_cv_stocker_de.pdf",
+      "kind": "web_review_notes",
+      "file": "aeaf287f49fdd0604f85466a8ff4074d53bdb6c1fde5603d2e308fdaf6cbf785.json",
+      "sha256": "aeaf287f49fdd0604f85466a8ff4074d53bdb6c1fde5603d2e308fdaf6cbf785",
+      "bytes": 755,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-6e9b10049f0ee85cf46f9b46",
+      "source_url": "https://premier.be/en/biography",
+      "kind": "web_review_notes",
+      "file": "6e9b10049f0ee85cf46f9b46a64af59195985f575213280bea735bc8f7abf62d.json",
+      "sha256": "6e9b10049f0ee85cf46f9b46a64af59195985f575213280bea735bc8f7abf62d",
+      "bytes": 655,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-7511a6c1360a9df7befffc2b",
+      "source_url": "https://gov.bg/en/Cabinet/Prime-Minister/Rumen-Radev",
+      "kind": "web_review_notes",
+      "file": "7511a6c1360a9df7befffc2b56152afbe870ce0a79b68a9ac31882ad753f2ce1.json",
+      "sha256": "7511a6c1360a9df7befffc2b56152afbe870ce0a79b68a9ac31882ad753f2ce1",
+      "bytes": 703,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-0c9f0b026bc448bb6b136759",
+      "source_url": "https://vlada.gov.hr/the-prime-minister/14973",
+      "kind": "web_review_notes",
+      "file": "0c9f0b026bc448bb6b13675989e5fee111e851a49b83407058128c036056b7da.json",
+      "sha256": "0c9f0b026bc448bb6b13675989e5fee111e851a49b83407058128c036056b7da",
+      "bytes": 694,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-594af4be0ec795bb45f06cfe",
+      "source_url": "https://www.europarl.europa.eu/RegData/etudes/ATAG/2026/608781/EPRS_ATA%282026%29608781_EN.pdf",
+      "kind": "web_review_notes",
+      "file": "594af4be0ec795bb45f06cfefc48f7956e1d4be1ba3c98c0aa9591a47d330482.json",
+      "sha256": "594af4be0ec795bb45f06cfefc48f7956e1d4be1ba3c98c0aa9591a47d330482",
+      "bytes": 837,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-63edde6df5851158450a95a5",
+      "source_url": "https://www.gov.cy/en/president-of-the-republic-presidency/speech-by-the-president-of-the-republic-mr-nikos-christodoulides-at-the-european-parliament-this-is-europe-plenary-debates-with-leaders-in-strasbourg/",
+      "kind": "web_review_notes",
+      "file": "63edde6df5851158450a95a551796d35cbe589961a61aae9ccc26f1a23acc655.json",
+      "sha256": "63edde6df5851158450a95a551796d35cbe589961a61aae9ccc26f1a23acc655",
+      "bytes": 812,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-acd89294c7f783e00506806d",
+      "source_url": "https://www.valitsus.ee/peaminister-ministrid/peaminister/kristen-michal",
+      "kind": "web_review_notes",
+      "file": "acd89294c7f783e00506806d5b0ff3d98d39705263272e12117a25bed0567eff.json",
+      "sha256": "acd89294c7f783e00506806d5b0ff3d98d39705263272e12117a25bed0567eff",
+      "bytes": 706,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-7d280d2e2878db4a8610da05",
+      "source_url": "https://valtioneuvosto.fi/en/governments-and-ministers/ministers/-/min/orpo/paaministeri",
+      "kind": "web_review_notes",
+      "file": "7d280d2e2878db4a8610da050b3da349552c3166603464415dec5459bd3c5062.json",
+      "sha256": "7d280d2e2878db4a8610da050b3da349552c3166603464415dec5459bd3c5062",
+      "bytes": 735,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-3d7ac2beb7e7dd00424793b2",
+      "source_url": "https://parti-renaissance.fr/le-parti",
+      "kind": "web_review_notes",
+      "file": "3d7ac2beb7e7dd00424793b2228d7b257637781d3b622a2b7fd495ef51f2d672.json",
+      "sha256": "3d7ac2beb7e7dd00424793b2228d7b257637781d3b622a2b7fd495ef51f2d672",
+      "bytes": 618,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-ce0c21a12a6ad2a683f92f9b",
+      "source_url": "https://www.bundesregierung.de/breg-en/federal-cabinet/2343412-2343412",
+      "kind": "web_review_notes",
+      "file": "ce0c21a12a6ad2a683f92f9b108293a698f26608f4dad0dd8047893aa257a1df.json",
+      "sha256": "ce0c21a12a6ad2a683f92f9b108293a698f26608f4dad0dd8047893aa257a1df",
+      "bytes": 719,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-4f9aabad7dd628f4edef2861",
+      "source_url": "https://www.hellenicparliament.gr/en/Vouleftes/Ana-Eklogiki-Perifereia/?MPId=d0750741-dbb8-4bec-9466-526fe9c11773",
+      "kind": "web_review_notes",
+      "file": "4f9aabad7dd628f4edef286175c13971d6a5edca79a1267e891891a76ed5b3e2.json",
+      "sha256": "4f9aabad7dd628f4edef286175c13971d6a5edca79a1267e891891a76ed5b3e2",
+      "bytes": 740,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-b0258abcc0ea503c4abb5714",
+      "source_url": "https://www.fiannafail.ie/taoiseach/micheal-martin?hsLang=en",
+      "kind": "web_review_notes",
+      "file": "b0258abcc0ea503c4abb5714214c97b7fac7c3961be6ef82dd73a0b4e0091fe0.json",
+      "sha256": "b0258abcc0ea503c4abb5714214c97b7fac7c3961be6ef82dd73a0b4e0091fe0",
+      "bytes": 718,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-a67ecd829483607067e53ddc",
+      "source_url": "https://governo.it/it/node/20703",
+      "kind": "web_review_notes",
+      "file": "a67ecd829483607067e53ddcd0d80d423605d80d7fba159c1dc2e1496b11a948.json",
+      "sha256": "a67ecd829483607067e53ddcd0d80d423605d80d7fba159c1dc2e1496b11a948",
+      "bytes": 656,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-0e8817d5b801e539ec915800",
+      "source_url": "https://www.lsm.lv/raksts/zinas/latvija/17.11.2026-andra-kulberga-otras-valdibas-ministri-ari-sesi-bezpartejiskie-un-tikai-viena-sieviete.a671464/",
+      "kind": "web_review_notes",
+      "file": "0e8817d5b801e539ec915800bfd7f16231a81cf5e6dac979f154d7483cf1349b.json",
+      "sha256": "0e8817d5b801e539ec915800bfd7f16231a81cf5e6dac979f154d7483cf1349b",
+      "bytes": 891,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-6686e8472328575dc1d7d049",
+      "source_url": "https://www.mk.gov.lv/lv/jaunums/darbu-sak-andra-kulberga-otra-valdiba",
+      "kind": "web_review_notes",
+      "file": "6686e8472328575dc1d7d049fbca391e671df10437e67d17fec81a1c37495dec.json",
+      "sha256": "6686e8472328575dc1d7d049fbca391e671df10437e67d17fec81a1c37495dec",
+      "bytes": 749,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-c53f8eeb6f702fddce88bc39",
+      "source_url": "https://www.europarl.europa.eu/RegData/etudes/ATAG/2026/608781/EPRS_ATA%282026%29608781_EN.pdf",
+      "kind": "web_review_notes",
+      "file": "c53f8eeb6f702fddce88bc39135e54e8eba0a4601e57457aeebd04d6ea6a5f82.json",
+      "sha256": "c53f8eeb6f702fddce88bc39135e54e8eba0a4601e57457aeebd04d6ea6a5f82",
+      "bytes": 842,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-7d1590e361367b7345947eca",
+      "source_url": "https://pre-prod.vrk.lt/en/president-info",
+      "kind": "web_review_notes",
+      "file": "7d1590e361367b7345947eca86fc16a3e6c79d72e596c38d7dc52eb9498d4bcc.json",
+      "sha256": "7d1590e361367b7345947eca86fc16a3e6c79d72e596c38d7dc52eb9498d4bcc",
+      "bytes": 671,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-880c5021a6ed22b1d318084a",
+      "source_url": "https://csv.lu/en/eis-partei/geschicht/parteipresidenten",
+      "kind": "web_review_notes",
+      "file": "880c5021a6ed22b1d318084acd812f7a45d254fb73619bc5dffe41e28340533d.json",
+      "sha256": "880c5021a6ed22b1d318084acd812f7a45d254fb73619bc5dffe41e28340533d",
+      "bytes": 686,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-cf6eccb879c8ca79211d6d03",
+      "source_url": "https://www.parlament.mt/en/15th-leg/political-groups/labour-party/abela-robert/",
+      "kind": "web_review_notes",
+      "file": "cf6eccb879c8ca79211d6d030f9af539c53104405c7889fad4fbdcd0eb8795e1.json",
+      "sha256": "cf6eccb879c8ca79211d6d030f9af539c53104405c7889fad4fbdcd0eb8795e1",
+      "bytes": 733,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-49917521fb136f0ad051de97",
+      "source_url": "https://www.government.nl/government/members-of-cabinet/rob-jetten",
+      "kind": "web_review_notes",
+      "file": "49917521fb136f0ad051de97a77676558a69edc88948c8f408cf47c5cb887973.json",
+      "sha256": "49917521fb136f0ad051de97a77676558a69edc88948c8f408cf47c5cb887973",
+      "bytes": 703,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-752dccc364babc4d1a6e9502",
+      "source_url": "https://portugal.gov.pt/en/gc25/prime-minister/about",
+      "kind": "web_review_notes",
+      "file": "752dccc364babc4d1a6e9502aa27619bc46418e7740777deb1d06267363ca738.json",
+      "sha256": "752dccc364babc4d1a6e9502aa27619bc46418e7740777deb1d06267363ca738",
+      "bytes": 717,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-72df0edef39049bda51d7237",
+      "source_url": "https://www.vlada.gov.sk/vlada-sr/predseda-vlady/?highlight=bratislava",
+      "kind": "web_review_notes",
+      "file": "72df0edef39049bda51d7237bd354809958a8385ef10fa32113f0a23ce816d9c.json",
+      "sha256": "72df0edef39049bda51d7237bd354809958a8385ef10fa32113f0a23ce816d9c",
+      "bytes": 697,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-3b314ad033cc08222e497ca3",
+      "source_url": "https://www.gov.si/drzavna-uprava/predsednik-vlade/janez-jansa/",
+      "kind": "web_review_notes",
+      "file": "3b314ad033cc08222e497ca30f5a5ff381b9dc20d877b68bf66e48ed32772ad0.json",
+      "sha256": "3b314ad033cc08222e497ca30f5a5ff381b9dc20d877b68bf66e48ed32772ad0",
+      "bytes": 713,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-47557f902aa888fa2ef258af",
+      "source_url": "https://www.gov.si/en/news/2026-06-05-national-assembly-confirms-new-government-cabinet/",
+      "kind": "web_review_notes",
+      "file": "47557f902aa888fa2ef258afb75e9814ed769d4b15d38dcd511eb6008e8d47a6.json",
+      "sha256": "47557f902aa888fa2ef258afb75e9814ed769d4b15d38dcd511eb6008e8d47a6",
+      "bytes": 732,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-6c2ac59d60e33e5f0c913272",
+      "source_url": "https://www.lamoncloa.gob.es/presidente/biografia/Paginas/index.aspx",
+      "kind": "web_review_notes",
+      "file": "6c2ac59d60e33e5f0c91327200b4d6822c58be8029f0ae4490a1694c5cd7903e.json",
+      "sha256": "6c2ac59d60e33e5f0c91327200b4d6822c58be8029f0ae4490a1694c5cd7903e",
+      "bytes": 741,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1323341fee47f670467f9313",
+      "source_url": "https://republicains.fr/qui-sommes-nous/",
+      "kind": "web_review_notes",
+      "file": "1323341fee47f670467f93135c8aba8709b9809dd58ef498b56b584dcff36ed4.json",
+      "sha256": "1323341fee47f670467f93135c8aba8709b9809dd58ef498b56b584dcff36ed4",
+      "bytes": 706,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-5eb7c7ce8e8506915652fb8e",
+      "source_url": "https://www.lemonde.fr/politique/article/2026/12/03/presidentielle-2027-attaquees-par-les-candidats-les-regions-repliquent_6817808_823448.html",
+      "kind": "web_review_notes",
+      "file": "5eb7c7ce8e8506915652fb8e809d0581cc2205e14ccf972138ce46f6db1b6982.json",
+      "sha256": "5eb7c7ce8e8506915652fb8e809d0581cc2205e14ccf972138ce46f6db1b6982",
+      "bytes": 758,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-bf2697bab6ff99a8128f108c",
+      "source_url": "https://www.bourgognefranchecomte.fr/node/4291",
+      "kind": "web_review_notes",
+      "file": "bf2697bab6ff99a8128f108c5e452bdb75403a138e6c792b84a9f038a7cddc97.json",
+      "sha256": "bf2697bab6ff99a8128f108c5e452bdb75403a138e6c792b84a9f038a7cddc97",
+      "bytes": 684,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-2b1851e84642f466386ac94f",
+      "source_url": "https://www.normandie.fr/le-president",
+      "kind": "web_review_notes",
+      "file": "2b1851e84642f466386ac94fe86cf6f7bd1ebe7299a3205ba3e8d75119b375b9.json",
+      "sha256": "2b1851e84642f466386ac94fe86cf6f7bd1ebe7299a3205ba3e8d75119b375b9",
+      "bytes": 649,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-e4e9e2e79ca27178e9f27daa",
+      "source_url": "https://republicains.fr/qui-sommes-nous/",
+      "kind": "web_review_notes",
+      "file": "e4e9e2e79ca27178e9f27daa3ac59c4168ccf44dba32c3a5c3e447ed95e53a83.json",
+      "sha256": "e4e9e2e79ca27178e9f27daa3ac59c4168ccf44dba32c3a5c3e447ed95e53a83",
+      "bytes": 703,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-62b3a1c79c3ce26b50c52510",
+      "source_url": "https://www.grandest.fr/elus-regionaux/franck-leroy/",
+      "kind": "web_review_notes",
+      "file": "62b3a1c79c3ce26b50c52510052d768b9381b2c4029c6f8ee346efc6288cd792.json",
+      "sha256": "62b3a1c79c3ce26b50c52510052d768b9381b2c4029c6f8ee346efc6288cd792",
+      "bytes": 755,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-16b419e04fc31a9fd0594034",
+      "source_url": "https://horizonsleparti.fr/organisation/",
+      "kind": "web_review_notes",
+      "file": "16b419e04fc31a9fd05940340906a8b93ac07a131a1018adb875e4d83f882f92.json",
+      "sha256": "16b419e04fc31a9fd05940340906a8b93ac07a131a1018adb875e4d83f882f92",
+      "bytes": 623,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-d89ce785ff47767d7e324177",
+      "source_url": "https://www.bretagne.bzh/region/elus/annuaire/loig-chesnais-girard/",
+      "kind": "web_review_notes",
+      "file": "d89ce785ff47767d7e324177031a9dff8f28309ccaf24265cccb1bae95212c4d.json",
+      "sha256": "d89ce785ff47767d7e324177031a9dff8f28309ccaf24265cccb1bae95212c4d",
+      "bytes": 740,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-c34f35894fe1ce53d8358ec3",
+      "source_url": "https://www.nouvelle-aquitaine.fr/sites/default/files/2026-10/PV%20ADOPTE%20CRNA%20SP%2015%20juin%202026.pdf",
+      "kind": "web_review_notes",
+      "file": "c34f35894fe1ce53d8358ec3f4c538040cf5e1ca19e31202c95e00c96ca3240e.json",
+      "sha256": "c34f35894fe1ce53d8358ec3f4c538040cf5e1ca19e31202c95e00c96ca3240e",
+      "bytes": 852,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-43ac0d8cd82b778d86d6c4de",
+      "source_url": "https://www.laregion.fr/Carole-Delga-rend-hommage-a-Lionel-Jospin",
+      "kind": "web_review_notes",
+      "file": "43ac0d8cd82b778d86d6c4de0d289d1b64eafb078651ff12ef29afb2cfcaa6ad.json",
+      "sha256": "43ac0d8cd82b778d86d6c4de0d289d1b64eafb078651ff12ef29afb2cfcaa6ad",
+      "bytes": 701,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-827ce177d61fe22dfa72b72b",
+      "source_url": "https://republicains.fr/qui-sommes-nous/",
+      "kind": "web_review_notes",
+      "file": "827ce177d61fe22dfa72b72bc242a85a105ad0080c3309d4b0b23bdeffe97dfd.json",
+      "sha256": "827ce177d61fe22dfa72b72bc242a85a105ad0080c3309d4b0b23bdeffe97dfd",
+      "bytes": 707,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-a7153e04176cc9dc95803ee8",
+      "source_url": "https://www.maregionsud.fr/ma-region/president-et-elus/annuaire-des-elus/detail/de-canson-francois",
+      "kind": "web_review_notes",
+      "file": "a7153e04176cc9dc95803ee8fb94590aeedfe9d1b8dc02deca4fb42bba079ac1.json",
+      "sha256": "a7153e04176cc9dc95803ee8fb94590aeedfe9d1b8dc02deca4fb42bba079ac1",
+      "bytes": 877,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-c6f3540aa015e6bd50770fa1",
+      "source_url": "https://www.sudradio.fr/linvite-politique/francois-de-canson-letat-arretez-de-nous-emmerder",
+      "kind": "web_review_notes",
+      "file": "c6f3540aa015e6bd50770fa1392989b5e6c884cb7448a9ac87d6c2f553bb543d.json",
+      "sha256": "c6f3540aa015e6bd50770fa1392989b5e6c884cb7448a9ac87d6c2f553bb543d",
+      "bytes": 721,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-ebc0123533e7c0f63f688c30",
+      "source_url": "https://www.journaldelacorse.corsica/articles/4640/apres-le-vote-a-lassemblee-nationale",
+      "kind": "web_review_notes",
+      "file": "ebc0123533e7c0f63f688c30f09c4775bce701fe952b13d817caca7ae6160874.json",
+      "sha256": "ebc0123533e7c0f63f688c30f09c4775bce701fe952b13d817caca7ae6160874",
+      "bytes": 738,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-254ce058df653957a1d8bc17",
+      "source_url": "https://www.femuacorsica.corsica/fr/u-partitu/i-cunsiglieri-a-lassemblea-di-corsica/",
+      "kind": "web_review_notes",
+      "file": "254ce058df653957a1d8bc17c90e1b4ef137983e481e1aa37939c81a5f896789.json",
+      "sha256": "254ce058df653957a1d8bc17c90e1b4ef137983e481e1aa37939c81a5f896789",
+      "bytes": 736,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-a68560976d2cdc2f667acf1f",
+      "source_url": "https://www.isula.corsica/U-Presidente-di-u-Cunsigliu-esecutivu-di-Corsica_a6.html",
+      "kind": "web_review_notes",
+      "file": "a68560976d2cdc2f667acf1fe98e441352e2813c626fde4d94af139cd30139ff.json",
+      "sha256": "a68560976d2cdc2f667acf1fe98e441352e2813c626fde4d94af139cd30139ff",
+      "bytes": 674,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-e5512ab2130a2db3aea68b2e",
+      "source_url": "https://rci.fm/guadeloupe/infos/Politique/Alliance-Guadeloupeenne-le-nouveau-mouvement-politique-lance-par-Ary-Chalus",
+      "kind": "web_review_notes",
+      "file": "e5512ab2130a2db3aea68b2eed3b324de2d574375562cbf3c21ac15d49661688.json",
+      "sha256": "e5512ab2130a2db3aea68b2eed3b324de2d574375562cbf3c21ac15d49661688",
+      "bytes": 823,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-bda776a1370317776fb11550",
+      "source_url": "https://www.ouest-france.fr/monde/antilles-francaises/",
+      "kind": "web_review_notes",
+      "file": "bda776a1370317776fb115503e666256041e175a9f14776b7630f581e2145d69.json",
+      "sha256": "bda776a1370317776fb115503e666256041e175a9f14776b7630f581e2145d69",
+      "bytes": 713,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-cd862098d96817ce682c32d7",
+      "source_url": "https://radiofusion.fr/serge-letchimy-affiche-clairement-sa-position-face-au-rassemblement-national/",
+      "kind": "web_review_notes",
+      "file": "cd862098d96817ce682c32d75dec8eaf538be6ddcbdf6c6ddc98ebe03be724d0.json",
+      "sha256": "cd862098d96817ce682c32d75dec8eaf538be6ddcbdf6c6ddc98ebe03be724d0",
+      "bytes": 683,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-39b956756b066329c62beb22",
+      "source_url": "https://www.ctguyane.fr/seance-pleniere-extraordinaire-du-26-octobre-2026-jean-paul-fereira-elu-president-de-la-ctg/",
+      "kind": "web_review_notes",
+      "file": "39b956756b066329c62beb226ac07a3332de99a40ea212f28a226c1a6e4a3dc3.json",
+      "sha256": "39b956756b066329c62beb226ac07a3332de99a40ea212f28a226c1a6e4a3dc3",
+      "bytes": 1004,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-e042f4c4c20372e9d468c44c",
+      "source_url": "https://www.lemonde.fr/politique/article/2026/10/12/mobilisation-lyceenne-a-la-reunion-le-maire-lfi-du-tampon-alexis-chaussalet-dans-le-role-du-grand-frere_6792344_823448.html",
+      "kind": "web_review_notes",
+      "file": "e042f4c4c20372e9d468c44ca6dead4351d7ad2f107338fbed95e660f48fe818.json",
+      "sha256": "e042f4c4c20372e9d468c44ca6dead4351d7ad2f107338fbed95e660f48fe818",
+      "bytes": 773,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-b2105664e9e4f3921a2544e2",
+      "source_url": "https://www.lemonde.fr/election-presidentielle-2027/article/2026/08/22/presidentielle-2027-a-mayotte-edouard-philippe-promet-de-fermer-les-vannes-de-l-immigration-a-des-elus-lasses-par-les-promesses_6753542_6205049.html",
+      "kind": "web_review_notes",
+      "file": "b2105664e9e4f3921a2544e29deafe4f83415f9d7b923c031e15fa26ba068ec8.json",
+      "sha256": "b2105664e9e4f3921a2544e29deafe4f83415f9d7b923c031e15fa26ba068ec8",
+      "bytes": 883,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-48817fdf9f1085f928420506",
+      "source_url": "https://forzaitalia.it/presidenti-di-regione/",
+      "kind": "web_review_notes",
+      "file": "48817fdf9f1085f92842050611fe2af9f428d9f54292c24e4f43e5b8cbaa69f8.json",
+      "sha256": "48817fdf9f1085f92842050611fe2af9f428d9f54292c24e4f43e5b8cbaa69f8",
+      "bytes": 638,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-82346cab1b2916cb18eecfe2",
+      "source_url": "https://www.unionvaldotaine.org/mouvement/comite-federal/",
+      "kind": "web_review_notes",
+      "file": "82346cab1b2916cb18eecfe2c0027d9876d5a1b955753ac478a607f495821819.json",
+      "sha256": "82346cab1b2916cb18eecfe2c0027d9876d5a1b955753ac478a607f495821819",
+      "bytes": 628,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-e2fcac5279a7049a2d05f294",
+      "source_url": "https://www.regione.liguria.it/homepage-consiglio/consiglio-regionale/consiglieri/item/42371-marco-bucci-xii.html",
+      "kind": "web_review_notes",
+      "file": "e2fcac5279a7049a2d05f29480bbcc861a408b4510ae0d2b7f890cf12c65d064.json",
+      "sha256": "e2fcac5279a7049a2d05f29480bbcc861a408b4510ae0d2b7f890cf12c65d064",
+      "bytes": 747,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-c9d29381a167f75810943683",
+      "source_url": "https://genova.repubblica.it/cronaca/2026/10/24/news/liguria_insieme_la_convention_civica_di_bucci_sara_presente_alle_prossime_comunali-425673255/",
+      "kind": "web_review_notes",
+      "file": "c9d29381a167f758109436833322df6b50076b065ea1daf505b7aa5fab0a9c94.json",
+      "sha256": "c9d29381a167f758109436833322df6b50076b065ea1daf505b7aa5fab0a9c94",
+      "bytes": 745,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-04bfa7ba4e88b2db00510323",
+      "source_url": "https://legaonline.it/consiglio-federale/",
+      "kind": "web_review_notes",
+      "file": "04bfa7ba4e88b2db00510323952e8135c1afe49fd9eb313f99b510390662fd4a.json",
+      "sha256": "04bfa7ba4e88b2db00510323952e8135c1afe49fd9eb313f99b510390662fd4a",
+      "bytes": 650,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-2c554e562693a9465401b154",
+      "source_url": "https://www.ansa.it/europa/notizie/rubriche/comitato_delle_regioni/2026/11/30/marsilio-fdi-sulle-elezioni-in-spagna-maggioranza-giorgia-fa-scuola-in-europa_c52ec86e-0964-42d7-a554-bd01dcfb9b4c.html",
+      "kind": "web_review_notes",
+      "file": "2c554e562693a9465401b154afba74bcdb63f7de783190ac9f3dd6ef852d3303.json",
+      "sha256": "2c554e562693a9465401b154afba74bcdb63f7de783190ac9f3dd6ef852d3303",
+      "bytes": 832,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-3d3d14bfbcb46ec38cf0e662",
+      "source_url": "https://forzaitalia.it/presidenti-di-regione/",
+      "kind": "web_review_notes",
+      "file": "3d3d14bfbcb46ec38cf0e6622ed38a9b08b68babfe9f08910cb3db6153abe52a.json",
+      "sha256": "3d3d14bfbcb46ec38cf0e6622ed38a9b08b68babfe9f08910cb3db6153abe52a",
+      "bytes": 642,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-d050a2387e350bf5bc054d56",
+      "source_url": "https://www.movimento5stelle.eu/organigramma/",
+      "kind": "web_review_notes",
+      "file": "d050a2387e350bf5bc054d56e002eaf85022416f9bd38296923968898b3af1ba.json",
+      "sha256": "d050a2387e350bf5bc054d56e002eaf85022416f9bd38296923968898b3af1ba",
+      "bytes": 650,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-4a90a4c9e082c1c00c30a001",
+      "source_url": "https://www.ansa.it/sito/notizie/politica/2026/09/16/via-il-bollo-auto-ok-dalle-regioni-di-centrodestra-allarme-di-giani-sui-ristori_3e11bfd6-1681-4df5-a3d8-1a46ee7719a6.html",
+      "kind": "web_review_notes",
+      "file": "4a90a4c9e082c1c00c30a001114545eb167575690b7d4309e3788436861a9598.json",
+      "sha256": "4a90a4c9e082c1c00c30a001114545eb167575690b7d4309e3788436861a9598",
+      "bytes": 732,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1c1ef422c5a05ef6a27bed5c",
+      "source_url": "https://forzaitalia.it/presidenti-di-regione/",
+      "kind": "web_review_notes",
+      "file": "1c1ef422c5a05ef6a27bed5c1b278c5aa481a24286133912e456a73952094576.json",
+      "sha256": "1c1ef422c5a05ef6a27bed5c1b278c5aa481a24286133912e456a73952094576",
+      "bytes": 635,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-4d790f87e9f12c3c4b085169",
+      "source_url": "https://forzaitalia.it/presidenti-di-regione/",
+      "kind": "web_review_notes",
+      "file": "4d790f87e9f12c3c4b085169dcab5a05e20c94e2456de80d767308c33e6c6de3.json",
+      "sha256": "4d790f87e9f12c3c4b085169dcab5a05e20c94e2456de80d767308c33e6c6de3",
+      "bytes": 641,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-b57e5c2b8eedda78e865556f",
+      "source_url": "https://forzaitalia.it/presidenti-di-regione/",
+      "kind": "web_review_notes",
+      "file": "b57e5c2b8eedda78e865556f85ec8a9fac5939c4f9efacacbc37761e9a9e071f.json",
+      "sha256": "b57e5c2b8eedda78e865556f85ec8a9fac5939c4f9efacacbc37761e9a9e071f",
+      "bytes": 640,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-612db22fb24300188b7e6b82",
+      "source_url": "https://www.movimento5stelle.eu/organigramma/",
+      "kind": "web_review_notes",
+      "file": "612db22fb24300188b7e6b82fde45e826aa54565b46ea9b341d11994e3f0db5b.json",
+      "sha256": "612db22fb24300188b7e6b82fde45e826aa54565b46ea9b341d11994e3f0db5b",
+      "bytes": 654,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-8ca82c4f2315f7b4eeb8d128",
+      "source_url": "https://www.svp.eu/de/menschen/arno-kompatscher--2-143.html",
+      "kind": "web_review_notes",
+      "file": "8ca82c4f2315f7b4eeb8d128f6cecda071a5f437c793546329d6f8f00b747494.json",
+      "sha256": "8ca82c4f2315f7b4eeb8d128f6cecda071a5f437c793546329d6f8f00b747494",
+      "bytes": 633,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-5cb41218c53ff91a3ed8d8b0",
+      "source_url": "https://legaonline.it/consiglio-federale/",
+      "kind": "web_review_notes",
+      "file": "5cb41218c53ff91a3ed8d8b080e80d682de13b8416f9571aeaadf166439063dc.json",
+      "sha256": "5cb41218c53ff91a3ed8d8b080e80d682de13b8416f9571aeaadf166439063dc",
+      "bytes": 577,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-a44ac4b6875ad282550cae22",
+      "source_url": "https://legaonline.it/consiglio-federale/",
+      "kind": "web_review_notes",
+      "file": "a44ac4b6875ad282550cae229219027d425802c198ff613994cd5dadab7a96c9.json",
+      "sha256": "a44ac4b6875ad282550cae229219027d425802c198ff613994cd5dadab7a96c9",
+      "bytes": 576,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-82eeb8b4c83d8a5203d94e72",
+      "source_url": "https://legaonline.it/consiglio-federale/",
+      "kind": "web_review_notes",
+      "file": "82eeb8b4c83d8a5203d94e72331be3e1937e8f40029c2dc011bc06bf7ae09edf.json",
+      "sha256": "82eeb8b4c83d8a5203d94e72331be3e1937e8f40029c2dc011bc06bf7ae09edf",
+      "bytes": 581,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1d8c09ef8214df146b7cbb66",
+      "source_url": "https://www.ansa.it/sito/notizie/cronaca/2026/10/13/certificati-e-cpr-cassazione-annulla-la-sospensione-per-tre-dottoresse_304de9d7-9050-4e68-8717-1ff9d953873c.html",
+      "kind": "web_review_notes",
+      "file": "1d8c09ef8214df146b7cbb667b236e1012d3176a9d21ed4509e7213952ae6add.json",
+      "sha256": "1d8c09ef8214df146b7cbb667b236e1012d3176a9d21ed4509e7213952ae6add",
+      "bytes": 754,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-7df9dcfbbcc94dbe080ef374",
+      "source_url": "https://www.ansa.it/english/news/2026/09/16/giani-slams-meloni-reckless-level-of-electoral-demagoguery-with-road-tax_b887b01d-77eb-48f9-a4c7-cb50e062b36f.html",
+      "kind": "web_review_notes",
+      "file": "7df9dcfbbcc94dbe080ef374066ba041b3e6652e91453f9f361ce4c026a9f916.json",
+      "sha256": "7df9dcfbbcc94dbe080ef374066ba041b3e6652e91453f9f361ce4c026a9f916",
+      "bytes": 724,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-6523c894d7180d51e0e57f5c",
+      "source_url": "https://www.ansa.it/umbria/notizie/la_giunta_informa/2026/10/16/la-presidente-dellumbria-proietti-i-cittadini-sono-la-mia-unica-appartenenza_01604c40-9413-4904-a84e-d49ea8344e29.html",
+      "kind": "web_review_notes",
+      "file": "6523c894d7180d51e0e57f5ca7d3ec30a38486b4c5ea6325d550bde41cfd8653.json",
+      "sha256": "6523c894d7180d51e0e57f5ca7d3ec30a38486b4c5ea6325d550bde41cfd8653",
+      "bytes": 943,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-da2d9ea2c6e457fb3bc945b4",
+      "source_url": "https://www.ansa.it/marche/notizie/2026/09/26/acquaroli-a-festa-dellunita-di-pesaro-nel-2027-al-via-il-bando-per-lospedale_601d3ea9-7032-4b62-98a6-8f80dc86ee5d.html",
+      "kind": "web_review_notes",
+      "file": "da2d9ea2c6e457fb3bc945b46b18c9ef331710b8c9eeb0e227b310d0ec417dd8.json",
+      "sha256": "da2d9ea2c6e457fb3bc945b46b18c9ef331710b8c9eeb0e227b310d0ec417dd8",
+      "bytes": 795,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-950c38bf6cf6221d58d2cca7",
+      "source_url": "https://www.consiglio.regione.lazio.it/?id=245&vw=consiglieriDettaglio",
+      "kind": "web_review_notes",
+      "file": "950c38bf6cf6221d58d2cca76e1ef563960a797dbaf16e8abe63b8b3338da521.json",
+      "sha256": "950c38bf6cf6221d58d2cca76e1ef563960a797dbaf16e8abe63b8b3338da521",
+      "bytes": 748,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-0190bfc1d4018c0a3889392e",
+      "source_url": "https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en",
+      "kind": "web_review_notes",
+      "file": "0190bfc1d4018c0a3889392e8a9cd93ab6dce4c51e506f78d568357c18fb227a.json",
+      "sha256": "0190bfc1d4018c0a3889392e8a9cd93ab6dce4c51e506f78d568357c18fb227a",
+      "bytes": 1397,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-f35c59b6007ff558bddca1b3",
+      "source_url": "https://www.consilium.europa.eu/en/topics/the-euro/",
+      "kind": "web_review_notes",
+      "file": "f35c59b6007ff558bddca1b3d4b6f41d6b651efa26f5375ca9274a271f9bb942.json",
+      "sha256": "f35c59b6007ff558bddca1b3d4b6f41d6b651efa26f5375ca9274a271f9bb942",
+      "bytes": 843,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-367bba8bcd6cc75553c3bb2f",
+      "source_url": "https://www.ecb.europa.eu/ecb/decisions/govc/html/index.en.html",
+      "kind": "web_review_notes",
+      "file": "367bba8bcd6cc75553c3bb2fb63bfed7de4c28deee1fde3c4b37e0f6b6d453e6.json",
+      "sha256": "367bba8bcd6cc75553c3bb2fb63bfed7de4c28deee1fde3c4b37e0f6b6d453e6",
+      "bytes": 989,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-0e382d625212cc3c4a1fc35f",
+      "source_url": "https://www.consilium.europa.eu/en/eurogroup/",
+      "kind": "web_review_notes",
+      "file": "0e382d625212cc3c4a1fc35fb3ce6a10e49caabec2d401ffc56c85b052e86815.json",
+      "sha256": "0e382d625212cc3c4a1fc35fb3ce6a10e49caabec2d401ffc56c85b052e86815",
+      "bytes": 1102,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-aebed921006e95a0ebdb7c96",
+      "source_url": "https://commission.europa.eu/about/commission-2024-2029_en",
+      "kind": "web_review_notes",
+      "file": "aebed921006e95a0ebdb7c96c1430eb7b9b8588481103a8df055a11f81093291.json",
+      "sha256": "aebed921006e95a0ebdb7c96c1430eb7b9b8588481103a8df055a11f81093291",
+      "bytes": 825,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-80e17da4ec1759726c91d814",
+      "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
+      "kind": "web_review_notes",
+      "file": "80e17da4ec1759726c91d814bcea300e4b444d7e1ba7910bd2d1caad78fd3e3d.json",
+      "sha256": "80e17da4ec1759726c91d814bcea300e4b444d7e1ba7910bd2d1caad78fd3e3d",
+      "bytes": 835,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-72a79cb8acf41ec4430f1073",
+      "source_url": "https://www.reneweuropegroup.eu/news/2024-11-20/renew-europe-as-pro-european-deal-maker-unites-the-centre-to-defend-europe",
+      "kind": "web_review_notes",
+      "file": "72a79cb8acf41ec4430f10731666003502adf49178032e6760e86bb1330408c7.json",
+      "sha256": "72a79cb8acf41ec4430f10731666003502adf49178032e6760e86bb1330408c7",
+      "bytes": 1600,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-d618edf989ce49029e68e915",
+      "source_url": "https://www.europarl.europa.eu/about-parliament/en/organisation-and-rules/organisation/political-groups",
+      "kind": "web_review_notes",
+      "file": "d618edf989ce49029e68e915729533a1f80a8940b67afd2ec95231810e05bfa6.json",
+      "sha256": "d618edf989ce49029e68e915729533a1f80a8940b67afd2ec95231810e05bfa6",
+      "bytes": 2380,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-f48636aa6042f669bd4a8cca",
+      "source_url": "https://results.elections.europa.eu/en/",
+      "kind": "web_review_notes",
+      "file": "f48636aa6042f669bd4a8cca52cd881d996f65e21acfad8f96e12a48f9e9269c.json",
+      "sha256": "f48636aa6042f669bd4a8cca52cd881d996f65e21acfad8f96e12a48f9e9269c",
+      "bytes": 666,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-ef388ac305c8c646b6312601",
+      "source_url": "https://socialistsanddemocrats.eu/sites/default/files/2026-12/platform-s-midterm-agreement-2027-2029-a-renewed-commitment.pdf",
+      "kind": "web_review_notes",
+      "file": "ef388ac305c8c646b63126017dacc136b56d7efd1f9f36c931f72c4de94afa74.json",
+      "sha256": "ef388ac305c8c646b63126017dacc136b56d7efd1f9f36c931f72c4de94afa74",
+      "bytes": 793,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-26a05fe2aae327441c9c8a6e",
+      "source_url": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.pr261029~abbb6dc64b.en.html",
+      "kind": "web_review_notes",
+      "file": "26a05fe2aae327441c9c8a6eae1424b7d217a6efc5a928416ea3da9d87910cce.json",
+      "sha256": "26a05fe2aae327441c9c8a6eae1424b7d217a6efc5a928416ea3da9d87910cce",
+      "bytes": 869,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-62189ae5754450fcbce0a59c",
+      "source_url": "https://www.consilium.europa.eu/en/press/press-releases/2026/11/26/european-council-puts-forward-pablo-hernandez-de-cos-as-next-president-of-the-european-central-bank/",
+      "kind": "web_review_notes",
+      "file": "62189ae5754450fcbce0a59ce9d6c0d801c14f8e13cdd13d4335cd2f5a486859.json",
+      "sha256": "62189ae5754450fcbce0a59ce9d6c0d801c14f8e13cdd13d4335cd2f5a486859",
+      "bytes": 783,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1cee04bba79195f0dc285a4f",
+      "source_url": "https://www.usa.gov/branches-of-government",
+      "kind": "web_review_notes",
+      "file": "1cee04bba79195f0dc285a4ff50b5ab03d98d9ef35b8f55c8b0e2905c2570a38.json",
+      "sha256": "1cee04bba79195f0dc285a4ff50b5ab03d98d9ef35b8f55c8b0e2905c2570a38",
+      "bytes": 1199,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-4d312d62ac3196d879ec7f97",
+      "source_url": "https://www.whitehouse.gov/administration/donald-j-trump/",
+      "kind": "web_review_notes",
+      "file": "4d312d62ac3196d879ec7f975cf38136cfd841e45fbbe589523b6942df6b3944.json",
+      "sha256": "4d312d62ac3196d879ec7f975cf38136cfd841e45fbbe589523b6942df6b3944",
+      "bytes": 735,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1a3b4b87c6b68a3d246d3f53",
+      "source_url": "https://docquery.fec.gov/pdf/958/202312119599436958/202312119599436958.pdf",
+      "kind": "web_review_notes",
+      "file": "1a3b4b87c6b68a3d246d3f535bdf4f15b2441aa947e871bc9abc30a38b55cfda.json",
+      "sha256": "1a3b4b87c6b68a3d246d3f535bdf4f15b2441aa947e871bc9abc30a38b55cfda",
+      "bytes": 955,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-5ad17a8c35b774d7cfc247ca",
+      "source_url": "https://www.house.gov/leadership",
+      "kind": "web_review_notes",
+      "file": "5ad17a8c35b774d7cfc247cae1627e7466a7c58be9b2e283b39155986885e6df.json",
+      "sha256": "5ad17a8c35b774d7cfc247cae1627e7466a7c58be9b2e283b39155986885e6df",
+      "bytes": 1190,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-2123c036493e0bcb44162321",
+      "source_url": "https://www.senate.gov/history/partydiv.htm?lv=true",
+      "kind": "web_review_notes",
+      "file": "2123c036493e0bcb441623217d75ed69d35a65389ba6779c1ac5e13bc3f4f88f.json",
+      "sha256": "2123c036493e0bcb441623217d75ed69d35a65389ba6779c1ac5e13bc3f4f88f",
+      "bytes": 897,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-4a4b029bfa47d2d17dac5b96",
+      "source_url": "https://www.parliament.uk/about/how/role/",
+      "kind": "web_review_notes",
+      "file": "4a4b029bfa47d2d17dac5b96326c0e2e9d46621849a5ddd769912399055a53a6.json",
+      "sha256": "4a4b029bfa47d2d17dac5b96326c0e2e9d46621849a5ddd769912399055a53a6",
+      "bytes": 828,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-e23ebcf81c4c486998b3d2e1",
+      "source_url": "https://www.gov.uk/government/ministers/prime-minister",
+      "kind": "web_review_notes",
+      "file": "e23ebcf81c4c486998b3d2e1cbc1fe5cd5b9dc43bd11755c659f3d0c50b10b43.json",
+      "sha256": "e23ebcf81c4c486998b3d2e1cbc1fe5cd5b9dc43bd11755c659f3d0c50b10b43",
+      "bytes": 569,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-3ecfe0eb9f9e585550f73483",
+      "source_url": "https://members.parliament.uk/member/1427/career",
+      "kind": "web_review_notes",
+      "file": "3ecfe0eb9f9e585550f73483aacce82a6ddee46d2f47caa26461005988e3ef09.json",
+      "sha256": "3ecfe0eb9f9e585550f73483aacce82a6ddee46d2f47caa26461005988e3ef09",
+      "bytes": 796,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-394b4e209dc0619789742a1a",
+      "source_url": "https://members.parliament.uk/parties/Commons",
+      "kind": "web_review_notes",
+      "file": "394b4e209dc0619789742a1ace1b5f99bc3162bbfcc01241addf57cc5260248d.json",
+      "sha256": "394b4e209dc0619789742a1ace1b5f99bc3162bbfcc01241addf57cc5260248d",
+      "bytes": 3429,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-d0b702501dccd6ee30724736",
+      "source_url": "https://www.gesetze-im-internet.juris.de/englisch_gg/englisch_gg.html",
+      "kind": "web_review_notes",
+      "file": "d0b702501dccd6ee307247362e45f025584b482d1f76d3154654241fab7456f7.json",
+      "sha256": "d0b702501dccd6ee307247362e45f025584b482d1f76d3154654241fab7456f7",
+      "bytes": 1138,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-0e814810905c9674db34671b",
+      "source_url": "https://www.bundesregierung.de/breg-de/schwerpunkte/wirksam-regieren/schwerpunkt-des-koalitionsvertrags-2344224",
+      "kind": "web_review_notes",
+      "file": "0e814810905c9674db34671b3f27b94300cc28a0a423f48b6054c3955ffdc131.json",
+      "sha256": "0e814810905c9674db34671b3f27b94300cc28a0a423f48b6054c3955ffdc131",
+      "bytes": 1316,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-a4464434b57d87afb193daf5",
+      "source_url": "https://www.bundestag.de/dokumente/textarchiv/2026/kw37-de-generaldebatte-1194750",
+      "kind": "web_review_notes",
+      "file": "a4464434b57d87afb193daf5a04cb56f462e753d8091e8a63d78fdee8a386d6a.json",
+      "sha256": "a4464434b57d87afb193daf5a04cb56f462e753d8091e8a63d78fdee8a386d6a",
+      "bytes": 1481,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-d8ac87cc9fc23401fc40e45d",
+      "source_url": "https://www.boe.es/buscar/act.php?id=BOE-A-1978-31229",
+      "kind": "web_review_notes",
+      "file": "d8ac87cc9fc23401fc40e45da8fe40a78ef53ee03150058898ee494f8056ba8b.json",
+      "sha256": "d8ac87cc9fc23401fc40e45da8fe40a78ef53ee03150058898ee494f8056ba8b",
+      "bytes": 849,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-4ea4f48f822b62b03a28afaf",
+      "source_url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25185",
+      "kind": "web_review_notes",
+      "file": "4ea4f48f822b62b03a28afaf6a6d7db5a53be052789ef2e0c20f9523918f568b.json",
+      "sha256": "4ea4f48f822b62b03a28afaf6a6d7db5a53be052789ef2e0c20f9523918f568b",
+      "bytes": 978,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-9f2dc941f96a6a424321fb88",
+      "source_url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25186&lang=es",
+      "kind": "web_review_notes",
+      "file": "9f2dc941f96a6a424321fb8899c1dc2214f3ca5cac71223ce2220af2415969ea.json",
+      "sha256": "9f2dc941f96a6a424321fb8899c1dc2214f3ca5cac71223ce2220af2415969ea",
+      "bytes": 842,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-43b9121556ca3ae49deef60c",
+      "source_url": "https://www.lamoncloa.gob.es/Documents/2025/descripcion-datos-abiertos-cumpliendo-diciembre.pdf",
+      "kind": "web_review_notes",
+      "file": "43b9121556ca3ae49deef60cc55c18d652a182e0f6a9197e4c7c5f4248b23646.json",
+      "sha256": "43b9121556ca3ae49deef60cc55c18d652a182e0f6a9197e4c7c5f4248b23646",
+      "bytes": 1239,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-5c39928ea859b8f012c45ae5",
+      "source_url": "https://www.boe.es/eli/es/rd/2026/10/05/806/dof/spa/pdf",
+      "kind": "web_review_notes",
+      "file": "5c39928ea859b8f012c45ae5ac612c5a172d5706d40f349b598d25fb42f49ae9.json",
+      "sha256": "5c39928ea859b8f012c45ae5ac612c5a172d5706d40f349b598d25fb42f49ae9",
+      "bytes": 849,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-766e09cdc0b2b9d4fcb8aacd",
+      "source_url": "https://www.congreso.es/gl/notas-de-prensa?_notasprensa_mvcPath=detalle&_notasprensa_notaId=45709&p_p_id=notasprensa&p_p_lifecycle=0&p_p_mode=view&p_p_state=normal",
+      "kind": "web_review_notes",
+      "file": "766e09cdc0b2b9d4fcb8aacd611d60c9d3ba19a06e8f301c65bb3fa5e7d34d05.json",
+      "sha256": "766e09cdc0b2b9d4fcb8aacd611d60c9d3ba19a06e8f301c65bb3fa5e7d34d05",
+      "bytes": 795,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-c147c61c2f06c40f8c813e08",
+      "source_url": "https://www.pp.es/presidente/",
+      "kind": "web_review_notes",
+      "file": "c147c61c2f06c40f8c813e08ba72e81a665cc9bd7c79624a0ae223c75c3dbf7a.json",
+      "sha256": "c147c61c2f06c40f8c813e08ba72e81a665cc9bd7c79624a0ae223c75c3dbf7a",
+      "bytes": 850,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-d404fe7fcf427decb55f6066",
+      "source_url": "https://www.voxespana.es/abascal/es-sentido-comun-estas-son-las-medidas-de-vox-para-el-29n-20261112?amp=&noamp=mobile",
+      "kind": "web_review_notes",
+      "file": "d404fe7fcf427decb55f6066272d1cd412ea911d855b1e30392cd3399a455ecc.json",
+      "sha256": "d404fe7fcf427decb55f6066272d1cd412ea911d855b1e30392cd3399a455ecc",
+      "bytes": 1042,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-b083b11ea44f0e81f0d300b0",
+      "source_url": "https://qpc360.conseil-constitutionnel.fr/constitution-4-octobre-1958",
+      "kind": "web_review_notes",
+      "file": "b083b11ea44f0e81f0d300b02c16db66214038177f4d33024053aa9a7958c8f8.json",
+      "sha256": "b083b11ea44f0e81f0d300b02c16db66214038177f4d33024053aa9a7958c8f8",
+      "bytes": 1171,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-63060c95b2bb49be2dd8badb",
+      "source_url": "https://www.info.gouv.fr/composition-du-gouvernement",
+      "kind": "web_review_notes",
+      "file": "63060c95b2bb49be2dd8badb173f8b50c5dc813622bd0e8f9565e49657d81101.json",
+      "sha256": "63060c95b2bb49be2dd8badb173f8b50c5dc813622bd0e8f9565e49657d81101",
+      "bytes": 799,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1eb60e3af2f0337bba982b3e",
+      "source_url": "https://www.elysee.fr/front/pdf/elysee-module-27840-fr.pdf",
+      "kind": "web_review_notes",
+      "file": "1eb60e3af2f0337bba982b3eb4394b3ba6f47d27b8ddd8a22a2721b3b62e2065.json",
+      "sha256": "1eb60e3af2f0337bba982b3eb4394b3ba6f47d27b8ddd8a22a2721b3b62e2065",
+      "bytes": 774,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-e7ecbe7a3d6f8e69e7d6c324",
+      "source_url": "https://www.assemblee-nationale.fr/dyn/17/comptes-rendus/seance/session-ordinaire-de-2026-2027/premiere-seance-du-vendredi-11-decembre-2026",
+      "kind": "web_review_notes",
+      "file": "e7ecbe7a3d6f8e69e7d6c3240aab8630aacb4c65af011dcc36c557a65fc8c718.json",
+      "sha256": "e7ecbe7a3d6f8e69e7d6c3240aab8630aacb4c65af011dcc36c557a65fc8c718",
+      "bytes": 1141,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-f27dc91457a88aea62f28010",
+      "source_url": "https://www.senat.fr/vos-senateurs/groupes-politiques/les-groupes-politiques-du-senat-declarations-politiques-2026.html",
+      "kind": "web_review_notes",
+      "file": "f27dc91457a88aea62f28010e5b044904e4878994c339eeab8566d1856f57173.json",
+      "sha256": "f27dc91457a88aea62f28010e5b044904e4878994c339eeab8566d1856f57173",
+      "bytes": 1111,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1120f38406ff4349f120af2c",
+      "source_url": "https://www.lemonde.fr/politique/article/2026/06/01/quand-la-presidentielle-met-a-mal-le-principe-de-neutralite-du-gouvernement-lecornu_6695942_823448.html",
+      "kind": "web_review_notes",
+      "file": "1120f38406ff4349f120af2c5840288f836c55af111cace13f5859612b9f557a.json",
+      "sha256": "1120f38406ff4349f120af2c5840288f836c55af111cace13f5859612b9f557a",
+      "bytes": 1698,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-d2465c1283d9c36e3c3154e7",
+      "source_url": "https://www.assemblee-nationale.fr/dyn/17/textes/l17b3488-n27_motion-censure",
+      "kind": "web_review_notes",
+      "file": "d2465c1283d9c36e3c3154e720c152ffd6aa125df90dd58ba36d0ad2ec735395.json",
+      "sha256": "d2465c1283d9c36e3c3154e720c152ffd6aa125df90dd58ba36d0ad2ec735395",
+      "bytes": 1651,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-7b133662ef742b1c5b1b7f4c",
+      "source_url": "https://www.quirinale.it/allegati_statici/costituzione/costituzione_en.pdf",
+      "kind": "web_review_notes",
+      "file": "7b133662ef742b1c5b1b7f4c961cc46231a206b0b2bcc4132a458696209a1723.json",
+      "sha256": "7b133662ef742b1c5b1b7f4c961cc46231a206b0b2bcc4132a458696209a1723",
+      "bytes": 1193,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1d9eca3cad65c5cae9352328",
+      "source_url": "https://presidenza.governo.it/AmministrazioneTrasparente/Organizzazione/OrganiIndirizzoPolitico/",
+      "kind": "web_review_notes",
+      "file": "1d9eca3cad65c5cae9352328572a2e5b4ede3a4162dec3ae819f17a57fc60ab1.json",
+      "sha256": "1d9eca3cad65c5cae9352328572a2e5b4ede3a4162dec3ae819f17a57fc60ab1",
+      "bytes": 1035,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-13a58fa919c21ba64b99cb33",
+      "source_url": "https://www.quirinale.it/it/foto/mattarella-incontra-presidente-consiglio-altri-membri-governo-vista-consiglio-europeo-5",
+      "kind": "web_review_notes",
+      "file": "13a58fa919c21ba64b99cb3339deb80c777acea0189c0ea9f4e7fff7f2d98f9f.json",
+      "sha256": "13a58fa919c21ba64b99cb3339deb80c777acea0189c0ea9f4e7fff7f2d98f9f",
+      "bytes": 933,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1690e795916e998a58129bd5",
+      "source_url": "https://www.ansa.it/sito/notizie/politica/2026/11/19/focus-su-pensioni-e-sanita-al-vertice-di-maggioranza-meloni-chiede-basta-divisioni_f14af22e-5fa1-4851-b2a1-60f52ce6bb6e.html",
+      "kind": "web_review_notes",
+      "file": "1690e795916e998a58129bd588c439555269b88c1ef4f1ced0b83f8415713ab6.json",
+      "sha256": "1690e795916e998a58129bd588c439555269b88c1ef4f1ced0b83f8415713ab6",
+      "bytes": 1711,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-db3f6d985334a0ffe7b132af",
+      "source_url": "https://www.noimoderati.it/news-e-media/166",
+      "kind": "web_review_notes",
+      "file": "db3f6d985334a0ffe7b132af357b5e3378ad1577212d715d0f386afdbb282521.json",
+      "sha256": "db3f6d985334a0ffe7b132af357b5e3378ad1577212d715d0f386afdbb282521",
+      "bytes": 846,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-1ed07a766baaffcf28ead7e5",
+      "source_url": "https://www.ansa.it/sito/notizie/politica/2026/02/25/ok-definitivo-al-senato-al-decreto-ucraina-con-la-fiducia_816e8747-323a-4e7f-b8a2-7e143d0a7033.html",
+      "kind": "web_review_notes",
+      "file": "1ed07a766baaffcf28ead7e549e34f2f484fd08e46a2216bf38ae2370f4e085c.json",
+      "sha256": "1ed07a766baaffcf28ead7e549e34f2f484fd08e46a2216bf38ae2370f4e085c",
+      "bytes": 2227,
+      "checked_at": "2026-12-12"
+    },
+    {
+      "id": "e-politics-18a00125ae1392430264b04a",
+      "source_url": "https://www.camera.it/leg19/1079?anno=2026&file=indice_stenografico&giorno=23&idCommissione=03&idLegislatura=19&mese=07&numero=0053&sottotipologia=c03_discriminazioni&tipologia=indag",
+      "kind": "web_review_notes",
+      "file": "18a00125ae1392430264b04ac6ba6f907cb48af91b64bcf54831b425ff7ef8f0.json",
+      "sha256": "18a00125ae1392430264b04ac6ba6f907cb48af91b64bcf54831b425ff7ef8f0",
+      "bytes": 778,
       "checked_at": "2026-12-12"
     }
   ],
@@ -7553,14 +8714,23 @@
           "holder": "Muriel Bowser",
           "source_url": "https://mayor.dc.gov/release/mayor-bowser-delivers-farewell-address-reflects-three-terms-mayor-state-district-strong",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "2026-12-09官方告別演說仍以Mayor任職；不把已當選但尚未就任的新首長列為現任。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party": "Democratic",
+          "note": "2026-12-09官方告別演說仍以Mayor任職；不把已當選但尚未就任的新首長列為現任。；原始頁未能下載，依官方頁面人工核對並保存筆記。\n黨派證據為本任當選時登記；2026-12-09市長官網告別演說仍以現任市長稱之，新當選人不能提前代入現任。",
           "evidence_ids": [
-            "e-5338b3839b051d52-bb1f463c"
+            "e-5338b3839b051d52-bb1f463c",
+            "e-politics-6a64d38340335e56250e8095"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "election_party",
+          "party_source_url": "https://electionresults.dcboe.org/Downloads/Reports/November_8_2022_General_Election_Certified_Results.pdf",
+          "party_sources": [
+            {
+              "name": "DC Board of Elections · 2022 certified results",
+              "url": "https://electionresults.dcboe.org/Downloads/Reports/November_8_2022_General_Election_Certified_Results.pdf"
+            }
+          ]
         },
         {
           "code": "12",
@@ -8321,14 +9491,106 @@
       ],
       "pending": [
         {
-          "topic": "politics",
-          "detail": "50州首長、黨籍及NGA所列本屆任期已核對；DC市長本次僅核對姓名及職位。完整州議會控制、反對黨、內閣及未就任當選人不由首長黨籍推定。"
-        },
-        {
           "topic": "companies",
           "detail": "本次為代表公司清單，未覆蓋全部指數公司；個股指數權重及Revenue/GDP指標未由營收或總部地址推導。"
+        },
+        {
+          "topic": "politics",
+          "detail": "51 筆首長逐筆回查，50 筆具個人／聯任黨籍或無黨籍證據；其餘按實際來源標示議會組別、政治聯盟、本任選舉黨別或待核實。地方完整執政聯盟與反對黨名單不由首長黨籍推定；全國政治關係另列核對版本。"
         }
-      ]
+      ],
+      "national": {
+        "system": "聯邦總統制共和國；行政、立法與司法三權分立。",
+        "structure": [
+          {
+            "label": "行政",
+            "value": "總統為國家元首及行政部門領導人；副總統與內閣屬行政部門。",
+            "source_url": "https://www.usa.gov/branches-of-government"
+          },
+          {
+            "label": "立法",
+            "value": "國會由參議院及眾議院組成，與總統分別產生。",
+            "source_url": "https://www.usa.gov/branches-of-government"
+          },
+          {
+            "label": "司法",
+            "value": "最高法院及其他聯邦法院構成司法部門。",
+            "source_url": "https://www.usa.gov/branches-of-government"
+          },
+          {
+            "label": "現屆國會",
+            "value": "第119屆任期至2027-01-03，參議院現屆多數為共和黨；中期選舉當選不代表新會期已就職。",
+            "source_url": "https://www.senate.gov/history/partydiv.htm?lv=true"
+          },
+          {
+            "label": "眾議院現任多數",
+            "value": "共和黨為現任多數黨，議長為Mike Johnson；民主黨由Hakeem Jeffries領導。",
+            "source_url": "https://www.house.gov/leadership"
+          }
+        ],
+        "leadership": [
+          {
+            "office": "總統",
+            "holder": "Donald J. Trump",
+            "source_url": "https://www.whitehouse.gov/administration/donald-j-trump/"
+          },
+          {
+            "office": "眾議院議長",
+            "holder": "Mike Johnson",
+            "source_url": "https://www.house.gov/leadership",
+            "party": "Republican"
+          }
+        ],
+        "governing": [
+          {
+            "name": "Republican Party",
+            "role": "總統參選時登記所屬政黨；目前政府由Trump領導。",
+            "source_url": "https://docquery.fec.gov/pdf/958/202312119599436958/202312119599436958.pdf",
+            "party_basis": "election_party"
+          }
+        ],
+        "opposition": [
+          {
+            "name": "Democratic Party",
+            "role": "主要國會在野黨；眾議院少數黨領袖為Hakeem Jeffries。",
+            "source_url": "https://www.house.gov/leadership"
+          }
+        ],
+        "note": "美國沒有議會制的聯合內閣／法定反對黨領袖制度。總統所屬政黨、國會多數與州政府黨籍分開標示；2026中期選舉當選不代表新會期已就職。",
+        "source_name": "政府、議會、政黨與可信報導逐項核對",
+        "source_url": "https://www.usa.gov/branches-of-government",
+        "checked_at": "2026-12-12",
+        "period": "2026-12-12 核對快照；任職與生效時點以逐項備註為準",
+        "sources": [
+          {
+            "name": "USAGov · Branches of government",
+            "url": "https://www.usa.gov/branches-of-government"
+          },
+          {
+            "name": "White House · President Donald J. Trump",
+            "url": "https://www.whitehouse.gov/administration/donald-j-trump/"
+          },
+          {
+            "name": "FEC · Donald J. Trump Form 2",
+            "url": "https://docquery.fec.gov/pdf/958/202312119599436958/202312119599436958.pdf"
+          },
+          {
+            "name": "U.S. House · Leadership",
+            "url": "https://www.house.gov/leadership"
+          },
+          {
+            "name": "U.S. Senate · Party Division",
+            "url": "https://www.senate.gov/history/partydiv.htm?lv=true"
+          }
+        ],
+        "evidence_ids": [
+          "e-politics-1cee04bba79195f0dc285a4f",
+          "e-politics-4d312d62ac3196d879ec7f97",
+          "e-politics-1a3b4b87c6b68a3d246d3f53",
+          "e-politics-5ad17a8c35b774d7cfc247ca",
+          "e-politics-2123c036493e0bcb44162321"
+        ]
+      }
     },
     "UK": {
       "companies": [
@@ -9990,14 +11252,23 @@
           "holder": "Rhun ap Iorwerth",
           "source_url": "https://www.gov.wales/rhun-ap-iorwerth-ms",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Plaid Cymru",
           "evidence_ids": [
-            "e-7900203ca6b675fd-69e30288"
+            "e-7900203ca6b675fd-69e30288",
+            "e-politics-6807a0265dbd83b2bf89a0c0"
           ],
           "source_name": "Official officeholder source",
           "period": "自 2026-05-12",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://senedd.wales/people/rhun-ap-iorwerth-ms/",
+          "party_sources": [
+            {
+              "name": "Senedd · Rhun ap Iorwerth MS",
+              "url": "https://senedd.wales/people/rhun-ap-iorwerth-ms/"
+            }
+          ]
         },
         {
           "code": "UKM",
@@ -10023,21 +11294,31 @@
           "holder": "Michelle O’Neill / Emma Little-Pengelly",
           "source_url": "https://www.executiveoffice-ni.gov.uk/articles/executive-office-ministers",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Sinn Féin / DUP",
           "note": "聯合領導職位，兩人一併列出；本筆不推定完整內閣聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-fd801e03d8e007dd-9bd1aaae"
+            "e-fd801e03d8e007dd-9bd1aaae",
+            "e-politics-25136587e22c547442866b37",
+            "e-politics-5147d8f41e17da3e929cc543"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "joint_holders",
+          "party_source_url": "https://sinnfein.ie/representatives/michelle-oneill-mla/",
+          "party_sources": [
+            {
+              "name": "Sinn Féin · Michelle O’Neill MLA",
+              "url": "https://sinnfein.ie/representatives/michelle-oneill-mla/"
+            },
+            {
+              "name": "DUP · Emma Little-Pengelly MLA",
+              "url": "https://mydup.com/our-team/emma-little-pengelly"
+            }
+          ]
         }
       ],
       "pending": [
-        {
-          "topic": "politics",
-          "detail": "本次優先核對行政首長。除逐筆明列來源者外，黨派、完整執政聯盟、反對黨及任期仍待核實；不把現任首長名冊當作政黨控制證據。"
-        },
         {
           "topic": "politics",
           "detail": "九個英格蘭ITL1統計區不是同一層級地方政府。不能指定一名區域首長或以UK首相代理；London的市長機關亦須另依行政職位而非統計區分類建模。"
@@ -10045,8 +11326,143 @@
         {
           "topic": "companies",
           "detail": "本次為代表公司清單，未覆蓋全部指數公司；個股指數權重及Revenue/GDP指標未由營收或總部地址推導。"
+        },
+        {
+          "topic": "politics",
+          "detail": "3 筆首長逐筆回查，3 筆具個人／聯任黨籍或無黨籍證據；其餘按實際來源標示議會組別、政治聯盟、本任選舉黨別或待核實。地方完整執政聯盟與反對黨名單不由首長黨籍推定；全國政治關係另列核對版本。"
         }
-      ]
+      ],
+      "national": {
+        "system": "議會制君主立憲國家；中央與權力下放政府各有制度範圍。",
+        "structure": [
+          {
+            "label": "國會",
+            "value": "由House of Commons、House of Lords與君主構成，兩院立法並監督政府。",
+            "source_url": "https://www.parliament.uk/about/how/role/"
+          },
+          {
+            "label": "行政",
+            "value": "首相領導英國政府；工黨目前組成下議院多數政府。",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          }
+        ],
+        "leadership": [
+          {
+            "office": "首相",
+            "holder": "Andy Burnham",
+            "source_url": "https://members.parliament.uk/member/1427/career",
+            "party": "Labour"
+          }
+        ],
+        "governing": [
+          {
+            "name": "Labour Party",
+            "role": "下議院多數政府。",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          }
+        ],
+        "opposition": [
+          {
+            "name": "Conservative Party",
+            "role": "官方主要反對黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Liberal Democrats",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Reform UK",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Scottish National Party",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Green Party",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Democratic Unionist Party",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Plaid Cymru",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Social Democratic & Labour Party",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Your Party",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Alliance",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Restore Britain",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Traditional Unionist Voice",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Ulster Unionist Party",
+            "role": "下議院非執政政黨",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          },
+          {
+            "name": "Sinn Féin",
+            "role": "有下議院席次但不就席；與一般參與議事的反對黨分別理解。",
+            "source_url": "https://members.parliament.uk/parties/Commons"
+          }
+        ],
+        "note": "首相已於2026-07-20由AndyBurnham接任；不沿用Starmer。英格蘭統計九區不是九個自治政府。下議院獨立議員不另當成政黨，國家在野身份也不等於各權力下放政府的在野身份。",
+        "source_name": "政府、議會、政黨與可信報導逐項核對",
+        "source_url": "https://www.parliament.uk/about/how/role/",
+        "checked_at": "2026-12-12",
+        "period": "2026-12-12 核對快照；任職與生效時點以逐項備註為準",
+        "sources": [
+          {
+            "name": "UK Parliament · Role of Parliament",
+            "url": "https://www.parliament.uk/about/how/role/"
+          },
+          {
+            "name": "GOV.UK · Prime Minister",
+            "url": "https://www.gov.uk/government/ministers/prime-minister"
+          },
+          {
+            "name": "UK Parliament · Andy Burnham career",
+            "url": "https://members.parliament.uk/member/1427/career"
+          },
+          {
+            "name": "UK Parliament · State of the parties",
+            "url": "https://members.parliament.uk/parties/Commons"
+          }
+        ],
+        "evidence_ids": [
+          "e-politics-4a4b029bfa47d2d17dac5b96",
+          "e-politics-e23ebcf81c4c486998b3d2e1",
+          "e-politics-3ecfe0eb9f9e585550f73483",
+          "e-politics-394b4e209dc0619789742a1a"
+        ]
+      }
     },
     "EA": {
       "companies": [
@@ -11494,14 +12910,23 @@
           "holder": "Christian Stocker",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Österreichische Volkspartei (ÖVP)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-aeaf287f49fdd0604f85466a"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.bundeskanzleramt.gv.at/dam/jcr%3A2aecc61b-8d80-4fc5-8d61-0d4f6e9102c5/07032025_cv_stocker_de.pdf",
+          "party_sources": [
+            {
+              "name": "Austrian Federal Chancellery — Christian Stocker CV",
+              "url": "https://www.bundeskanzleramt.gv.at/dam/jcr%3A2aecc61b-8d80-4fc5-8d61-0d4f6e9102c5/07032025_cv_stocker_de.pdf"
+            }
+          ]
         },
         {
           "code": "BE",
@@ -11510,14 +12935,23 @@
           "holder": "Bart De Wever",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Nieuw-Vlaamse Alliantie (N-VA)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-6e9b10049f0ee85cf46f9b46"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://premier.be/en/biography",
+          "party_sources": [
+            {
+              "name": "Belgian Prime Minister — Biography",
+              "url": "https://premier.be/en/biography"
+            }
+          ]
         },
         {
           "code": "BG",
@@ -11526,14 +12960,23 @@
           "holder": "Rumen Radev",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party": "Progressive Bulgaria",
+          "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。\n來源將Progressive Bulgaria稱為coalition；此為其政治組織／聯盟身份，不藉此推定某一構成小黨黨籍。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-7511a6c1360a9df7befffc2b"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "coalition",
+          "party_source_url": "https://gov.bg/en/Cabinet/Prime-Minister/Rumen-Radev",
+          "party_sources": [
+            {
+              "name": "Bulgarian Council of Ministers — Rumen Radev",
+              "url": "https://gov.bg/en/Cabinet/Prime-Minister/Rumen-Radev"
+            }
+          ]
         },
         {
           "code": "HR",
@@ -11542,14 +12985,23 @@
           "holder": "Andrej Plenković",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Hrvatska demokratska zajednica (HDZ)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-0c9f0b026bc448bb6b136759"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://vlada.gov.hr/the-prime-minister/14973",
+          "party_sources": [
+            {
+              "name": "Government of Croatia — Prime Minister CV",
+              "url": "https://vlada.gov.hr/the-prime-minister/14973"
+            }
+          ]
         },
         {
           "code": "CY",
@@ -11558,14 +13010,28 @@
           "holder": "Nikos Christodoulides",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "無黨籍",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-594af4be0ec795bb45f06cfe",
+            "e-politics-63edde6df5851158450a95a5"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "independent",
+          "party_source_url": "https://www.europarl.europa.eu/RegData/etudes/ATAG/2026/608781/EPRS_ATA%282026%29608781_EN.pdf",
+          "party_sources": [
+            {
+              "name": "European Parliamentary Research Service — Current membership of the European Council (2026)",
+              "url": "https://www.europarl.europa.eu/RegData/etudes/ATAG/2026/608781/EPRS_ATA%282026%29608781_EN.pdf"
+            },
+            {
+              "name": "Cyprus Presidency — Speech to the European Parliament",
+              "url": "https://www.gov.cy/en/president-of-the-republic-presidency/speech-by-the-president-of-the-republic-mr-nikos-christodoulides-at-the-european-parliament-this-is-europe-plenary-debates-with-leaders-in-strasbourg/"
+            }
+          ]
         },
         {
           "code": "EE",
@@ -11574,14 +13040,23 @@
           "holder": "Kristen Michal",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Eesti Reformierakond (Reform Party)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-acd89294c7f783e00506806d"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.valitsus.ee/peaminister-ministrid/peaminister/kristen-michal",
+          "party_sources": [
+            {
+              "name": "Government of Estonia — Kristen Michal",
+              "url": "https://www.valitsus.ee/peaminister-ministrid/peaminister/kristen-michal"
+            }
+          ]
         },
         {
           "code": "FI",
@@ -11590,14 +13065,23 @@
           "holder": "Petteri Orpo",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Kansallinen Kokoomus (National Coalition Party)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-7d280d2e2878db4a8610da05"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://valtioneuvosto.fi/en/governments-and-ministers/ministers/-/min/orpo/paaministeri",
+          "party_sources": [
+            {
+              "name": "Finnish Government — Prime Minister Petteri Orpo",
+              "url": "https://valtioneuvosto.fi/en/governments-and-ministers/ministers/-/min/orpo/paaministeri"
+            }
+          ]
         },
         {
           "code": "FR",
@@ -11606,14 +13090,23 @@
           "holder": "Emmanuel Macron",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party": "Renaissance",
+          "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。\n總統個人政黨身份不代表政府完整聯盟、國民議會多數或總理黨籍。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-3d7ac2beb7e7dd00424793b2"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://parti-renaissance.fr/le-parti",
+          "party_sources": [
+            {
+              "name": "Renaissance — Le parti",
+              "url": "https://parti-renaissance.fr/le-parti"
+            }
+          ]
         },
         {
           "code": "DE",
@@ -11622,14 +13115,23 @@
           "holder": "Friedrich Merz",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Christlich Demokratische Union (CDU)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-ce0c21a12a6ad2a683f92f9b"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.bundesregierung.de/breg-en/federal-cabinet/2343412-2343412",
+          "party_sources": [
+            {
+              "name": "German Federal Government — Friedrich Merz CV",
+              "url": "https://www.bundesregierung.de/breg-en/federal-cabinet/2343412-2343412"
+            }
+          ]
         },
         {
           "code": "EL",
@@ -11638,14 +13140,23 @@
           "holder": "Kyriakos Mitsotakis",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Nea Dimokratia (New Democracy)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-4f9aabad7dd628f4edef2861"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.hellenicparliament.gr/en/Vouleftes/Ana-Eklogiki-Perifereia/?MPId=d0750741-dbb8-4bec-9466-526fe9c11773",
+          "party_sources": [
+            {
+              "name": "Hellenic Parliament — Kyriakos Mitsotakis",
+              "url": "https://www.hellenicparliament.gr/en/Vouleftes/Ana-Eklogiki-Perifereia/?MPId=d0750741-dbb8-4bec-9466-526fe9c11773"
+            }
+          ]
         },
         {
           "code": "IE",
@@ -11654,14 +13165,23 @@
           "holder": "Micheál Martin",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Fianna Fáil",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-b0258abcc0ea503c4abb5714"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.fiannafail.ie/taoiseach/micheal-martin?hsLang=en",
+          "party_sources": [
+            {
+              "name": "Fianna Fáil — Taoiseach Micheál Martin TD",
+              "url": "https://www.fiannafail.ie/taoiseach/micheal-martin?hsLang=en"
+            }
+          ]
         },
         {
           "code": "IT",
@@ -11670,14 +13190,23 @@
           "holder": "Giorgia Meloni",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Fratelli d'Italia (FdI)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-a67ecd829483607067e53ddc"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://governo.it/it/node/20703",
+          "party_sources": [
+            {
+              "name": "Italian Government — Giorgia Meloni",
+              "url": "https://governo.it/it/node/20703"
+            }
+          ]
         },
         {
           "code": "LV",
@@ -11686,14 +13215,28 @@
           "holder": "Andris Kulbergs",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party": "無黨籍",
+          "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。\n個人無黨籍依公共媒體逐人介紹核對；政府官方公告另證實現政府由Apvienotais saraksts聯盟與Nacionālā apvienība組成。公共媒體不是政府黨員名冊，請在UI保留此證據層級。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-0e8817d5b801e539ec915800",
+            "e-politics-6686e8472328575dc1d7d049"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "independent",
+          "party_source_url": "https://www.lsm.lv/raksts/zinas/latvija/17.11.2026-andra-kulberga-otras-valdibas-ministri-ari-sesi-bezpartejiskie-un-tikai-viena-sieviete.a671464/",
+          "party_sources": [
+            {
+              "name": "LSM Latvian Public Media — Kulbergs second cabinet (2026-11-17)",
+              "url": "https://www.lsm.lv/raksts/zinas/latvija/17.11.2026-andra-kulberga-otras-valdibas-ministri-ari-sesi-bezpartejiskie-un-tikai-viena-sieviete.a671464/"
+            },
+            {
+              "name": "Latvian Cabinet — Andris Kulbergs second government starts work",
+              "url": "https://www.mk.gov.lv/lv/jaunums/darbu-sak-andra-kulberga-otra-valdiba"
+            }
+          ]
         },
         {
           "code": "LT",
@@ -11702,14 +13245,28 @@
           "holder": "Gitanas Nausėda",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "無黨籍",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-c53f8eeb6f702fddce88bc39",
+            "e-politics-7d1590e361367b7345947eca"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "independent",
+          "party_source_url": "https://www.europarl.europa.eu/RegData/etudes/ATAG/2026/608781/EPRS_ATA%282026%29608781_EN.pdf",
+          "party_sources": [
+            {
+              "name": "European Parliamentary Research Service — Current membership of the European Council (2026)",
+              "url": "https://www.europarl.europa.eu/RegData/etudes/ATAG/2026/608781/EPRS_ATA%282026%29608781_EN.pdf"
+            },
+            {
+              "name": "Lithuanian Central Electoral Commission — President Info",
+              "url": "https://pre-prod.vrk.lt/en/president-info"
+            }
+          ]
         },
         {
           "code": "LU",
@@ -11718,14 +13275,23 @@
           "holder": "Luc Frieden",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Chrëschtlech-Sozial Vollekspartei (CSV)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-880c5021a6ed22b1d318084a"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://csv.lu/en/eis-partei/geschicht/parteipresidenten",
+          "party_sources": [
+            {
+              "name": "CSV — Party Presidents",
+              "url": "https://csv.lu/en/eis-partei/geschicht/parteipresidenten"
+            }
+          ]
         },
         {
           "code": "MT",
@@ -11734,14 +13300,23 @@
           "holder": "Robert Abela",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Partit Laburista (Labour Party)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-cf6eccb879c8ca79211d6d03"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.parlament.mt/en/15th-leg/political-groups/labour-party/abela-robert/",
+          "party_sources": [
+            {
+              "name": "Parliament of Malta — Fifteenth Legislature, Robert Abela",
+              "url": "https://www.parlament.mt/en/15th-leg/political-groups/labour-party/abela-robert/"
+            }
+          ]
         },
         {
           "code": "NL",
@@ -11750,14 +13325,23 @@
           "holder": "Rob Jetten",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Democraten 66 (D66)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-49917521fb136f0ad051de97"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.government.nl/government/members-of-cabinet/rob-jetten",
+          "party_sources": [
+            {
+              "name": "Government of the Netherlands — Rob Jetten",
+              "url": "https://www.government.nl/government/members-of-cabinet/rob-jetten"
+            }
+          ]
         },
         {
           "code": "PT",
@@ -11766,14 +13350,23 @@
           "holder": "Luís Montenegro",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Partido Social Democrata (PSD)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-752dccc364babc4d1a6e9502"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://portugal.gov.pt/en/gc25/prime-minister/about",
+          "party_sources": [
+            {
+              "name": "Portuguese XXV Constitutional Government — Prime Minister biography",
+              "url": "https://portugal.gov.pt/en/gc25/prime-minister/about"
+            }
+          ]
         },
         {
           "code": "SK",
@@ -11782,14 +13375,23 @@
           "holder": "Robert Fico",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "SMER – sociálna demokracia",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-72df0edef39049bda51d7237"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.vlada.gov.sk/vlada-sr/predseda-vlady/?highlight=bratislava",
+          "party_sources": [
+            {
+              "name": "Slovak Government Office — Prime Minister",
+              "url": "https://www.vlada.gov.sk/vlada-sr/predseda-vlady/?highlight=bratislava"
+            }
+          ]
         },
         {
           "code": "SI",
@@ -11798,14 +13400,28 @@
           "holder": "Janez Janša",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Slovenska demokratska stranka (SDS)",
           "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-3b314ad033cc08222e497ca3",
+            "e-politics-47557f902aa888fa2ef258af"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.gov.si/drzavna-uprava/predsednik-vlade/janez-jansa/",
+          "party_sources": [
+            {
+              "name": "Government of Slovenia — Janez Janša",
+              "url": "https://www.gov.si/drzavna-uprava/predsednik-vlade/janez-jansa/"
+            },
+            {
+              "name": "Government of Slovenia — National Assembly confirms new cabinet (2026-06-05)",
+              "url": "https://www.gov.si/en/news/2026-06-05-national-assembly-confirms-new-government-cabinet/"
+            }
+          ]
         },
         {
           "code": "ES",
@@ -11814,26 +13430,200 @@
           "holder": "Pedro Sánchez",
           "source_url": "https://www.consilium.europa.eu/en/european-council/members/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party": "Partido Socialista Obrero Español (PSOE)",
+          "note": "European Council國家代表首長；法國、立陶宛與賽普勒斯列總統，不推定為政府總理或全體內閣執政聯盟。；原始頁未能下載，依官方頁面人工核對並保存筆記。\n不可再稱Sánchez為現任PSOE總書記；2026-11月大選後的政府組成及看守狀態須另外核對，不由個人黨籍推定。",
           "evidence_ids": [
-            "e-686a56ae44d16bae-e2e07cc8"
+            "e-686a56ae44d16bae-e2e07cc8",
+            "e-politics-6c2ac59d60e33e5f0c913272"
           ],
           "source_name": "European Council — Members",
           "period": "官方現任名冊",
-          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。"
+          "scope": "European Council 成員國代表，職位依名冊；部分國家為總統，非一律政府首長。",
+          "party_basis": "party",
+          "party_source_url": "https://www.lamoncloa.gob.es/presidente/biografia/Paginas/index.aspx",
+          "party_sources": [
+            {
+              "name": "La Moncloa — Pedro Sánchez biography",
+              "url": "https://www.lamoncloa.gob.es/presidente/biografia/Paginas/index.aspx"
+            }
+          ]
         }
       ],
       "pending": [
         {
-          "topic": "politics",
-          "detail": "本次優先核對行政首長。除逐筆明列來源者外，黨派、完整執政聯盟、反對黨及任期仍待核實；不把現任首長名冊當作政黨控制證據。"
-        },
-        {
           "topic": "companies",
           "detail": "本次為代表公司清單，未覆蓋全部指數公司；個股指數權重及Revenue/GDP指標未由營收或總部地址推導。"
+        },
+        {
+          "topic": "politics",
+          "detail": "21 筆首長逐筆回查，20 筆具個人／聯任黨籍或無黨籍證據；其餘按實際來源標示議會組別、政治聯盟、本任選舉黨別或待核實。地方完整執政聯盟與反對黨名單不由首長黨籍推定；全國政治關係另列核對版本。"
         }
-      ]
+      ],
+      "national": {
+        "system": "歐元區是21個採用歐元的歐盟成員國，並非單一國家；歐盟政治機構、各國政府與ECB/Eurosystem分層決策。",
+        "structure": [
+          {
+            "label": "歐元區範圍",
+            "value": "2026年為21國；各成員國保留自己的政府、議會與朝野關係。",
+            "source_url": "https://www.consilium.europa.eu/en/topics/the-euro/"
+          },
+          {
+            "label": "European Council",
+            "value": "由EU各國國家元首或政府首長組成，設定歐盟整體政治方向與優先事項。",
+            "source_url": "https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en"
+          },
+          {
+            "label": "執委會與立法",
+            "value": "European Commission提案並執行政策；European Parliament和Council of the EU共同審議及採納法規。這些機構涵蓋全EU，不只歐元區。",
+            "source_url": "https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en"
+          },
+          {
+            "label": "Eurogroup",
+            "value": "歐元區財長與主席的非正式協調機構，討論共同貨幣與經濟財政政策；不是全區內閣。",
+            "source_url": "https://www.consilium.europa.eu/en/eurogroup/"
+          },
+          {
+            "label": "ECB/Eurosystem",
+            "value": "ECB Governing Council由執委及歐元區央行總裁組成，制定歐元區貨幣政策及政策利率；不能以議會黨團稱其執政黨。",
+            "source_url": "https://www.ecb.europa.eu/ecb/decisions/govc/html/index.en.html"
+          }
+        ],
+        "leadership": [
+          {
+            "office": "European Commission 主席",
+            "holder": "Ursula von der Leyen",
+            "source_url": "https://commission.europa.eu/about/commission-2024-2029_en"
+          },
+          {
+            "office": "European Council 主席",
+            "holder": "António Costa",
+            "source_url": "https://www.consilium.europa.eu/en/european-council/members/"
+          },
+          {
+            "office": "Eurogroup 主席",
+            "holder": "Kyriakos Pierrakakis",
+            "source_url": "https://www.consilium.europa.eu/en/eurogroup/"
+          },
+          {
+            "office": "ECB 主席（截至本次回查）",
+            "holder": "Christine Lagarde",
+            "source_url": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.pr261029~abbb6dc64b.en.html"
+          }
+        ],
+        "governing": [
+          {
+            "name": "EPP",
+            "role": "歐洲議會親歐合作平台；非歐元區單一執政黨",
+            "source_url": "https://www.reneweuropegroup.eu/news/2024-11-20/renew-europe-as-pro-european-deal-maker-unites-the-centre-to-defend-europe"
+          },
+          {
+            "name": "S&D",
+            "role": "歐洲議會親歐合作平台；非歐元區單一執政黨",
+            "source_url": "https://www.reneweuropegroup.eu/news/2024-11-20/renew-europe-as-pro-european-deal-maker-unites-the-centre-to-defend-europe"
+          },
+          {
+            "name": "Renew Europe",
+            "role": "歐洲議會親歐合作平台；非歐元區單一執政黨",
+            "source_url": "https://www.reneweuropegroup.eu/news/2024-11-20/renew-europe-as-pro-european-deal-maker-unites-the-centre-to-defend-europe"
+          }
+        ],
+        "opposition": [
+          {
+            "name": "ECR",
+            "role": "未加入上述三黨團合作平台；不推定其對所有議案的立場，亦非歐元區國家層級在野黨名單",
+            "source_url": "https://www.europarl.europa.eu/about-parliament/en/organisation-and-rules/organisation/political-groups"
+          },
+          {
+            "name": "Greens/EFA",
+            "role": "未加入上述三黨團合作平台；不推定其對所有議案的立場，亦非歐元區國家層級在野黨名單",
+            "source_url": "https://www.europarl.europa.eu/about-parliament/en/organisation-and-rules/organisation/political-groups"
+          },
+          {
+            "name": "The Left",
+            "role": "未加入上述三黨團合作平台；不推定其對所有議案的立場，亦非歐元區國家層級在野黨名單",
+            "source_url": "https://www.europarl.europa.eu/about-parliament/en/organisation-and-rules/organisation/political-groups"
+          },
+          {
+            "name": "Patriots for Europe",
+            "role": "未加入上述三黨團合作平台；不推定其對所有議案的立場，亦非歐元區國家層級在野黨名單",
+            "source_url": "https://www.europarl.europa.eu/about-parliament/en/organisation-and-rules/organisation/political-groups"
+          },
+          {
+            "name": "Europe of Sovereign Nations",
+            "role": "未加入上述三黨團合作平台；不推定其對所有議案的立場，亦非歐元區國家層級在野黨名單",
+            "source_url": "https://www.europarl.europa.eu/about-parliament/en/organisation-and-rules/organisation/political-groups"
+          }
+        ],
+        "note": "歐元區沒有一套全區政府與法定在野黨。上述『合作平台／其他黨團』是全EU歐洲議會層級，並非21國國內政黨；不得將所有其他黨團統一標成反對執委會。2026-12公布的2027–2029平台延續協議屬未來期間，不以其新工作方式作為2026已生效事實。Lagarde離任日為2027-02-07；Pablo Hernández de Cos的2026-11提名不是已就任。",
+        "source_name": "政府、議會、政黨與可信報導逐項核對",
+        "source_url": "https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en",
+        "checked_at": "2026-12-12",
+        "period": "2026-12-12 核對快照；任職與生效時點以逐項備註為準",
+        "sources": [
+          {
+            "name": "EU institutions — roles and law-making",
+            "url": "https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en"
+          },
+          {
+            "name": "Council — The euro",
+            "url": "https://www.consilium.europa.eu/en/topics/the-euro/"
+          },
+          {
+            "name": "ECB — Governing Council",
+            "url": "https://www.ecb.europa.eu/ecb/decisions/govc/html/index.en.html"
+          },
+          {
+            "name": "Council — Eurogroup",
+            "url": "https://www.consilium.europa.eu/en/eurogroup/"
+          },
+          {
+            "name": "European Commission — Commission 2024–2029",
+            "url": "https://commission.europa.eu/about/commission-2024-2029_en"
+          },
+          {
+            "name": "European Council — Members",
+            "url": "https://www.consilium.europa.eu/en/european-council/members/"
+          },
+          {
+            "name": "Renew Europe — Pro-European coalition agreement (2024-11-20)",
+            "url": "https://www.reneweuropegroup.eu/news/2024-11-20/renew-europe-as-pro-european-deal-maker-unites-the-centre-to-defend-europe"
+          },
+          {
+            "name": "European Parliament — Political groups",
+            "url": "https://www.europarl.europa.eu/about-parliament/en/organisation-and-rules/organisation/political-groups"
+          },
+          {
+            "name": "European Parliament — 2024 European election results",
+            "url": "https://results.elections.europa.eu/en/"
+          },
+          {
+            "name": "S&D — Platform’s Midterm Agreement 2027–2029",
+            "url": "https://socialistsanddemocrats.eu/sites/default/files/2026-12/platform-s-midterm-agreement-2027-2029-a-renewed-commitment.pdf"
+          },
+          {
+            "name": "ECB — Lagarde departure announcement (2026-10-29)",
+            "url": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.pr261029~abbb6dc64b.en.html"
+          },
+          {
+            "name": "European Council — ECB successor nomination (2026-11-26)",
+            "url": "https://www.consilium.europa.eu/en/press/press-releases/2026/11/26/european-council-puts-forward-pablo-hernandez-de-cos-as-next-president-of-the-european-central-bank/"
+          }
+        ],
+        "evidence_ids": [
+          "e-politics-0190bfc1d4018c0a3889392e",
+          "e-politics-f35c59b6007ff558bddca1b3",
+          "e-politics-367bba8bcd6cc75553c3bb2f",
+          "e-politics-0e382d625212cc3c4a1fc35f",
+          "e-politics-aebed921006e95a0ebdb7c96",
+          "e-politics-80e17da4ec1759726c91d814",
+          "e-politics-72a79cb8acf41ec4430f1073",
+          "e-politics-d618edf989ce49029e68e915",
+          "e-politics-f48636aa6042f669bd4a8cca",
+          "e-politics-ef388ac305c8c646b6312601",
+          "e-politics-26a05fe2aae327441c9c8a6e",
+          "e-politics-62189ae5754450fcbce0a59c"
+        ]
+      }
     },
     "DE": {
       "companies": [
@@ -13507,14 +15297,23 @@
           "holder": "Andreas Bovenschulte",
           "source_url": "https://www.rathaus.bremen.de/der-buergermeister-20346",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "SPD",
           "evidence_ids": [
-            "e-ba58c71a25b05b6b-b108ba03"
+            "e-ba58c71a25b05b6b-b108ba03",
+            "e-politics-aa36e7a9fd7fffda3748eeec"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://andreas-bovenschulte.de/ueber-spd-spitzenkandidat-andreas-bovenschulte-spd-bremen/",
+          "party_sources": [
+            {
+              "name": "SPD Bremen · Andreas Bovenschulte",
+              "url": "https://andreas-bovenschulte.de/ueber-spd-spitzenkandidat-andreas-bovenschulte-spd-bremen/"
+            }
+          ]
         },
         {
           "code": "DE6",
@@ -13540,14 +15339,23 @@
           "holder": "Boris Rhein",
           "source_url": "https://hessen.de/regierung/landesregierung/ministerpraesident-staatsministerinnen-und-staatsminister",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "CDU",
           "evidence_ids": [
-            "e-37b9437b48057c90-62b117fb"
+            "e-37b9437b48057c90-62b117fb",
+            "e-politics-798d1c79736fd0b5ef0b7fb5"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://hessen.de/regierung/ministerpraesident/lebenslauf-des-ministerpraesidenten",
+          "party_sources": [
+            {
+              "name": "Hessen Landesregierung · Boris Rhein Lebenslauf",
+              "url": "https://hessen.de/regierung/ministerpraesident/lebenslauf-des-ministerpraesidenten"
+            }
+          ]
         },
         {
           "code": "DE8",
@@ -13556,14 +15364,23 @@
           "holder": "Manuela Schwesig",
           "source_url": "https://www.landtag-mv.de/abgeordnete-und-fraktionen/sitzordnung/landesregierung",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "SPD",
           "evidence_ids": [
-            "e-6eed637b5a9ed128-ad473ac6"
+            "e-6eed637b5a9ed128-ad473ac6",
+            "e-politics-d5bac551c2e22d4d304a86b1"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.landtag-mv.de/abgeordnete-und-fraktionen/abgeordnete/abgeordnetenportraet/manuela-schwesig",
+          "party_sources": [
+            {
+              "name": "Landtag MV · Manuela Schwesig",
+              "url": "https://www.landtag-mv.de/abgeordnete-und-fraktionen/abgeordnete/abgeordnetenportraet/manuela-schwesig"
+            }
+          ]
         },
         {
           "code": "DE9",
@@ -13606,14 +15423,23 @@
           "holder": "Gordon Schnieder",
           "source_url": "https://www.rlp.de/ministerpraesident/staatskanzlei/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "CDU",
           "evidence_ids": [
-            "e-11c376e92fcc6ae7-609018ab"
+            "e-11c376e92fcc6ae7-609018ab",
+            "e-politics-a6aad2b5112aec4780d533a8"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.cdu.de/aktuelles/cdu-deutschlands/gordon-schnieder-kurs-auf-aufschwung-und-staerke/",
+          "party_sources": [
+            {
+              "name": "CDU Deutschlands · Gordon Schnieder",
+              "url": "https://www.cdu.de/aktuelles/cdu-deutschlands/gordon-schnieder-kurs-auf-aufschwung-und-staerke/"
+            }
+          ]
         },
         {
           "code": "DEC",
@@ -13622,14 +15448,23 @@
           "holder": "Anke Rehlinger",
           "source_url": "https://www.saarland.de/stk/DE/institution/organisation",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "SPD",
           "evidence_ids": [
-            "e-ba993c4db73f6ce9-482dda03"
+            "e-ba993c4db73f6ce9-482dda03",
+            "e-politics-9ddba3c8ed25e648a491c5a7"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.spd.de/ueber-uns/ministerpraesidentinnen/ministerpraesidentinnen-detailseite/speaker/anke-rehlinger-1",
+          "party_sources": [
+            {
+              "name": "SPD · Ministerpräsidentinnen／Anke Rehlinger",
+              "url": "https://www.spd.de/ueber-uns/ministerpraesidentinnen/ministerpraesidentinnen-detailseite/speaker/anke-rehlinger-1"
+            }
+          ]
         },
         {
           "code": "DED",
@@ -13638,14 +15473,23 @@
           "holder": "Michael Kretschmer",
           "source_url": "https://www.ministerpraesident.sachsen.de/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "CDU",
           "evidence_ids": [
-            "e-2f5be1dc098827d6-e83173a9"
+            "e-2f5be1dc098827d6-e83173a9",
+            "e-politics-093a3b7e7e66691480b19f3c"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.landtag.sachsen.de/de/abgeordnete/abgeordnetensuche/abgeordneter?id=1163&searchinactiverepresentatives=False&searchwithdistrict=False",
+          "party_sources": [
+            {
+              "name": "Sächsischer Landtag · Michael Kretschmer, CDU",
+              "url": "https://www.landtag.sachsen.de/de/abgeordnete/abgeordnetensuche/abgeordneter?id=1163&searchinactiverepresentatives=False&searchwithdistrict=False"
+            }
+          ]
         },
         {
           "code": "DEE",
@@ -13671,14 +15515,23 @@
           "holder": "Daniel Günther",
           "source_url": "https://www.schleswig-holstein.de/DE/landesregierung/ministerien-behoerden/I/Ministerpraesident/zurPerson",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "CDU",
           "evidence_ids": [
-            "e-1b9020f3b50c933f-1841bcaa"
+            "e-1b9020f3b50c933f-1841bcaa",
+            "e-politics-26614511ecc32cdf38fa002e"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.schleswig-holstein.de/DE/landesregierung/ministerien-behoerden/I/Ministerpraesident/zurPerson",
+          "party_sources": [
+            {
+              "name": "Schleswig-Holstein · Ministerpräsident Daniel Günther",
+              "url": "https://www.schleswig-holstein.de/DE/landesregierung/ministerien-behoerden/I/Ministerpraesident/zurPerson"
+            }
+          ]
         },
         {
           "code": "DEG",
@@ -13687,14 +15540,23 @@
           "holder": "Mario Voigt",
           "source_url": "https://www.thueringer-landtag.de/landtag/aufgaben-des-landtags/wahlen/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "CDU",
           "evidence_ids": [
-            "e-4f1f5e4908364c85-5ad17720"
+            "e-4f1f5e4908364c85-5ad17720",
+            "e-politics-bff30019cf7e8c210e75a13a"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.thueringer-landtag.de/abgeordnete/abgeordnete-fraktionen-sitzordnung/abgeordnetendetails/abgeordneter/mario-voigt/",
+          "party_sources": [
+            {
+              "name": "Thüringer Landtag · Mario Voigt",
+              "url": "https://www.thueringer-landtag.de/abgeordnete/abgeordnete-fraktionen-sitzordnung/abgeordnetendetails/abgeordneter/mario-voigt/"
+            }
+          ]
         }
       ],
       "pending": [
@@ -13704,14 +15566,95 @@
           "source_url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10r_2lp10?lang=EN&unit=EUR&time=2024&nace_r2=TOTAL&na_item=D1_SAL_HW"
         },
         {
-          "topic": "politics",
-          "detail": "本次優先核對行政首長。除逐筆明列來源者外，黨派、完整執政聯盟、反對黨及任期仍待核實；不把現任首長名冊當作政黨控制證據。"
-        },
-        {
           "topic": "companies",
           "detail": "本次為代表公司清單，未覆蓋全部指數公司；個股指數權重及Revenue/GDP指標未由營收或總部地址推導。"
+        },
+        {
+          "topic": "politics",
+          "detail": "16 筆首長逐筆回查，16 筆具個人／聯任黨籍或無黨籍證據；其餘按實際來源標示議會組別、政治聯盟、本任選舉黨別或待核實。地方完整執政聯盟與反對黨名單不由首長黨籍推定；全國政治關係另列核對版本。"
         }
-      ]
+      ],
+      "national": {
+        "system": "聯邦議會制共和國；聯邦總理領導政府，邦政府透過Bundesrat參與聯邦立法。",
+        "structure": [
+          {
+            "label": "聯邦議會",
+            "value": "Bundestag為聯邦選舉產生的議會，依基本法選出總理。",
+            "source_url": "https://www.gesetze-im-internet.juris.de/englisch_gg/englisch_gg.html"
+          },
+          {
+            "label": "邦與聯邦",
+            "value": "Bundesrat由各邦政府成員組成；其與Bundestag並非相同選舉基礎。",
+            "source_url": "https://www.gesetze-im-internet.juris.de/englisch_gg/englisch_gg.html"
+          }
+        ],
+        "leadership": [
+          {
+            "office": "聯邦總理",
+            "holder": "Friedrich Merz",
+            "source_url": "https://www.bundestag.de/dokumente/textarchiv/2026/kw37-de-generaldebatte-1194750",
+            "party": "CDU"
+          }
+        ],
+        "governing": [
+          {
+            "name": "CDU",
+            "role": "聯邦聯合政府成員",
+            "source_url": "https://www.bundesregierung.de/breg-de/schwerpunkte/wirksam-regieren/schwerpunkt-des-koalitionsvertrags-2344224"
+          },
+          {
+            "name": "CSU",
+            "role": "聯邦聯合政府成員",
+            "source_url": "https://www.bundesregierung.de/breg-de/schwerpunkte/wirksam-regieren/schwerpunkt-des-koalitionsvertrags-2344224"
+          },
+          {
+            "name": "SPD",
+            "role": "聯邦聯合政府成員",
+            "source_url": "https://www.bundesregierung.de/breg-de/schwerpunkte/wirksam-regieren/schwerpunkt-des-koalitionsvertrags-2344224"
+          }
+        ],
+        "opposition": [
+          {
+            "name": "AfD",
+            "role": "主要國會在野黨團",
+            "source_url": "https://www.bundestag.de/dokumente/textarchiv/2026/kw37-de-generaldebatte-1194750"
+          },
+          {
+            "name": "Bündnis 90/Die Grünen",
+            "role": "主要國會在野黨團",
+            "source_url": "https://www.bundestag.de/dokumente/textarchiv/2026/kw37-de-generaldebatte-1194750"
+          },
+          {
+            "name": "Die Linke",
+            "role": "主要國會在野黨團",
+            "source_url": "https://www.bundestag.de/dokumente/textarchiv/2026/kw37-de-generaldebatte-1194750"
+          }
+        ],
+        "note": "本表列聯邦政府聯盟與主要國會在野黨團；不是各邦政府的聯盟名單。個別無黨團議員或SSW不因此被當作執政。",
+        "source_name": "政府、議會、政黨與可信報導逐項核對",
+        "source_url": "https://www.gesetze-im-internet.juris.de/englisch_gg/englisch_gg.html",
+        "checked_at": "2026-12-12",
+        "period": "2026-12-12 核對快照；任職與生效時點以逐項備註為準",
+        "sources": [
+          {
+            "name": "Federal Ministry of Justice · Basic Law",
+            "url": "https://www.gesetze-im-internet.juris.de/englisch_gg/englisch_gg.html"
+          },
+          {
+            "name": "Bundesregierung · Koalition auf Kurs",
+            "url": "https://www.bundesregierung.de/breg-de/schwerpunkte/wirksam-regieren/schwerpunkt-des-koalitionsvertrags-2344224"
+          },
+          {
+            "name": "Bundestag · Government and opposition debate 2026",
+            "url": "https://www.bundestag.de/dokumente/textarchiv/2026/kw37-de-generaldebatte-1194750"
+          }
+        ],
+        "evidence_ids": [
+          "e-politics-d0b702501dccd6ee30724736",
+          "e-politics-0e814810905c9674db34671b",
+          "e-politics-a4464434b57d87afb193daf5"
+        ]
+      }
     },
     "FR": {
       "companies": [
@@ -14979,14 +16922,23 @@
           "holder": "Valérie Pécresse",
           "source_url": "https://www.iledefrance.fr/decouvrir-le-fonctionnement-de-la-region/la-region-en-action/lexecutif-du-conseil-regional-dile-de-france",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Les Républicains",
           "evidence_ids": [
-            "e-100bd4b57f4899b3-34f71d62"
+            "e-100bd4b57f4899b3-34f71d62",
+            "e-politics-1323341fee47f670467f9313"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://republicains.fr/qui-sommes-nous/",
+          "party_sources": [
+            {
+              "name": "Les Républicains · instances nationales",
+              "url": "https://republicains.fr/qui-sommes-nous/"
+            }
+          ]
         },
         {
           "code": "FRB",
@@ -14995,14 +16947,23 @@
           "holder": "François Bonneau",
           "source_url": "https://www.centre-valdeloire.fr/comprendre/lassemblee-regionale/le-president-et-lexecutif",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Parti socialiste",
           "evidence_ids": [
-            "e-c5e0c5e2dba1bc5f-43820a05"
+            "e-c5e0c5e2dba1bc5f-43820a05",
+            "e-politics-5eb7c7ce8e8506915652fb8e"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n以近期可信新聞明示個人黨籍核實；議會組別證據另保留 previous_basis，非由組別自動推定。",
+          "party_basis": "party",
+          "party_source_url": "https://www.lemonde.fr/politique/article/2026/12/03/presidentielle-2027-attaquees-par-les-candidats-les-regions-repliquent_6817808_823448.html",
+          "party_sources": [
+            {
+              "name": "Le Monde — 2026-12-03",
+              "url": "https://www.lemonde.fr/politique/article/2026/12/03/presidentielle-2027-attaquees-par-les-candidats-les-regions-repliquent_6817808_823448.html"
+            }
+          ]
         },
         {
           "code": "FRC",
@@ -15011,14 +16972,23 @@
           "holder": "Jérôme Durain",
           "source_url": "https://www.bourgognefranchecomte.fr/node/137",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Parti socialiste",
           "evidence_ids": [
-            "e-7b289da727604032-45480cd4"
+            "e-7b289da727604032-45480cd4",
+            "e-politics-bf2697bab6ff99a8128f108c"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.bourgognefranchecomte.fr/node/4291",
+          "party_sources": [
+            {
+              "name": "Région Bourgogne-Franche-Comté · Jérôme Durain 當選公告",
+              "url": "https://www.bourgognefranchecomte.fr/node/4291"
+            }
+          ]
         },
         {
           "code": "FRD",
@@ -15027,14 +16997,23 @@
           "holder": "Hervé Morin",
           "source_url": "https://www.normandie.fr/le-president",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Les Centristes",
           "evidence_ids": [
-            "e-81f9eac62206a79a-6109f56b"
+            "e-81f9eac62206a79a-6109f56b",
+            "e-politics-2b1851e84642f466386ac94f"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.normandie.fr/le-president",
+          "party_sources": [
+            {
+              "name": "Région Normandie · Le Président",
+              "url": "https://www.normandie.fr/le-president"
+            }
+          ]
         },
         {
           "code": "FRE",
@@ -15043,14 +17022,23 @@
           "holder": "Xavier Bertrand",
           "source_url": "https://sig.hautsdefrance.fr/ext/opendata/Administration_Elus/bp2026/BUDGET_PRINCIPAL_BUDGET_PRIMITIF_2026_Deliberation.pdf",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Les Républicains",
           "evidence_ids": [
-            "e-49fe399301f025cf-006bc221"
+            "e-49fe399301f025cf-006bc221",
+            "e-politics-e4e9e2e79ca27178e9f27daa"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://republicains.fr/qui-sommes-nous/",
+          "party_sources": [
+            {
+              "name": "Les Républicains · instances nationales",
+              "url": "https://republicains.fr/qui-sommes-nous/"
+            }
+          ]
         },
         {
           "code": "FRF",
@@ -15059,14 +17047,23 @@
           "holder": "Franck Leroy",
           "source_url": "https://www.grandest.fr/elus-regionaux/franck-leroy/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Groupe de la Majorité Régionale - Les Républicains, Centristes et Indépendants",
           "evidence_ids": [
-            "e-73edca2439c403b5-451b094b"
+            "e-73edca2439c403b5-451b094b",
+            "e-politics-62b3a1c79c3ce26b50c52510"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n僅核實議會組別或議會名單，非個人正式黨籍；不應用作個人黨籍著色。",
+          "party_basis": "parliamentary_group",
+          "party_source_url": "https://www.grandest.fr/elus-regionaux/franck-leroy/",
+          "party_sources": [
+            {
+              "name": "Région Grand Est · Franck Leroy",
+              "url": "https://www.grandest.fr/elus-regionaux/franck-leroy/"
+            }
+          ]
         },
         {
           "code": "FRG",
@@ -15075,14 +17072,23 @@
           "holder": "Christelle Morançais",
           "source_url": "https://www.paysdelaloire.fr/mon-conseil-regional/linstitution/les-elus",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Horizons",
           "evidence_ids": [
-            "e-adbac374c2466d73-ee411000"
+            "e-adbac374c2466d73-ee411000",
+            "e-politics-16b419e04fc31a9fd0594034"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://horizonsleparti.fr/organisation/",
+          "party_sources": [
+            {
+              "name": "Horizons · Organisation",
+              "url": "https://horizonsleparti.fr/organisation/"
+            }
+          ]
         },
         {
           "code": "FRH",
@@ -15091,14 +17097,23 @@
           "holder": "Loïg Chesnais-Girard",
           "source_url": "https://www.bretagne.bzh/region/president/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Bretagne Sociale Démocrate, Écologiste et Régionaliste",
           "evidence_ids": [
-            "e-70cb229c11aef097-c539d8d8"
+            "e-70cb229c11aef097-c539d8d8",
+            "e-politics-d89ce785ff47767d7e324177"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n僅核實議會組別或議會名單，非個人正式黨籍；不應用作個人黨籍著色。",
+          "party_basis": "parliamentary_group",
+          "party_source_url": "https://www.bretagne.bzh/region/elus/annuaire/loig-chesnais-girard/",
+          "party_sources": [
+            {
+              "name": "Région Bretagne · Loïg Chesnais-Girard",
+              "url": "https://www.bretagne.bzh/region/elus/annuaire/loig-chesnais-girard/"
+            }
+          ]
         },
         {
           "code": "FRI",
@@ -15107,14 +17122,23 @@
           "holder": "Alain Rousset",
           "source_url": "https://www.nouvelle-aquitaine.fr/linstitution/le-president",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Parti socialiste",
           "evidence_ids": [
-            "e-6845728db900cd84-07f28790"
+            "e-6845728db900cd84-07f28790",
+            "e-politics-c34f35894fe1ce53d8358ec3"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n官方議事錄個人黨標PS，非僅黨團混合標籤。",
+          "party_basis": "party",
+          "party_source_url": "https://www.nouvelle-aquitaine.fr/sites/default/files/2026-10/PV%20ADOPTE%20CRNA%20SP%2015%20juin%202026.pdf",
+          "party_sources": [
+            {
+              "name": "Région Nouvelle-Aquitaine — 2026-06-15 adopted minutes, published 2026-10",
+              "url": "https://www.nouvelle-aquitaine.fr/sites/default/files/2026-10/PV%20ADOPTE%20CRNA%20SP%2015%20juin%202026.pdf"
+            }
+          ]
         },
         {
           "code": "FRJ",
@@ -15123,14 +17147,23 @@
           "holder": "Carole Delga",
           "source_url": "https://www.laregion.fr/La-Presidente-Carole-Delga",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Parti socialiste",
           "evidence_ids": [
-            "e-352ffec78e9f6000-5801cfc8"
+            "e-352ffec78e9f6000-5801cfc8",
+            "e-politics-43ac0d8cd82b778d86d6c4de"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.laregion.fr/Carole-Delga-rend-hommage-a-Lionel-Jospin",
+          "party_sources": [
+            {
+              "name": "Région Occitanie · Carole Delga 聲明（2026-03-23）",
+              "url": "https://www.laregion.fr/Carole-Delga-rend-hommage-a-Lionel-Jospin"
+            }
+          ]
         },
         {
           "code": "FRK",
@@ -15139,14 +17172,23 @@
           "holder": "Fabrice Pannekoucke",
           "source_url": "https://www.auvergnerhonealpes.fr/elus/fabrice-pannekoucke",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Les Républicains",
           "evidence_ids": [
-            "e-510056720c65e04b-fbc5edf5"
+            "e-510056720c65e04b-fbc5edf5",
+            "e-politics-827ce177d61fe22dfa72b72b"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://republicains.fr/qui-sommes-nous/",
+          "party_sources": [
+            {
+              "name": "Les Républicains · instances nationales",
+              "url": "https://republicains.fr/qui-sommes-nous/"
+            }
+          ]
         },
         {
           "code": "FRL",
@@ -15155,14 +17197,28 @@
           "holder": "François de Canson",
           "source_url": "https://www.maregionsud.fr/ma-region/president-et-elus/annuaire-des-elus/detail/de-canson-francois",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Notre Région d’abord",
           "evidence_ids": [
-            "e-19c9aef6314ad82e-75c02759"
+            "e-19c9aef6314ad82e-75c02759",
+            "e-politics-a7153e04176cc9dc95803ee8",
+            "e-politics-c6f3540aa015e6bd50770fa1"
           ],
           "source_name": "Official officeholder source",
           "period": "自 2026-10-12",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n僅核實議會組別或議會名單，非個人正式黨籍；不應用作個人黨籍著色。",
+          "party_basis": "parliamentary_group",
+          "party_source_url": "https://www.maregionsud.fr/ma-region/president-et-elus/annuaire-des-elus/detail/de-canson-francois",
+          "party_sources": [
+            {
+              "name": "Région Sud — annuaire des élus",
+              "url": "https://www.maregionsud.fr/ma-region/president-et-elus/annuaire-des-elus/detail/de-canson-francois"
+            },
+            {
+              "name": "Sud Radio — 2026-11-25 本人訪談",
+              "url": "https://www.sudradio.fr/linvite-politique/francois-de-canson-letat-arretez-de-nous-emmerder"
+            }
+          ]
         },
         {
           "code": "FRM",
@@ -15171,14 +17227,33 @@
           "holder": "Gilles Giovannangeli",
           "source_url": "https://m.isula.corsica/conseil-executif-de-corse-1/c/0/i/18729795/u-presidente-di-u-cunsigliu-esecutivu-di-corsica",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Femu a Corsica",
           "evidence_ids": [
-            "e-74974505d08fa00b-1f7e4991"
+            "e-74974505d08fa00b-1f7e4991",
+            "e-politics-ebc0123533e7c0f63f688c30",
+            "e-politics-254ce058df653957a1d8bc17",
+            "e-politics-a68560976d2cdc2f667acf1f"
           ],
           "source_name": "Official officeholder source",
           "period": "自 2026-05-04",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n個人黨籍採近期可靠地方新聞直接陳述；黨官網公職名單只作交叉，不單獨作黨員證據。Fà Populu Inseme議會組別另存previous_basis。",
+          "party_basis": "party",
+          "party_source_url": "https://www.journaldelacorse.corsica/articles/4640/apres-le-vote-a-lassemblee-nationale",
+          "party_sources": [
+            {
+              "name": "Journal de la Corse — 2026-07-07",
+              "url": "https://www.journaldelacorse.corsica/articles/4640/apres-le-vote-a-lassemblee-nationale"
+            },
+            {
+              "name": "Femu a Corsica — official elected-officeholders roster",
+              "url": "https://www.femuacorsica.corsica/fr/u-partitu/i-cunsiglieri-a-lassemblea-di-corsica/"
+            },
+            {
+              "name": "Collectivité de Corse — current executive president",
+              "url": "https://www.isula.corsica/U-Presidente-di-u-Cunsigliu-esecutivu-di-Corsica_a6.html"
+            }
+          ]
         },
         {
           "code": "FRY1",
@@ -15187,14 +17262,23 @@
           "holder": "Ary Chalus",
           "source_url": "https://www.regionguadeloupe.fr/President-Ary-Chalus",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Alliance guadeloupéenne",
           "evidence_ids": [
-            "e-f25c82a632466b6c-ec60b835"
+            "e-f25c82a632466b6c-ec60b835",
+            "e-politics-e5512ab2130a2db3aea68b2e"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n核實個人新創政治運動；法律上的正式政黨會員身分未另證實。",
+          "party_basis": "political_movement",
+          "party_source_url": "https://rci.fm/guadeloupe/infos/Politique/Alliance-Guadeloupeenne-le-nouveau-mouvement-politique-lance-par-Ary-Chalus",
+          "party_sources": [
+            {
+              "name": "RCI — 2026-01-11",
+              "url": "https://rci.fm/guadeloupe/infos/Politique/Alliance-Guadeloupeenne-le-nouveau-mouvement-politique-lance-par-Ary-Chalus"
+            }
+          ]
         },
         {
           "code": "FRY2",
@@ -15203,30 +17287,44 @@
           "holder": "Serge Letchimy",
           "source_url": "https://www.collectivitedemartinique.mq/la-collectivite/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Parti progressiste martiniquais (PPM)",
           "evidence_ids": [
-            "e-c26787fa4db25194-16132fcf"
+            "e-c26787fa4db25194-16132fcf",
+            "e-politics-bda776a1370317776fb11550",
+            "e-politics-cd862098d96817ce682c32d7"
           ],
           "source_name": "Collectivité Territoriale de Martinique — La collectivité",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n官方新聞索引可讀明示本人PPM黨籍，原訪談網址回應工具無法存取；保存可回查索引作證據。",
+          "party_basis": "party",
+          "party_source_url": "https://www.ouest-france.fr/monde/antilles-francaises/",
+          "party_sources": [
+            {
+              "name": "Ouest-France — official Antilles news index",
+              "url": "https://www.ouest-france.fr/monde/antilles-francaises/"
+            },
+            {
+              "name": "Radio Fusion — 2026-12-04",
+              "url": "https://radiofusion.fr/serge-letchimy-affiche-clairement-sa-position-face-au-rassemblement-national/"
+            }
+          ]
         },
         {
           "code": "FRY3",
           "name": "Guyane",
           "office": "Président de la Collectivité territoriale de Guyane",
-          "holder": "Gabriel Serville",
-          "source_url": "https://www.ctguyane.fr/deliberations-institutionnelles/",
+          "holder": "Jean-Paul Fereira",
+          "source_url": "https://www.ctguyane.fr/seance-pleniere-extraordinaire-du-26-octobre-2026-jean-paul-fereira-elu-president-de-la-ctg/",
           "checked_at": "2026-12-12",
           "party": null,
           "evidence_ids": [
-            "e-9ba77279151beb7d-6433a0c5"
+            "e-politics-39b956756b066329c62beb22"
           ],
-          "source_name": "Official officeholder source",
-          "period": "官方現任名冊",
+          "source_name": "Collectivité Territoriale de Guyane — 2026-10-27 election announcement",
+          "period": "2026-10-26 起任；截至回查日現任",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n已核實新首長及2026-10-26當選日期。完成現行官方CTG名冊、選舉公告、Régions de France公告、Guyaweb/FranceGuyane/Karibinfo近期選舉報導查核：均未明示本人正式黨籍。搜尋所得AGEG黨籍僅來自維基及其複本，不能據此核實；不將2021聯合名單或現任多數組別視為個人黨籍。"
         },
         {
           "code": "FRY4",
@@ -15235,14 +17333,23 @@
           "holder": "Huguette Bello",
           "source_url": "https://www.regionreunion.com/ma-region/gouvernance/les-elus-du-conseil-regional/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Pour La Réunion (PLR)",
           "evidence_ids": [
-            "e-db3c6a7de2b16996-a33dbb15"
+            "e-db3c6a7de2b16996-a33dbb15",
+            "e-politics-e042f4c4c20372e9d468c44c"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n以近期可信新聞明示個人黨籍核實；議會組別證據另保留 previous_basis，非由組別自動推定。",
+          "party_basis": "party",
+          "party_source_url": "https://www.lemonde.fr/politique/article/2026/10/12/mobilisation-lyceenne-a-la-reunion-le-maire-lfi-du-tampon-alexis-chaussalet-dans-le-role-du-grand-frere_6792344_823448.html",
+          "party_sources": [
+            {
+              "name": "Le Monde — 2026-10-12",
+              "url": "https://www.lemonde.fr/politique/article/2026/10/12/mobilisation-lyceenne-a-la-reunion-le-maire-lfi-du-tampon-alexis-chaussalet-dans-le-role-du-grand-frere_6792344_823448.html"
+            }
+          ]
         },
         {
           "code": "FRY5",
@@ -15251,21 +17358,26 @@
           "holder": "Ben Issa Ousseni",
           "source_url": "https://www.mayotte.fr/ressources/appels/2026_AAP_DAST_1795544814.pdf",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Les Républicains",
           "evidence_ids": [
-            "e-e42fc9809b8271d9-1c9762e6"
+            "e-e42fc9809b8271d9-1c9762e6",
+            "e-politics-b2105664e9e4f3921a2544e2"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。\n以近期可信新聞明示個人黨籍核實；議會組別證據另保留 previous_basis，非由組別自動推定。",
+          "party_basis": "party",
+          "party_source_url": "https://www.lemonde.fr/election-presidentielle-2027/article/2026/08/22/presidentielle-2027-a-mayotte-edouard-philippe-promet-de-fermer-les-vannes-de-l-immigration-a-des-elus-lasses-par-les-promesses_6753542_6205049.html",
+          "party_sources": [
+            {
+              "name": "Le Monde — 2026-08-22",
+              "url": "https://www.lemonde.fr/election-presidentielle-2027/article/2026/08/22/presidentielle-2027-a-mayotte-edouard-philippe-promet-de-fermer-les-vannes-de-l-immigration-a-des-elus-lasses-par-les-promesses_6753542_6205049.html"
+            }
+          ]
         }
       ],
       "pending": [
-        {
-          "topic": "politics",
-          "detail": "本次優先核對行政首長。除逐筆明列來源者外，黨派、完整執政聯盟、反對黨及任期仍待核實；不把現任首長名冊當作政黨控制證據。"
-        },
         {
           "topic": "companies",
           "detail": "本次為代表公司清單，未覆蓋全部指數公司；個股指數權重及Revenue/GDP指標未由營收或總部地址推導。"
@@ -15273,6 +17385,10 @@
         {
           "topic": "companies",
           "detail": "Schneider Electric以官方現行註冊地Nanterre列示；營運總部位置仍待另核實，不混用舊Rueil-Malmaison地址。"
+        },
+        {
+          "topic": "politics",
+          "detail": "18 筆首長逐筆回查，13 筆具個人／聯任黨籍或無黨籍證據；其餘按實際來源標示議會組別、政治聯盟、本任選舉黨別或待核實。地方完整執政聯盟與反對黨名單不由首長黨籍推定；全國政治關係另列核對版本。"
         }
       ],
       "equity": {
@@ -15332,6 +17448,121 @@
           "e-c612472a42bf9c76-30f31702"
         ],
         "note": "完整11產業原值合計99.99%；保留0.01pp四捨五入差額，不另加Other或改寫原值。 web工具同URL顯示Sep30舊快取，搜尋索引曾顯示Oct31。直接下載原始bytes為Nov30且已保存sha256；本JSON採直接原檔。"
+      },
+      "national": {
+        "system": "第五共和國；總統任命總理，政府向國會負責，國會由國民議會及參議院組成。",
+        "structure": [
+          {
+            "label": "行政權",
+            "value": "總統任命總理；總理領導政府工作，政府決定並執行國家政策。",
+            "source_url": "https://qpc360.conseil-constitutionnel.fr/constitution-4-octobre-1958"
+          },
+          {
+            "label": "立法權與問責",
+            "value": "兩院國會：國民議會、參議院；政府依憲法第49、50條向國會負責。",
+            "source_url": "https://qpc360.conseil-constitutionnel.fr/constitution-4-octobre-1958"
+          }
+        ],
+        "leadership": [
+          {
+            "office": "總統",
+            "holder": "Emmanuel Macron",
+            "source_url": "https://www.elysee.fr/front/pdf/elysee-module-27840-fr.pdf"
+          },
+          {
+            "office": "總理",
+            "holder": "Sébastien Lecornu",
+            "source_url": "https://www.info.gouv.fr/composition-du-gouvernement"
+          }
+        ],
+        "governing": [
+          {
+            "name": "Renaissance",
+            "role": "Lecornu內閣主要政黨來源之一；不代表單一政黨具國會多數。",
+            "source_url": "https://www.lemonde.fr/politique/article/2026/06/01/quand-la-presidentielle-met-a-mal-le-principe-de-neutralite-du-gouvernement-lecornu_6695942_823448.html"
+          },
+          {
+            "name": "MoDem",
+            "role": "Lecornu內閣主要政黨來源之一。",
+            "source_url": "https://www.lemonde.fr/politique/article/2026/06/01/quand-la-presidentielle-met-a-mal-le-principe-de-neutralite-du-gouvernement-lecornu_6695942_823448.html"
+          },
+          {
+            "name": "Horizons",
+            "role": "Lecornu內閣主要政黨來源之一。",
+            "source_url": "https://www.lemonde.fr/politique/article/2026/06/01/quand-la-presidentielle-met-a-mal-le-principe-de-neutralite-du-gouvernement-lecornu_6695942_823448.html"
+          }
+        ],
+        "opposition": [
+          {
+            "name": "La France insoumise – Nouveau Front populaire",
+            "role": "國民議會反對派；2026-12-11參與提出不信任案。",
+            "source_url": "https://www.assemblee-nationale.fr/dyn/17/textes/l17b3488-n27_motion-censure"
+          },
+          {
+            "name": "Socialistes et apparentés / Parti socialiste",
+            "role": "國民議會社會黨團2026-12-11提出不信任案；參議院SER亦正式宣告反對派。",
+            "source_url": "https://www.assemblee-nationale.fr/dyn/17/comptes-rendus/seance/session-ordinaire-de-2026-2027/premiere-seance-du-vendredi-11-decembre-2026"
+          },
+          {
+            "name": "Écologiste et Social / Les Écologistes",
+            "role": "國民議會反對派；2026-12-11共同提出不信任案，參議院環保黨團亦正式宣告反對派。",
+            "source_url": "https://www.assemblee-nationale.fr/dyn/17/textes/l17b3488-n27_motion-censure"
+          },
+          {
+            "name": "Gauche Démocrate et Républicaine",
+            "role": "國民議會反對派；2026-12-11共同提出不信任案。",
+            "source_url": "https://www.assemblee-nationale.fr/dyn/17/textes/l17b3488-n27_motion-censure"
+          },
+          {
+            "name": "Rassemblement national / UDR",
+            "role": "參議院Union Nationale pour les Territoires（RN及UDR）2026-10-05正式宣告為反對派；個別不倒閣投票不等同加入政府。",
+            "source_url": "https://www.senat.fr/vos-senateurs/groupes-politiques/les-groupes-politiques-du-senat-declarations-politiques-2026.html"
+          }
+        ],
+        "note": "政府主要黨派按內閣成員來源列示，非宣稱固定過半執政聯盟。Les Républicains部分閣員遭黨暫停資格，不能把整黨自動列為執政黨；參議院LR多數身分亦不等於政府支持。反對派以明確倒閣提案或正式議會宣告核實，兩院組別分開標記。",
+        "source_name": "政府、議會、政黨與可信報導逐項核對",
+        "source_url": "https://qpc360.conseil-constitutionnel.fr/constitution-4-octobre-1958",
+        "checked_at": "2026-12-12",
+        "period": "2026-12-12 核對快照；任職與生效時點以逐項備註為準",
+        "sources": [
+          {
+            "name": "Conseil constitutionnel — Constitution de 1958",
+            "url": "https://qpc360.conseil-constitutionnel.fr/constitution-4-octobre-1958"
+          },
+          {
+            "name": "info.gouv.fr — Composition du Gouvernement",
+            "url": "https://www.info.gouv.fr/composition-du-gouvernement"
+          },
+          {
+            "name": "Élysée — 2026-12-08 nuclear-policy speech",
+            "url": "https://www.elysee.fr/front/pdf/elysee-module-27840-fr.pdf"
+          },
+          {
+            "name": "Assemblée nationale — 2026-12-11 debate and motions",
+            "url": "https://www.assemblee-nationale.fr/dyn/17/comptes-rendus/seance/session-ordinaire-de-2026-2027/premiere-seance-du-vendredi-11-decembre-2026"
+          },
+          {
+            "name": "Sénat — 2026-10-05 political declarations",
+            "url": "https://www.senat.fr/vos-senateurs/groupes-politiques/les-groupes-politiques-du-senat-declarations-politiques-2026.html"
+          },
+          {
+            "name": "Le Monde — 2026-06-01 cabinet party origins",
+            "url": "https://www.lemonde.fr/politique/article/2026/06/01/quand-la-presidentielle-met-a-mal-le-principe-de-neutralite-du-gouvernement-lecornu_6695942_823448.html"
+          },
+          {
+            "name": "Assemblée nationale — motion de censure 49.3, 2026-12-11",
+            "url": "https://www.assemblee-nationale.fr/dyn/17/textes/l17b3488-n27_motion-censure"
+          }
+        ],
+        "evidence_ids": [
+          "e-politics-b083b11ea44f0e81f0d300b0",
+          "e-politics-63060c95b2bb49be2dd8badb",
+          "e-politics-1eb60e3af2f0337bba982b3e",
+          "e-politics-e7ecbe7a3d6f8e69e7d6c324",
+          "e-politics-f27dc91457a88aea62f28010",
+          "e-politics-1120f38406ff4349f120af2c",
+          "e-politics-d2465c1283d9c36e3c3154e7"
+        ]
       }
     },
     "IT": {
@@ -16539,14 +18770,23 @@
           "holder": "Alberto CIRIO",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Forza Italia",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-48817fdf9f1085f928420506"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://forzaitalia.it/presidenti-di-regione/",
+          "party_sources": [
+            {
+              "name": "Forza Italia · Presidenti di Regione",
+              "url": "https://forzaitalia.it/presidenti-di-regione/"
+            }
+          ]
         },
         {
           "code": "ITC2",
@@ -16555,14 +18795,23 @@
           "holder": "Renzo TESTOLIN",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Union Valdôtaine",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-82346cab1b2916cb18eecfe2"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.unionvaldotaine.org/mouvement/comite-federal/",
+          "party_sources": [
+            {
+              "name": "Union Valdôtaine · Comité fédéral",
+              "url": "https://www.unionvaldotaine.org/mouvement/comite-federal/"
+            }
+          ]
         },
         {
           "code": "ITC3",
@@ -16571,14 +18820,28 @@
           "holder": "Marco BUCCI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
+          "party": "Vince Liguria",
+          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。\n僅核實議會組別或議會名單，非個人正式黨籍；不應用作個人黨籍著色。2026-10-24本人明確表示不加入新運動 Liguria Insieme，且未任該運動職務，不能因發起該運動將其標為該運動成員。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-e2fcac5279a7049a2d05f294",
+            "e-politics-c9d29381a167f75810943683"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "parliamentary_group",
+          "party_source_url": "https://www.regione.liguria.it/homepage-consiglio/consiglio-regionale/consiglieri/item/42371-marco-bucci-xii.html",
+          "party_sources": [
+            {
+              "name": "Consiglio regionale Liguria · Marco Bucci",
+              "url": "https://www.regione.liguria.it/homepage-consiglio/consiglio-regionale/consiglieri/item/42371-marco-bucci-xii.html"
+            },
+            {
+              "name": "la Repubblica — 2026-10-24",
+              "url": "https://genova.repubblica.it/cronaca/2026/10/24/news/liguria_insieme_la_convention_civica_di_bucci_sara_presente_alle_prossime_comunali-425673255/"
+            }
+          ]
         },
         {
           "code": "ITC4",
@@ -16587,14 +18850,23 @@
           "holder": "Attilio FONTANA",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Lega",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-04bfa7ba4e88b2db00510323"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://legaonline.it/consiglio-federale/",
+          "party_sources": [
+            {
+              "name": "Lega — Consiglio federale",
+              "url": "https://legaonline.it/consiglio-federale/"
+            }
+          ]
         },
         {
           "code": "ITF1",
@@ -16603,14 +18875,23 @@
           "holder": "Marco MARSILIO",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
+          "party": "Fratelli d’Italia",
+          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。\n以近期可信新聞明示個人黨籍核實；議會組別證據另保留 previous_basis，非由組別自動推定。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-2c554e562693a9465401b154"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.ansa.it/europa/notizie/rubriche/comitato_delle_regioni/2026/11/30/marsilio-fdi-sulle-elezioni-in-spagna-maggioranza-giorgia-fa-scuola-in-europa_c52ec86e-0964-42d7-a554-bd01dcfb9b4c.html",
+          "party_sources": [
+            {
+              "name": "ANSA — 2026-11-30",
+              "url": "https://www.ansa.it/europa/notizie/rubriche/comitato_delle_regioni/2026/11/30/marsilio-fdi-sulle-elezioni-in-spagna-maggioranza-giorgia-fa-scuola-in-europa_c52ec86e-0964-42d7-a554-bd01dcfb9b4c.html"
+            }
+          ]
         },
         {
           "code": "ITF2",
@@ -16619,14 +18900,23 @@
           "holder": "Francesco ROBERTI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Forza Italia",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-3d3d14bfbcb46ec38cf0e662"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://forzaitalia.it/presidenti-di-regione/",
+          "party_sources": [
+            {
+              "name": "Forza Italia · Presidenti di Regione",
+              "url": "https://forzaitalia.it/presidenti-di-regione/"
+            }
+          ]
         },
         {
           "code": "ITF3",
@@ -16635,14 +18925,23 @@
           "holder": "Roberto FICO",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Movimento 5 Stelle",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-d050a2387e350bf5bc054d56"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.movimento5stelle.eu/organigramma/",
+          "party_sources": [
+            {
+              "name": "Movimento 5 Stelle · Organigramma",
+              "url": "https://www.movimento5stelle.eu/organigramma/"
+            }
+          ]
         },
         {
           "code": "ITF4",
@@ -16651,14 +18950,23 @@
           "holder": "Antonio DECARO",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
+          "party": "Partito Democratico",
+          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。\n以近期可信新聞明示個人黨籍核實；議會組別證據另保留 previous_basis，非由組別自動推定。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-4a90a4c9e082c1c00c30a001"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.ansa.it/sito/notizie/politica/2026/09/16/via-il-bollo-auto-ok-dalle-regioni-di-centrodestra-allarme-di-giani-sui-ristori_3e11bfd6-1681-4df5-a3d8-1a46ee7719a6.html",
+          "party_sources": [
+            {
+              "name": "ANSA — 2026-09-16",
+              "url": "https://www.ansa.it/sito/notizie/politica/2026/09/16/via-il-bollo-auto-ok-dalle-regioni-di-centrodestra-allarme-di-giani-sui-ristori_3e11bfd6-1681-4df5-a3d8-1a46ee7719a6.html"
+            }
+          ]
         },
         {
           "code": "ITF5",
@@ -16667,14 +18975,23 @@
           "holder": "Vito BARDI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Forza Italia",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-1c1ef422c5a05ef6a27bed5c"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://forzaitalia.it/presidenti-di-regione/",
+          "party_sources": [
+            {
+              "name": "Forza Italia · Presidenti di Regione",
+              "url": "https://forzaitalia.it/presidenti-di-regione/"
+            }
+          ]
         },
         {
           "code": "ITF6",
@@ -16683,14 +19000,23 @@
           "holder": "Roberto OCCHIUTO",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Forza Italia",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-4d790f87e9f12c3c4b085169"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://forzaitalia.it/presidenti-di-regione/",
+          "party_sources": [
+            {
+              "name": "Forza Italia · Presidenti di Regione",
+              "url": "https://forzaitalia.it/presidenti-di-regione/"
+            }
+          ]
         },
         {
           "code": "ITG1",
@@ -16699,14 +19025,23 @@
           "holder": "Renato SCHIFANI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Forza Italia",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-b57e5c2b8eedda78e865556f"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://forzaitalia.it/presidenti-di-regione/",
+          "party_sources": [
+            {
+              "name": "Forza Italia · Presidenti di Regione",
+              "url": "https://forzaitalia.it/presidenti-di-regione/"
+            }
+          ]
         },
         {
           "code": "ITG2",
@@ -16715,14 +19050,23 @@
           "holder": "Alessandra TODDE",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Movimento 5 Stelle",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-612db22fb24300188b7e6b82"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.movimento5stelle.eu/organigramma/",
+          "party_sources": [
+            {
+              "name": "Movimento 5 Stelle · Organigramma",
+              "url": "https://www.movimento5stelle.eu/organigramma/"
+            }
+          ]
         },
         {
           "code": "ITH1",
@@ -16731,14 +19075,23 @@
           "holder": "Arno KOMPATSCHER",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Südtiroler Volkspartei (SVP)",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-8ca82c4f2315f7b4eeb8d128"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.svp.eu/de/menschen/arno-kompatscher--2-143.html",
+          "party_sources": [
+            {
+              "name": "SVP · Arno Kompatscher",
+              "url": "https://www.svp.eu/de/menschen/arno-kompatscher--2-143.html"
+            }
+          ]
         },
         {
           "code": "ITH2",
@@ -16747,14 +19100,23 @@
           "holder": "Maurizio FUGATTI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Lega",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-5cb41218c53ff91a3ed8d8b0"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://legaonline.it/consiglio-federale/",
+          "party_sources": [
+            {
+              "name": "Lega · Consiglio federale",
+              "url": "https://legaonline.it/consiglio-federale/"
+            }
+          ]
         },
         {
           "code": "ITH3",
@@ -16763,14 +19125,23 @@
           "holder": "Alberto STEFANI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Lega",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-a44ac4b6875ad282550cae22"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://legaonline.it/consiglio-federale/",
+          "party_sources": [
+            {
+              "name": "Lega · Consiglio federale",
+              "url": "https://legaonline.it/consiglio-federale/"
+            }
+          ]
         },
         {
           "code": "ITH4",
@@ -16779,14 +19150,23 @@
           "holder": "Massimiliano FEDRIGA",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "Lega",
           "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-82eeb8b4c83d8a5203d94e72"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://legaonline.it/consiglio-federale/",
+          "party_sources": [
+            {
+              "name": "Lega · Consiglio federale",
+              "url": "https://legaonline.it/consiglio-federale/"
+            }
+          ]
         },
         {
           "code": "ITH5",
@@ -16795,14 +19175,23 @@
           "holder": "Michele DE PASCALE",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
+          "party": "Partito Democratico",
+          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。\n以近期可信新聞明示個人黨籍核實；議會組別證據另保留 previous_basis，非由組別自動推定。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-1d8c09ef8214df146b7cbb66"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.ansa.it/sito/notizie/cronaca/2026/10/13/certificati-e-cpr-cassazione-annulla-la-sospensione-per-tre-dottoresse_304de9d7-9050-4e68-8717-1ff9d953873c.html",
+          "party_sources": [
+            {
+              "name": "ANSA — 2026-10-13",
+              "url": "https://www.ansa.it/sito/notizie/cronaca/2026/10/13/certificati-e-cpr-cassazione-annulla-la-sospensione-per-tre-dottoresse_304de9d7-9050-4e68-8717-1ff9d953873c.html"
+            }
+          ]
         },
         {
           "code": "ITI1",
@@ -16811,14 +19200,23 @@
           "holder": "Eugenio GIANI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
+          "party": "Partito Democratico",
+          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。\n以近期可信新聞明示個人黨籍核實；議會組別證據另保留 previous_basis，非由組別自動推定。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-7df9dcfbbcc94dbe080ef374"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.ansa.it/english/news/2026/09/16/giani-slams-meloni-reckless-level-of-electoral-demagoguery-with-road-tax_b887b01d-77eb-48f9-a4c7-cb50e062b36f.html",
+          "party_sources": [
+            {
+              "name": "ANSA — 2026-09-16",
+              "url": "https://www.ansa.it/english/news/2026/09/16/giani-slams-meloni-reckless-level-of-electoral-demagoguery-with-road-tax_b887b01d-77eb-48f9-a4c7-cb50e062b36f.html"
+            }
+          ]
         },
         {
           "code": "ITI2",
@@ -16827,14 +19225,23 @@
           "holder": "Stefania PROIETTI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
+          "party": "無黨籍（civica）",
+          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。\n已核實為公民身分／無黨籍，不應著色為PD或M5S。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-6523c894d7180d51e0e57f5c"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "independent",
+          "party_source_url": "https://www.ansa.it/umbria/notizie/la_giunta_informa/2026/10/16/la-presidente-dellumbria-proietti-i-cittadini-sono-la-mia-unica-appartenenza_01604c40-9413-4904-a84e-d49ea8344e29.html",
+          "party_sources": [
+            {
+              "name": "Umbria Giunta press office via ANSA — 2026-10-16",
+              "url": "https://www.ansa.it/umbria/notizie/la_giunta_informa/2026/10/16/la-presidente-dellumbria-proietti-i-cittadini-sono-la-mia-unica-appartenenza_01604c40-9413-4904-a84e-d49ea8344e29.html"
+            }
+          ]
         },
         {
           "code": "ITI3",
@@ -16843,14 +19250,23 @@
           "holder": "Francesco ACQUAROLI",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
+          "party": "Fratelli d’Italia",
+          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。\n以近期可信新聞明示個人黨籍核實；議會組別證據另保留 previous_basis，非由組別自動推定。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-da2d9ea2c6e457fb3bc945b4"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "party",
+          "party_source_url": "https://www.ansa.it/marche/notizie/2026/09/26/acquaroli-a-festa-dellunita-di-pesaro-nel-2027-al-via-il-bando-per-lospedale_601d3ea9-7032-4b62-98a6-8f80dc86ee5d.html",
+          "party_sources": [
+            {
+              "name": "ANSA — 2026-09-26",
+              "url": "https://www.ansa.it/marche/notizie/2026/09/26/acquaroli-a-festa-dellunita-di-pesaro-nel-2027-al-via-il-bando-per-lospedale_601d3ea9-7032-4b62-98a6-8f80dc86ee5d.html"
+            }
+          ]
         },
         {
           "code": "ITI4",
@@ -16859,14 +19275,23 @@
           "holder": "Francesco ROCCA",
           "source_url": "https://www.statoregioni.it/it/presentazione/componenti/conferenza-stato-regioni-e-sessione-europea/",
           "checked_at": "2026-12-12",
-          "party": null,
-          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。",
+          "party": "Lista Civica Francesco Rocca Presidente",
+          "note": "21個統計單位由19個大區與Trento/Bolzano兩自治省對應；兩自治省首長亦輪流擔任Trentino-Alto Adige/Südtirol大區主席，不新增重複統計單位。\n僅核實議會組別或議會名單，非個人正式黨籍；不應用作個人黨籍著色。",
           "evidence_ids": [
-            "e-ff950fe6a0bf3b19-33a7fbfe"
+            "e-ff950fe6a0bf3b19-33a7fbfe",
+            "e-politics-950c38bf6cf6221d58d2cca7"
           ],
           "source_name": "Presidenza del Consiglio — Conferenza Stato-Regioni",
           "period": "官方現任名冊",
-          "scope": "行政首長；不推定完整執政聯盟或反對黨。"
+          "scope": "行政首長；不推定完整執政聯盟或反對黨。",
+          "party_basis": "parliamentary_group",
+          "party_source_url": "https://www.consiglio.regione.lazio.it/?id=245&vw=consiglieriDettaglio",
+          "party_sources": [
+            {
+              "name": "Consiglio regionale Lazio · Rocca Francesco",
+              "url": "https://www.consiglio.regione.lazio.it/?id=245&vw=consiglieriDettaglio"
+            }
+          ]
         }
       ],
       "pending": [
@@ -16876,18 +19301,140 @@
           "source_url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10r_2lp10?lang=EN&unit=EUR&time=2024&nace_r2=TOTAL&na_item=D1_SAL_HW"
         },
         {
-          "topic": "politics",
-          "detail": "本次優先核對行政首長。除逐筆明列來源者外，黨派、完整執政聯盟、反對黨及任期仍待核實；不把現任首長名冊當作政黨控制證據。"
-        },
-        {
           "topic": "companies",
           "detail": "本次為代表公司清單，未覆蓋全部指數公司；個股指數權重及Revenue/GDP指標未由營收或總部地址推導。"
         },
         {
           "topic": "companies",
           "detail": "IT第二家代表公司：Ferrari/Eni最新數值在二級來源可見，但尚未讀取可核對官方原文，不收錄。"
+        },
+        {
+          "topic": "politics",
+          "detail": "21 筆首長逐筆回查，19 筆具個人／聯任黨籍或無黨籍證據；其餘按實際來源標示議會組別、政治聯盟、本任選舉黨別或待核實。地方完整執政聯盟與反對黨名單不由首長黨籍推定；全國政治關係另列核對版本。"
         }
-      ]
+      ],
+      "national": {
+        "system": "議會共和制；總統任命總理，政府必須取得眾議院及參議院兩院信任。",
+        "structure": [
+          {
+            "label": "國家元首與政府",
+            "value": "總統任命總理及依總理提名任命部長；總理領導政府一般政策。",
+            "source_url": "https://www.quirinale.it/allegati_statici/costituzione/costituzione_en.pdf"
+          },
+          {
+            "label": "兩院信任制",
+            "value": "眾議院與參議院共同構成立法機關；政府必須取得兩院信任（憲法第94條）。",
+            "source_url": "https://www.quirinale.it/allegati_statici/costituzione/costituzione_en.pdf"
+          }
+        ],
+        "leadership": [
+          {
+            "office": "總統",
+            "holder": "Sergio Mattarella",
+            "source_url": "https://www.quirinale.it/it/foto/mattarella-incontra-presidente-consiglio-altri-membri-governo-vista-consiglio-europeo-5"
+          },
+          {
+            "office": "總理（部長會議主席）",
+            "holder": "Giorgia Meloni",
+            "party": "Fratelli d’Italia",
+            "source_url": "https://presidenza.governo.it/AmministrazioneTrasparente/Organizzazione/OrganiIndirizzoPolitico/",
+            "party_source_url": "https://www.fratelli-italia.it/esecutivo-nazionale-2/"
+          }
+        ],
+        "governing": [
+          {
+            "name": "Fratelli d’Italia",
+            "role": "Meloni領導的執政聯盟核心。",
+            "source_url": "https://www.ansa.it/sito/notizie/politica/2026/11/19/focus-su-pensioni-e-sanita-al-vertice-di-maggioranza-meloni-chiede-basta-divisioni_f14af22e-5fa1-4851-b2a1-60f52ce6bb6e.html"
+          },
+          {
+            "name": "Lega",
+            "role": "執政聯盟；黨領袖Matteo Salvini任副總理。",
+            "source_url": "https://www.ansa.it/sito/notizie/politica/2026/11/19/focus-su-pensioni-e-sanita-al-vertice-di-maggioranza-meloni-chiede-basta-divisioni_f14af22e-5fa1-4851-b2a1-60f52ce6bb6e.html"
+          },
+          {
+            "name": "Forza Italia",
+            "role": "執政聯盟；黨領袖Antonio Tajani任副總理。",
+            "source_url": "https://www.ansa.it/sito/notizie/politica/2026/11/19/focus-su-pensioni-e-sanita-al-vertice-di-maggioranza-meloni-chiede-basta-divisioni_f14af22e-5fa1-4851-b2a1-60f52ce6bb6e.html"
+          },
+          {
+            "name": "Noi Moderati",
+            "role": "支持政府的中右聯盟成員；2026-11-27由Meloni公開稱為聯盟第四支柱。",
+            "source_url": "https://www.noimoderati.it/news-e-media/166"
+          }
+        ],
+        "opposition": [
+          {
+            "name": "Partito Democratico",
+            "role": "主要在野黨；2026信任投票報導明列為反對派。",
+            "source_url": "https://www.ansa.it/sito/notizie/politica/2026/02/25/ok-definitivo-al-senato-al-decreto-ucraina-con-la-fiducia_816e8747-323a-4e7f-b8a2-7e143d0a7033.html"
+          },
+          {
+            "name": "Movimento 5 Stelle",
+            "role": "主要在野黨。",
+            "source_url": "https://www.ansa.it/sito/notizie/politica/2026/02/25/ok-definitivo-al-senato-al-decreto-ucraina-con-la-fiducia_816e8747-323a-4e7f-b8a2-7e143d0a7033.html"
+          },
+          {
+            "name": "Alleanza Verdi e Sinistra",
+            "role": "在野聯盟。",
+            "source_url": "https://www.ansa.it/sito/notizie/politica/2026/02/25/ok-definitivo-al-senato-al-decreto-ucraina-con-la-fiducia_816e8747-323a-4e7f-b8a2-7e143d0a7033.html"
+          },
+          {
+            "name": "Italia Viva – Casa Riformista",
+            "role": "在野黨／現行眾議院組別名稱。",
+            "source_url": "https://www.ansa.it/sito/notizie/politica/2026/02/25/ok-definitivo-al-senato-al-decreto-ucraina-con-la-fiducia_816e8747-323a-4e7f-b8a2-7e143d0a7033.html"
+          },
+          {
+            "name": "Azione – Popolari Europeisti Riformatori – Renew Europe",
+            "role": "在野黨／現行眾議院組別名稱。",
+            "source_url": "https://www.ansa.it/sito/notizie/politica/2026/02/25/ok-definitivo-al-senato-al-decreto-ucraina-con-la-fiducia_816e8747-323a-4e7f-b8a2-7e143d0a7033.html"
+          }
+        ],
+        "note": "執政聯盟以2026-11月黨官方及通訊社多數會議報導核對；在野黨歸類使用2026-02 ANSA信任投票明述，現行組別名稱另由2026-07至10月眾議院公報確認，不代表每個議案投票均相同。",
+        "source_name": "政府、議會、政黨與可信報導逐項核對",
+        "source_url": "https://www.quirinale.it/allegati_statici/costituzione/costituzione_en.pdf",
+        "checked_at": "2026-12-12",
+        "period": "2026-12-12 核對快照；任職與生效時點以逐項備註為準",
+        "sources": [
+          {
+            "name": "Quirinale — Italian Constitution",
+            "url": "https://www.quirinale.it/allegati_statici/costituzione/costituzione_en.pdf"
+          },
+          {
+            "name": "Italian Government — current political officeholders",
+            "url": "https://presidenza.governo.it/AmministrazioneTrasparente/Organizzazione/OrganiIndirizzoPolitico/"
+          },
+          {
+            "name": "Quirinale — 2026-12-10 meeting",
+            "url": "https://www.quirinale.it/it/foto/mattarella-incontra-presidente-consiglio-altri-membri-governo-vista-consiglio-europeo-5"
+          },
+          {
+            "name": "ANSA — 2026-11-19 governing majority summit",
+            "url": "https://www.ansa.it/sito/notizie/politica/2026/11/19/focus-su-pensioni-e-sanita-al-vertice-di-maggioranza-meloni-chiede-basta-divisioni_f14af22e-5fa1-4851-b2a1-60f52ce6bb6e.html"
+          },
+          {
+            "name": "Noi Moderati — 2026-11-27 Meloni statement",
+            "url": "https://www.noimoderati.it/news-e-media/166"
+          },
+          {
+            "name": "ANSA — 2026-02-25 confidence vote",
+            "url": "https://www.ansa.it/sito/notizie/politica/2026/02/25/ok-definitivo-al-senato-al-decreto-ucraina-con-la-fiducia_816e8747-323a-4e7f-b8a2-7e143d0a7033.html"
+          },
+          {
+            "name": "Camera — 2026-07-23 committee record",
+            "url": "https://www.camera.it/leg19/1079?anno=2026&file=indice_stenografico&giorno=23&idCommissione=03&idLegislatura=19&mese=07&numero=0053&sottotipologia=c03_discriminazioni&tipologia=indag"
+          }
+        ],
+        "evidence_ids": [
+          "e-politics-7b133662ef742b1c5b1b7f4c",
+          "e-politics-1d9eca3cad65c5cae9352328",
+          "e-politics-13a58fa919c21ba64b99cb33",
+          "e-politics-1690e795916e998a58129bd5",
+          "e-politics-db3f6d985334a0ffe7b132af",
+          "e-politics-1ed07a766baaffcf28ead7e5",
+          "e-politics-18a00125ae1392430264b04a"
+        ]
+      }
     },
     "ES": {
       "companies": [
@@ -18434,14 +20981,23 @@
           "holder": "Juan Jesús Vivas Lara",
           "source_url": "https://www.lamoncloa.gob.es/serviciosdeprensa/agendacom/Paginas/index.aspx?Nivel1=1&Nivel2=43",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "PP",
           "evidence_ids": [
-            "e-090578df80336fc1-55cf791d"
+            "e-090578df80336fc1-55cf791d",
+            "e-politics-4ea51d2c51fc81bb54c6579e"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.pp.es/estructura/juan-jesus-vivas-lara/",
+          "party_sources": [
+            {
+              "name": "Partido Popular · Juan Jesús Vivas Lara",
+              "url": "https://www.pp.es/estructura/juan-jesus-vivas-lara/"
+            }
+          ]
         },
         {
           "code": "ES64",
@@ -18450,14 +21006,23 @@
           "holder": "Juan José Imbroda Ortiz",
           "source_url": "https://www.melilla.es/melillaportal/contenedor.jsp?codMenu=113&codMenuPN=602&codMenuSN=603&contenido=543&nivel=1400&seccion=s_floc_d4_v1.jsp&tipo=1",
           "checked_at": "2026-12-12",
-          "party": null,
+          "party": "PP",
           "evidence_ids": [
-            "e-be86bacd8198045c-df2567aa"
+            "e-be86bacd8198045c-df2567aa",
+            "e-politics-9c2298314148f839758bd15a"
           ],
           "source_name": "Official officeholder source",
           "period": "官方現任名冊",
           "scope": "行政首長；不推定完整執政聯盟或反對黨。",
-          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。"
+          "note": "原始頁未能下載，依官方頁面人工核對並保存筆記。",
+          "party_basis": "party",
+          "party_source_url": "https://www.pp.es/estructura/juan-jose-imbroda-ortiz/",
+          "party_sources": [
+            {
+              "name": "Partido Popular · Juan José Imbroda Ortiz",
+              "url": "https://www.pp.es/estructura/juan-jose-imbroda-ortiz/"
+            }
+          ]
         },
         {
           "code": "ES70",
@@ -18479,14 +21044,119 @@
       ],
       "pending": [
         {
-          "topic": "politics",
-          "detail": "本次優先核對行政首長。除逐筆明列來源者外，黨派、完整執政聯盟、反對黨及任期仍待核實；不把現任首長名冊當作政黨控制證據。"
-        },
-        {
           "topic": "companies",
           "detail": "本次為代表公司清單，未覆蓋全部指數公司；個股指數權重及Revenue/GDP指標未由營收或總部地址推導。"
+        },
+        {
+          "topic": "politics",
+          "detail": "19 筆首長逐筆回查，19 筆具個人／聯任黨籍或無黨籍證據；其餘按實際來源標示議會組別、政治聯盟、本任選舉黨別或待核實。地方完整執政聯盟與反對黨名單不由首長黨籍推定；全國政治關係另列核對版本。"
         }
-      ]
+      ],
+      "national": {
+        "system": "議會制君主立憲國家；目前處於大選後看守政府階段，新政府尚未就職。",
+        "structure": [
+          {
+            "label": "憲制",
+            "value": "君主立憲；Cortes Generales由Congreso與Senado組成，政府由國會信任程序產生。",
+            "source_url": "https://www.boe.es/buscar/act.php?id=BOE-A-1978-31229"
+          },
+          {
+            "label": "制度時點",
+            "value": "2026-11-29大選後，舊國會已解散；新兩院定於2026-12-23開會。",
+            "source_url": "https://www.boe.es/eli/es/rd/2026/10/05/806/dof/spa/pdf"
+          },
+          {
+            "label": "看守狀態",
+            "value": "2026-11-30正式宣告Sánchez卸任，但繼續看守至新首相就職。",
+            "source_url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25185"
+          },
+          {
+            "label": "看守內閣",
+            "value": "原任部長正式卸任後繼續看守，直到新內閣就職。",
+            "source_url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25186&lang=es"
+          }
+        ],
+        "leadership": [
+          {
+            "office": "看守首相",
+            "holder": "Pedro Sánchez",
+            "source_url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25185"
+          }
+        ],
+        "governing": [
+          {
+            "name": "PSOE",
+            "role": "原任聯合政府主要政黨；現為看守內閣背景。",
+            "source_url": "https://www.lamoncloa.gob.es/Documents/2025/descripcion-datos-abiertos-cumpliendo-diciembre.pdf"
+          },
+          {
+            "name": "Sumar（原聯合政府聯盟）",
+            "role": "原任聯合內閣參與聯盟；與2026選舉的新聯盟名單分開。",
+            "source_url": "https://www.lamoncloa.gob.es/Documents/2025/descripcion-datos-abiertos-cumpliendo-diciembre.pdf"
+          }
+        ],
+        "opposition": [
+          {
+            "name": "Partido Popular（PP）",
+            "role": "原任內閣以外的主要政黨；不提前改標為現任執政。",
+            "source_url": "https://www.pp.es/presidente/"
+          },
+          {
+            "name": "Vox",
+            "role": "原任內閣以外的主要政黨；不提前改標為現任執政。",
+            "source_url": "https://www.voxespana.es/abascal/es-sentido-comun-estas-son-las-medidas-de-vox-para-el-29n-20261112?amp=&noamp=mobile"
+          }
+        ],
+        "note": "執政欄指截至2026-12-12仍履職的看守內閣背景，不表示已取得新國會信任。新政府、投資表決及新黨團待正式任命或成立後再更新；在野欄列主要非內閣政黨，非所有小黨完整名冊。",
+        "source_name": "政府、議會、政黨與可信報導逐項核對",
+        "source_url": "https://www.boe.es/buscar/act.php?id=BOE-A-1978-31229",
+        "checked_at": "2026-12-12",
+        "period": "2026-12-12 核對快照；任職與生效時點以逐項備註為準",
+        "sources": [
+          {
+            "name": "BOE · Spanish Constitution",
+            "url": "https://www.boe.es/buscar/act.php?id=BOE-A-1978-31229"
+          },
+          {
+            "name": "BOE · RD1084/2026",
+            "url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25185"
+          },
+          {
+            "name": "BOE · RD1085/2026",
+            "url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25186&lang=es"
+          },
+          {
+            "name": "Moncloa · Coalition commitments",
+            "url": "https://www.lamoncloa.gob.es/Documents/2025/descripcion-datos-abiertos-cumpliendo-diciembre.pdf"
+          },
+          {
+            "name": "BOE · Election and dissolution decree",
+            "url": "https://www.boe.es/eli/es/rd/2026/10/05/806/dof/spa/pdf"
+          },
+          {
+            "name": "Congreso · XV parliamentary groups",
+            "url": "https://www.congreso.es/gl/notas-de-prensa?_notasprensa_mvcPath=detalle&_notasprensa_notaId=45709&p_p_id=notasprensa&p_p_lifecycle=0&p_p_mode=view&p_p_state=normal"
+          },
+          {
+            "name": "Partido Popular · Presidente",
+            "url": "https://www.pp.es/presidente/"
+          },
+          {
+            "name": "VOX · 2026 general-election programme",
+            "url": "https://www.voxespana.es/abascal/es-sentido-comun-estas-son-las-medidas-de-vox-para-el-29n-20261112?amp=&noamp=mobile"
+          }
+        ],
+        "evidence_ids": [
+          "e-politics-d8ac87cc9fc23401fc40e45d",
+          "e-politics-4ea4f48f822b62b03a28afaf",
+          "e-politics-9f2dc941f96a6a424321fb88",
+          "e-politics-43b9121556ca3ae49deef60c",
+          "e-politics-5c39928ea859b8f012c45ae5",
+          "e-politics-766e09cdc0b2b9d4fcb8aacd",
+          "e-politics-c147c61c2f06c40f8c813e08",
+          "e-politics-d404fe7fcf427decb55f6066"
+        ]
+      }
     }
   }
 }

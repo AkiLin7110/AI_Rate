@@ -1,5 +1,6 @@
 import { Source, button } from '../../shared/workspace-helpers';
 import { ReviewEvidence } from './reviewed-regional-data';
+import { partyEvidenceLabel, partyValueLabel } from './regional-party-data';
 import type {
   RegionalMapObservation,
   RegionalMapReview,
@@ -125,13 +126,23 @@ export function RegionalMapDetails({
                   {row.holder}
                 </p>
                 <p className="mt-2 text-xs text-slate-700">
-                  黨籍：{row.party || '待逐筆核實'}
+                  {partyValueLabel(row)}：{row.party || '待逐筆核實'}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {partyEvidenceLabel(row)}
                 </p>
                 {row.party_source_url && (
                   <div className="mt-1 text-xs">
-                    <Source url={row.party_source_url} label="黨籍來源" />
+                    <Source url={row.party_source_url} label="政治身份來源" />
                   </div>
                 )}
+                {row.party_sources
+                  ?.filter((source) => source.url !== row.party_source_url)
+                  .map((source) => (
+                    <div key={source.url} className="mt-1 text-xs">
+                      <Source url={source.url} label={source.name} />
+                    </div>
+                  ))}
                 {row.scope && (
                   <p className="mt-2 text-xs leading-5 text-slate-600">
                     {row.scope}

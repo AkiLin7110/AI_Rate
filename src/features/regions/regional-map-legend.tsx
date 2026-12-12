@@ -66,7 +66,7 @@ export function RegionalMapLegend({
         </p>
         <p className="mt-1 text-xs leading-5 text-slate-600">
           {metric === 'politics'
-            ? '依首長已核實黨籍分類；色彩僅區分類別，不代表風險高低或議會多數。回查日期與證據請點選區域查看。'
+            ? '依首長已核實個人／聯任黨籍及無黨籍分類；僅有議會組別或聯盟的資料不當作個人黨籍著色。色彩不代表風險高低或議會多數。回查日期與證據請點選區域查看。'
             : colors.cohort
               ? `${colors.cohort.period} · ${colors.cohort.unit}；同一版本內由淺至深表示低至高，按分位數分級，保留同值。僅比較本市場已收錄選區，不跨版本、單位或 GDP／GVA 混排。`
               : '尚無可比較的已核實數值。'}
