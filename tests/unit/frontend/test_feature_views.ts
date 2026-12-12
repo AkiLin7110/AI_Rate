@@ -21,11 +21,12 @@ const workspaceProps = {
 
 test('dashboard includes backtesting and preserves existing navigation destinations', () => {
   const html = render(RatesDashboard);
-  assert.equal(navItems.length, 20);
+  assert.equal(navItems.length, 19);
   for (const key of [
     'pricing',
     'surprise',
-    'carry',
+    'trades',
+    'positions',
     'positioning',
     'term-premium',
     'bond-supply',

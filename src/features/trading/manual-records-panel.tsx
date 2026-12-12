@@ -10,6 +10,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { button, input, Panel, Source } from '../../shared/workspace-helpers';
+import { CarryView } from '../desk/carry';
 import { Today } from '../workspace/today-updates';
 import type {
   ManualLeg,
@@ -310,6 +311,7 @@ export function ManualWorkspace({
     else deleteDialog.current?.close();
   }, [deleteTarget]);
   const [editorOpen, setEditorOpen] = useState(view !== 'positions');
+  const [carryOpened, setCarryOpened] = useState(false);
   const [positionStatus, setPositionStatus] = useState('all');
   const [positionGroups, setPositionGroups] = useState<CurveGroup[]>([]);
   const [sourceId, setSourceId] = useState(
@@ -640,6 +642,19 @@ export function ManualWorkspace({
             BBG 重複加總。
           </p>
         </details>
+        {(view === 'trades' || view === 'positions') && (
+          <details
+            className="mb-4"
+            onToggle={(event) => {
+              if (event.currentTarget.open) setCarryOpened(true);
+            }}
+          >
+            <summary className="mb-3 w-fit cursor-pointer text-sm font-semibold text-cyan-800">
+              Carry &amp; Roll-down 試算
+            </summary>
+            {carryOpened && <CarryView />}
+          </details>
+        )}
         {loadError && (
           <p role="alert" className="text-red-700">
             此紀錄介面讀取失敗：{loadError}

@@ -199,19 +199,24 @@ def main():
                 expect(surprises.locator("tbody tr")).to_have_count(2)
                 expect(events).to_contain_text("-2")
                 expect(status).to_contain_text("BBG Test")
-                click("Carry & Roll-down")
-                expect(view.get_by_text("共同報價日", exact=False)).to_be_visible()
-                expect(view.locator("table").first.locator("tbody tr")).to_have_count(4)
-                net = view.locator("tbody tr").first.locator("td").nth(4)
+                click("Trade Sheet")
+                calculator = page.get_by_text("Carry & Roll-down 試算", exact=True)
+                calculator.click()
+                carry = view.filter(has=page.get_by_role("button", name="帶入既有交易"))
+                expect(carry.get_by_text("共同報價日", exact=False)).to_be_visible()
+                horizons = carry.locator("table").first.locator("tbody tr")
+                expect(horizons).to_have_count(4)
+                net = horizons.first.locator("td").nth(4)
                 before = net.inner_text()
-                page.get_by_label("A 來回成本 bp").fill("5")
+                cost = carry.get_by_label("A 來回成本 bp")
+                cost.fill("5")
                 expect(net).not_to_have_text(before)
                 click("IRS／OIS")
                 click("Curve 曲線")
-                expect(view).to_contain_text("B 淨額")
-                page.get_by_label("曲線來源").select_option("manual")
+                expect(carry).to_contain_text("B 淨額")
+                carry.get_by_label("曲線來源").select_option("manual")
                 click("Cross-market 跨市場")
-                expect(view).to_contain_text("B 腿換匯率")
+                expect(carry).to_contain_text("B 腿換匯率")
                 page.get_by_label("B 腿換匯率", exact=False).fill("1.2")
                 expect(net).to_be_visible()
                 page.screenshot(path=output / "carry.png")
@@ -219,13 +224,13 @@ def main():
                 for title in (
                     "Central Bank Pricing",
                     "Economic Surprise",
-                    "Carry & Roll-down",
+                    "績效表現",
                 ):
                     click(title)
-                    expect(view).to_be_visible()
-                    if title == "Carry & Roll-down":
+                    if title == "績效表現":
+                        calculator.click()
                         expect(
-                            view.get_by_text("共同報價日", exact=False)
+                            carry.get_by_text("共同報價日", exact=False)
                         ).to_be_visible()
                     elif title == "Economic Surprise":
                         expect(view.get_by_label("Bloomberg 同步狀態")).to_be_visible()

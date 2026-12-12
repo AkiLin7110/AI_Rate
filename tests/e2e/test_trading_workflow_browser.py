@@ -248,7 +248,7 @@ def main():
                 page.get_by_label("顯示部位狀態", exact=True).select_option("all")
                 expect(first).to_contain_text("已關閉")
                 page.set_viewport_size({"width": 1600, "height": 1050})
-                page.get_by_role("button", name="Carry & Roll-down", exact=True).click()
+                page.get_by_text("Carry & Roll-down 試算", exact=True).click()
                 page.get_by_role("button", name="帶入既有交易").click()
                 page.get_by_label("選擇既有交易", exact=True).select_option(
                     label="計畫 · Browser curve plan 第 2 腿 · US 10Y · 期貨按公債現券試算"
