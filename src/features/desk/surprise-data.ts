@@ -11,32 +11,23 @@ export type SurpriseFeed = {
   total: number;
   covered: number;
   missing: string[];
+  intraday: {
+    total: number;
+    complete: number;
+    available: number;
+    updatedAt: string | null;
+    message: string;
+  };
 };
-
-export type SurpriseMoves = {
-  moves: Partial<SurpriseRecord>;
-  sources: string[];
-  message: string;
-};
-
-export function loadSurpriseMoves(
-  ticker: string,
-  releaseAt: string,
-  signal: AbortSignal,
-) {
-  return request<SurpriseMoves>('/desk/surprise/moves', {
-    method: 'POST',
-    body: JSON.stringify({ ticker, releaseAt }),
-    signal,
-    timeoutMs: 150_000,
-  });
-}
 
 // The previous endpoint returned user-entered rows without any feed metadata.
 // Never treat those rows as Bloomberg observations after a partial deployment.
 export function checkSurpriseFeed(feed: SurpriseFeed) {
   if (
     typeof feed?.refreshing !== 'boolean' ||
+    !Number.isInteger(feed.intraday?.total) ||
+    !Number.isInteger(feed.intraday?.complete) ||
+    !Number.isInteger(feed.intraday?.available) ||
     !Array.isArray(feed.missing) ||
     !Array.isArray(feed.rows) ||
     !feed.rows.every((row) => row?.ticker && row.fetchedAt)
@@ -45,32 +36,21 @@ export function checkSurpriseFeed(feed: SurpriseFeed) {
   return feed;
 }
 
-export async function syncSurprise(
-  mode: 'open' | 'auto' | 'poll' | 'force',
-  signal: AbortSignal,
-  receive: (feed: SurpriseFeed) => void,
-) {
-  if (mode === 'open' || mode === 'poll') {
-    const cached = checkSurpriseFeed(
-      await request<SurpriseFeed>('/desk/surprise', {
-        signal,
-        cache: 'no-store',
-      }),
-    );
-    if (signal.aborted) return;
-    receive(cached);
-    if (mode === 'poll' || cached.refreshing) return cached;
-  }
+export async function readSurpriseCache(signal: AbortSignal) {
   const feed = checkSurpriseFeed(
-    await request<SurpriseFeed>('/desk/surprise/refresh', {
-      method: 'POST',
-      body: JSON.stringify({ force: mode === 'force' }),
+    await request<SurpriseFeed>('/desk/surprise', {
       signal,
+      cache: 'no-store',
     }),
   );
   if (signal.aborted) return;
-  receive(feed);
   return feed;
+}
+
+export function pollDelay(feed: SurpriseFeed) {
+  return feed.refreshing || feed.intraday.complete < feed.intraday.total
+    ? 5000
+    : 60_000;
 }
 
 export function taipeiMinute(at: number) {
@@ -95,11 +75,11 @@ function historicalZ(error: number | null, history: number[]) {
   return variance > 0 ? (error - mean) / Math.sqrt(variance) : null;
 }
 
-const windows = [5, 30, 120, 'Close'] as const;
+const windows = [5, 30, 120] as const;
 
-export function reactions(row: SurpriseRecord, elapsed: number) {
+function reactions(row: SurpriseRecord, elapsed: number) {
   return windows.map((window) => {
-    const ready = elapsed >= (window === 'Close' ? 0 : window);
+    const ready = elapsed >= window;
     const two = ready ? row[`two${window}`] : null;
     const ten = ready ? row[`ten${window}`] : null;
     const policy = ready && row.policyLabel ? row[`policy${window}`] : null;
@@ -107,17 +87,28 @@ export function reactions(row: SurpriseRecord, elapsed: number) {
   });
 }
 
-function movesUnavailable(
-  time: number | null,
-  actual: number | null,
-  now: number,
+function moveDescription(
+  record: SurpriseRecord,
+  released: boolean,
+  elapsed: number,
 ) {
-  if (time == null || !Number.isFinite(time))
+  if (!released) return '待公布。';
+  if (record.actual == null) return '尚未取得公布值。';
+  if (record.moveStatus === 'no_time' || elapsed < 0)
     return '缺少公布時刻，無法定位事件窗。';
-  if (time > now || actual == null) return '取得公布值後可查詢事件窗行情。';
-  if (now - time < 5 * 60_000) return '公布後滿 5 分鐘即可查詢第一個事件窗。';
-  if (now - time > 120 * 86400_000) return '事件窗限最近 120 天的公布。';
-  return null;
+  if (elapsed < 5) return '公布後滿 5 分鐘才有第一個事件窗。';
+  switch (record.moveStatus) {
+    case 'ready':
+      return '已取得到期的 2Y 與 10Y 行情。';
+    case 'partial':
+      return '已完成查詢，部分事件窗缺少基準或對應分鐘報價。';
+    case 'empty':
+      return '已完成查詢，Bloomberg 未提供可配對的分鐘報價。';
+    case 'pending':
+      return '等待背景更新到期的事件窗。';
+    default:
+      return '尚無事件窗查詢狀態。';
+  }
 }
 
 function strictlyEarlier(before: string, after: string) {
@@ -159,8 +150,10 @@ export function surpriseResults(records: SurpriseRecord[], now: number) {
         (consensus == null || low == null || low <= consensus) &&
         (consensus == null || high == null || high >= consensus);
       const actual = released ? record.actual : null;
-      const blocked = movesUnavailable(time, actual, now);
-      const elapsed = time == null || blocked ? -1 : (now - time) / 60_000;
+      const elapsed =
+        time == null || !released || actual == null
+          ? -1
+          : (now - time) / 60_000;
       const error = surveyReady ? difference(actual, consensus) : null;
       const revision = released
         ? difference(record.revised, record.previous)
@@ -196,8 +189,7 @@ export function surpriseResults(records: SurpriseRecord[], now: number) {
         surveyZ: error != null && sd != null && sd > 0 ? error / sd : null,
         historyZ: historicalZ(error, prior),
         sample: prior.length,
-        blocked,
-        elapsed,
+        moveMessage: moveDescription(record, released, elapsed),
         moves: reactions(record, elapsed),
       };
     })

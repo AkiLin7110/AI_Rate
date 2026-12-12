@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import { errorMessage } from '@/shared/api-client';
 import { countryNames } from '@/shared/workspace-helpers';
 import { calendarCountries } from '../calendar/calendar-types';
 import {
-  loadSurpriseMoves,
   marketIndex,
-  reactions,
+  pollDelay,
+  readSurpriseCache,
   similarReleases,
   surpriseResults,
-  syncSurprise,
   taipeiMinute,
   type SurpriseFeed,
-  type SurpriseMoves,
   type SurpriseResult,
   type SurpriseScale,
 } from './surprise-data';
@@ -42,62 +39,46 @@ const releaseKey = (row: SurpriseResult) =>
 function useSurpriseFeed() {
   const [feed, setFeed] = useState<SurpriseFeed | null>(null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [refresh, setRefresh] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
-    let due = 0;
-    let mode: Parameters<typeof syncSurprise>[0] = refresh ? 'force' : 'open';
-    async function update() {
-      if (Date.now() < due || document.visibilityState === 'hidden') return;
+    let reading = false;
+    async function read() {
       window.clearTimeout(timer);
-      due = Infinity;
-      setLoading(true);
+      if (reading || document.visibilityState === 'hidden') return;
+      reading = true;
+      let delay = 60_000;
       try {
-        const result = await syncSurprise(mode, controller.signal, setFeed);
+        const result = await readSurpriseCache(controller.signal);
         if (!result || controller.signal.aborted) return;
+        setFeed(result);
         setError('');
-        mode = result.refreshing ? 'poll' : 'auto';
+        delay = pollDelay(result);
       } catch (reason) {
         if (controller.signal.aborted) return;
         setError(errorMessage(reason));
-        mode = 'open';
       }
-      setLoading(false);
-      const delay = mode === 'poll' ? 2000 : 300_000;
-      due = Date.now() + delay;
-      timer = window.setTimeout(update, delay);
+      reading = false;
+      setNow(Date.now());
+      timer = window.setTimeout(read, delay);
     }
-    void update();
-    document.addEventListener('visibilitychange', update);
+    void read();
+    document.addEventListener('visibilitychange', read);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', update);
+      document.removeEventListener('visibilitychange', read);
     };
-  }, [refresh]);
-  return {
-    feed,
-    error,
-    busy: loading || (!!feed?.refreshing && !error),
-    refresh: () => setRefresh((id) => id + 1),
-  };
+  }, []);
+  return { feed, error, now };
 }
 
 export function SurpriseView() {
-  const { feed, error, busy, refresh } = useSurpriseFeed();
-  const cached =
-    !busy &&
-    !!feed?.attemptedAt &&
-    (!feed.updatedAt || feed.attemptedAt > feed.updatedAt);
+  const { feed, error, now } = useSurpriseFeed();
+  const intraday = feed?.intraday;
   const [market, setMarket] = useState('all');
   const [scale, setScale] = useState<SurpriseScale>('historyZ');
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
   const results = useMemo(
     () => surpriseResults(feed?.rows ?? [], now),
     [feed, now],
@@ -129,14 +110,6 @@ export function SurpriseView() {
               <option value="historyZ">歷史預期差 Z</option>
               <option value="surveyZ">當期調查 Z</option>
             </select>
-            <button className="desk-primary" onClick={refresh} disabled={busy}>
-              <RefreshCw
-                size={15}
-                className={busy ? 'animate-spin' : ''}
-                aria-hidden
-              />
-              更新 Bloomberg
-            </button>
           </div>
         </div>
         <output
@@ -145,44 +118,70 @@ export function SurpriseView() {
         >
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <span className="font-medium">
-              {busy
-                ? '正在同步 Bloomberg…'
-                : error
-                  ? '同步中斷'
-                  : cached
-                    ? 'Bloomberg 未更新'
-                    : 'Bloomberg 自動同步'}
+              {error
+                ? '快取讀取中斷'
+                : !feed
+                  ? '讀取 Bloomberg 快取中…'
+                  : feed.refreshing
+                    ? 'Bloomberg 背景同步中…'
+                    : 'Bloomberg 公布資料'}
             </span>
-            <span>上次成功（台北） {fetched(feed?.updatedAt ?? null)}</span>
+            <span>最後更新（台北） {fetched(feed?.updatedAt ?? null)}</span>
             {!!feed?.total && (
               <span>
                 有資料的指標 {feed.covered} / {feed.total}
               </span>
             )}
           </div>
-          {error ? (
+          {error && (
             <p className="mt-1 text-amber-800" role="alert">
               {error} {results.length > 0 && '顯示上次載入的資料。'}
             </p>
-          ) : (
-            feed?.message && (
-              <p
-                className={
-                  cached || feed.missing.length || !feed.updatedAt
-                    ? 'mt-1 text-amber-800'
-                    : 'mt-1'
-                }
-              >
-                {feed.message}
-              </p>
-            )
           )}
-          <div className={note + ' mt-1'}>
-            {feed?.attemptedAt &&
-              '最近嘗試（台北） ' + fetched(feed.attemptedAt) + ' · '}
-            瀏覽時每 5 分鐘檢查一次，平時每 30 分鐘更新，公布前後加密至每 5
-            分鐘。
-          </div>
+          {feed?.message && (
+            <p
+              className={
+                feed.missing.length || !feed.updatedAt
+                  ? 'mt-1 text-amber-800'
+                  : 'mt-1'
+              }
+            >
+              {feed.message}
+            </p>
+          )}
+          {intraday && (
+            <div className="mt-2 border-t border-slate-200 pt-2">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                <span className="font-medium">
+                  盤中行情 · 已查 {intraday.complete} / {intraday.total} 組事件
+                </span>
+                {intraday.total > 0 && (
+                  <progress
+                    className="h-2 max-w-full accent-cyan-700"
+                    aria-label="盤中行情查詢進度"
+                    value={intraday.complete}
+                    max={intraday.total}
+                  />
+                )}
+                <span>有報價 {intraday.available} 組</span>
+                <span>最後查詢（台北） {fetched(intraday.updatedAt)}</span>
+              </div>
+              {intraday.message && (
+                <p
+                  className={feed?.refreshing ? 'mt-1' : 'mt-1 text-amber-800'}
+                >
+                  {intraday.message}
+                </p>
+              )}
+              <p className={note + ' mt-1'}>
+                公布滿 5
+                分鐘且有確切時刻的事件才列入。同市場、同時刻只計一次，已查包含未取得報價的事件。
+              </p>
+            </div>
+          )}
+          <p className={note + ' mt-1'}>
+            系統自動回補歷史行情，之後依新公布與事件窗到期時間更新。瀏覽與切換指標只讀取本機快取。
+          </p>
           {!!feed?.missing.length && (
             <details className="mt-1 text-xs leading-5 text-amber-800">
               <summary className="cursor-pointer">
@@ -246,7 +245,7 @@ export function SurpriseView() {
       {visible.length ? (
         <Releases key={market} rows={visible} all={results} />
       ) : (
-        !busy && (
+        (error || (feed && !feed.refreshing)) && (
           <p className="desk-panel text-sm text-slate-600">
             {results.length
               ? '此市場尚無 Bloomberg 資料。'
@@ -266,7 +265,6 @@ function Releases({
   all: SurpriseResult[];
 }) {
   const [selected, setSelected] = useState('');
-  const [quotes, setQuotes] = useState<Record<string, SurpriseMoves>>({});
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<string | null>(null);
   const [limit, setLimit] = useState(100);
@@ -294,28 +292,6 @@ function Releases({
     filtered.find((row) => releaseKey(row) === selected) ??
     filtered.find((row) => row.actual != null) ??
     filtered[0];
-  const requested =
-    current &&
-    selected === releaseKey(current) &&
-    !current.blocked &&
-    !quotes[selected];
-  const ticker = current?.record.ticker;
-  const releaseAt = current?.record.releaseAt;
-  useEffect(() => {
-    if (!requested) return;
-    const controller = new AbortController();
-    const receive = (response: SurpriseMoves) => {
-      if (!controller.signal.aborted) {
-        setQuotes((previous) => ({ ...previous, [selected]: response }));
-      }
-    };
-    void loadSurpriseMoves(ticker, releaseAt, controller.signal)
-      .then(receive)
-      .catch((reason) =>
-        receive({ moves: {}, sources: [], message: errorMessage(reason) }),
-      );
-    return () => controller.abort();
-  }, [requested, selected, ticker, releaseAt]);
   return (
     <section className="desk-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -385,15 +361,7 @@ function Releases({
                     <button
                       className="font-medium text-cyan-800 underline"
                       aria-pressed={current === row}
-                      onClick={() => {
-                        const id = releaseKey(row);
-                        setSelected(id);
-                        setQuotes((previous) => {
-                          const copy = { ...previous };
-                          delete copy[id];
-                          return copy;
-                        });
-                      }}
+                      onClick={() => setSelected(releaseKey(row))}
                     >
                       {r.market} · {r.indicator}
                     </button>
@@ -424,12 +392,7 @@ function Releases({
         </button>
       )}
       {current ? (
-        <Reaction
-          row={current}
-          all={all}
-          quotes={quotes}
-          requested={requested}
-        />
+        <Reaction row={current} all={all} />
       ) : (
         <p className={note}>查無符合的公布紀錄。</p>
       )}
@@ -440,18 +403,11 @@ function Releases({
 function Reaction({
   row,
   all,
-  quotes,
-  requested,
 }: {
   row: SurpriseResult;
   all: SurpriseResult[];
-  quotes: Record<string, SurpriseMoves>;
-  requested: boolean;
 }) {
   const r = row.record;
-  const quote = row.blocked ? undefined : quotes[releaseKey(row)];
-  const combined = { ...r, ...quote?.moves };
-  const moves = reactions(combined, row.elapsed);
   const similar = similarReleases(all, row);
   const concurrent = all.filter(
     (other) => row.time != null && other !== row && other.time === row.time,
@@ -507,17 +463,15 @@ function Reaction({
                 </tr>
               </thead>
               <tbody>
-                {moves
-                  .filter((move) => move.window !== 'Close')
-                  .map((move) => (
-                    <tr key={move.window}>
-                      <td>+{move.window} 分</td>
-                      <td>{delta(move.two)}</td>
-                      <td>{delta(move.ten)}</td>
-                      <td>{delta(move.slope)}</td>
-                      <td>{delta(move.policy)}</td>
-                    </tr>
-                  ))}
+                {row.moves.map((move) => (
+                  <tr key={move.window}>
+                    <td>+{move.window} 分</td>
+                    <td>{delta(move.two)}</td>
+                    <td>{delta(move.ten)}</td>
+                    <td>{delta(move.slope)}</td>
+                    <td>{delta(move.policy)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -525,18 +479,13 @@ function Reaction({
             className={note + ' block [overflow-wrap:anywhere]'}
             aria-label="事件窗行情狀態"
           >
-            {row.blocked ??
-              (quote
-                ? quote.message
-                : requested
-                  ? '正在讀取 Bloomberg 盤中行情…'
-                  : '點選上方指標即可查詢 Bloomberg 盤中行情。')}
-            {quote?.sources?.length ? ' ' + quote.sources.join('、') : ''}
+            {row.moveMessage}
+            {r.movesAt && ' 查詢時間（台北） ' + fetched(r.movesAt)}
+            {!!r.moveSources?.length && ' · ' + r.moveSources.join('、')}
           </output>
           <p className={note}>
             以公布前 5 分鐘為基準。
-            {combined.policyLabel &&
-              '政策代理採 ' + combined.policyLabel + '。'}
+            {r.policyLabel && '政策代理採 ' + r.policyLabel + '。'}
             缺值不以日線補齊。
           </p>
         </div>
@@ -559,11 +508,7 @@ function Reaction({
                 </thead>
                 <tbody>
                   {similar.map((item) => {
-                    const previous = {
-                      ...item.record,
-                      ...quotes[releaseKey(item)]?.moves,
-                    };
-                    const move = reactions(previous, item.elapsed)[1];
+                    const move = item.moves[1];
                     return (
                       <tr key={releaseKey(item)}>
                         <td>{item.record.releaseAt.slice(0, 10)}</td>
@@ -571,7 +516,7 @@ function Reaction({
                         <td>{delta(move.two)}</td>
                         <td>{delta(move.ten)}</td>
                         <td>{delta(move.policy)}</td>
-                        <td>{previous.policyLabel || '—'}</td>
+                        <td>{item.record.policyLabel || '—'}</td>
                       </tr>
                     );
                   })}

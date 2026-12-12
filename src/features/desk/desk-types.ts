@@ -12,6 +12,15 @@ export type PricingRecord = {
 export type SurpriseRecord = {
   ticker: string;
   fetchedAt: string;
+  moveStatus?:
+    | 'pending'
+    | 'ready'
+    | 'partial'
+    | 'empty'
+    | 'no_time'
+    | 'upcoming';
+  moveSources?: string[];
+  movesAt?: string | null;
   surveyCount: number | null;
   market: 'US' | 'UK' | 'EA' | 'DE' | 'FR' | 'IT' | 'ES';
   indicator: string;
