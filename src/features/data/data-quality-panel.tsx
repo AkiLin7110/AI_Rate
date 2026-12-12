@@ -21,10 +21,15 @@ export function VerifiedDataView({
 }) {
   const [country, setCountry] = useState('ALL');
   const [page, setPage] = useState(0);
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [speechBank, setSpeechBank] = useState('ALL');
   const [speechPage, setSpeechPage] = useState(0);
   const inventory = (dataQuality?.observation_inventory ?? []).filter(
-    (item) => country === 'ALL' || item.country === country,
+    (item) =>
+      (country === 'ALL' || item.country === country) &&
+      (!pendingOnly ||
+        item.status === 'unverified' ||
+        item.status === 'mismatch'),
   );
   const speeches = (dataQuality?.speech_inventory ?? []).filter(
     (item) => speechBank === 'ALL' || item.bank === speechBank,
@@ -79,14 +84,15 @@ export function VerifiedDataView({
           <>
             <p className="text-sm">
               檢查時間：{dataQuality.generated_at} · 錯誤{' '}
-              {dataQuality.summary.errors} · 來源待核{' '}
-              {dataQuality.summary.warnings} · 數值已核實{' '}
-              {dataQuality.summary.verified_observations} /{' '}
+              {dataQuality.summary.errors} · 警告 {dataQuality.summary.warnings}{' '}
+              · 總經待核 {dataQuality.summary.unverified_observations} ·
+              央行待核 {dataQuality.summary.unverified_communications} ·
+              數值已核實 {dataQuality.summary.verified_observations} /{' '}
               {dataQuality.summary.database_rows_checked} （其中系統計算{' '}
               {dataQuality.summary.verified_calculated_observations ?? 0} 筆） ·
               官方確認缺值{' '}
               {dataQuality.summary.official_missing_observations ?? 0} 筆 ·
-              發言已核對（含原文節錄，非立場核實）{' '}
+              央行發言與官員資料已核對{' '}
               {dataQuality.summary.verified_communications} /{' '}
               {dataQuality.summary.communications_checked} · 核心序列待核或缺漏{' '}
               {dataQuality.summary.core_series_expected -
@@ -211,6 +217,17 @@ export function VerifiedDataView({
                 列出目前數值、來源及尚無法核實的原因；來源連結本身不代表數值正確。
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant={pendingOnly ? 'default' : 'outline'}
+                  aria-pressed={pendingOnly}
+                  onClick={() => {
+                    setPendingOnly(!pendingOnly);
+                    setPage(0);
+                  }}
+                >
+                  只看待核對
+                </Button>
                 {[
                   'ALL',
                   ...new Set(
@@ -233,6 +250,9 @@ export function VerifiedDataView({
                 ))}
               </div>
               <div className="mt-3 space-y-2">
+                {!inventory.length && (
+                  <p className="text-sm">此篩選條件下沒有觀測資料。</p>
+                )}
                 {inventory
                   .slice(page * pageSize, (page + 1) * pageSize)
                   .map((item, index) => (
@@ -275,25 +295,29 @@ export function VerifiedDataView({
                           ? ` · ${item.version_label || '發布版本'} ${item.release_vintage}`
                           : ''}
                       </p>
-                      {item.source_url && (
-                        <a
-                          href={item.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-cyan-700 underline"
-                        >
-                          查看目前來源
-                        </a>
-                      )}
+                      {item.source_url &&
+                        (!item.reviewed_at || !item.official_source_url) && (
+                          <a
+                            href={item.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-cyan-700 underline"
+                          >
+                            查看目前來源
+                          </a>
+                        )}
                       {item.official_source_url &&
-                        item.official_source_url !== item.source_url && (
+                        (item.reviewed_at ||
+                          item.official_source_url !== item.source_url) && (
                           <a
                             href={item.official_source_url}
                             target="_blank"
                             rel="noreferrer"
                             className="ml-3 text-cyan-700 underline"
                           >
-                            查看官方核對來源
+                            {item.reviewed_at
+                              ? '查看官方查核資料'
+                              : '查看官方核對來源'}
                           </a>
                         )}
                     </div>

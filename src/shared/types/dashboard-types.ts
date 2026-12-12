@@ -119,6 +119,7 @@ export type DataQualityReport = {
   observation_inventory: Array<{
     version_label?: string;
     observation_notes?: string;
+    reviewed_at?: string;
     country: string;
     series_id: string;
     period: string;
