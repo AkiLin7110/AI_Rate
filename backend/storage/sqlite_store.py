@@ -77,6 +77,22 @@ def init_databases() -> None:
 
         ensure_schema(conn)
         statements = [
+            """CREATE TABLE IF NOT EXISTS bloomberg_surprise (
+                ticker TEXT NOT NULL,
+                stage TEXT NOT NULL,
+                period TEXT NOT NULL,
+                release_at TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                fetched_at TEXT NOT NULL,
+                PRIMARY KEY (ticker, stage, period)
+            )""",
+            """CREATE TABLE IF NOT EXISTS bloomberg_surprise_moves (
+                market TEXT NOT NULL,
+                release_at TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                fetched_at TEXT NOT NULL,
+                PRIMARY KEY (market, release_at)
+            )""",
             """CREATE TABLE IF NOT EXISTS desk_records (
                 kind TEXT NOT NULL CHECK(kind IN ('pricing','surprise')),
                 record_key TEXT NOT NULL,
