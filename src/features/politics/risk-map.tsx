@@ -26,6 +26,9 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { mapStatisticalUnits } from '../regions/regional-map-data';
+import { regionalMapColors } from '../regions/regional-map-colors';
+import { verifiedPersonalParty } from '../regions/regional-party-data';
 
 type MapMetadata = {
   asset: string;
@@ -73,19 +76,23 @@ export function PoliticalRiskMap({
   map,
   snapshot,
   review,
+  initialRegion = '',
 }: {
   country: string;
   map?: MapMetadata;
   snapshot?: RegionalMarketSnapshot;
   review?: RegionalReviewMarket;
+  initialRegion?: string;
 }) {
   const [geometry, setGeometry] = useState<Geometry | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [selected, setSelected] = useState('');
-  const [dimension, setDimension] = useState<
-    PoliticalRiskDimension | 'overall'
-  >('overall');
+  const [selected, setSelected] = useState(initialRegion);
+  const [layer, setLayer] = useState<
+    PoliticalRiskDimension | 'overall' | 'party'
+  >(initialRegion ? 'party' : 'overall');
+  const partyLayer = layer === 'party';
+  const dimension = partyLayer ? 'overall' : layer;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [zoom, setZoom] = useState(1);
@@ -103,7 +110,7 @@ export function PoliticalRiskMap({
       setError('');
     });
     queueMicrotask(() => {
-      setSelected('');
+      setSelected(initialRegion);
     });
     if (!asset) return () => abort.abort();
     async function load() {
@@ -138,7 +145,7 @@ export function PoliticalRiskMap({
     }
     void load();
     return () => abort.abort();
-  }, [country, asset, assetSha256, unitCount, retry]);
+  }, [country, asset, assetSha256, unitCount, retry, initialRegion]);
 
   const rows = useMemo<RiskRow[]>(
     () =>
@@ -157,22 +164,58 @@ export function PoliticalRiskMap({
   );
   const visible = rows.filter(
     (row) =>
-      (filter === 'all' ||
+      partyLayer ||
+      ((filter === 'all' ||
         String(politicalRiskLevel(row.risk, dimension)) === filter) &&
-      `${row.name} ${row.id} ${row.risk.topic}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+        `${row.name} ${row.id} ${row.risk.topic}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase())),
   );
   const visibleIds = new Set(visible.map((row) => row.id));
-  const active =
-    rows.find((row) => row.id === selected) ?? visible[0] ?? rows[0];
-  const layerLabel =
-    dimension === 'overall'
+  const active = rows.find((row) => row.id === selected);
+  const mappedCodes = mapStatisticalUnits[country] ?? {};
+  const politics = review?.politics ?? [];
+  const outside = politics.filter(
+    (row) =>
+      !Object.values(mappedCodes).some((codes) => codes.includes(row.code)),
+  );
+  const outsideActive = partyLayer
+    ? outside.find((row) => `stat:${row.code}` === selected)
+    : undefined;
+  const selection = active
+    ? { name: active.name, codes: mappedCodes[active.name] ?? [] }
+    : outsideActive
+      ? { name: outsideActive.name, codes: [outsideActive.code] }
+      : undefined;
+  const partyColors =
+    partyLayer && geometry
+      ? regionalMapColors(
+          geometry.regions.map((region) => ({
+            codes: mappedCodes[region.name] ?? [],
+            income: [],
+            wages: [],
+            politics: politics.filter((row) =>
+              mappedCodes[region.name]?.includes(row.code),
+            ),
+          })),
+          'politics',
+        )
+      : undefined;
+  const topicGroups = new Map<string, { row: RiskRow; count: number }>();
+  for (const row of visible) {
+    const group = topicGroups.get(row.risk.topic);
+    if (group) group.count++;
+    else topicGroups.set(row.risk.topic, { row, count: 1 });
+  }
+  const layerLabel = partyLayer
+    ? '已核實黨籍'
+    : dimension === 'overall'
       ? '綜合監測'
       : politicalRiskDimensions.find((item) => item.key === dimension)?.label;
-  const setLayer = (key: typeof dimension) => {
-    setDimension(key);
+  const changeLayer = (key: typeof layer) => {
+    setLayer(key);
     setFilter('all');
+    if (key !== 'party' && selected.startsWith('stat:')) setSelected('');
   };
 
   if (!market || !map)
@@ -221,7 +264,6 @@ export function PoliticalRiskMap({
       </header>
 
       <NationalPoliticalContext country={country} review={review} />
-      <CurrentRegionalGovernance review={review} />
 
       <div
         className="flex max-w-full gap-2 overflow-x-auto pb-1"
@@ -230,13 +272,14 @@ export function PoliticalRiskMap({
         {[
           { key: 'overall' as const, label: '綜合監測' },
           ...politicalRiskDimensions,
+          { key: 'party' as const, label: '已核實黨籍' },
         ].map(({ key, label }) => (
           <button
             key={key}
             type="button"
-            aria-pressed={dimension === key}
-            onClick={() => setLayer(key)}
-            className={`${control} shrink-0 ${dimension === key ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800' : ''}`}
+            aria-pressed={layer === key}
+            onClick={() => changeLayer(key)}
+            className={`${control} shrink-0 ${layer === key ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800' : ''}`}
           >
             {label}
           </button>
@@ -263,31 +306,64 @@ export function PoliticalRiskMap({
         </output>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {([3, 2, 1, 0] as MonitoringLevel[]).map((level) => (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={filter === String(level)}
-                onClick={() =>
-                  setFilter(filter === String(level) ? 'all' : String(level))
-                }
-                className={`rounded-xl border bg-white p-3 text-left shadow-sm focus-visible:ring-2 focus-visible:ring-cyan-600 ${filter === String(level) ? 'border-slate-700 ring-1 ring-slate-700' : 'border-slate-200'}`}
-              >
-                <RiskBadge level={level} />
-                <p className="mt-2 font-mono text-2xl font-semibold text-slate-900">
-                  {
-                    rows.filter(
-                      (r) => politicalRiskLevel(r.risk, dimension) === level,
-                    ).length
+          {partyColors ? (
+            <section
+              aria-label="黨籍圖例"
+              className="rounded-xl border bg-white p-4"
+            >
+              <p className="text-sm font-semibold">
+                黨籍著色 · {partyColors.colored}/{partyColors.paints.length}{' '}
+                個地圖選區
+              </p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">
+                依已核實首長政治身份分類。不同顏色區分黨籍，監測等級請見綜合監測圖層。
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-2 text-xs">
+                {partyColors.legend.map((item) => (
+                  <li
+                    key={item.label}
+                    className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 rounded-sm"
+                      style={{ backgroundColor: item.fill }}
+                    />
+                    {item.label}（{item.count} 區）
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <div
+              aria-label="監測分級分布"
+              className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            >
+              {([3, 2, 1, 0] as MonitoringLevel[]).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={filter === String(level)}
+                  onClick={() =>
+                    setFilter(filter === String(level) ? 'all' : String(level))
                   }
-                  <span className="ml-2 font-sans text-xs font-normal text-slate-500">
-                    區
-                  </span>
-                </p>
-              </button>
-            ))}
-          </div>
+                  className={`rounded-xl border bg-white p-3 text-left shadow-sm focus-visible:ring-2 focus-visible:ring-cyan-600 ${filter === String(level) ? 'border-slate-700 ring-1 ring-slate-700' : 'border-slate-200'}`}
+                >
+                  <RiskBadge level={level} />
+                  <p className="mt-2 font-mono text-2xl font-semibold text-slate-900">
+                    {
+                      rows.filter(
+                        (r) => politicalRiskLevel(r.risk, dimension) === level,
+                      ).length
+                    }
+                    <span className="ml-2 font-sans text-xs font-normal text-slate-500">
+                      區
+                    </span>
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
             <div className="min-w-0 rounded-2xl border bg-white p-3 shadow-sm md:p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -343,9 +419,12 @@ export function PoliticalRiskMap({
                     {market.name} · {layerLabel}政治風險地圖
                   </title>
                   <desc>
-                    顏色依監測優先度分級。可點選區域或使用選單與完整區域表查看制度依據。
+                    {partyLayer
+                      ? '顏色依首長已核實黨籍分類。'
+                      : '顏色依監測優先度分級。'}
+                    可點選區域或使用選單查看資料。
                   </desc>
-                  {geometry.regions.map((region) => {
+                  {geometry.regions.map((region, index) => {
                     const risk = getPoliticalRiskRegion(
                       country,
                       region.id,
@@ -353,11 +432,12 @@ export function PoliticalRiskMap({
                     );
                     const level = politicalRiskLevel(risk, dimension);
                     const chosen = active?.id === region.id;
+                    const paint = partyColors?.paints[index];
                     return (
                       <path
                         key={region.id}
                         d={region.path}
-                        fill={monitoringLevels[level].color}
+                        fill={paint?.fill ?? monitoringLevels[level].color}
                         fillRule="evenodd"
                         stroke={chosen ? '#0f172a' : '#ffffff'}
                         strokeWidth={chosen ? 2.2 : 0.8}
@@ -365,10 +445,11 @@ export function PoliticalRiskMap({
                         opacity={visibleIds.has(region.id) ? 1 : 0.25}
                         role="graphics-symbol"
                         tabIndex={0}
-                        aria-label={`${region.name} · ${monitoringLevels[level].label}`}
+                        aria-label={`${region.name} · ${paint?.label ?? monitoringLevels[level].label}`}
                         aria-current={chosen ? true : undefined}
                         data-political-region={region.id}
-                        data-monitoring-level={level}
+                        data-monitoring-level={partyLayer ? undefined : level}
+                        data-party-status={paint?.status}
                         className="cursor-pointer transition-opacity hover:opacity-80 focus:outline-none focus:stroke-cyan-800 focus:stroke-[2.5]"
                         onClick={() => setSelected(region.id)}
                         onKeyDown={(event) => {
@@ -379,8 +460,9 @@ export function PoliticalRiskMap({
                         }}
                       >
                         <title>
-                          {region.name} · {monitoringLevels[level].label} ·{' '}
-                          {risk.topic}
+                          {region.name} ·{' '}
+                          {paint?.label ??
+                            `${monitoringLevels[level].label} · ${risk.topic}`}
                         </title>
                       </path>
                     );
@@ -424,38 +506,35 @@ export function PoliticalRiskMap({
                   )}
                 </svg>
               </div>
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600">
-                {([1, 2, 3, 0] as MonitoringLevel[]).map((level) => (
-                  <span
-                    key={level}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm"
-                      style={{ backgroundColor: monitoringLevels[level].color }}
-                    />
-                    {monitoringLevels[level].label}
-                  </span>
-                ))}
-              </div>
               <label className="mt-4 block text-xs font-semibold text-slate-700">
                 選擇區域
                 <select
                   aria-label="政治地圖區域"
-                  value={active?.id ?? ''}
+                  value={active?.id ?? (outsideActive ? selected : '')}
                   onChange={(event) => setSelected(event.target.value)}
                   className="mt-2 w-full rounded-lg border bg-white px-3 py-2 text-sm"
                 >
+                  <option value="">全部區域概覽</option>
                   {rows.map((row) => (
                     <option key={row.id} value={row.id}>
-                      {row.name} ·{' '}
-                      {
-                        monitoringLevels[
-                          politicalRiskLevel(row.risk, dimension)
-                        ].label
-                      }
+                      {row.name}
+                      {!partyLayer &&
+                        ` · ${
+                          monitoringLevels[
+                            politicalRiskLevel(row.risk, dimension)
+                          ].label
+                        }`}
                     </option>
                   ))}
+                  {partyLayer && !!outside.length && (
+                    <optgroup label="地圖範圍外">
+                      {outside.map((row) => (
+                        <option key={row.code} value={`stat:${row.code}`}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </label>
               <p className="mt-3 text-[11px] leading-5 text-slate-500">
@@ -464,7 +543,23 @@ export function PoliticalRiskMap({
               </p>
             </div>
 
-            {active && (
+            {partyLayer ? (
+              <aside className="min-w-0 rounded-2xl border bg-white p-4">
+                <h3 className="text-sm font-semibold">地方／成員國政治身份</h3>
+                <p className="mt-2 text-xs leading-5 text-slate-600">
+                  名冊有 {politics.filter(verifiedPersonalParty).length}/
+                  {politics.length} 筆已核實個人或聯任黨籍或無黨籍。
+                </p>
+                <a
+                  href="#political-governance"
+                  className="mt-2 inline-block text-sm text-cyan-800 underline"
+                >
+                  {selection
+                    ? `查看 ${selection.name} 首長與來源`
+                    : '查看完整首長名冊'}
+                </a>
+              </aside>
+            ) : active ? (
               <aside
                 className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5"
                 aria-live="polite"
@@ -481,6 +576,13 @@ export function PoliticalRiskMap({
                     level={politicalRiskLevel(active.risk, dimension)}
                   />
                 </div>
+                <button
+                  type="button"
+                  className={`${control} mt-2`}
+                  onClick={() => setSelected('')}
+                >
+                  返回全部區域概覽
+                </button>
                 <p className="mt-3 text-sm font-semibold text-cyan-800">
                   {active.risk.topic}
                 </p>
@@ -565,106 +667,159 @@ export function PoliticalRiskMap({
                   </ul>
                 </div>
               </aside>
+            ) : (
+              <aside
+                aria-label="政治風險概況"
+                className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm md:p-5"
+              >
+                <h3 className="text-sm font-semibold">主要監測議題</h3>
+                <ul className="mt-3 space-y-3 text-xs">
+                  {[...topicGroups.values()]
+                    .slice(0, 3)
+                    .map(({ row, count }) => (
+                      <li key={row.risk.topic} className="border-b pb-2">
+                        <p className="font-semibold">
+                          {row.risk.topic} · {count} 區
+                        </p>
+                        <button
+                          type="button"
+                          className="mt-1 text-cyan-800 underline"
+                          onClick={() => setSelected(row.id)}
+                        >
+                          查看 {row.name}
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+                {visible.length === 0 && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    此篩選沒有符合的區域。
+                  </p>
+                )}
+                <p className="mt-3 text-xs leading-5 text-slate-600">
+                  {market.transmission}
+                </p>
+              </aside>
             )}
           </div>
 
-          <div className="min-w-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-              <h3 className="text-sm font-semibold">
-                各區政治風險清單{' '}
-                <span className="ml-1 font-mono text-xs font-normal text-slate-500">
-                  {visible.length} / {rows.length}
-                </span>
-              </h3>
-              <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-                <label className="relative min-w-0 flex-1 sm:w-56">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input
-                    aria-label="搜尋政治風險區域"
-                    type="search"
-                    placeholder="搜尋區域或議題"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    className="w-full rounded-lg border py-2 pl-9 pr-3 text-xs"
-                  />
-                </label>
-                <select
-                  aria-label="政治風險監測等級"
-                  className="rounded-lg border bg-white px-2 py-2 text-xs"
-                  value={filter}
-                  onChange={(event) => setFilter(event.target.value)}
-                >
-                  <option value="all">全部優先度</option>
-                  {([3, 2, 1, 0] as MonitoringLevel[]).map((level) => (
-                    <option key={level} value={level}>
-                      {monitoringLevels[level].label}
-                    </option>
-                  ))}
-                </select>
+          {!partyLayer && (
+            <details className="min-w-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
+              <summary className="cursor-pointer p-4 text-sm font-semibold">
+                展開各區監測清單與搜尋
+              </summary>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+                <h3 className="text-sm font-semibold">
+                  各區政治風險清單{' '}
+                  <span className="ml-1 font-mono text-xs font-normal text-slate-500">
+                    {visible.length} / {rows.length}
+                  </span>
+                </h3>
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                  <label className="relative min-w-0 flex-1 sm:w-56">
+                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <input
+                      aria-label="搜尋政治風險區域"
+                      type="search"
+                      placeholder="搜尋區域或議題"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      className="w-full rounded-lg border py-2 pl-9 pr-3 text-xs"
+                    />
+                  </label>
+                  <select
+                    aria-label="政治風險監測等級"
+                    className="rounded-lg border bg-white px-2 py-2 text-xs"
+                    value={filter}
+                    onChange={(event) => setFilter(event.target.value)}
+                  >
+                    <option value="all">全部優先度</option>
+                    {([3, 2, 1, 0] as MonitoringLevel[]).map((level) => (
+                      <option key={level} value={level}>
+                        {monitoringLevels[level].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[650px] text-left text-xs">
-                <thead className="bg-slate-50 text-slate-600">
-                  <tr>
-                    <th className="px-4 py-3">區域</th>
-                    <th className="px-4 py-3">{layerLabel}</th>
-                    <th className="px-4 py-3">主要監測議題</th>
-                    <th className="px-4 py-3">依據摘要</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {visible.map((row) => (
-                    <tr
-                      key={row.id}
-                      className={
-                        active?.id === row.id
-                          ? 'bg-cyan-50/60'
-                          : 'hover:bg-slate-50'
-                      }
-                    >
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => setSelected(row.id)}
-                          aria-pressed={active?.id === row.id}
-                          className="text-left font-semibold text-cyan-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-cyan-600"
-                        >
-                          {row.name}
-                        </button>
-                      </td>
-                      <td className="px-4 py-3">
-                        <RiskBadge
-                          level={politicalRiskLevel(row.risk, dimension)}
-                        />
-                      </td>
-                      <td className="px-4 py-3 leading-5">{row.risk.topic}</td>
-                      <td className="max-w-xs px-4 py-3 leading-5 text-slate-600">
-                        {row.risk.fact}
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[650px] text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3">區域</th>
+                      <th className="px-4 py-3">{layerLabel}</th>
+                      <th className="px-4 py-3">主要監測議題</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!visible.length && (
-              <output className="block p-6 text-center text-sm text-slate-500">
-                沒有符合條件的區域。
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setFilter('all');
-                  }}
-                  className="ml-2 text-cyan-800 underline"
-                >
-                  清除篩選
-                </button>
-              </output>
-            )}
-          </div>
+                  </thead>
+                  <tbody className="divide-y">
+                    {visible.map((row) => (
+                      <tr
+                        key={row.id}
+                        className={
+                          active?.id === row.id
+                            ? 'bg-cyan-50/60'
+                            : 'hover:bg-slate-50'
+                        }
+                      >
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => setSelected(row.id)}
+                            aria-pressed={active?.id === row.id}
+                            className="text-left font-semibold text-cyan-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-cyan-600"
+                          >
+                            {row.name}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3">
+                          <RiskBadge
+                            level={politicalRiskLevel(row.risk, dimension)}
+                          />
+                        </td>
+                        <td className="px-4 py-3 leading-5">
+                          {row.risk.topic}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!visible.length && (
+                <output className="block p-6 text-center text-sm text-slate-500">
+                  沒有符合條件的區域。
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      setFilter('all');
+                    }}
+                    className="ml-2 text-cyan-800 underline"
+                  >
+                    清除篩選
+                  </button>
+                </output>
+              )}
+            </details>
+          )}
         </>
       )}
+      <details
+        key={partyLayer ? 'party-roster' : 'risk-roster'}
+        open={partyLayer}
+        id="political-governance"
+        className="rounded-xl border bg-white p-4"
+      >
+        <summary className="cursor-pointer text-sm font-semibold text-slate-800">
+          首長與政治身份名冊 · {politics.length} 筆
+        </summary>
+        <div className="mt-3">
+          <CurrentRegionalGovernance
+            review={review}
+            selection={partyLayer ? selection : undefined}
+            onShowAll={() => setSelected('')}
+          />
+        </div>
+      </details>
       {snapshot && (
         <details className="rounded-xl border bg-white p-4">
           <summary className="cursor-pointer text-sm font-semibold text-slate-800">

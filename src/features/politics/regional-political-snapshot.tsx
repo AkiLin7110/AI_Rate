@@ -7,17 +7,40 @@ import type { RegionalReviewMarket } from '../workspace/workspace-types';
 import { ReviewPending } from '../regions/reviewed-regional-data';
 import {
   partyEvidenceLabel,
+  partyValueLabel,
   verifiedPersonalParty,
 } from '../regions/regional-party-data';
 
 export function CurrentRegionalGovernance({
   review,
+  selection,
+  onShowAll,
 }: {
   review?: RegionalReviewMarket;
+  selection?: { name: string; codes: readonly string[] };
+  onShowAll?: () => void;
 }) {
-  const rows = review?.politics ?? [];
+  const allRows = review?.politics ?? [];
+  const rows = selection
+    ? allRows.filter((row) => selection.codes.includes(row.code))
+    : allRows;
   return (
-    <Panel title="地方／成員國首長 · 本次核對版本">
+    <Panel
+      title={
+        selection
+          ? `${selection.name} · 已核對首長`
+          : '地方／成員國首長 · 本次核對版本'
+      }
+    >
+      {selection && onShowAll && (
+        <button
+          type="button"
+          className="mb-3 text-sm font-semibold text-cyan-800 underline"
+          onClick={onShowAll}
+        >
+          顯示完整首長名冊
+        </button>
+      )}
       <p className="text-sm leading-6 text-slate-600">
         按政府、議會、政黨名冊及有日期的可信報導逐筆列出職位、姓名、政治身份與回查日期。首長身分不代表整個地區的政黨控制，議會組別、政治聯盟與選舉黨別亦不冒充個人黨籍；下方風險顏色仍依原制度與事件分級。
       </p>
@@ -53,7 +76,9 @@ export function CurrentRegionalGovernance({
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    {row.party || '待逐筆核實'}
+                    {row.party
+                      ? `${partyValueLabel(row)}：${row.party}`
+                      : '待逐筆核實'}
                     <p className="mt-1 text-xs text-slate-500">
                       {partyEvidenceLabel(row)}
                     </p>
@@ -93,7 +118,13 @@ export function CurrentRegionalGovernance({
           </table>
         </div>
       ) : (
-        <Missing reason="本次尚無可逐筆確認的最新首長資料；下方保留原政治歷史快照。" />
+        <Missing
+          reason={
+            selection
+              ? '尚無與此選區對應的已核實地方首長。'
+              : '本次尚無可逐筆確認的最新首長資料。'
+          }
+        />
       )}
       <ReviewPending review={review} topic="politics" />
     </Panel>

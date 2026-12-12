@@ -24,28 +24,11 @@ export function NationalPoliticalContext({
             : '政治架構與目前執政／主要在野黨'
         }
       >
-        <p className="text-xs text-slate-500">
-          核實回查 {national.checked_at} ·{' '}
-          {national.period || '截至回查日的官方資料'}
-        </p>
+        <p className="text-xs text-slate-500">核實回查 {national.checked_at}</p>
         <p className="mt-3 text-sm font-semibold leading-6 text-slate-800">
           {national.system}
         </p>
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
-          {national.structure.map((fact) => (
-            <article
-              key={fact.label}
-              className="rounded-xl border bg-slate-50 p-3"
-            >
-              <h3 className="text-sm font-semibold">{fact.label}</h3>
-              <p className="mt-1 text-sm leading-6 text-slate-600">
-                {fact.value}
-              </p>
-              <Source url={fact.source_url} label="制度來源" />
-            </article>
-          ))}
-        </div>
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {national.leadership.map((row) => (
             <article
               key={`${row.office}-${row.holder}`}
@@ -77,12 +60,18 @@ export function NationalPoliticalContext({
               rows: national.opposition,
             },
           ].map((group) => (
-            <section
+            <details
               key={group.title}
               aria-label={group.title}
-              className="rounded-xl border p-3"
+              className="group rounded-xl border p-3"
             >
-              <h3 className="text-sm font-semibold">{group.title}</h3>
+              <summary className="cursor-pointer text-sm font-semibold">
+                {group.title}
+                <span className="mt-1 block text-xs font-normal leading-5 text-slate-600 group-open:hidden">
+                  {group.rows.map((row) => row.name).join('、') ||
+                    '尚無逐項核實資料'}
+                </span>
+              </summary>
               <ul className="mt-2 space-y-3">
                 {group.rows.map((row) => (
                   <li key={row.name}>
@@ -101,7 +90,7 @@ export function NationalPoliticalContext({
                   尚無足以逐項列示的核實資料。
                 </p>
               )}
-            </section>
+            </details>
           ))}
         </div>
         <p className="mt-3 rounded-lg border border-amber-100 bg-amber-50 p-3 text-xs leading-6 text-amber-950">
@@ -109,8 +98,23 @@ export function NationalPoliticalContext({
         </p>
         <details className="mt-3 text-xs">
           <summary className="cursor-pointer font-semibold text-slate-700">
-            查看全部核實來源
+            展開制度細節與核實來源
           </summary>
+          {national.period && (
+            <p className="mt-2 text-slate-500">{national.period}</p>
+          )}
+          <div className="mt-2 grid gap-3 md:grid-cols-2">
+            {national.structure.map((fact) => (
+              <article
+                key={fact.label}
+                className="rounded-lg border bg-slate-50 p-3"
+              >
+                <h3 className="text-sm font-semibold">{fact.label}</h3>
+                <p className="mt-1 leading-5 text-slate-600">{fact.value}</p>
+                <Source url={fact.source_url} label="制度來源" />
+              </article>
+            ))}
+          </div>
           <ul className="mt-2 space-y-1">
             {national.sources.map((source) => (
               <li key={source.url}>
