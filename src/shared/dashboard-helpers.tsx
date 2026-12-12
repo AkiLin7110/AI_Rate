@@ -62,16 +62,18 @@ export const navSections = [
   },
   {
     title: '資金調度',
+    tone: 'funding',
     items: [
       ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],
       ['funding', WalletCards, 'Funding Dashboard'],
     ],
   },
   {
-    title: null,
+    title: 'Market Info',
     items: [
       ['international', ShieldAlert, '國際政治與互動'],
       ['market', Landmark, '國家市場地圖'],
+      ['reports', BookOpenText, '報告與 Commentary'],
       ['products', ChartNoAxesCombined, '商品反應'],
       ['pricing', Percent, 'Central Bank Pricing'],
       ['surprise', EqualApproximately, 'Economic Surprise'],
@@ -79,12 +81,19 @@ export const navSections = [
       ['term-premium', Gauge, 'Term Premium'],
       ['daily-anomalies', ChartNoAxesCombined, '每日異常掃描'],
       ['backtest', ChartNoAxesCombined, '回測與機會'],
+    ],
+  },
+  {
+    title: 'Trader Daily',
+    items: [
       ['positions', WalletCards, '績效表現'],
       ['trades', FileText, 'Trade Sheet'],
-      ['reports', BookOpenText, '報告與 Commentary'],
       ['review', CalendarDays, '每日複盤'],
-      ['data', Database, '資料管理'],
     ],
+  },
+  {
+    title: null,
+    items: [['data', Database, '資料管理']],
   },
 ] as const;
 

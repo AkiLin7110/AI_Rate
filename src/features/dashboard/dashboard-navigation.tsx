@@ -41,8 +41,11 @@ function NavigationItems({
   const collapsed = layout === 'collapsed';
   const styles = mobile ? mobileStyles : sidebarStyles;
 
-  return navSections.map(({ title, items }) => {
-    const colors = title ? styles.funding : styles.standard;
+  return navSections.map((section) => {
+    const { title, items } = section;
+    const tone = 'tone' in section ? section.tone : 'standard';
+    const funding = tone === 'funding';
+    const colors = styles[tone];
     const buttons = items.map(([key, Icon, label]) => {
       const active = view === key;
       return (
@@ -50,10 +53,15 @@ function NavigationItems({
           key={key}
           type="button"
           onClick={(event) => {
-            if (mobile && title) {
+            if (mobile && funding) {
               event.currentTarget.closest('fieldset')?.scrollIntoView({
                 block: 'nearest',
                 inline: 'center',
+              });
+            } else if (mobile && title) {
+              event.currentTarget.scrollIntoView({
+                block: 'nearest',
+                inline: 'nearest',
               });
             }
             setView(key);
@@ -75,7 +83,7 @@ function NavigationItems({
               'shrink-0',
               mobile ? 'size-3.5' : 'size-4',
               !mobile && active && 'text-cyan-300',
-              !mobile && title && 'text-violet-300',
+              !mobile && funding && 'text-violet-300',
             )}
           />
           {!collapsed && <span className="truncate">{label}</span>}
@@ -91,17 +99,31 @@ function NavigationItems({
         className={cn(
           'flex min-w-0 gap-1 rounded-xl ring-1 ring-inset',
           mobile
-            ? 'mx-1 shrink-0 items-center gap-0.5 bg-violet-50 p-0.5 ring-violet-200'
-            : 'my-1 flex-col bg-violet-400/8 p-1 ring-violet-300/20',
+            ? 'mx-1 shrink-0 items-center gap-0.5 p-0.5'
+            : 'my-1 flex-col p-1',
+          funding
+            ? mobile
+              ? 'bg-violet-50 ring-violet-200'
+              : 'bg-violet-400/8 ring-violet-300/20'
+            : mobile
+              ? 'bg-slate-50 ring-slate-200'
+              : 'ring-white/10',
         )}
       >
         {!collapsed && (
           <span
-            className={
+            className={cn(
               mobile
-                ? 'border-r border-violet-200 px-1.5 text-[11px] font-semibold text-violet-800'
-                : 'flex items-center gap-3 px-2 pt-1.5 text-xs font-semibold tracking-widest text-violet-300 after:h-px after:flex-1 after:bg-violet-300/20'
-            }
+                ? 'shrink-0 border-r px-1.5 text-[11px] font-semibold whitespace-nowrap'
+                : 'flex items-center gap-3 px-2 pt-1.5 text-xs font-semibold tracking-wider after:h-px after:flex-1',
+              funding
+                ? mobile
+                  ? 'border-violet-200 text-violet-800'
+                  : 'text-violet-300 after:bg-violet-300/20'
+                : mobile
+                  ? 'border-slate-200 text-slate-600'
+                  : 'text-slate-300 after:bg-white/10',
+            )}
           >
             {title}
           </span>
