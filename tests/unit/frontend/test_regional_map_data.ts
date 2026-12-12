@@ -11,6 +11,7 @@ import {
   reviewedStatisticalUnits,
 } from '../../../src/features/regions/regional-map-data.ts';
 import { RegionalMapDetails } from '../../../src/features/regions/regional-map-details.tsx';
+import { RegionalMapOverview } from '../../../src/features/regions/regional-map-overview.tsx';
 
 const bundle = JSON.parse(
   readFileSync(
@@ -167,4 +168,50 @@ test('selected-region display exposes period, source, scope and missing data', (
   );
   assert.match(absent, /不以全國薪資代替/);
   assert.ok(!absent.includes('0 USD'));
+});
+
+test('overview compares all regions with real values, periods and actionable names', () => {
+  const rows = maps.US.regions.map((region) => ({
+    id: region.id,
+    name: region.name,
+    review: reviewedMapRegion('US', region.name, bundle.markets.US),
+  }));
+  const html = renderToStaticMarkup(
+    createElement(RegionalMapOverview, {
+      countryName: '美國',
+      rows,
+      onSelect: () => {},
+    }),
+  );
+  for (const text of [
+    '美國 · 區域概覽',
+    '51 個地圖選區',
+    '4,530,521.4',
+    '1,875',
+    '2026 Q2',
+    'Gavin Newsom',
+    '查看 California 區域明細',
+    'https://apps.bea.gov/',
+  ])
+    assert.ok(html.includes(text), text);
+  assert.equal((html.match(/查看 [^"]+ 區域明細/g) || []).length, 51);
+});
+
+test('overview keeps grouped geographies separate and does not fill absent pay or offices', () => {
+  const rows = maps.UK.regions.map((region) => ({
+    id: region.id,
+    name: region.name,
+    review: reviewedMapRegion('UK', region.name, bundle.markets.UK),
+  }));
+  const html = renderToStaticMarkup(
+    createElement(RegionalMapOverview, {
+      countryName: '英國',
+      rows,
+      onSelect: () => {},
+    }),
+  );
+  assert.match(html, /9 個統計區分列/);
+  assert.match(html, /待核實／未提供/);
+  assert.match(html, /無對應已核實首長/);
+  assert.ok(!html.includes('0 USD'));
 });
