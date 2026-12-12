@@ -56,9 +56,9 @@ def main():
                         "article"
                     )
                 ).to_have_count(1)
-                expect(facts.get_by_role("region", name="區域政治")).to_contain_text(
-                    "尚無與此選區對應"
-                )
+                expect(
+                    facts.get_by_role("button", name="查看此區政治資料")
+                ).to_be_visible()
             page.get_by_role("button", name="返回區域概覽", exact=True).click()
             block.screenshot(path=str(output / "live-uk-nine-regions.png"))
             svg.screenshot(path=str(output / "live-uk-map-geometry.png"))

@@ -55,7 +55,8 @@ def main():
                 ),
             )
             page.goto(
-                os.environ.get("RATES_TEST_FRONTEND_URL", "http://127.0.0.1:7110/")
+                os.environ.get("RATES_TEST_FRONTEND_URL", "http://127.0.0.1:7110/"),
+                wait_until="commit",
             )
             page.get_by_role("button", name="國家市場地圖", exact=True).first.click()
             page.get_by_role("navigation", name="國家工作區").get_by_role(
@@ -75,6 +76,10 @@ def main():
                 page.get_by_role("navigation", name="國家選擇").get_by_role(
                     "button", name=f"{label} {code}", exact=True
                 ).click()
+                expect(
+                    navigation.get_by_role("button", name="區域地圖", exact=True)
+                ).to_have_attribute("aria-pressed", "true")
+                expect(page.get_by_role("region", name="市場產業重點")).to_be_visible()
                 navigation.get_by_role(
                     "button", name="原先有哪些內容", exact=True
                 ).click()
@@ -123,19 +128,15 @@ def main():
                         map_svg.locator('[data-color-status="value"]')
                     ).to_have_count(10)
                     expect(legend).to_contain_text("2023 · EUR/hour")
-                layer.select_option("politics")
-                expect(legend).to_contain_text("不代表風險高低")
-                if code == "US":
-                    expect(
-                        map_svg.locator('[data-color-status="value"]')
-                    ).to_have_count(50)
-                    expect(legend).to_contain_text("Democratic")
-                    expect(legend).to_contain_text("Republican")
-                if code in {"FR", "IT", "EA"}:
-                    assert map_svg.locator('[data-color-status="value"]').count() > 0
+                expect(layer.locator('option[value="politics"]')).to_have_count(0)
                 layer.select_option("income")
                 overview = page.get_by_role("region", name="區域地圖概覽", exact=True)
                 expect(overview).to_be_visible()
+                expect(
+                    page.get_by_role("region", name="同版本區域前三")
+                ).to_be_visible()
+                expect(overview.get_by_role("table")).to_have_count(0)
+                overview.get_by_text("展開各區數值比較", exact=True).click()
                 expect(
                     page.locator(f'[data-map-geometry="{code}"] [aria-current="true"]')
                 ).to_have_count(0)
@@ -187,16 +188,13 @@ def main():
                 ).to_be_visible()
                 income = facts.get_by_role("region", name="區域 GDP 或 GVA", exact=True)
                 wages = facts.get_by_role("region", name="區域薪資", exact=True)
-                politics = facts.get_by_role("region", name="區域政治", exact=True)
                 expect(income.locator("article")).to_have_count(
                     2 if code == "IT" else 1
                 )
                 expect(wages.locator("article")).to_have_count(
                     0 if code == "UK" else 2 if code == "IT" else 1
                 )
-                expect(politics.locator("article")).to_have_count(
-                    0 if code == "UK" else 2 if code == "IT" else 1
-                )
+                expect(facts.get_by_role("region", name="區域政治")).to_have_count(0)
                 expect(income).to_contain_text("2026-12-12")
                 if code == "EA":
                     expect(wages).to_contain_text("最新可用 2023")
@@ -208,7 +206,6 @@ def main():
                     expect(
                         page.locator('[data-map-geometry="FR"] [aria-current="true"]')
                     ).to_have_count(0)
-                    page.get_by_label("地圖區域", exact=True).select_option(region_id)
                 if code in {"US", "UK", "IT"}:
                     facts.screenshot(path=str(output / f"map-facts-{code.lower()}.png"))
                 page.get_by_label("地圖區域", exact=True).select_option("")
@@ -218,7 +215,7 @@ def main():
                     page.locator(f'[data-map-geometry="{code}"] [aria-current="true"]')
                 ).to_have_count(0)
                 print(
-                    f"PASS {code}: selected map GDP/GVA, wages, political identity and source dates",
+                    f"PASS {code}: selected map GDP/GVA, wages and source dates",
                     flush=True,
                 )
                 if code == "FR":
@@ -244,7 +241,7 @@ def main():
                     if release["rows"]:
                         table = page.get_by_role(
                             "table",
-                            name=f'{release["title"]} · {release["period"]}',
+                            name=f"{release['title']} · {release['period']}",
                             exact=True,
                             include_hidden=True,
                         )
@@ -254,6 +251,7 @@ def main():
                 expect(
                     page.get_by_text("歷史快照已恢復 · 待逐列核實", exact=True)
                 ).to_be_visible()
+                page.get_by_text("展開區域人口、GDP 與產業歷史快照", exact=True).click()
                 expect(
                     page.get_by_role("img", name=f"{label}人口占比熱度地圖", exact=True)
                 ).to_be_visible()
@@ -271,6 +269,37 @@ def main():
                     workspace.get_by_role("button", name="政治風險地圖", exact=True)
                 ).to_have_attribute("aria-pressed", "true")
                 current = page.get_by_role("table", name="本次核對政治首長", exact=True)
+                expect(page.get_by_label("政治地圖區域")).to_have_value("")
+                expect(
+                    page.get_by_role("complementary", name="政治風險概況")
+                ).to_be_visible()
+                expect(current).to_have_count(0)
+                if code == "ES":
+                    page.evaluate("scrollTo(0, 0)")
+                    page.screenshot(
+                        path=str(output / "politics-overview-desktop.png"),
+                        full_page=True,
+                    )
+                    page.get_by_label("政治地圖區域").select_option(region_id)
+                    expect(
+                        page.locator(f'[data-political-detail="{region_id}"]')
+                    ).to_be_visible()
+                    page.get_by_role("button", name="返回全部區域概覽").click()
+                    expect(page.get_by_label("政治地圖區域")).to_have_value("")
+                page.get_by_label("政治風險圖層").get_by_role(
+                    "button", name="已核實黨籍", exact=True
+                ).click()
+                party_map = page.locator(f'[data-political-map="{code}"]')
+                legend = page.get_by_role("region", name="黨籍圖例", exact=True)
+                expect(legend).to_be_visible()
+                if code == "US":
+                    expect(
+                        party_map.locator('[data-party-status="value"]')
+                    ).to_have_count(50)
+                    expect(legend).to_contain_text("Democratic")
+                    expect(legend).to_contain_text("Republican")
+                if code in {"FR", "IT", "EA"}:
+                    assert party_map.locator('[data-party-status="value"]').count() > 0
                 expect(current.locator("tbody tr")).to_have_count(
                     len(review["politics"])
                 )
@@ -301,7 +330,13 @@ def main():
                     f"PASS {code}: companies, {len(review['economics'])} economics releases, {len(review['politics'])} current + {expected_rows} historic political records",
                     flush=True,
                 )
-            page.screenshot(path=str(output / "inventory-desktop.png"), full_page=True)
+            expect(
+                page.get_by_role("region", name="區域地圖概覽", exact=True)
+            ).to_be_visible()
+            page.evaluate("scrollTo(0, 0)")
+            page.screenshot(
+                path=str(output / "regional-overview-desktop.png"), full_page=True
+            )
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
@@ -316,6 +351,7 @@ def main():
             page.get_by_role("region", name="區域地圖概覽", exact=True).screenshot(
                 path=str(output / "map-overview-mobile.png")
             )
+            page.get_by_text("展開各區數值比較", exact=True).click()
             page.get_by_role("region", name="區域地圖概覽", exact=True).get_by_role(
                 "button"
             ).first.click()
@@ -326,15 +362,51 @@ def main():
             page.get_by_role("region", name="所選區域核實資料").screenshot(
                 path=str(output / "map-facts-mobile.png")
             )
-            navigation.get_by_role("button", name="原先有哪些內容", exact=True).click()
-            page.get_by_role("button", name="查看地方執政／反對黨", exact=True).click()
+            selected_id = page.get_by_label("地圖區域", exact=True).input_value()
+            page.get_by_role("button", name="查看此區政治資料", exact=True).click()
+            expect(page.get_by_label("政治地圖區域")).to_have_value(selected_id)
             expect(
-                page.get_by_role("table", name="本次核對政治首長", exact=True)
-            ).to_be_visible()
+                page.get_by_role("table", name="本次核對政治首長", exact=True).locator(
+                    "tbody tr"
+                )
+            ).to_have_count(1)
+            page.get_by_role("button", name="顯示完整首長名冊", exact=True).click()
+            expect(
+                page.get_by_role("table", name="本次核對政治首長", exact=True).locator(
+                    "tbody tr"
+                )
+            ).to_have_count(
+                len(fixture["regional_review"]["markets"]["ES"]["politics"])
+            )
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
             )
             page.screenshot(path=str(output / "politics-mobile.png"), full_page=True)
+            for code, label, region, political_count in [
+                ("FR", "法國", "stat:FRY1", 1),
+                ("IT", "義大利", "Trentino-Alto Adige", 2),
+            ]:
+                page.get_by_role("navigation", name="國家選擇").get_by_role(
+                    "button", name=f"{label} {code}", exact=True
+                ).click()
+                workspace.get_by_role("button", name="區域與產業", exact=True).click()
+                selector = page.get_by_label("地圖區域", exact=True)
+                if code == "IT":
+                    region = next(
+                        item["id"]
+                        for item in json.loads(
+                            (ROOT / "public/maps/reference-it.json").read_text()
+                        )["regions"]
+                        if item["name"] == region
+                    )
+                selector.select_option(region)
+                page.get_by_role("button", name="查看此區政治資料", exact=True).click()
+                expect(page.get_by_label("政治地圖區域")).to_have_value(region)
+                expect(
+                    page.get_by_role("table", name="本次核對政治首長").locator(
+                        "tbody tr"
+                    )
+                ).to_have_count(political_count)
             assert not errors, errors
             print("PASS mobile inventory/politics; no page errors", flush=True)
         finally:

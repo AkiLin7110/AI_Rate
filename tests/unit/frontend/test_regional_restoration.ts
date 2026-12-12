@@ -16,11 +16,17 @@ import {
 } from '../../../src/features/regions/regional-industry-panel.tsx';
 import { regionalRestorationInventory } from '../../../src/features/regions/regional-restoration.ts';
 
-const map = { classification: '4 countries, not 12 ITL1', unit_count: 4 };
+const map = {
+  title: '英國區域地圖',
+  classification: '4 countries, not 12 ITL1',
+  unit_count: 4,
+  note: '',
+  sources: [],
+};
 const market = {
   name: '英國',
   map,
-  equity: { benchmark: 'FTSE 100', period: '2026-08-31' },
+  equity: { benchmark: 'FTSE 100', period: '2026-08-31', sectors: [] },
   labor: { period: '2026-08' },
 };
 const snapshot = {
@@ -147,7 +153,7 @@ test('regional history retains totals and periods and exposes ratio inputs witho
   );
 });
 
-test('workspace opens the review inventory and ignores stale blanket legacy statuses', () => {
+test('workspace opens the market overview and keeps the archive as a separate option', () => {
   const html = render(RegionalIndustryWorkspace, {
     country: 'UK',
     data: {
@@ -159,9 +165,10 @@ test('workspace opens the review inventory and ignores stale blanket legacy stat
     snapshotData: { markets: { UK: snapshot } },
     onOpenPolitics: () => {},
   });
-  assert.ok(html.includes('原先放在「區域與產業」的內容'));
-  assert.ok(html.includes('查看地方執政／反對黨'));
-  assert.ok(html.includes('歷史快照'));
+  assert.ok(html.includes('市場產業重點'));
+  assert.ok(html.includes('查看政治風險地圖'));
+  assert.ok(html.includes('原先有哪些內容'));
+  assert.ok(!html.includes('原先放在「區域與產業」的內容'));
   assert.ok(!html.includes('逐項審查完成'));
   assert.ok(!html.includes('STALE INVENTORY'));
   assert.ok(!html.includes('地方政治舊快照'));

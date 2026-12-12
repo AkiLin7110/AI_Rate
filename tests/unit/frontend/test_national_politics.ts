@@ -5,8 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NationalPoliticalContext } from '../../../src/features/politics/national-political-context.tsx';
 import { verifiedPersonalParty } from '../../../src/features/regions/regional-party-data.ts';
-import { RegionalMapDetails } from '../../../src/features/regions/regional-map-details.tsx';
-import { reviewedMapRegion } from '../../../src/features/regions/regional-map-data.ts';
+import { CurrentRegionalGovernance } from '../../../src/features/politics/regional-political-snapshot.tsx';
 
 const bundle = JSON.parse(
   readFileSync(
@@ -61,16 +60,20 @@ test('149 local or member-country offices retain evidence and separate personal 
   assert.equal(rows.filter(verifiedPersonalParty).length, 140);
   for (const row of rows.filter((row) => row.party))
     assert.ok(row.party_source_url && row.evidence_ids.length);
-  const personal = reviewedMapRegion('US', 'California', bundle.markets.US);
-  const group = structuredClone(personal);
-  group.politics[0].party = '聯盟測試';
-  group.politics[0].party_basis = 'coalition';
+  const review = structuredClone(bundle.markets.US);
+  const row = review.politics.find((item) => item.code === '06');
+  row.party = '聯盟測試';
+  row.party_basis = 'coalition';
   const html = renderToStaticMarkup(
-    createElement(RegionalMapDetails, { title: 'Test', review: group }),
+    createElement(CurrentRegionalGovernance, {
+      review,
+      selection: { name: 'California', codes: ['06'] },
+    }),
   );
-  assert.match(html, /政治聯盟：聯盟測試/);
+  assert.match(html, /聯盟測試/);
   assert.ok(!html.includes('黨籍：聯盟測試'));
   assert.match(html, /不等同個人黨籍/);
+  assert.doesNotMatch(html, /New York/);
 });
 
 test('missing national evidence renders a visible gap instead of inferring government from a regional party', () => {

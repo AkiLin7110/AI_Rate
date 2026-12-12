@@ -121,7 +121,10 @@ test('Trentino keeps two provincial GDP, pay and office records instead of avera
   assert.equal(facts.wages.length, 2);
   assert.equal(facts.politics.length, 2);
   assert.ok(facts.wages.every((fact) => fact.release.period === '2023'));
-  assert.match(mapRegionScope('IT', 'Trentino-Alto Adige'), /不平均薪資/);
+  assert.match(
+    mapRegionScope('IT', 'Trentino-Alto Adige'),
+    /分列兩省的 GDP 與工時報酬/,
+  );
 });
 
 test('latest available compensation keeps the explicit older year and missing-period reason', () => {
@@ -168,7 +171,11 @@ test('unknown identity or unavailable review never falls back to national or his
 test('selected-region display exposes period, source, scope and missing data', () => {
   const facts = reviewedMapRegion('EA', 'Germany', bundle.markets.EA);
   const html = renderToStaticMarkup(
-    createElement(RegionalMapDetails, { title: 'Germany', review: facts }),
+    createElement(RegionalMapDetails, {
+      title: 'Germany',
+      review: facts,
+      onOpenPolitics: () => {},
+    }),
   );
   for (const text of [
     '2024',
@@ -176,7 +183,7 @@ test('selected-region display exposes period, source, scope and missing data', (
     '2026-12-12',
     'EUR/hour',
     '未提供此區數值',
-    '首長與黨籍不等於',
+    '查看此區政治資料',
     'https://ec.europa.eu/',
   ])
     assert.ok(html.includes(text), text);
@@ -209,11 +216,11 @@ test('overview compares all regions with real values, periods and actionable nam
     '4,530,521.4',
     '1,875',
     '2026 Q2',
-    'Gavin Newsom',
     '查看 California 區域明細',
     'https://apps.bea.gov/',
   ])
     assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /Gavin Newsom|已核對首長/);
   assert.equal((html.match(/查看 [^"]+ 區域明細/g) || []).length, 51);
 });
 
@@ -233,6 +240,6 @@ test('UK overview lists twelve regions and does not fill absent pay or offices',
   assert.match(html, /12 個地圖選區/);
   assert.ok(!html.includes('9 個統計區分列'));
   assert.match(html, /待核實／未提供/);
-  assert.match(html, /無對應已核實首長/);
+  assert.doesNotMatch(html, /首長|政治概覽/);
   assert.ok(!html.includes('0 USD'));
 });

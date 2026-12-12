@@ -15,7 +15,7 @@ def main():
         try:
             page = browser.new_page(viewport={"width": 1440, "height": 1050})
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto("http://127.0.0.1:7110/", wait_until="networkidle")
+            page.goto("http://127.0.0.1:7110/", wait_until="domcontentloaded")
             page.get_by_role("button", name="國家市場地圖", exact=True).first.click()
             countries = page.get_by_role("navigation", name="國家選擇")
             workspace = page.get_by_role("navigation", name="國家工作區")
@@ -75,7 +75,14 @@ def main():
                 expect(context).to_contain_text(leader)
                 expect(context).to_contain_text("2026-12-12")
                 expect(context.get_by_role("link").first).to_be_visible()
+                expect(page.get_by_label("政治地圖區域", exact=True)).to_have_value("")
+                expect(
+                    page.get_by_role("complementary", name="政治風險概況")
+                ).to_be_visible()
                 table = page.get_by_role("table", name="本次核對政治首長", exact=True)
+                expect(table).to_have_count(0)
+                page.locator("#political-governance > summary").click()
+                expect(table).to_be_visible()
                 expect(table.locator("tbody tr")).to_have_count(count)
                 if code == "UK":
                     expect(table).to_contain_text("Sinn Féin / DUP")
