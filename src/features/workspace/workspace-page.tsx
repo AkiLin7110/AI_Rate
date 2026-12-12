@@ -289,7 +289,7 @@ export function TraderWorkspaceView({
                 ) : (
                   <Missing
                     key={c}
-                    reason={`${countryNames[c]} 尚无決議證據。`}
+                    reason={`${countryNames[c]} 尚無決議證據。`}
                   />
                 );
               })}
