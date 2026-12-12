@@ -106,7 +106,17 @@ class WorkspaceProjectionTests(unittest.TestCase):
         )
         self.assertEqual(len(points), len({p["id"] for p in points}))
         self.assertTrue(all(s["category"] in r["categories"] for s in r["series"]))
-        self.assertFalse(any(s["series_id"] == "US_SUPERCORE_CPI" for s in r["series"]))
+        (supercore,) = [s for s in r["series"] if s["series_id"] == "US_SUPERCORE_CPI"]
+        self.assertEqual(len(supercore["history"]), 12)
+        self.assertEqual(supercore["category"], "inflation")
+        self.assertEqual(supercore["latest"]["period"], "2026-08")
+        for point in supercore["history"]:
+            self.assertEqual(point["verification_scope"], "bloomberg_history")
+            self.assertIn("CSXHSPCY", point["source_url"])
+            self.assertFalse(point["official_series"])
+            if point["period"] == "2025-10":
+                self.assertIn("未發布 CPI", point["observation_notes"])
+                self.assertIn("shutdown", point["reference_url"])
         self.assertTrue(
             any(
                 row["series_id"] == "US_INDUSTRIAL_PRODUCTION"
