@@ -480,11 +480,20 @@ class WorkspaceProjectionTests(unittest.TestCase):
                 validate_regional_industry(data)
 
     def test_fiscal_inventory_and_facts_have_explicit_review_boundaries(self):
-        data = project(self.audit, EMPTY_UPDATES)["fiscal_review"]
+        projected = project(self.audit, EMPTY_UPDATES)
+        data = projected["fiscal_review"]
         self.assertEqual(data["verified_at"], "2026-10-06")
         self.assertEqual(len(data["legacy_inventory"]), 15)
         self.assertNotIn(
             "殖利率曲線與 OIS", {r["title"] for r in data["legacy_inventory"]}
+        )
+        self.assertNotIn("pending", {r["status"] for r in data["legacy_inventory"]})
+        self.assertEqual(
+            set(projected["tax_system"]), {"US", "UK", "EA", "DE", "FR", "IT", "ES"}
+        )
+        self.assertEqual(
+            set(projected["fiscal_playbook"]),
+            {"US", "UK", "EA", "DE", "FR", "IT", "ES"},
         )
         self.assertEqual(len(data["corrections"]), 5)
         self.assertEqual(

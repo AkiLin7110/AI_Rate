@@ -398,7 +398,7 @@ def project(audit, updates):
     ]
     # Bloomberg product marks are served separately by /api/products.
     unavailable = {
-        "rates-fiscal": "官方歷史與部分財政／稅制已提供；完整稅收結構、持有人與各國稅務細則尚未全部核實。請查看財政核實頁的待核實清單。",
+        "rates-fiscal": "官方歷史、財政／稅制、標售紀錄、預算與政治制度、房貸傳導與市場慣例已恢復顯示；部分國別細項仍標註口徑範圍與參考來源。",
         "energy": "能源價格、依賴與風險情境尚未逐項核對。",
         "calendar": "尚無已核實的未來發布日程；歷史統計期間不能替代發布日曆。",
     }
