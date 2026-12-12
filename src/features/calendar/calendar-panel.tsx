@@ -100,6 +100,10 @@ export function CalendarPanel({
     type,
   );
   const { first, length } = calendarMonthLayout(month);
+  const chooseType = (value: string) => {
+    setType(value);
+    setDay('');
+  };
   const chooseMonth = (value: string) => {
     setMonth(value);
     setDay('');
@@ -136,10 +140,7 @@ export function CalendarPanel({
               aria-label="Calendar 事件類型"
               className={`${input} mt-1`}
               value={type}
-              onChange={(event) => {
-                setType(event.target.value);
-                setDay('');
-              }}
+              onChange={(event) => chooseType(event.target.value)}
             >
               <option value="all">全部類型</option>
               {Object.entries(calendarTypes).map(([key, label]) => (
@@ -186,8 +187,7 @@ export function CalendarPanel({
             className={button}
             onClick={() => {
               setMarket('all');
-              setType('all');
-              setDay('');
+              chooseType('all');
             }}
           >
             清除篩選
@@ -203,14 +203,21 @@ export function CalendarPanel({
           {inMonth.length} 筆／已收錄 {events.length} 筆（跨日會議算一筆）。ECB
           共通政策在適用國可見，全部市場只列一次。
         </p>
-        <div className="mt-3 flex flex-wrap gap-2" aria-label="事件類型圖例">
+        <div
+          role="group"
+          className="mt-3 flex flex-wrap gap-2"
+          aria-label="事件類型快速篩選"
+        >
           {Object.entries(calendarTypes).map(([key, label]) => (
-            <span
+            <button
               key={key}
-              className={`rounded border px-2 py-1 text-xs ${typeColors[key as CalendarType]}`}
+              type="button"
+              aria-pressed={type === key}
+              onClick={() => chooseType(type === key ? 'all' : key)}
+              className={`rounded border px-3 py-1.5 text-sm transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 ${typeColors[key as CalendarType]} ${type === key ? 'font-semibold ring-2 ring-current' : ''}`}
             >
               {label}
-            </span>
+            </button>
           ))}
         </div>
       </Panel>
