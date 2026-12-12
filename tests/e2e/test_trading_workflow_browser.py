@@ -86,7 +86,7 @@ def main():
                     page.get_by_role("button", name="新增交易腿", exact=True).click()
                     for label, value in {
                         "國家": "US",
-                        "商品類別": "bond",
+                        "商品類別": "bond" if i == 1 else "future",
                         "商品代碼": f"Browser UST {tenor}",
                         "幣別": "USD",
                         "天期": tenor,
@@ -97,6 +97,9 @@ def main():
                         page.get_by_label(f"第{i}腿 {label}", exact=True).fill(value)
                 editor = page.locator("#manual-record-editor")
                 draft = carry_panel(editor)
+                expect(draft).to_contain_text("US 10Y 期貨")
+                expect(draft).to_contain_text("公債現券試算")
+                expect(draft.get_by_label("第2腿 每百元全價")).to_have_value("")
                 source = draft.get_by_label("試算曲線來源", exact=True)
                 expect(source).to_have_value("daily")
                 source.select_option("manual")
@@ -135,6 +138,7 @@ def main():
                     confirmation.get_by_label("第1腿 實際本金", exact=True)
                 ).to_have_value("1000")
                 preview = carry_panel(confirmation)
+                expect(preview).to_contain_text("US 10Y 期貨")
                 expect(preview.get_by_label("試算曲線來源", exact=True)).to_have_value(
                     "manual"
                 )
@@ -197,6 +201,9 @@ def main():
                 first.get_by_role("button", name="查看原始交易計畫", exact=True).click()
                 expect(plan).to_be_visible()
                 plan.get_by_role("button", name="編輯計畫", exact=True).click()
+                expect(page.get_by_label("第2腿 商品類別", exact=True)).to_have_value(
+                    "future"
+                )
                 expect(
                     page.get_by_label("第1腿 預計進場價格／利率", exact=True)
                 ).to_have_value("99")
@@ -240,6 +247,14 @@ def main():
                 expect(first).to_have_count(0)
                 page.get_by_label("顯示部位狀態", exact=True).select_option("all")
                 expect(first).to_contain_text("已關閉")
+                page.set_viewport_size({"width": 1600, "height": 1050})
+                page.get_by_role("button", name="Carry & Roll-down", exact=True).click()
+                page.get_by_role("button", name="帶入既有交易").click()
+                page.get_by_label("選擇既有交易", exact=True).select_option(
+                    label="計畫 · Browser curve plan 第 2 腿 · US 10Y · 期貨按公債現券試算"
+                )
+                expect(page.get_by_label("A 天期", exact=True)).to_have_value("10")
+                expect(page.get_by_label("A 每百元全價", exact=True)).to_have_value("")
                 assert not errors, errors
                 print(
                     "PASS: holdings entry, plan/fill separation, conversion, source navigation, edit/close, filters and mobile layout"
