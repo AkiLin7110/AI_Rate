@@ -788,6 +788,26 @@ def run_refresh(job_id: str, payload: Dict[str, Any]) -> None:
                     results.append(dict(single, tickers=[item["ticker"]]))
             else:
                 results.append(dict(result, tickers=[i["ticker"] for i in group]))
+        if (
+            "US" in countries
+            and not products_only
+            and payload.get("include_macro", True)
+        ):
+            from backend.market import umich_monthly
+
+            update_job(job_id, "running", 0.99, "正在核對密西根大學一年期通膨預期")
+            try:
+                results.append(umich_monthly.capture())
+            except Exception as exc:
+                results.append(
+                    dict(
+                        country="US",
+                        tickers=[umich_monthly.TICKER],
+                        status="failed",
+                        message=str(exc),
+                        rows=0,
+                    )
+                )
         failed = [
             r for r in results if r["status"] in ("failed", "blocked_after_failure")
         ]
