@@ -3638,6 +3638,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.economic_surprise import refresh
 
                 self._send(refresh(payload), persist=False)
+            elif path == "/api/desk/surprise/moves":
+                from backend.market.economic_surprise import event_moves
+
+                self._send(event_moves(payload), persist=False)
             elif path == "/api/connection/reconnect":
                 try:
                     result = request_reconnect(payload.get("source", "auto"))

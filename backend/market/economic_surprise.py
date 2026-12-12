@@ -15,6 +15,7 @@ _refreshing = False
 _attempt = None
 _message = ""
 _missing = None
+_moves_lock = threading.Lock()
 
 
 def _day(value):
@@ -151,6 +152,12 @@ def _read():
         saved = conn.execute(
             "SELECT ticker,stage,period,payload,fetched_at FROM bloomberg_surprise ORDER BY period"
         ).fetchall()
+        moves = {
+            (market, at): json.loads(payload)["moves"]
+            for market, at, payload in conn.execute(
+                "SELECT market,release_at,payload FROM bloomberg_surprise_moves"
+            )
+        }
     for ticker, stage, period, data, fetched in saved:
         key = ticker, stage
         if key not in SERIES:
@@ -195,6 +202,7 @@ def _read():
                 for m in (5, 30, 120, "Close")
             }
         )
+        row.update(moves.get((market, at), {}))
         rows.append(row)
     return rows
 
@@ -283,3 +291,72 @@ def refresh(payload):
             _message = "正在讀取 Bloomberg，完成前保留上次同步結果。"
             threading.Thread(target=_update, daemon=True).start()
     return snapshot()
+
+
+def event_moves(payload):
+    from backend.market.surprise_moves import fetch_moves
+
+    ticker, at = payload.get("ticker"), payload.get("releaseAt")
+    if (
+        set(payload) != {"ticker", "releaseAt"}
+        or not isinstance(ticker, str)
+        or not isinstance(at, str)
+        or len(at) != 16
+    ):
+        raise ValueError("請選擇有公布時刻的 Bloomberg 紀錄")
+    release = datetime.strptime(at, "%Y-%m-%dT%H:%M").replace(tzinfo=TAIPEI)
+    age = datetime.now(TAIPEI) - release
+    if not timedelta(minutes=5) <= age <= timedelta(days=120):
+        raise ValueError("事件窗限公布滿 5 分鐘至 120 天")
+    with connect(SHARED_DB) as conn:
+        match = conn.execute(
+            "SELECT stage,payload FROM bloomberg_surprise WHERE ticker=? AND release_at=?",
+            (ticker, at),
+        ).fetchone()
+    if (
+        not match
+        or (ticker, match["stage"]) not in SERIES
+        or json.loads(match["payload"])["actual"] is None
+    ):
+        raise ValueError("查無對應的 Bloomberg 公布值")
+    market = SERIES[ticker, match["stage"]][0]
+    with _moves_lock:
+        with connect(SHARED_DB) as conn:
+            saved = conn.execute(
+                "SELECT payload,fetched_at FROM bloomberg_surprise_moves WHERE market=? AND release_at=?",
+                (market, at),
+            ).fetchone()
+        if saved:
+            reached = datetime.fromisoformat(saved["fetched_at"]) - release
+            if all(
+                (age >= timedelta(minutes=m)) == (reached >= timedelta(minutes=m))
+                for m in (30, 120)
+            ):
+                return json.loads(saved["payload"])
+        try:
+            values = fetch_moves(market, at)
+        except (RuntimeError, OSError, ValueError):
+            result = (
+                json.loads(saved["payload"]) if saved else dict(moves={}, sources=[])
+            )
+            result["message"] = "Bloomberg 分鐘行情不足或未連線，缺值保留空白。"
+            return result
+        sources = values.pop("sources")
+        result = dict(moves=values, sources=sources, message="Bloomberg 分鐘行情")
+        with atomic_connection(SHARED_DB) as conn:
+            conn.execute(
+                """INSERT INTO bloomberg_surprise_moves(market,release_at,payload,fetched_at)
+                   VALUES(?,?,?,?) ON CONFLICT(market,release_at) DO UPDATE SET
+                   payload=excluded.payload,fetched_at=excluded.fetched_at""",
+                (
+                    market,
+                    at,
+                    json.dumps(result, allow_nan=False, ensure_ascii=False),
+                    utc_now(),
+                ),
+            )
+            conn.execute(
+                "DELETE FROM bloomberg_surprise_moves WHERE release_at < ?",
+                ((datetime.now(TAIPEI).date() - timedelta(days=120)).isoformat(),),
+            )
+        return result
