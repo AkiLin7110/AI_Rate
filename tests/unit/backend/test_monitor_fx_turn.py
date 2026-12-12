@@ -61,14 +61,40 @@ class TurnTests(unittest.TestCase):
             self.assertAlmostEqual(
                 a["notional"] * (a["m"] if r["ccy"] == "EUR" else 1), 1e6
             )
-            b = m.value(r, dict(self.cfg, reserve_bp=0))
-            self.assertAlmostEqual(b["fixed_net"] - a["fixed_net"], 50)
-            self.assertAlmostEqual(a["fixed_fee"], 80)
+            self.assertEqual(self.cfg["reserve_bp"], 0)
+            b = m.value(r, dict(self.cfg, reserve_bp=12))
+            for name in ("fixed", "rolling"):
+                self.assertAlmostEqual(a[name + "_net"] - b[name + "_net"], 50)
+                self.assertAlmostEqual(
+                    a[name + "_stress"] - b[name + "_stress"], 25 * 15 / 3.6
+                )
+                self.assertAlmostEqual(a[name + "_fee"], 30)
+            self.assertAlmostEqual(b["fixed_fee"], 80)
             self.assertAlmostEqual(
                 m.value(r, dict(self.cfg, roll_bp=13))["rolling_net"],
                 a["rolling_net"] - 6 / 3.6,
             )
             self.assertEqual(m.signal(a, False), "僅參考")
+
+    def test_reprice_history_leaves_archive_and_direct_swaps_unchanged(self):
+        before = dict(self.cfg, reserve_bp=12)
+        history = dict(
+            fresh=False, cost=before, rows=[m.value(r, before) for r in self.market()]
+        )
+        changed = m.reprice_reserve(history, 0)
+        self.assertEqual(history["cost"]["reserve_bp"], 12)
+        self.assertEqual(changed["cost"]["reserve_bp"], 0)
+        for prev, row in zip(history["rows"], changed["rows"]):
+            self.assertAlmostEqual(
+                row["fixed_net"] - prev["fixed_net"], row["wait"] * 12 / 3.6
+            )
+            if not row["near"]:
+                self.assertAlmostEqual(row["rolling_stress"], prev["rolling_stress"])
+            else:
+                self.assertAlmostEqual(
+                    abs(row["reverse_be"] - prev["reverse_be"]) * prev["pip"],
+                    row["wait"] * 12 / 3.6,
+                )
 
     def test_strip_and_compound(self):
         rates, months = m.project(self.day, self.fix, self.prices)
@@ -91,7 +117,7 @@ class TurnTests(unittest.TestCase):
         history = [dict(asof="2026-12-11", rows=[prev], cost=self.cfg)]
         direct = dict(prev, near="", trade="1W", spot=prev["m"], ask=prev["points"] - 1)
         deal = m.exits([direct], history, self.cfg)[0]
-        self.assertAlmostEqual(deal["exit_net"], prev["notional"] / 10000 - 65)
+        self.assertAlmostEqual(deal["exit_net"], prev["notional"] / 10000 - 15)
         for key in ("start", "end"):
             self.assertFalse(
                 m.exits([{**direct, key: "2027-01-01"}], history, self.cfg)
