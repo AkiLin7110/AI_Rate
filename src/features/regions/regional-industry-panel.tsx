@@ -39,6 +39,8 @@ import {
 } from './regional-map-data';
 import { RegionalMapDetails } from './regional-map-details';
 import { RegionalMapOverview } from './regional-map-overview';
+import { regionalMapColors, type MapColorMetric } from './regional-map-colors';
+import { RegionalMapLegend } from './regional-map-legend';
 
 function RegionReferenceMap({
   country,
@@ -55,6 +57,8 @@ function RegionReferenceMap({
   const [selected, setSelected] = useState('');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [colorMetric, setColorMetric] = useState<MapColorMetric>('income');
+  const [colorCohort, setColorCohort] = useState('');
   useEffect(() => {
     const abort = new AbortController();
     async function load() {
@@ -104,6 +108,7 @@ function RegionReferenceMap({
   const coverage = (geometry?.regions ?? []).map((region) =>
     reviewedMapRegion(country, region.name, review),
   );
+  const colors = regionalMapColors(coverage, colorMetric, colorCohort);
   return (
     <Panel title={map.title}>
       <div data-region-map={country} className="space-y-4">
@@ -135,18 +140,29 @@ function RegionReferenceMap({
           </output>
         ) : (
           <>
+            <RegionalMapLegend
+              metric={colorMetric}
+              onMetric={(metric) => {
+                setColorMetric(metric);
+                setColorCohort('');
+              }}
+              colors={colors}
+              onCohort={setColorCohort}
+            />
             <svg
               viewBox="0 0 640 360"
               aria-label={`${countryNames[country]}可點選的區域地圖`}
               className="w-full rounded-xl border bg-slate-50"
               data-map-geometry={country}
+              data-map-layer={colorMetric}
+              data-map-cohort={colors.cohort?.id}
             >
               <title>{map.title}</title>
               <desc>
                 {map.scope}
                 。可透過下方選單或點選區域查看已核對資料、期間與來源。
               </desc>
-              {geometry.regions.map((region) => (
+              {geometry.regions.map((region, index) => (
                 <path
                   key={region.id}
                   d={region.path}
@@ -155,12 +171,13 @@ function RegionReferenceMap({
                   aria-label={region.name}
                   aria-current={selected === region.id ? true : undefined}
                   data-region-id={region.id}
-                  fill={selected === region.id ? '#0891b2' : '#cbd5e1'}
+                  fill={colors.paints[index].fill}
+                  data-color-status={colors.paints[index].status}
                   fillRule="evenodd"
-                  stroke={selected === region.id ? '#0e7490' : '#ffffff'}
-                  strokeWidth={selected === region.id ? 1.5 : 0.8}
+                  stroke={selected === region.id ? '#0f172a' : '#ffffff'}
+                  strokeWidth={selected === region.id ? 2.5 : 0.8}
                   vectorEffect="non-scaling-stroke"
-                  className="cursor-pointer outline-none transition-colors hover:fill-cyan-300 focus:fill-cyan-300"
+                  className="cursor-pointer outline-none transition-colors hover:stroke-slate-900 focus:stroke-slate-900"
                   onClick={() => setSelected(region.id)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
@@ -170,7 +187,7 @@ function RegionReferenceMap({
                   }}
                 >
                   <title>
-                    {region.name} ·{' '}
+                    {region.name} · {colors.paints[index].label} ·{' '}
                     {mapReviewSummary(
                       reviewedMapRegion(country, region.name, review),
                     )}
@@ -245,7 +262,7 @@ function RegionReferenceMap({
                     ? `區域代碼 ${active.id}`
                     : outside
                       ? '此統計區未繪入目前地圖。'
-                      : '尚未選擇單一區域，下方顯示各區概覽。'}
+                      : '地圖顏色顯示各區概覽；點選區域查看明細，下方亦可查閱比較表。'}
                 </p>
                 {(active || outside) && (
                   <button
@@ -290,7 +307,10 @@ function RegionReferenceMap({
           </>
         )}
         <p className="text-xs leading-5 text-slate-600">{map.scope}</p>
-        <p className="text-xs leading-5 text-slate-500">{map.note}</p>
+        <p className="text-xs leading-5 text-slate-500">
+          {map.note.replace('顏色不代表政黨或經濟數值。', '')}{' '}
+          著色依上方已核實資料與圖例，僅用於本頁概覽。
+        </p>
         <p className="text-xs text-slate-600">
           <a
             href={
