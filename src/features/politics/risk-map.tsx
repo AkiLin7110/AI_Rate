@@ -1,10 +1,12 @@
-import { RegionalPoliticalSnapshot } from './regional-political-snapshot';
+import {
+  CurrentRegionalGovernance,
+  RegionalPoliticalSnapshot,
+} from './regional-political-snapshot';
 import { NationalPoliticalContext } from './national-political-context';
 import type {
   RegionalMarketSnapshot,
   RegionalReviewMarket,
 } from '../workspace/workspace-types';
-import { CurrentRegionalGovernance } from './regional-political-snapshot';
 import { fetchWithTimeout } from '@/shared/api-client';
 import {
   getPoliticalRiskRegion,
@@ -25,10 +27,14 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { mapStatisticalUnits } from '../regions/regional-map-data';
-import { regionalMapColors } from '../regions/regional-map-colors';
-import { verifiedPersonalParty } from '../regions/regional-party-data';
+import {
+  governmentEntry,
+  governmentMapColors,
+  type GovernmentRegion,
+} from './regional-government';
+import { RegionalGovernmentDirectory } from './regional-government-directory';
 
 type MapMetadata = {
   asset: string;
@@ -90,7 +96,8 @@ export function PoliticalRiskMap({
   const [selected, setSelected] = useState(initialRegion);
   const [layer, setLayer] = useState<
     PoliticalRiskDimension | 'overall' | 'party'
-  >(initialRegion ? 'party' : 'overall');
+  >('party');
+  const roster = useRef<HTMLDetailsElement>(null);
   const partyLayer = layer === 'party';
   const dimension = partyLayer ? 'overall' : layer;
   const [query, setQuery] = useState('');
@@ -187,20 +194,46 @@ export function PoliticalRiskMap({
     : outsideActive
       ? { name: outsideActive.name, codes: [outsideActive.code] }
       : undefined;
+  const byCode = new Map(politics.map((row) => [row.code, row]));
+  const mapGovernments: GovernmentRegion[] = (geometry?.regions ?? []).map(
+    ({ id, name }) => {
+      const codes = mappedCodes[name] ?? [id];
+      return {
+        id,
+        name,
+        entries: codes.map((code) =>
+          governmentEntry(
+            country,
+            code,
+            byCode.get(code)?.name ?? name,
+            byCode.get(code),
+          ),
+        ),
+      };
+    },
+  );
+  const mappedGovernment = new Map(
+    mapGovernments.map((region) => [region.id, region]),
+  );
+  const governmentDirectory = [
+    ...mapGovernments,
+    ...outside.map((row) => ({
+      id: `stat:${row.code}`,
+      name: row.name,
+      entries: [governmentEntry(country, row.code, row.name, row)],
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  const activeGovernment = selected.startsWith('stat:')
+    ? governmentDirectory.find((row) => row.id === selected)
+    : mappedGovernment.get(selected);
   const partyColors =
-    partyLayer && geometry
-      ? regionalMapColors(
-          geometry.regions.map((region) => ({
-            codes: mappedCodes[region.name] ?? [],
-            income: [],
-            wages: [],
-            politics: politics.filter((row) =>
-              mappedCodes[region.name]?.includes(row.code),
-            ),
-          })),
-          'politics',
-        )
-      : undefined;
+    partyLayer && geometry ? governmentMapColors(mapGovernments) : undefined;
+  const governmentLabel = country === 'EA' ? '各成員國執政黨' : '各區執政黨';
+  const showRoster = () => {
+    if (!roster.current) return;
+    roster.current.open = true;
+    roster.current.scrollIntoView({ block: 'start' });
+  };
   const topicGroups = new Map<string, { row: RiskRow; count: number }>();
   for (const row of visible) {
     const group = topicGroups.get(row.risk.topic);
@@ -208,7 +241,7 @@ export function PoliticalRiskMap({
     else topicGroups.set(row.risk.topic, { row, count: 1 });
   }
   const layerLabel = partyLayer
-    ? '已核實黨籍'
+    ? governmentLabel
     : dimension === 'overall'
       ? '綜合監測'
       : politicalRiskDimensions.find((item) => item.key === dimension)?.label;
@@ -250,7 +283,7 @@ export function PoliticalRiskMap({
         </div>
         <p className="mt-4 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-950">
           Desk 分析 ·
-          顏色表示監測優先度；依公開紀錄與制度敏感度分級。全國政治架構、執政／主要在野關係與地方首長黨籍另列來源；地方完整聯盟、在野名單、民調與事件機率不由首長黨籍推定。
+          綜合監測依公開紀錄與制度敏感度著色。各區執政黨圖層另列政府、聯盟或已核實的首長身分，各地來源可點選查閱。
         </p>
         <details className="mt-3 text-xs leading-6 text-slate-600">
           <summary className="cursor-pointer font-semibold text-slate-800">
@@ -263,16 +296,14 @@ export function PoliticalRiskMap({
         </details>
       </header>
 
-      <NationalPoliticalContext country={country} review={review} />
-
       <div
         className="flex max-w-full gap-2 overflow-x-auto pb-1"
         aria-label="政治風險圖層"
       >
         {[
+          { key: 'party' as const, label: governmentLabel },
           { key: 'overall' as const, label: '綜合監測' },
           ...politicalRiskDimensions,
-          { key: 'party' as const, label: '已核實黨籍' },
         ].map(({ key, label }) => (
           <button
             key={key}
@@ -308,17 +339,15 @@ export function PoliticalRiskMap({
         <>
           {partyColors ? (
             <section
-              aria-label="黨籍圖例"
+              aria-label="執政黨圖例"
               className="rounded-xl border bg-white p-4"
             >
-              <p className="text-sm font-semibold">
-                黨籍著色 · {partyColors.colored}/{partyColors.paints.length}{' '}
-                個地圖選區
+              <p className="text-xs leading-5 text-slate-600">
+                {country === 'US'
+                  ? '依州長黨籍著色。各州議會的席次與多數黨需另查。'
+                  : '依已核實的執政黨、聯盟或執政組別著色。選區後可看證據類別與來源。'}
               </p>
-              <p className="mt-1 text-xs leading-5 text-slate-600">
-                依已核實首長政治身份分類。不同顏色區分黨籍，監測等級請見綜合監測圖層。
-              </p>
-              <ul className="mt-2 flex flex-wrap gap-2 text-xs">
+              <ul className="mt-2 flex max-h-28 flex-wrap gap-2 overflow-y-auto text-xs">
                 {partyColors.legend.map((item) => (
                   <li
                     key={item.label}
@@ -420,11 +449,11 @@ export function PoliticalRiskMap({
                   </title>
                   <desc>
                     {partyLayer
-                      ? '顏色依首長已核實黨籍分類。'
+                      ? '顏色依已核實的執政資料分類。'
                       : '顏色依監測優先度分級。'}
                     可點選區域或使用選單查看資料。
                   </desc>
-                  {geometry.regions.map((region, index) => {
+                  {geometry.regions.map((region) => {
                     const risk = getPoliticalRiskRegion(
                       country,
                       region.id,
@@ -432,12 +461,23 @@ export function PoliticalRiskMap({
                     );
                     const level = politicalRiskLevel(risk, dimension);
                     const chosen = active?.id === region.id;
-                    const paint = partyColors?.paints[index];
+                    const fill = partyColors?.paints.get(region.id);
+                    const entries = mappedGovernment.get(region.id)?.entries;
+                    const label =
+                      partyLayer && entries
+                        ? entries
+                            .map((entry) =>
+                              [entry.name, entry.value, entry.kind]
+                                .filter(Boolean)
+                                .join(' · '),
+                            )
+                            .join('；')
+                        : `${region.name} · ${monitoringLevels[level].label} · ${risk.topic}`;
                     return (
                       <path
                         key={region.id}
                         d={region.path}
-                        fill={paint?.fill ?? monitoringLevels[level].color}
+                        fill={fill ?? monitoringLevels[level].color}
                         fillRule="evenodd"
                         stroke={chosen ? '#0f172a' : '#ffffff'}
                         strokeWidth={chosen ? 2.2 : 0.8}
@@ -445,11 +485,10 @@ export function PoliticalRiskMap({
                         opacity={visibleIds.has(region.id) ? 1 : 0.25}
                         role="graphics-symbol"
                         tabIndex={0}
-                        aria-label={`${region.name} · ${paint?.label ?? monitoringLevels[level].label}`}
+                        aria-label={label}
                         aria-current={chosen ? true : undefined}
                         data-political-region={region.id}
                         data-monitoring-level={partyLayer ? undefined : level}
-                        data-party-status={paint?.status}
                         className="cursor-pointer transition-opacity hover:opacity-80 focus:outline-none focus:stroke-cyan-800 focus:stroke-[2.5]"
                         onClick={() => setSelected(region.id)}
                         onKeyDown={(event) => {
@@ -459,11 +498,7 @@ export function PoliticalRiskMap({
                           }
                         }}
                       >
-                        <title>
-                          {region.name} ·{' '}
-                          {paint?.label ??
-                            `${monitoringLevels[level].label} · ${risk.topic}`}
-                        </title>
+                        <title>{label}</title>
                       </path>
                     );
                   })}
@@ -543,22 +578,15 @@ export function PoliticalRiskMap({
               </p>
             </div>
 
-            {partyLayer ? (
-              <aside className="min-w-0 rounded-2xl border bg-white p-4">
-                <h3 className="text-sm font-semibold">地方／成員國政治身份</h3>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
-                  名冊有 {politics.filter(verifiedPersonalParty).length}/
-                  {politics.length} 筆已核實個人或聯任黨籍或無黨籍。
-                </p>
-                <a
-                  href="#political-governance"
-                  className="mt-2 inline-block text-sm text-cyan-800 underline"
-                >
-                  {selection
-                    ? `查看 ${selection.name} 首長與來源`
-                    : '查看完整首長名冊'}
-                </a>
-              </aside>
+            {partyLayer && partyColors ? (
+              <RegionalGovernmentDirectory
+                regions={governmentDirectory}
+                active={activeGovernment}
+                paints={partyColors.paints}
+                isEuroArea={country === 'EA'}
+                onSelect={setSelected}
+                onShowRoster={showRoster}
+              />
             ) : active ? (
               <aside
                 className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5"
@@ -586,6 +614,29 @@ export function PoliticalRiskMap({
                 <p className="mt-3 text-sm font-semibold text-cyan-800">
                   {active.risk.topic}
                 </p>
+                {activeGovernment && (
+                  <div className="mt-3 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs leading-5">
+                    {activeGovernment.entries.map((entry) => (
+                      <p key={entry.code}>
+                        {activeGovernment.entries.length > 1 &&
+                          `${entry.name} · `}
+                        <span className="text-slate-600">
+                          {entry.kind || '執政資料'}
+                        </span>
+                        <strong className="ml-2 text-slate-900">
+                          {entry.value}
+                        </strong>
+                      </p>
+                    ))}
+                    <button
+                      type="button"
+                      className="mt-1 font-semibold text-cyan-800 underline"
+                      onClick={() => changeLayer('party')}
+                    >
+                      查看此區執政資料與來源
+                    </button>
+                  </div>
+                )}
                 <div className="mt-4 space-y-3">
                   {politicalRiskDimensions.map(({ key, label }) => (
                     <div
@@ -803,9 +854,10 @@ export function PoliticalRiskMap({
           )}
         </>
       )}
+      <NationalPoliticalContext country={country} review={review} />
+
       <details
-        key={partyLayer ? 'party-roster' : 'risk-roster'}
-        open={partyLayer}
+        ref={roster}
         id="political-governance"
         className="rounded-xl border bg-white p-4"
       >
@@ -815,7 +867,7 @@ export function PoliticalRiskMap({
         <div className="mt-3">
           <CurrentRegionalGovernance
             review={review}
-            selection={partyLayer ? selection : undefined}
+            selection={selection}
             onShowAll={() => setSelected('')}
           />
         </div>

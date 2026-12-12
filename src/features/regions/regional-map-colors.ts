@@ -25,6 +25,10 @@ const familiarPartyColors: Record<string, string> = {
   無黨籍: '#64748b',
 };
 
+export const regionalPartyColor = (party: string, index: number) =>
+  familiarPartyColors[party] ||
+  `hsl(${((index * 137.508) % 360).toFixed(3)} 60% ${42 + (index % 3) * 8}%)`;
+
 /** Color only reviewed, comparable observations; grouped geography never invents a total. */
 export function regionalMapColors(
   reviews: RegionalMapReview[],
@@ -63,11 +67,7 @@ export function regionalMapColors(
       ),
     ].sort();
     const colors = new Map(
-      parties.map((party, index) => [
-        party,
-        familiarPartyColors[party] ||
-          `hsl(${((index * 137.508) % 360).toFixed(3)} 60% ${42 + (index % 3) * 8}%)`,
-      ]),
+      parties.map((party, index) => [party, regionalPartyColor(party, index)]),
     );
     paints = reviews.map((review) => {
       if (review.politics.length > 1)
