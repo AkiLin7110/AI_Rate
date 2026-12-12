@@ -19,6 +19,11 @@ import type {
   RegionalStructureSnapshot,
   VerifiedRegionalIndustry,
 } from '../workspace/workspace-types';
+import {
+  regionalRestorationInventory,
+  restorationLabels,
+  type RegionalSection,
+} from './regional-restoration';
 
 function RegionReferenceMap({
   country,
@@ -802,7 +807,7 @@ function RegionalSnapshotHeatmap({
   );
 }
 
-function RestoredRegionalTables({
+export function RestoredRegionalTables({
   snapshot,
   country,
   map,
@@ -990,6 +995,60 @@ function RestoredRegionalTables({
   );
 }
 
+export function RegionalPoliticalSnapshot({
+  snapshot,
+}: {
+  snapshot?: RegionalMarketSnapshot;
+}) {
+  const administration = snapshot?.administration;
+  const rows = (administration?.regions ?? []).filter(
+    (row): row is RegionalSnapshotDetail =>
+      typeof row !== 'string' && Boolean(row.governing_party || row.opposition),
+  );
+  return (
+    <Panel title="地方執政／反對黨 · 原始歷史快照">
+      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+        僅恢復原記錄供回查，尚未逐區重新核實；不代表現任政府或最新選舉結果。
+        原記錄日期：{administration?.politics_as_of || '未註明'}。
+        舊版可能以州長、中央政府或策略主管機關代理地方執政；反對黨也不是完整名單。
+      </p>
+      <p className="mt-3 text-xs text-slate-500">{administration?.level}</p>
+      {administration?.politics_source_url && (
+        <div className="mt-3 text-xs">
+          <Source
+            url={administration.politics_source_url}
+            label="原快照政治來源入口（非逐筆證據）"
+          />
+        </div>
+      )}
+      {rows.length ? (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-600">
+              <tr>
+                <th className="px-4 py-3">行政／統計區</th>
+                <th className="px-4 py-3">原記錄執政／代理標籤</th>
+                <th className="px-4 py-3">原記錄反對黨</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map((row) => (
+                <tr key={row.code}>
+                  <td className="px-4 py-3 font-semibold">{row.name}</td>
+                  <td className="px-4 py-3">{row.governing_party || '—'}</td>
+                  <td className="px-4 py-3">{row.opposition || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Missing reason="原快照沒有可恢復的地方政治明細。" />
+      )}
+    </Panel>
+  );
+}
+
 export function RegionalIndustryWorkspace({
   data,
   snapshotData,
@@ -999,23 +1058,18 @@ export function RegionalIndustryWorkspace({
   snapshotData: RegionalStructureSnapshot;
   country: string;
 }) {
-  const [section, setSection] = useState<
-    'map' | 'inventory' | 'equity' | 'labor' | 'regional'
-  >('map');
+  const [section, setSection] = useState<RegionalSection>('inventory');
   const market = data.markets[country];
   const snapshot = snapshotData.markets[country];
   if (!market) return <Missing reason="此國家尚無完成核實的區域與產業資料。" />;
-  const statusLabels = {
-    restored: ['已恢復', 'border-emerald-200 bg-emerald-50 text-emerald-800'],
-    source_only: ['來源已核實', 'border-cyan-200 bg-cyan-50 text-cyan-800'],
-    excluded: ['未恢復', 'border-amber-200 bg-amber-50 text-amber-900'],
-  } as const;
+  const inventory = regionalRestorationInventory(market, snapshot);
   const sections: Array<[typeof section, string]> = [
     ['map', '區域地圖'],
     ['inventory', '原先有哪些內容'],
     ['equity', '股市產業結構'],
     ['labor', '產業薪資'],
     ['regional', '區域經濟帳'],
+    ['politics', '地方政治舊快照'],
   ];
   return (
     <div className="space-y-5">
@@ -1033,7 +1087,7 @@ export function RegionalIndustryWorkspace({
             </p>
           </div>
           <span className="rounded-full border border-emerald-300 bg-white px-3 py-1 text-xs font-medium text-emerald-800">
-            逐項審查完成 · {data.verified_at}
+            既有事實審閱日 · {data.verified_at}；舊快照另列核實狀態
           </span>
         </div>
         <nav
@@ -1061,8 +1115,8 @@ export function RegionalIndustryWorkspace({
         <>
           <Panel title="原先放在「區域與產業」的內容">
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {data.legacy_inventory.map((item) => {
-                const [label, style] = statusLabels[item.status];
+              {inventory.map((item) => {
+                const [label, style] = restorationLabels[item.status];
                 return (
                   <article key={item.title} className="rounded-lg border p-3">
                     <div className="flex items-start justify-between gap-2">
@@ -1078,6 +1132,16 @@ export function RegionalIndustryWorkspace({
                     <p className="mt-2 text-xs leading-5 text-slate-600">
                       {item.detail}
                     </p>
+                    {item.section && (
+                      <button
+                        type="button"
+                        className={`${button} mt-3`}
+                        onClick={() => setSection(item.section!)}
+                        aria-label={`查看${item.title}`}
+                      >
+                        查看內容
+                      </button>
+                    )}
                   </article>
                 );
               })}
@@ -1102,6 +1166,10 @@ export function RegionalIndustryWorkspace({
             </div>
           </details>
         </>
+      )}
+
+      {section === 'politics' && (
+        <RegionalPoliticalSnapshot snapshot={snapshot} />
       )}
 
       {section === 'equity' && (
@@ -1216,7 +1284,7 @@ export function RegionalIndustryWorkspace({
                   </h3>
                 </div>
                 <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800">
-                  逐區顯示已恢復
+                  歷史快照已恢復 · 待逐列核實
                 </span>
               </div>
               <p className="mt-3 text-sm leading-6 text-slate-700">
@@ -1228,6 +1296,28 @@ export function RegionalIndustryWorkspace({
                 ）；最新資料口徑以本卡片與官方連結為準。
               </p>
               <SourceLinks sources={market.regional.sources} />
+              {snapshot?.administration.source_url && (
+                <div className="mt-3 text-xs">
+                  <Source
+                    url={snapshot.administration.source_url}
+                    label={
+                      snapshot.administration.source_name ||
+                      '原快照統計來源入口'
+                    }
+                  />
+                </div>
+              )}
+              {country === 'UK' && (
+                <p className="mt-3 text-xs leading-5 text-amber-900">
+                  ONS 2026-11-13 公告 ITL25 區域轉換缺口已修復；2026-12-01
+                  另公告 ITL3／地方政府及城市區域的 CVM／隱含平減指數仍待修正，
+                  現價估計不受該項錯誤影響。原工作區快照尚未同步新版本。{' '}
+                  <Source
+                    url="https://www.ons.gov.uk/economy/grossvalueaddedgva/datasets/nominalandrealregionalgrossvalueaddedbalancedbyindustry"
+                    label="ONS 修訂公告（2026-12-12 回查）"
+                  />
+                </p>
+              )}
             </article>
             <article className="rounded-xl border bg-white p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3">

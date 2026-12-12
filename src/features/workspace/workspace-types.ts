@@ -437,6 +437,8 @@ export type RegionalSnapshotDetail = {
   wage_level: number;
   wage_unit: string;
   economic_period: string;
+  governing_party?: string;
+  opposition?: string;
 };
 
 export type RegionalStructureSnapshot = {
@@ -449,6 +451,10 @@ export type RegionalStructureSnapshot = {
       name: string;
       administration: {
         level: string;
+        source_name?: string;
+        source_url?: string;
+        politics_source_url?: string;
+        politics_as_of?: string;
         regions: Array<string | RegionalSnapshotDetail>;
       };
       demographics?: {
