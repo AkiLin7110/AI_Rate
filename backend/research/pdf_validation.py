@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import threading
+from importlib.util import find_spec
 from pathlib import Path
 
 from backend.settings import RUNTIME_DIR
@@ -50,6 +51,7 @@ _DIGESTS: dict[str, tuple[int, int, str]] = {}
 # Results survive API restarts: re-parsing every stored PDF on the first
 # dashboard load after a restart exceeded the request timeouts.
 _CACHE_PATH = RUNTIME_DIR / "cache" / "report_pdf_checks.json"
+_PDF_AES_AVAILABLE = find_spec("cryptography") is not None
 _cache_loaded = False
 _save_timer: threading.Timer | None = None
 
@@ -62,8 +64,11 @@ def _load_cache() -> None:
     _cache_loaded = True
     try:
         saved = json.loads(_CACHE_PATH.read_text(encoding="utf-8"))
+        saved_aes = saved.get("pdf_aes_available")
         for key, value in saved.get("available", []):
-            _AVAILABILITY.setdefault(tuple(key), tuple(value))
+            # Older caches include failures from before AES support was installed.
+            if saved_aes == _PDF_AES_AVAILABLE or (saved_aes is None and value[2]):
+                _AVAILABILITY.setdefault(tuple(key), tuple(value))
         for key, value in saved.get("digests", {}).items():
             _DIGESTS.setdefault(key, tuple(value))
     except (OSError, ValueError, TypeError, AttributeError):
@@ -75,6 +80,7 @@ def _save_cache() -> None:
     with _AVAILABILITY_LOCK:
         _save_timer = None
         payload = {
+            "pdf_aes_available": _PDF_AES_AVAILABLE,
             "available": [
                 [list(key), list(value)]
                 for key, value in _AVAILABILITY.items()

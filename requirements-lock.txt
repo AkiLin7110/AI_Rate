@@ -1,8 +1,10 @@
 attrs==26.1.0
 black==26.10.1
 certifi==2026.10.19
+cffi==2.1.1
 charset-normalizer==3.5.2
 click==8.5.0
+cryptography==51.0.1
 greenlet==3.5.6
 h11==0.16.0
 idna==3.20
@@ -15,6 +17,7 @@ pillow==13.0.0
 pip==25.0.1
 platformdirs==4.13.5
 playwright==1.62.0
+pycparser==3.12
 pyee==13.0.1
 pypdf==6.21.2
 PySocks==1.7.1
