@@ -126,7 +126,7 @@ Credit 沿用 Daily／Weekly／Monthly／3M 與各期間趨勢圖。OAS 原始�
 
 ## 美國公債市場分析
 
-各頁顯示資料觀測日和台北同步時間。首次開啟會向官方來源取數。之後優先顯示本機快取，頁面開啟時定期檢查快取是否到期。部位、期限溢酬、標售、跨境資金流各自的快取期限為 8、6、1、24 小時。按「更新資料」可立即重查當前來源。下載中斷或新資料驗證失敗時，畫面保留最後一次成功同步的結果。
+各頁顯示資料觀測日和台北同步時間。首次開啟會向官方來源取數。之後優先顯示本機快取，頁面開啟時定期檢查快取是否到期。部位與期限溢酬的快取期限分別為 8 和 6 小時。按「更新資料」可立即重查當前來源。下載中斷或新資料驗證失敗時，畫面保留最後一次成功同步的結果。
 
 ### Market Positioning｜市場部位與擁擠程度
 
@@ -140,11 +140,33 @@ Credit 沿用 Daily／Weekly／Monthly／3M 與各期間趨勢圖。OAS 原始�
 
 回看期間可選近 3 個月、1 年、3 年或 5 年，連動走勢與各天期分位。歷史分位排除最新一筆，同值計半，未滿 20 筆顯示「—」。
 
-### Bond Supply & Demand｜公債供需與資金流
+## Bond Supply & Demand｜公債供需與資金流
+
+到「國家市場地圖」選擇市場，開啟「財政 → 發債與標售」。上方可切換「公債標售」及「跨境資金流」，下方仍可查閱原有的發行、到期、央行購債與買回資料。切換國家會重新顯示該市場的標售結果。標售資料每小時檢查一次，資金流每 24 小時檢查一次。可按「更新資料」重新查詢目前來源。若更新失敗，先看最近成功取得的資料日期。
+
+### 美國
 
 「公債標售」使用 [TreasuryDirect 公告與結果](https://www.treasurydirect.gov/auctions/auction-query/)。先看已公告待結果的券別與美東截止時間，再選券別及天期查看近 6、12 或 24 場需求。30 日供給按標售日加總公告面額，包含短券，未扣到期還本。投標倍數採官方值，得標分配按競爭性投標得標額計算。與前六場均值的比較限同類券及同天期。間接投標涵蓋境內外投資人。
 
 「跨境資金流」使用[美國財政部 TIC 月報 SLT 表 1](https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table1.txt)。點選境外官方、非官方或個別市場（含台灣），可查看近 12、24 或 36 個月的中長期美債淨買賣，金額以十億美元表示。淨買入採美國對境外淨銷售，估值變動與持有額另列。國別可能反映保管地。月報有發布時差，3 個月及 12 個月累計若有缺期則留空。
+
+### 英國、歐元區與歐洲各國
+
+「公債標售」按券別與天期篩選，圖表和明細可切換近 6、12、24 筆。同日多券分列。近 30 日以最近標售日回推，只納入來源涵蓋的得標額，不含待標、聯貸承銷或到期還本。英債以十億英鎊表示，其餘以十億歐元表示。各市場的倍數與殖利率口徑請見頁面註記。
+
+| 市場與來源 | 涵蓋範圍 |
+| --- | --- |
+| [英國 DMO](https://www.dmo.gov.uk/umbraco/surface/PDFReport/GetDataExport?reportCode=D2.1A) | 公債標售得標額不含標後增購。未提供投標額。若官網要求驗證，會保留前次報表。 |
+| [歐盟執委會](https://commission.europa.eu/strategy-and-policy/eu-budget/eu-borrower-investor-relations/news-and-press-material/auction-announcements-and-results_en) | 歐元區頁面列出 EU-Bonds 及 EU-Bills 各近 4 場及已公布的待標上限。歐盟共同發債與成員國各自發債分開呈現。 |
+| [德國財務署](https://www.deutsche-finanzagentur.de/en/federal-securities/issuances/issuance-results) | 得標額扣除政府留存，另列未來 31 日已公布券號及金額的發行計畫。 |
+| [法國 AFT](https://www.aft.gouv.fr/fr/communiques-de-presse/archives) | 近 60 日 OAT 及 BTF。待標列逐券公告上限，合併額不拆分。官網無法讀取時，嘗試取用 Reuters 在 Boursorama 刊載的結果並標明來源，場次可能不齊。 |
+| [義大利央行](https://www.bancaditalia.it/compiti/operazioni-mef/risultati-aste/) | 年度檔案輔以逐日標售公報及已公告的待標金額上限。 |
+| [西班牙國庫](https://www.tesoro.es/es/deuda-publica/subastas/resultados-subastas-anteriores) | 月報及近期逐券結果只計首輪，月報缺少的 ISIN 和到期日不推估。 |
+
+「跨境資金流」提供以下口徑。淨買入、估值及持有額依原始欄位分開呈現，缺月不補零。各來源可能有發布時差，金額及範圍不同，勿相加。
+
+- 「美國投資人 · USD」採用[美國財政部 TIC 表 2](https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table2.txt)的美國居民買賣各發行市場中長期政府債券資料，單位為十億美元。英國只提供此口徑。
+- 「全部境外投資人 · EUR」採用[歐洲央行國際收支統計](https://data.ecb.europa.eu/data/datasets/BPS)的一般政府長期債務證券負債淨交易，單位為十億歐元。德、法、義、西含其他歐元區居民，歐元區整體僅計區外居民。估計、初值及無公開值均在明細標示。
 
 ## Funding Dashboard
 
