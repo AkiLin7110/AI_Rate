@@ -7,8 +7,10 @@ ensure_test_database()
 import hashlib
 import json
 import sqlite3
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from backend.crawlers import crawler_jobs as jobs
 from backend.crawlers.citi_originals import (
@@ -18,6 +20,7 @@ from backend.crawlers.citi_originals import (
 )
 from backend.crawlers.citi_sources import article_identity, classify, public_url
 from backend.crawlers.sync_state import safe_url
+from backend.validation.report_audit import audit_report_sources
 
 
 def web_payload():
@@ -129,6 +132,59 @@ class CitiOriginalTests(unittest.TestCase):
         self.assertEqual(published, "2026-11-18")
         with self.assertRaises(ValueError):
             publication_time("8 hours ago")
+
+    def test_audit_requires_the_original_that_matches_each_record(self):
+        payload = canonical_snapshot(web_payload())
+        citi = {
+            "id": "download-citi-" + "a" * 24,
+            "source_url": payload["source_url"],
+            "source_name": "Citi",
+            "report_type": "Commentary",
+            "original_format": "html",
+            "pdf_filename": "",
+            "title": payload["title"],
+            "published_date": "2026-11-18",
+            "body": payload["text"],
+        }
+        news = {
+            "id": "bbg_news_ABC123",
+            "source_url": "https://blinks.bloomberg.com/news/stories/ABC123",
+            "report_type": "BBG News",
+            "source_name": "Bloomberg Terminal · BFW",
+            "original_format": "",
+            "pdf_filename": "",
+        }
+        pdf = dict(citi, id="missing-pdf", original_format="pdf")
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            original = folder / f"{citi['id']}.web.json"
+            original.write_text(json.dumps(payload), encoding="utf-8")
+            findings, counts = audit_report_sources(folder, [citi, news, pdf])
+            self.assertEqual(counts["verified_report_web_originals"], 1)
+            self.assertEqual(counts["report_news_references"], 1)
+            self.assertEqual(
+                [row["code"] for row in findings], ["unverified_report_pdf"]
+            )
+
+            findings, counts = audit_report_sources(
+                folder,
+                [
+                    dict(citi, body="A different article"),
+                    dict(citi, id="download-citi-" + "b" * 24),
+                    dict(
+                        news, source_url="https://blinks.bloomberg.com/news/stories/XYZ"
+                    ),
+                ],
+            )
+            self.assertFalse(counts)
+            self.assertEqual(
+                [row["code"] for row in findings],
+                [
+                    "unverified_report_web_original",
+                    "unverified_report_web_original",
+                    "unverified_report_news_reference",
+                ],
+            )
 
     def test_web_original_import_preserves_full_text_and_never_invents_a_pdf(self):
         from tests.unit.backend.test_crawler_integration import CrawlerIntegrationTests

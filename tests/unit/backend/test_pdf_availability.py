@@ -3,6 +3,7 @@ from tests.support.database_sandbox import ensure_test_database
 ensure_test_database()
 
 import io
+import json
 import os
 import tempfile
 import threading
@@ -125,6 +126,29 @@ class ReportPdfAvailabilityTest(unittest.TestCase):
         self.path.write_bytes(b"not a pdf")
         os.utime(self.path, ns=(before + 2_000_000_000, before + 2_000_000_000))
         self.assertFalse(report_pdf_available(self.path, "report.pdf"))
+
+    def test_aes_pdf_is_rechecked_when_crypto_support_is_added(self):
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        writer.encrypt("", algorithm="AES-256")
+        with self.path.open("wb") as output:
+            writer.write(output)
+        signature = self.path.stat()
+        cached_failure = {
+            "available": [
+                [
+                    [str(self.path), self.path.name],
+                    [signature.st_size, signature.st_mtime_ns, False],
+                ]
+            ],
+        }
+        for cache in (cached_failure, dict(cached_failure, pdf_aes_available=False)):
+            with self.subTest(cache=cache):
+                self.restart()
+                pdf_validation._CACHE_PATH.write_text(
+                    json.dumps(cache), encoding="utf-8"
+                )
+                self.assertTrue(report_pdf_available(self.path, self.path.name))
 
     def test_unreadable_cache_file_falls_back_to_checking(self):
         self.restart()
