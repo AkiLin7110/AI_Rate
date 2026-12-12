@@ -50,7 +50,13 @@ class Indicators(unittest.TestCase):
             patch.dict(os.environ, {"RATES_TESTING": "0"}),
             patch.object(desk.threading, "Thread") as thread,
         ):
-            for name in ("term-premium", "positioning", "treasury-flows"):
+            for name in (
+                "term-premium",
+                "positioning",
+                "treasury-flows",
+                "foreign-flows",
+                "euro-flows",
+            ):
                 self.assertFalse(desk.snapshot(name)["refreshing"])
             thread.assert_not_called()
             first = desk.snapshot("bond-supply")
@@ -60,6 +66,25 @@ class Indicators(unittest.TestCase):
             thread.return_value.start.assert_called_once()
             self.assertTrue(desk.snapshot("term-premium", force=True)["refreshing"])
             self.assertEqual(thread.call_count, 2)
+
+    def test_country_auctions_refresh_independently_and_keep_prior_report(self):
+        us = {**self.release, "rows": ["Treasury"]}
+        uk = {**self.release, "rows": ["Gilt"]}
+        desk._save("bond-supply", us)
+        desk._save("bond-supply-uk", uk)
+        with patch.object(desk, "_download", side_effect=ValueError("invalid PDF")):
+            desk._refresh("bond-supply-uk")
+        result = desk.snapshot("bond-supply-uk")
+        self.assertIn("DMO", result["message"])
+        self.assertEqual(result["data"], uk)
+        self.assertEqual(desk.snapshot("bond-supply")["data"], us)
+        for market in ("uk", "ea", "de", "fr", "it", "es"):
+            self.assertEqual(
+                desk.SOURCES[f"bond-supply-{market}"],
+                (f"auctions_{market}", timedelta(hours=1)),
+            )
+        self.assertIsNone(desk.snapshot("bond-supply-de")["data"])
+        self.assertNotIn("bond-supply-xx", desk.SOURCES)
 
     def test_revisions_preserve_date_and_rollback_on_an_older_or_nonfinite_result(self):
         name = "treasury-flows"
