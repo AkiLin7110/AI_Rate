@@ -3040,6 +3040,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.desk_curves import curve_nodes
 
                 self._send(curve_nodes())
+            elif path in {"/api/desk/pricing", "/api/desk/surprise"}:
+                from backend.market.desk_inputs import records
+
+                self._send(records(path.rsplit("/", 1)[-1]))
             elif path.startswith("/api/market-brief/summaries/"):
                 from backend.market.market_brief_digest import digest_status
 
@@ -3619,7 +3623,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if reference_errors:
                     self._send({"errors": reference_errors}, 422)
                     return
-            if path == "/api/connection/reconnect":
+            if path in {"/api/desk/pricing", "/api/desk/surprise"}:
+                from backend.market.desk_inputs import change_records
+
+                result, status = change_records(path.rsplit("/", 1)[-1], payload)
+                self._send(result, status, persist=False)
+            elif path == "/api/connection/reconnect":
                 try:
                     result = request_reconnect(payload.get("source", "auto"))
                 except ValueError as exc:

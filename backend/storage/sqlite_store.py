@@ -77,6 +77,13 @@ def init_databases() -> None:
 
         ensure_schema(conn)
         statements = [
+            """CREATE TABLE IF NOT EXISTS desk_records (
+                kind TEXT NOT NULL CHECK(kind IN ('pricing','surprise')),
+                record_key TEXT NOT NULL,
+                data TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (kind, record_key)
+            )""",
             """CREATE TABLE IF NOT EXISTS position_groups (
                 id TEXT PRIMARY KEY,
                 group_code TEXT NOT NULL UNIQUE,
