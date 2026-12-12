@@ -3007,6 +3007,18 @@ class ApiHandler(BaseHTTPRequestHandler):
     def do_OPTIONS(self) -> None:
         self._headers(HTTPStatus.NO_CONTENT)
 
+    def _desk_indicator(self, path: str, payload=None) -> None:
+        from backend.market.desk_indicators import SOURCES, snapshot
+
+        source = path.removeprefix("/api/desk/indicators/")
+        if source not in SOURCES:
+            self._send({"error": "查無此資料來源"}, 404, persist=False)
+        elif payload:
+            self._send({"error": "僅可更新官方資料"}, 422, persist=False)
+        else:
+            result = snapshot(source, force=payload is not None)
+            self._send(result, 202 if result["refreshing"] else 200, persist=False)
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
@@ -3036,6 +3048,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                 from backend.market.product_reactions import product_reactions
 
                 self._send(product_reactions())
+            elif path.startswith("/api/desk/indicators/"):
+                self._desk_indicator(path)
             elif path == "/api/desk/curves":
                 from backend.market.desk_curves import curve_nodes
 
@@ -3627,7 +3641,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if reference_errors:
                     self._send({"errors": reference_errors}, 422)
                     return
-            if path == "/api/desk/pricing":
+            if path.startswith("/api/desk/indicators/"):
+                self._desk_indicator(path, payload)
+            elif path == "/api/desk/pricing":
                 from backend.market.desk_inputs import change_records
 
                 result, status = change_records("pricing", payload)
