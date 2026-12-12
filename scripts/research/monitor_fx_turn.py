@@ -23,7 +23,7 @@ DEFAULTS = dict(
     usd=1_000_000,
     fixed_bp=12,
     roll_bp=12,
-    reserve_bp=12,
+    reserve_bp=0,
     ticket=5,
     stress_bp=25,
     spread_multiple=2,
@@ -216,13 +216,16 @@ def value(row, c):
     extra = (c["spread_multiple"] - 1) / 2
     wide_p = p - sign * extra * (row["ask"] - row["bid"])
     wide_m = m + sign * extra * (row["na"] - row["nb"]) / 1e4
+    # A waived pre-start charge stays waived even when funding spreads widen.
+    reserve = c["reserve_bp"]
+    stressed_reserve = max(reserve, c["stress_bp"]) if reserve else 0
     for name, bp in (("fixed", "fixed_bp"), ("rolling", "roll_bp")):
         fee = cost(c[bp], c["reserve_bp"])
         net = synthetic - D * row[name] - fee
         adverse = (
             gross(wide_p, wide_m, c["residual_shock"])
             - D * row[name]
-            - cost(max(c[bp], c["stress_bp"]), max(c["reserve_bp"], c["stress_bp"]))
+            - cost(max(c[bp], c["stress_bp"]), stressed_reserve)
         )
         if name == "rolling":
             adverse -= D * c["roll_shock_bp"] * d / 3.6e6
@@ -474,6 +477,42 @@ def render(working, out):
                 )
 
 
+def reprice_reserve(snap, reserve_bp):
+    """Reprice indicative history without changing archived quotes or other inputs."""
+    cost = dict(snap["cost"], reserve_bp=reserve_bp)
+    rows = []
+    for old in snap["rows"]:
+        raw = {
+            key: old[key]
+            for key in (
+                "ccy",
+                "trade",
+                "side",
+                "turn",
+                "spot",
+                "near",
+                "far",
+                "start",
+                "end",
+                "days",
+                "wait",
+                "nb",
+                "na",
+                "fb",
+                "fa",
+                "bid",
+                "ask",
+                "local",
+                "fixed",
+                "rolling",
+            )
+        }
+        row = value(raw, cost)
+        row["signal"] = signal(row, snap["fresh"])
+        rows.append(row)
+    return dict(snap, cost=cost, rows=rows)
+
+
 def publish(root, snap):
     day = snap["asof"]
     history = root / "history"
@@ -483,6 +522,7 @@ def publish(root, snap):
         for file in sorted(history.glob("????-??-??.json"))
         if file.stem < day
     ][-35:]
+    old = [reprice_reserve(x, snap["cost"]["reserve_bp"]) for x in old]
     pack = dict(snap, exits=exits(snap["rows"], old, snap["cost"]))
     pack["trend"] = [
         dict(asof=x["asof"], **r) for x in old + [snap] for r in x["rows"] if r["turn"]

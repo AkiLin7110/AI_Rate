@@ -52,9 +52,9 @@ const cfg=[
  ["美元本金","usd","USD","交付的美元金額，遠期起息用近端遠期匯率換算左幣本金。"],
  ["固定資金加點","fixed_bp","bp／年","美元借款與外幣存放相對各自 OIS 的合計摩擦。"],
  ["滾動資金加點","roll_bp","bp／年","美元按 SOFR 滾動，另計本欄合計摩擦。"],
- ["起息前預留","reserve_bp","bp／年","合成遠期從即期交割到後段起息的額度成本。無此費用可改為 0。"],
+ ["起息前預留","reserve_bp","bp／年","預設為 0。免收期間從即期交割至後段起息，壓測及反手亦免收。"],
  ["每筆手續費","ticket","USD","直接交易一筆，合成遠期兩筆，反手再一筆。"],
- ["壓測加點下限","stress_bp","bp／年","實際及預留資金加點分別取輸入值與本欄較大者。"],
+ ["壓測加點下限","stress_bp","bp／年","起息後加點取較高值。僅當預留費大於零才對預留費套用下限。"],
  ["價差倍數","spread_multiple","倍","以各腿中價對稱拉寬，1 表示沿用原價差。"],
  ["尾款匯率衝擊","residual_shock","%","外幣正餘額除以 1 加衝擊，負餘額除以 1 減衝擊。"],
  ["滾動額外壓力","roll_shock_bp","bp／年","壓力情境另外上調美元資金成本。"]
@@ -80,7 +80,8 @@ for(let i=8;i<=27;i++){
   const D=k(8),d=rawcol("F"),w=rawcol("G"),s=rawcol("H"),loc=rawcol("M"),usd=rawcol("N"),fl=rawcol("O");
   const fee=(n,stress=false)=>{
     const bp=r=>stress?"MAX("+k(r)+","+k(13)+")":k(r);
-    return D+"*("+d+"*"+bp(n)+"+"+w+"*"+bp(11)+")/3600000+"+leg+"*"+k(12)
+    const reserve=stress?"IF("+k(11)+"=0,0,"+bp(11)+")":k(11);
+    return D+"*("+d+"*"+bp(n)+"+"+w+"*"+reserve+")/3600000+"+leg+"*"+k(12)
   };
   const sign=eur?"+":"-",minus=eur?"-":"+";
   const base=[
@@ -127,7 +128,7 @@ band(main,29,"Q","判讀規則  ｜  請先確認交易日、起訖日與可成�
 for(const [j,line] of [
  "點數是可供應美元的一側。EUR 須高於兩平點，CAD 須低於兩平點。實際跨期由 Bloomberg 的兩個交割日判斷。",
  "溢價未扣額外成本。固定與滾動各自須通過淨利及壓測雙重門檻，才進入詢價。歷史與假日快照不發進場訊號。",
- "滾動以月 SOFR 期貨估計。固定以美元 OIS 作資金基準。已占用額度的交易，請在成本設定檢查起息前預留費用。",
+ "滾動以月 SOFR 期貨估計。固定以美元 OIS 作資金基準。預留費設為零時，起息前不計費，起息後按實際天數計息。",
  "同一組報價可能構成多種交易，損益不可加總。試算僅適用表頭報價日。資料擷取時間（台北） "+data.captured
 ].entries())put(main,"B"+(30+j),line);
 const ffs=idx.filter(o=>o.a.near&&o.a.turn),end=8+ffs.length;
@@ -156,7 +157,7 @@ if(data.exits.length){
  const last=end+8+data.exits.length;
  columns(exit,"C",datefmt,last,end+9);columns(exit,"F",pts,last,end+9);columns(exit,"G H I J K",fmt,last,end+9);
 }else put(exit,"B"+(end+9),"沒有起訖日完全匹配的歷史合成單。");
-init(trend,"跨年觀察紀錄  ｜  最多 36 個報價日","保留各日原始成本設定下的結果。相同名義天期的交割日可能改變，必須核對兩端日期，才可比較價差。",
+init(trend,"跨年觀察紀錄  ｜  最多 36 個報價日","按本次更新的預留費率重算歷史報價，其餘成本沿用當日設定。試算不改歷史。比較時請核對起訖日。",
  "報價日 幣別 交易 起息 到期 溢價bp 點數 固定兩平 滾動兩平 固定淨利 滾動淨利 固定壓測 滾動壓測",Math.max(9,data.trend.length+7),[16,11,14,16,16]);
 if(data.trend.length){
  values(trend,8,[...data.trend].reverse().map(r=>[serial(r.asof),r.ccy,r.trade,serial(r.start),serial(r.end),r.premium,r.points,r.fixed_be,r.rolling_be,r.fixed_net,r.rolling_net,r.fixed_stress,r.rolling_stress]));
@@ -209,6 +210,17 @@ for(const [j,{a,i}] of idx.entries()){
   assert.equal(get(main,"L"+(j+8)),a.signal);
 }
 const first=idx[0].a;
+// Switching between waived and charged reserve must affect both funding scenarios.
+const example=idx.findIndex(o=>o.a.wait>0);
+const ref=idx[example].a;
+for (const bp of [0,12]){
+ put(cost,"C11",bp);wb.recalculate();
+ const stress=b=>b===0?0:Math.max(b,data.cost.stress_bp);
+ const delta=(stress(data.cost.reserve_bp)-stress(bp))*ref.wait*data.cost.usd/3600000;
+ close(get(main,"M"+(example+8)),ref.fixed_stress+delta,"reserve stress");
+ close(get(main,"N"+(example+8)),ref.rolling_stress+delta,"roll reserve stress");
+}
+put(cost,"C11",data.cost.reserve_bp);wb.recalculate();
 for(const [i,key] of [[10,"rolling_net"],[11,"fixed_net"],[12,"fixed_net"]]){
  const ffIndex=idx.findIndex(o=>o.a.near),ff=idx[ffIndex].a;
  const base=data.cost[cfg[i-8][1]];
