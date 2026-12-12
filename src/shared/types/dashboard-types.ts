@@ -143,6 +143,7 @@ export type DataQualityReport = {
       | 'bloomberg'
       | 'superseded';
     bloomberg_url?: string;
+    source_flags?: string;
     reference_url?: string;
     reason: string;
     next_action: string;

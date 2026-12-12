@@ -1,3 +1,7 @@
+import {
+  bloombergBadge,
+  isMichiganMedian,
+} from '@/shared/bloomberg-observations';
 import { textValue } from '@/shared/dashboard-helpers';
 import { Button } from '@/shared/ui/button-control';
 import {
@@ -281,7 +285,11 @@ export function VerifiedDataView({
                     >
                       <p className="font-medium">
                         {item.country} · {item.series_id} · {item.period} ·{' '}
-                        {item.value ?? '缺值'} {item.unit}{' '}
+                        {item.value ?? '缺值'} {item.unit}
+                        {item.source_flags &&
+                        item.verification_kind === 'bloomberg'
+                          ? ' · ' + item.source_flags
+                          : ''}{' '}
                         <span
                           className={
                             item.status === 'verified'
@@ -293,7 +301,7 @@ export function VerifiedDataView({
                         >
                           {item.status === 'verified'
                             ? item.verification_kind === 'bloomberg'
-                              ? 'Bloomberg 年增率已核對'
+                              ? bloombergBadge(item.series_id)
                               : item.verification_kind === 'calculated'
                                 ? '官方輸入已核對／計算已驗算'
                                 : '官方已核實'
@@ -338,9 +346,11 @@ export function VerifiedDataView({
                           rel="noreferrer"
                           className="ml-3 text-cyan-700 underline"
                         >
-                          {item.period === '2025-10'
-                            ? 'BLS 缺值說明'
-                            : 'BLS 當月公告'}
+                          {isMichiganMedian(item.series_id)
+                            ? '密西根大學調查'
+                            : item.period === '2025-10'
+                              ? 'BLS 缺值說明'
+                              : 'BLS 當月公告'}
                         </a>
                       )}
                       {item.source_url &&
