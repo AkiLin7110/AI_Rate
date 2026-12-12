@@ -36,5 +36,4 @@ export type SurpriseRecord = {
 
 export type DeskRecords = {
   pricing: PricingRecord;
-  surprise: SurpriseRecord;
 };

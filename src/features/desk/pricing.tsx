@@ -12,7 +12,7 @@ import {
 import { API } from '@/shared/api-client';
 import { useMonitorData } from '../fx-liquidity/monitor-data';
 import type { Workspace } from '../workspace/workspace-types';
-import { useDeskRecords } from './desk-records';
+import { usePricingRecords } from './desk-records';
 import { pricingHistory, pricingSources } from './pricing-history';
 import {
   banks,
@@ -193,8 +193,7 @@ function PolicyReferences({
 
 export function PricingView({ workspace }: { workspace: Workspace | null }) {
   const [bank, setBank] = useState<PricingBank>('US');
-  const { rows, editor, edit, ready, historical } = useDeskRecords(
-    'pricing',
+  const { rows, editor, edit, ready, historical } = usePricingRecords(
     { bank },
     { rows: pricingHistory, sources: pricingSources },
   );

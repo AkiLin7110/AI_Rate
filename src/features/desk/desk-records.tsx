@@ -3,18 +3,14 @@ import { Database, FileUp, Plus, RefreshCw, X } from 'lucide-react';
 import { errorMessage, request } from '@/shared/api-client';
 import type { DeskRecords } from './desk-types';
 
-type Kind = keyof DeskRecords;
-type Row = DeskRecords[Kind];
-type Snapshot<T> = { rows: T[]; revision: string };
+type Row = DeskRecords['pricing'];
+type Snapshot = { rows: Row[]; revision: string };
 type Preview = { rows: Row[]; replaced: number[] };
 type Mode = 'single' | 'csv' | 'manage';
-type Field<T> = [
-  keyof T & string,
-  string,
-  ('text' | 'date' | 'datetime-local' | string[])?,
-];
+type Field = [keyof Row, string, ('text' | 'date' | string[])?];
 
-const pricing: Field<DeskRecords['pricing']>[] = [
+const endpoint = '/desk/pricing';
+const schema: Field[] = [
   ['bank', '央行', ['US', 'UK', 'EA']],
   ['asOf', '報價日', 'date'],
   ['meeting', '決議日', 'date'],
@@ -24,59 +20,12 @@ const pricing: Field<DeskRecords['pricing']>[] = [
   ['desk', '交易台預測 (%)'],
   ['source', '行情及預測來源', 'text'],
 ];
-const surprise: Field<DeskRecords['surprise']>[] = [
-  ['market', '市場', ['US', 'UK', 'EA', 'DE', 'FR', 'IT', 'ES']],
-  ['indicator', '指標與口徑', 'text'],
-  ['period', '統計期', 'text'],
-  ['unit', '單位', 'text'],
-  ['releaseAt', '公布時間（台北）', 'datetime-local'],
-  ['consensusAt', '共識時間（台北）', 'datetime-local'],
-  ['previous', '原前值'],
-  ['revised', '修正後前值'],
-  ['actual', '公布初值'],
-  ['consensus', '公布前共識'],
-  ['low', '調查最低'],
-  ['high', '調查最高'],
-  ['sd', '調查標準差'],
-  ['direction', '指數方向', ['1', '-1']],
-  ['source', '公布及調查來源', 'text'],
-  ['policyLabel', '政策參照會議或期限', 'text'],
-];
-for (const [prefix, label] of [
-  ['two', '2Y'],
-  ['ten', '10Y'],
-  ['policy', '政策'],
-] as const)
-  for (const minutes of ['5', '30', '120', 'Close'] as const)
-    surprise.push([
-      `${prefix}${minutes}`,
-      `${label} · ${minutes === 'Close' ? '收盤' : minutes + ' 分鐘'}`,
-    ]);
-const schema = { pricing, surprise };
-const required = new Set([
-  'bank',
-  'asOf',
-  'meeting',
-  'rate',
-  'market',
-  'releaseAt',
-  'unit',
-  'indicator',
-  'period',
-  'source',
-]);
-const optionLabels: Record<string, string> = {
-  '1': '高於共識為正',
-  '-1': '低於共識為正',
-};
+const required = new Set(['bank', 'asOf', 'meeting', 'rate', 'source']);
 const summary = (row: Row) =>
-  'bank' in row
-    ? `${row.bank} · ${row.asOf} → ${row.meeting} · ${row.rate}%`
-    : `${row.market} · ${row.indicator} · ${row.period} · ${row.releaseAt.replace('T', ' ')}`;
+  `${row.bank} · ${row.asOf} → ${row.meeting} · ${row.rate}%`;
 
-function Fields({ kind, seed }: { kind: Kind; seed: Partial<Row> }) {
-  const values: Record<string, string | number | null | undefined> = seed;
-  const fields = schema[kind].map(([name, label, options]) => (
+function Fields({ seed }: { seed: Partial<Row> }) {
+  const fields = schema.map(([name, label, options]) => (
     <label
       className={`desk-label ${name === 'source' ? 'sm:col-span-2' : ''}`}
       key={name}
@@ -89,11 +38,11 @@ function Fields({ kind, seed }: { kind: Kind; seed: Partial<Row> }) {
         <select
           className="desk-input"
           name={name}
-          defaultValue={String(values[name] ?? options[0])}
+          defaultValue={String(seed[name] ?? options[0])}
         >
           {options.map((o) => (
             <option value={o} key={o}>
-              {optionLabels[o] ?? o}
+              {o}
             </option>
           ))}
         </select>
@@ -104,7 +53,7 @@ function Fields({ kind, seed }: { kind: Kind; seed: Partial<Row> }) {
           type={options ?? 'number'}
           step={options ? undefined : 'any'}
           required={required.has(name)}
-          defaultValue={String(values[name] ?? '')}
+          defaultValue={String(seed[name] ?? '')}
         />
       )}
     </label>
@@ -112,38 +61,16 @@ function Fields({ kind, seed }: { kind: Kind; seed: Partial<Row> }) {
   return (
     <>
       <p className="text-xs leading-5 text-slate-600">
-        {kind === 'pricing'
-          ? '填寫已換算的政策利率，4.25 代表 4.25%。Fed 使用目標區間中點，BoE 使用 Bank Rate，ECB 使用存款利率。同日決議只登錄決議前報價。'
-          : '請固定使用相同的指標名稱、口徑和單位。調查值須有公布前的時間與來源，可先保存共識，再補上初值及行情。'}{' '}
-        * 為必填。
+        填寫已換算的政策利率，4.25 代表 4.25%。Fed 使用目標區間中點，BoE 使用
+        Bank Rate，ECB 使用存款利率。同日決議只登錄決議前報價。* 為必填。
       </p>
-      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-        {fields.slice(0, 15)}
-      </div>
-      {kind === 'surprise' && (
-        <details
-          open={Object.keys(seed).some(
-            (key) => /^(two|ten|policy)/.test(key) && values[key] != null,
-          )}
-        >
-          <summary className="cursor-pointer text-sm font-semibold">
-            事件窗行情（選填）
-          </summary>
-          <p className="my-2 text-xs text-slate-600">
-            相對公布前 5 分鐘的變動，單位
-            bp。收盤請在當地市場收盤後填寫，缺值留空。
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-            {fields.slice(15)}
-          </div>
-        </details>
-      )}
+      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">{fields}</div>
     </>
   );
 }
 
-function CsvInput({ kind }: { kind: Kind }) {
-  const header = schema[kind].map(([name]) => name).join(',');
+function CsvInput() {
+  const header = schema.map(([name]) => name).join(',');
   return (
     <>
       <div className="text-sm leading-6">
@@ -153,7 +80,7 @@ function CsvInput({ kind }: { kind: Kind }) {
             'data:text/csv;charset=utf-8,' +
             encodeURIComponent('\ufeff' + header + '\r\n')
           }
-          download={kind + '-template.csv'}
+          download="pricing-template.csv"
         >
           下載 CSV 範本
         </a>
@@ -162,9 +89,8 @@ function CsvInput({ kind }: { kind: Kind }) {
           筆。可省略選填欄，請保留英文欄名。相同鍵值會整筆取代，未提供的選填值會清空。
         </p>
         <p>
-          {kind === 'pricing'
-            ? '銀行與日期使用 US／UK／EA 及 YYYY-MM-DD。利率使用百分比數字。報價日、央行、決議日為唯一鍵。'
-            : '時間使用台北 YYYY-MM-DDTHH:mm。市場、指標、統計期、公布時間為唯一鍵。調查值須有共識時間，行情為相對公布前 5 分鐘的變化（bp）。'}
+          銀行與日期使用 US／UK／EA 及
+          YYYY-MM-DD。利率使用百分比數字。報價日、央行、決議日為唯一鍵。
         </p>
       </div>
       <input
@@ -178,7 +104,7 @@ function CsvInput({ kind }: { kind: Kind }) {
       <details>
         <summary className="cursor-pointer text-sm">欄位對照</summary>
         <div className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
-          {schema[kind].map(([key, label, options]) => (
+          {schema.map(([key, label, options]) => (
             <span key={key}>
               <b>{key}</b>　{label}
               {required.has(key) ? ' *' : ''}
@@ -192,19 +118,17 @@ function CsvInput({ kind }: { kind: Kind }) {
 }
 
 function Editor({
-  kind,
   snapshot,
   mode,
   seed,
   onClose,
   onSaved,
 }: {
-  kind: Kind;
-  snapshot: Snapshot<Row>;
+  snapshot: Snapshot;
   mode: Mode;
   seed: Partial<Row>;
   onClose: () => void;
-  onSaved: (snapshot: Snapshot<Row>) => void;
+  onSaved: (snapshot: Snapshot) => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
@@ -221,7 +145,6 @@ function Editor({
     modal.current?.showModal();
   }, []);
   const selected = preview?.rows[index];
-  const data: Record<string, string | number | null> = selected ?? {};
   const matches = draft
     ? []
     : snapshot.rows.filter((r) =>
@@ -251,9 +174,9 @@ function Editor({
       const options = { method: 'POST', body };
       if (action === 'preview') {
         setIndex(0);
-        setPreview(await request<Preview>('/desk/' + kind, options));
+        setPreview(await request<Preview>(endpoint, options));
       } else {
-        onSaved(await request<Snapshot<Row>>('/desk/' + kind, options));
+        onSaved(await request<Snapshot>(endpoint, options));
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -273,7 +196,7 @@ function Editor({
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-5 py-3">
         <h2 className="font-semibold">
-          {kind === 'pricing' ? '央行定價' : '經濟數據'} ·{' '}
+          央行定價 ·{' '}
           {preview
             ? '確認預覽'
             : remove
@@ -330,11 +253,7 @@ function Editor({
                 void send('preview', new FormData(event.currentTarget));
               }}
             >
-              {mode === 'csv' ? (
-                <CsvInput kind={kind} />
-              ) : (
-                <Fields kind={kind} seed={draft} />
-              )}
+              {mode === 'csv' ? <CsvInput /> : <Fields seed={draft} />}
               <button
                 type="submit"
                 className="desk-primary justify-self-start"
@@ -369,11 +288,11 @@ function Editor({
                   ))}
                 </select>
                 <dl className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3">
-                  {schema[kind].map(([key, label]) => (
+                  {schema.map(([key, label]) => (
                     <div key={key} className="min-w-0">
                       <dt className="text-xs text-slate-500">{label}</dt>
                       <dd className="break-words font-medium">
-                        {String(data[key] ?? '—')}
+                        {String(selected[key] ?? '—')}
                       </dd>
                     </div>
                   ))}
@@ -405,7 +324,7 @@ function Editor({
             <input
               className="desk-input"
               aria-label="搜尋紀錄"
-              placeholder="搜尋市場、日期或指標"
+              placeholder="搜尋央行、日期或利率"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -448,26 +367,24 @@ function Editor({
   );
 }
 
-export function useDeskRecords<K extends Kind>(
-  kind: K,
-  initial: Partial<DeskRecords[K]>,
-  history: { rows: DeskRecords[K][]; sources: ReactNode },
+export function usePricingRecords(
+  initial: Partial<Row>,
+  history: { rows: Row[]; sources: ReactNode },
 ) {
-  type Item = DeskRecords[K];
-  const [snapshot, setSnapshot] = useState<Snapshot<Item> | null>(null);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [showHistory, setShowHistory] = useState<boolean | null>(null);
   const [dialog, setDialog] = useState<{
     mode: Mode;
-    seed: Partial<Item>;
+    seed: Partial<Row>;
   } | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    void request<Snapshot<Item>>('/desk/' + kind, { signal })
+    void request<Snapshot>(endpoint, { signal })
       .then(
         (next) => {
           if (!signal.aborted) setSnapshot(next);
@@ -483,10 +400,10 @@ export function useDeskRecords<K extends Kind>(
         if (!signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, [kind, version]);
+  }, [version]);
   const rows = snapshot?.rows ?? [];
   const historical = Boolean(snapshot) && (showHistory ?? !rows.length);
-  const edit = (seed: Partial<Item>) => {
+  const edit = (seed: Partial<Row>) => {
     if (!busy && snapshot) setDialog({ mode: 'single', seed });
   };
   const editor = (
@@ -573,13 +490,12 @@ export function useDeskRecords<K extends Kind>(
         ))}
       {snapshot && dialog && (
         <Editor
-          kind={kind}
           snapshot={snapshot}
           mode={dialog.mode}
           seed={dialog.seed}
           onClose={() => setDialog(null)}
           onSaved={(next) => {
-            setSnapshot(next as Snapshot<Item>);
+            setSnapshot(next);
             setShowHistory(false);
             setDialog(null);
             setMessage('已更新');
