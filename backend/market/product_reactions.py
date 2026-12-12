@@ -7,6 +7,7 @@ import json
 import math
 from datetime import date, timedelta
 
+from backend.market.fx_rate_curves import build_curves, fx_rate_instruments
 from backend.storage.sqlite_store import (
     COUNTRIES,
     COUNTRY_DIR,
@@ -431,7 +432,20 @@ def load_product_histories(since=None, country=None, series_id=None):
 def product_reactions(today=None):
     today = today or date.today()
     instruments = product_instruments()
+    forwards = fx_swap_instruments()
     rows_by_id = load_product_histories(since=(today - timedelta(days=210)).isoformat())
+    curve_history = {
+        item["ticker"]: {
+            point["date"]: point["value"]
+            for point in observation_history(
+                item, rows_by_id.get(item["series_id"], []), today
+            )
+        }
+        for item in [*fx_rate_instruments(), *forwards, *instruments]
+        if item["asset_class"] in ("fx_rate", "fx_swap")
+        or item["series_id"]
+        in ("PRODUCT_EURUSD", "PRODUCT_GBPUSD", "PRODUCT_USD_IRS_1Y")
+    }
     with connect(SHARED_DB) as conn:
         row = conn.execute(
             "SELECT id,status,progress,message,result_json FROM refresh_jobs WHERE mode='products' ORDER BY created_at DESC,rowid DESC LIMIT 1"
@@ -446,6 +460,7 @@ def product_reactions(today=None):
         frequency="daily",
         periods=list(PERIODS),
         job=job,
+        fx_rate_curves=build_curves(curve_history, forwards),
         methodology="Daily 比前一交易日；Weekly 比一週前；Monthly／3M 比一／三個曆月前。非交易日取之前最近觀測，最多容許七日缺口。利率變動以 bp 表示；Swap Spread =（同日同天期 IRS／OIS − 公債殖利率）× 100，水準與變動皆為 bp，不補齊任一邊缺值。歐元區 Swap Spread 以德國公債為基準，其餘國家使用各國公債。股匯為報價變動（%），股市不含股息。FX Swap 為原始遠期點，期間變動採點差，非百分比報酬或年化利率。各列依自己的最新觀測日計算；歐元區國家共用 EUR IRS 與歐元匯率。",
         items=[
             summarize(item, rows_by_id.get(item["series_id"], []), today)
@@ -454,6 +469,6 @@ def product_reactions(today=None):
         + swap_spread_reactions(instruments, rows_by_id, today)
         + [
             summarize(item, rows_by_id.get(item["series_id"], []), today)
-            for item in fx_swap_instruments()
+            for item in forwards
         ],
     )
