@@ -1253,7 +1253,6 @@ export function RegionalIndustryWorkspace({
     ['companies', '代表公司營收'],
     ['labor', '產業薪資'],
     ['regional', '區域經濟帳'],
-    ['inventory', '原先有哪些內容'],
   ];
   return (
     <div className="space-y-5">
@@ -1377,69 +1376,6 @@ export function RegionalIndustryWorkspace({
           )}
         </>
       )}
-      {section === 'inventory' && (
-        <>
-          <Panel title="原先放在「區域與產業」的內容">
-            <p className="mb-3 text-xs leading-5 text-slate-600">
-              {data.methodology}
-            </p>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {inventory.map((item) => {
-                const [label, style] = restorationLabels[item.status];
-                return (
-                  <article key={item.title} className="rounded-lg border p-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        {item.title}
-                      </h3>
-                      <span
-                        className={`shrink-0 rounded-full border px-2 py-1 text-[11px] ${style}`}
-                      >
-                        {label}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-xs leading-5 text-slate-600">
-                      {item.detail}
-                    </p>
-                    {(item.section || (item.destination && onOpenPolitics)) && (
-                      <button
-                        type="button"
-                        className={`${button} mt-3`}
-                        onClick={() => {
-                          if (item.destination) onOpenPolitics?.();
-                          else if (item.section) setSection(item.section);
-                        }}
-                        aria-label={`查看${item.title}`}
-                      >
-                        查看內容
-                      </button>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </Panel>
-          <details className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm shadow-sm">
-            <summary className="cursor-pointer font-semibold text-amber-950">
-              未恢復為已核實事實的舊欄位（{data.excluded_claims.length}）
-            </summary>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-              {data.excluded_claims.map((item) => (
-                <div
-                  key={item.title}
-                  className="rounded-lg border border-amber-200 bg-white p-3"
-                >
-                  <p className="font-semibold">{item.title}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">
-                    {item.reason}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </details>
-        </>
-      )}
-
       {section === 'companies' && <ReviewedCompanies review={review} />}
 
       {section === 'equity' && (
@@ -1623,6 +1559,78 @@ export function RegionalIndustryWorkspace({
             </Panel>
           </details>
         </div>
+      )}
+      <button
+        type="button"
+        aria-pressed={section === 'inventory'}
+        onClick={() =>
+          setSection(section === 'inventory' ? 'map' : 'inventory')
+        }
+        className="text-xs text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
+      >
+        歷史資料索引
+      </button>
+      {section === 'inventory' && (
+        <>
+          <Panel title="原先放在「區域與產業」的內容">
+            <p className="mb-3 text-xs leading-5 text-slate-600">
+              {data.methodology}
+            </p>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {inventory.map((item) => {
+                const [label, style] = restorationLabels[item.status];
+                return (
+                  <article key={item.title} className="rounded-lg border p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        {item.title}
+                      </h3>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-1 text-[11px] ${style}`}
+                      >
+                        {label}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-5 text-slate-600">
+                      {item.detail}
+                    </p>
+                    {(item.section || (item.destination && onOpenPolitics)) && (
+                      <button
+                        type="button"
+                        className={`${button} mt-3`}
+                        onClick={() => {
+                          if (item.destination) onOpenPolitics?.();
+                          else if (item.section) setSection(item.section);
+                        }}
+                        aria-label={`查看${item.title}`}
+                      >
+                        查看內容
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </Panel>
+          <details className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm shadow-sm">
+            <summary className="cursor-pointer font-semibold text-amber-950">
+              未恢復為已核實事實的舊欄位（{data.excluded_claims.length}）
+            </summary>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              {data.excluded_claims.map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-lg border border-amber-200 bg-white p-3"
+                >
+                  <p className="font-semibold">{item.title}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600">
+                    {item.reason}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </details>
+        </>
       )}
     </div>
   );

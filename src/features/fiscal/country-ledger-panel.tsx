@@ -1222,7 +1222,7 @@ function FiscalReview({
 }) {
   const [section, setSection] = useState<
     'inventory' | 'metrics' | 'funding' | 'tax' | 'budget'
-  >('inventory');
+  >('funding');
   const market = data.markets[country];
   const labels = {
     partial: '部分已核實',
@@ -1237,7 +1237,6 @@ function FiscalReview({
     moved: 'border-slate-200 bg-slate-50 text-slate-700',
   };
   const tabs = [
-    ['inventory', '原先有哪些內容'],
     ['metrics', '財政與債務數值'],
     ['funding', '發債與標售'],
     ['tax', '稅制與公債稅務'],
@@ -1245,13 +1244,7 @@ function FiscalReview({
   ] as const;
   return (
     <div className="space-y-4" data-fiscal-country={country}>
-      <Panel title={`原先放在「財政」的內容 · ${countryNames[country]}`}>
-        <p className="text-xs text-slate-500">
-          核對日期 {data.verified_at} · 部分已核實，非全部核實完成
-        </p>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          {data.methodology}
-        </p>
+      <Panel title={`${countryNames[country]} · 財政`}>
         <nav aria-label="財政核實內容" className="mt-4 flex flex-wrap gap-2">
           {tabs.map(([key, label]) => (
             <button
@@ -1266,51 +1259,6 @@ function FiscalReview({
           ))}
         </nav>
       </Panel>
-      {section === 'inventory' && (
-        <>
-          <Panel title="舊版財政內容逐項清單">
-            <div className="grid gap-3 lg:grid-cols-2">
-              {data.legacy_inventory.map((row) => (
-                <article key={row.title} className="rounded-lg border p-3">
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <h3 className="text-sm font-semibold">{row.title}</h3>
-                    <span
-                      className={`rounded-full border px-2 py-1 text-xs ${statusTones[row.status]}`}
-                    >
-                      {labels[row.status]}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    {row.detail}
-                  </p>
-                </article>
-              ))}
-            </div>
-          </Panel>
-          <RestoredFiscalDetails
-            country={country}
-            sovereignContext={sovereignContext}
-            taxSystem={taxSystem}
-            playbook={playbook}
-          />
-          <Panel title="本次修正的錯誤與口徑">
-            <div className="space-y-3">
-              {data.corrections.map((row) => (
-                <article
-                  key={row.title}
-                  className="rounded-lg border border-amber-200 bg-amber-50 p-3"
-                >
-                  <h3 className="text-sm font-semibold">{row.title}</h3>
-                  <p className="mt-1 text-sm leading-6">{row.detail}</p>
-                  <div className="mt-2 text-xs">
-                    <Source url={row.source_url} label={row.source_name} />
-                  </div>
-                </article>
-              ))}
-            </div>
-          </Panel>
-        </>
-      )}
       {section === 'metrics' && (
         <Panel title="已回查官方公告的財政與債務">
           <p className="mb-3 text-xs leading-5 text-slate-500">
@@ -1382,6 +1330,64 @@ function FiscalReview({
               ))}
           </div>
         </Panel>
+      )}
+      <button
+        type="button"
+        aria-pressed={section === 'inventory'}
+        onClick={() =>
+          setSection(section === 'inventory' ? 'funding' : 'inventory')
+        }
+        className="text-xs text-slate-500 underline-offset-2 hover:underline"
+      >
+        歷史資料索引
+      </button>
+      {section === 'inventory' && (
+        <>
+          <Panel title="舊版財政內容逐項清單">
+            <p className="mb-3 text-xs leading-5 text-slate-600">
+              財政歷史資料回查 {data.verified_at} · {data.methodology}
+            </p>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {data.legacy_inventory.map((row) => (
+                <article key={row.title} className="rounded-lg border p-3">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <h3 className="text-sm font-semibold">{row.title}</h3>
+                    <span
+                      className={`rounded-full border px-2 py-1 text-xs ${statusTones[row.status]}`}
+                    >
+                      {labels[row.status]}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    {row.detail}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </Panel>
+          <RestoredFiscalDetails
+            country={country}
+            sovereignContext={sovereignContext}
+            taxSystem={taxSystem}
+            playbook={playbook}
+          />
+          <Panel title="本次修正的錯誤與口徑">
+            <div className="space-y-3">
+              {data.corrections.map((row) => (
+                <article
+                  key={row.title}
+                  className="rounded-lg border border-amber-200 bg-amber-50 p-3"
+                >
+                  <h3 className="text-sm font-semibold">{row.title}</h3>
+                  <p className="mt-1 text-sm leading-6">{row.detail}</p>
+                  <div className="mt-2 text-xs">
+                    <Source url={row.source_url} label={row.source_name} />
+                  </div>
+                </article>
+              ))}
+            </div>
+          </Panel>
+        </>
       )}
       <Panel title={`${countryNames[country]}仍待核實／未恢復的內容`}>
         <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-600">
