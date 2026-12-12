@@ -4,6 +4,7 @@ from tests.support.database_sandbox import ensure_test_database
 
 ensure_test_database()
 
+import re
 import threading
 from http.server import ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -13,6 +14,22 @@ from playwright.sync_api import expect, sync_playwright
 from backend.api.http_server import ApiHandler
 from backend.runtime import browser_launch_options
 from backend.settings import ROOT
+
+
+def carry_panel(form):
+    panel = form.get_by_role("region", name="開倉前 Carry & Roll-down", exact=True)
+    expect(panel).to_be_visible()
+    return panel
+
+
+def weekly_net(panel):
+    rows = panel.get_by_role("table", name="持有期試算").locator("tbody tr")
+    expect(rows).to_have_count(4)
+    for i, horizon in enumerate(("1W", "1M", "3M", "6M")):
+        expect(rows.nth(i)).to_contain_text(horizon)
+    net = rows.first.locator("td").nth(4)
+    expect(net).to_have_text(re.compile(r"\d"))
+    return net.inner_text()
 
 
 def main():
@@ -78,6 +95,32 @@ def main():
                         "預計進場價格／利率": "99",
                     }.items():
                         page.get_by_label(f"第{i}腿 {label}", exact=True).fill(value)
+                editor = page.locator("#manual-record-editor")
+                draft = carry_panel(editor)
+                source = draft.get_by_label("試算曲線來源", exact=True)
+                expect(source).to_have_value("daily")
+                source.select_option("manual")
+                for i in (1, 2):
+                    for label, value in {
+                        "整腿 DV01": "1" if i == 1 else "3",
+                        "年票息 %": "4",
+                        "每百元全價": "100",
+                        "Repo 年率 %": "3",
+                        "來回成本 bp": "0.5",
+                        "起始利率 %": "4" if i == 1 else "4.5",
+                        "短端利率 %": "3" if i == 1 else "4.1",
+                    }.items():
+                        draft.get_by_label(f"第{i}腿 {label}", exact=True).fill(value)
+                original = weekly_net(draft)
+                cost = draft.get_by_label("第1腿 來回成本 bp", exact=True)
+                cost.fill("2")
+                assert weekly_net(draft) != original
+                editor.evaluate("""el => el.addEventListener('submit', () => {
+                        el.dataset.submitted = 'yes';
+                    }, {once: true, capture: true})""")
+                cost.press("Enter")
+                expect(editor).not_to_have_attribute("data-submitted", "yes")
+                planned = weekly_net(draft)
                 page.get_by_role("button", name="保存交易計畫", exact=True).click()
                 plan = page.locator("article").filter(has_text="Browser curve plan")
                 expect(plan).to_have_count(1, timeout=60000)
@@ -91,6 +134,14 @@ def main():
                 expect(
                     confirmation.get_by_label("第1腿 實際本金", exact=True)
                 ).to_have_value("1000")
+                preview = carry_panel(confirmation)
+                expect(preview.get_by_label("試算曲線來源", exact=True)).to_have_value(
+                    "manual"
+                )
+                expect(
+                    preview.get_by_label("第1腿 來回成本 bp", exact=True)
+                ).to_have_value("2")
+                assert weekly_net(preview) == planned
                 for i in (1, 2):
                     for label, value in {
                         "交易簿": "Browser actual",
@@ -101,6 +152,18 @@ def main():
                         confirmation.get_by_label(f"第{i}腿 {label}", exact=True).fill(
                             value
                         )
+                for i, dv01 in ((1, 2), (2, 12)):
+                    field = preview.get_by_label(f"第{i}腿 整腿 DV01", exact=True)
+                    assert float(field.input_value()) == dv01
+                assert weekly_net(preview) != planned
+                page.set_viewport_size({"width": 390, "height": 844})
+                expect(preview).to_be_visible()
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth <= window.innerWidth"
+                )
+                page.set_viewport_size({"width": 1600, "height": 1050})
+                # An incomplete optional estimate must not block a valid fill.
+                preview.get_by_label("第2腿 Repo 年率 %", exact=True).fill("")
                 confirmation.get_by_role(
                     "button", name="確認成交並建立部位", exact=True
                 ).click()
@@ -140,6 +203,10 @@ def main():
                 expect(page.get_by_label("第1腿 預計本金", exact=True)).to_have_value(
                     "1000"
                 )
+                expect(
+                    draft.get_by_label("第2腿 Repo 年率 %", exact=True)
+                ).to_have_value("3")
+                assert weekly_net(draft) == planned
                 page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
                 page.screenshot(path=str(output / "trade-plan.png"), full_page=True)
                 plan.get_by_role("button", name="查看已建立部位", exact=True).click()
