@@ -1417,7 +1417,7 @@ export function CountryRatesFiscal({
   return (
     <div className="space-y-5">
       <nav
-        aria-label="Rates 與財政內容"
+        aria-label="財政內容"
         className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border bg-white p-1 shadow-sm"
       >
         <button
@@ -1461,7 +1461,7 @@ export function CountryRatesFiscal({
       )}
       <details className="desk-panel rounded-xl border bg-white p-4 text-sm shadow-sm">
         <summary className="cursor-pointer font-semibold text-slate-800">
-          尚未接入的 Rates 與財政項目
+          尚未接入的財政項目
         </summary>
         <div className="mt-3">
           <Missing reason={unavailable} />

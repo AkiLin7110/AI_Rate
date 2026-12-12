@@ -183,7 +183,7 @@ export function TraderWorkspaceView({
     ['macro', 'Macro'],
     ['central-bank', '央行'],
     ['forecast-paths', '央行預測路徑'],
-    ['rates-fiscal', 'Rates與財政'],
+    ['rates-fiscal', '財政'],
     ['regional', '區域與產業'],
     ['political-risk', '政治風險地圖'],
     ['energy', '能源風險'],
