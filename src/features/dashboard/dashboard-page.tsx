@@ -1,6 +1,7 @@
 import { WorkspaceDataStatus } from '@/features/data/workspace-status';
 import { BacktestView } from '@/features/backtest/backtest-page';
 import { CarryView } from '@/features/desk/carry';
+import { DeskIndicatorView } from '@/features/desk/desk-indicators';
 import { PricingView } from '@/features/desk/pricing';
 import { SurpriseView } from '@/features/desk/surprise';
 import { DailyAnomalyView } from '@/features/market/daily-anomaly-view';
@@ -387,6 +388,11 @@ export function RatesDashboard() {
             {view === 'pricing' && <PricingView workspace={workspace} />}
             {view === 'surprise' && <SurpriseView />}
             {view === 'carry' && <CarryView />}
+            {(view === 'positioning' ||
+              view === 'term-premium' ||
+              view === 'bond-supply') && (
+              <DeskIndicatorView key={view} page={view} />
+            )}
             {view === 'daily-anomalies' && <DailyAnomalyView />}
             {view === 'funding' && <FundingDashboardView />}
             {view === 'market-brief' && (
@@ -403,6 +409,9 @@ export function RatesDashboard() {
               view !== 'pricing' &&
               view !== 'surprise' &&
               view !== 'carry' &&
+              view !== 'positioning' &&
+              view !== 'term-premium' &&
+              view !== 'bond-supply' &&
               view !== 'reports' &&
               view !== 'backtest' &&
               view !== 'daily-anomalies' &&
