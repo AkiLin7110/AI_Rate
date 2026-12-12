@@ -1,7 +1,116 @@
+import { cn } from '@/shared/class-names';
 import { Badge } from '@/shared/ui/badge-control';
 import { Activity, CircleGauge, PanelLeft, PanelLeftClose } from 'lucide-react';
-import { navItems } from '../../shared/dashboard-helpers';
+import { navSections } from '../../shared/dashboard-helpers';
 import type { ViewKey } from '../../shared/types/dashboard-types';
+
+type NavigationProps = {
+  view: ViewKey;
+  setView: (v: ViewKey) => void;
+};
+
+const sidebarStyles = {
+  standard: {
+    active: 'bg-white/10 font-medium text-white shadow-[inset_3px_0_0_#22d3ee]',
+    idle: 'text-slate-400 hover:bg-white/5 hover:text-slate-100',
+  },
+  funding: {
+    active:
+      'bg-violet-400/20 font-medium text-white shadow-[inset_3px_0_0_#c4b4ff]',
+    idle: 'text-slate-200 hover:bg-violet-400/10 hover:text-white',
+  },
+};
+
+const mobileStyles = {
+  standard: {
+    active: 'bg-slate-900 text-white shadow-sm',
+    idle: 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+  },
+  funding: {
+    active: 'bg-violet-800 text-white shadow-sm',
+    idle: 'text-violet-900 hover:bg-violet-200',
+  },
+};
+
+function NavigationItems({
+  view,
+  setView,
+  layout,
+}: NavigationProps & { layout: 'expanded' | 'collapsed' | 'mobile' }) {
+  const mobile = layout === 'mobile';
+  const collapsed = layout === 'collapsed';
+  const styles = mobile ? mobileStyles : sidebarStyles;
+
+  return navSections.map(({ title, items }) => {
+    const colors = title ? styles.funding : styles.standard;
+    const buttons = items.map(([key, Icon, label]) => {
+      const active = view === key;
+      return (
+        <button
+          key={key}
+          type="button"
+          onClick={(event) => {
+            if (mobile && title) {
+              event.currentTarget.closest('fieldset')?.scrollIntoView({
+                block: 'nearest',
+                inline: 'center',
+              });
+            }
+            setView(key);
+          }}
+          aria-current={active ? 'page' : undefined}
+          title={collapsed ? label : undefined}
+          className={cn(
+            'flex items-center rounded-lg transition',
+            mobile
+              ? 'shrink-0 gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap'
+              : 'w-full gap-3 px-3 py-2.5 text-left text-sm',
+            collapsed && 'justify-center p-2.5',
+            title && 'p-2',
+            active ? colors.active : colors.idle,
+          )}
+        >
+          <Icon
+            className={cn(
+              'shrink-0',
+              mobile ? 'size-3.5' : 'size-4',
+              !mobile && active && 'text-cyan-300',
+              !mobile && title && 'text-violet-300',
+            )}
+          />
+          {!collapsed && <span className="truncate">{label}</span>}
+        </button>
+      );
+    });
+    if (!title) return buttons;
+
+    return (
+      <fieldset
+        key={title}
+        aria-label={title}
+        className={cn(
+          'flex min-w-0 gap-1 rounded-xl ring-1 ring-inset',
+          mobile
+            ? 'mx-1 shrink-0 items-center gap-0.5 bg-violet-50 p-0.5 ring-violet-200'
+            : 'my-1 flex-col bg-violet-400/8 p-1 ring-violet-300/20',
+        )}
+      >
+        {!collapsed && (
+          <span
+            className={
+              mobile
+                ? 'border-r border-violet-200 px-1.5 text-[11px] font-semibold text-violet-800'
+                : 'flex items-center gap-3 px-2 pt-1.5 text-xs font-semibold tracking-widest text-violet-300 after:h-px after:flex-1 after:bg-violet-300/20'
+            }
+          >
+            {title}
+          </span>
+        )}
+        {buttons}
+      </fieldset>
+    );
+  });
+}
 
 export function Sidebar({
   view,
@@ -12,9 +121,7 @@ export function Sidebar({
   connectionChecking,
   collapsed,
   onToggleCollapse,
-}: {
-  view: ViewKey;
-  setView: (v: ViewKey) => void;
+}: NavigationProps & {
   connected: boolean;
   connectionMessage?: string;
   connectionTarget?: string;
@@ -58,31 +165,15 @@ export function Sidebar({
           )}
         </button>
       </div>
-      <nav className="flex-1 space-y-1 px-2.5 py-4" aria-label="主要功能">
-        {navItems.map(([key, Icon, label]) => {
-          const isActive = view === key;
-          return (
-            <button
-              key={key}
-              onClick={() => setView(key)}
-              title={collapsed ? label : undefined}
-              className={`flex w-full items-center rounded-lg transition ${
-                collapsed
-                  ? 'justify-center p-2.5'
-                  : 'gap-3 px-3 py-2.5 text-left text-sm'
-              } ${
-                isActive
-                  ? 'bg-white/10 font-medium text-white shadow-[inset_3px_0_0_#22d3ee]'
-                  : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
-              }`}
-            >
-              <Icon
-                className={`size-4 shrink-0 ${isActive ? 'text-cyan-300' : ''}`}
-              />
-              {!collapsed && <span className="truncate">{label}</span>}
-            </button>
-          );
-        })}
+      <nav
+        className="flex flex-1 flex-col gap-1 px-2.5 py-4"
+        aria-label="主要功能"
+      >
+        <NavigationItems
+          view={view}
+          setView={setView}
+          layout={collapsed ? 'collapsed' : 'expanded'}
+        />
       </nav>
       <div
         className={`m-2.5 rounded-xl border p-2.5 transition ${
@@ -128,29 +219,14 @@ export function Sidebar({
   );
 }
 
-export function MobileNav({
-  view,
-  setView,
-}: {
-  view: ViewKey;
-  setView: (v: ViewKey) => void;
-}) {
+export function MobileNav(props: NavigationProps) {
   return (
     <nav
       className="sticky top-18 z-30 border-b bg-background/95 px-3 py-2 backdrop-blur lg:hidden"
       aria-label="主要功能行動版"
     >
       <div className="no-scrollbar flex gap-1 overflow-x-auto pb-0.5">
-        {navItems.map(([key, Icon, label]) => (
-          <button
-            key={key}
-            onClick={() => setView(key)}
-            className={`flex min-w-fit items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${view === key ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-          >
-            <Icon className="size-3.5" />
-            {label}
-          </button>
-        ))}
+        <NavigationItems {...props} layout="mobile" />
       </div>
     </nav>
   );

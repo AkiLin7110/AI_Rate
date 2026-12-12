@@ -51,25 +51,42 @@ export function textValue(value: unknown, fallback = ''): string {
   return fallback;
 }
 
-export const navItems = [
-  ['overview', LayoutDashboard, '總覽'],
-  ['market-brief', Newspaper, '每日市場快訊'],
-  ['international', ShieldAlert, '國際政治與互動'],
-  ['market', Landmark, '國家市場地圖'],
-  ['products', ChartNoAxesCombined, '商品反應'],
-  ['pricing', Percent, 'Central Bank Pricing'],
-  ['surprise', EqualApproximately, 'Economic Surprise'],
-  ['carry', ChartNoAxesColumn, 'Carry & Roll-down'],
-  ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],
-  ['funding', WalletCards, 'Funding Dashboard'],
-  ['daily-anomalies', ChartNoAxesCombined, '每日異常掃描'],
-  ['backtest', ChartNoAxesCombined, '回測與機會'],
-  ['positions', WalletCards, '績效表現'],
-  ['trades', FileText, 'Trade Sheet'],
-  ['reports', BookOpenText, '報告與 Commentary'],
-  ['review', CalendarDays, '每日複盤'],
-  ['data', Database, '資料管理'],
+export const navSections = [
+  {
+    title: null,
+    items: [
+      ['overview', LayoutDashboard, '總覽'],
+      ['market-brief', Newspaper, '每日市場快訊'],
+      ['international', ShieldAlert, '國際政治與互動'],
+      ['market', Landmark, '國家市場地圖'],
+      ['products', ChartNoAxesCombined, '商品反應'],
+      ['pricing', Percent, 'Central Bank Pricing'],
+      ['surprise', EqualApproximately, 'Economic Surprise'],
+      ['carry', ChartNoAxesColumn, 'Carry & Roll-down'],
+    ],
+  },
+  {
+    title: '資金調度',
+    items: [
+      ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],
+      ['funding', WalletCards, 'Funding Dashboard'],
+    ],
+  },
+  {
+    title: null,
+    items: [
+      ['daily-anomalies', ChartNoAxesCombined, '每日異常掃描'],
+      ['backtest', ChartNoAxesCombined, '回測與機會'],
+      ['positions', WalletCards, '績效表現'],
+      ['trades', FileText, 'Trade Sheet'],
+      ['reports', BookOpenText, '報告與 Commentary'],
+      ['review', CalendarDays, '每日複盤'],
+      ['data', Database, '資料管理'],
+    ],
+  },
 ] as const;
+
+export const navItems = navSections.map(({ items }) => items).flat();
 
 export const signed = (value: number, digits = 1) =>
   `${value > 0 ? '+' : ''}${Number(value || 0).toFixed(digits)}`;
