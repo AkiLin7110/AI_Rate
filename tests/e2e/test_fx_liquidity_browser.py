@@ -22,7 +22,8 @@ from backend.storage.sqlite_store import connect, init_databases
 
 def main():
     init_databases()
-    day = date.today() - timedelta(days=1)
+    # Keep today's cached OIS from taking precedence over the fixture.
+    day = date.today()
     while day.weekday() > 4:
         day -= timedelta(days=1)
     previous = day - timedelta(days=1 if day.weekday() else 3)
@@ -45,6 +46,24 @@ def main():
                     d.isoformat(),
                 )
                 for d, v in ((previous, -8.5), (day, -7.05))
+            ],
+        )
+        conn.executemany(
+            """INSERT OR REPLACE INTO observations
+               (series_id, observation_date, value, source, source_run_id, received_at)
+               VALUES(?, ?, ?, 'bloomberg', 'fx-curve-fixture', ?)""",
+            [
+                (f"PRODUCT_{key}", d.isoformat(), value, d.isoformat())
+                for key, before, after in (
+                    ("FXRATE_AUD_SPOT", 0.65, 0.65),
+                    ("FXRATE_USD_3M", 4.0, 4.0),
+                    ("FXRATE_AUD_3M", 4.11, 4.10),
+                    ("FXRATE_AUD_1M", 4.0, 4.0),
+                    ("FXRATE_USD_6M", 4.2, 4.2),
+                    ("FXRATE_AUD_6M", 4.3, 4.3),
+                    ("FXSWAP_AUDUSD_6M", -6.0, -5.5),
+                )
+                for d, value in ((previous, before), (day, after))
             ],
         )
     server = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
@@ -216,11 +235,34 @@ def main():
                 tabs.get_by_role("tab", name="晨會摘要模板", exact=True).click()
                 brief = page.get_by_label("晨會摘要", exact=True)
                 expect(brief).to_have_value(re.compile("USD/SGD：1M points"))
+                curves = page.get_by_role("region", name="各幣別利率曲線")
+                expect(curves.get_by_role("figure")).to_have_count(6)
+                aud = curves.get_by_role("figure", name="AUD 利率曲線")
+                expect(aud.locator(".recharts-line-curve")).to_have_count(2)
+                implied = aud.get_by_role("row", name=re.compile("^Implied"))
+                expect(implied.locator("td").nth(1)).to_have_text("——")
+                expect(implied.locator("td").nth(2)).to_have_text("4.500-9.2")
+                expect(aud.locator("tbody tr").last.locator("td").nth(2)).to_have_text(
+                    "+40.0"
+                )
+                curves.get_by_label("USD 隱含利率來源幣對").select_option("AUD/USD")
+                usd = curves.get_by_role("figure", name="USD 利率曲線")
+                expect(
+                    usd.locator("tbody tr").first.locator("td").nth(2)
+                ).to_contain_text("3.606")
+                choices = page.get_by_role("group", name="晨會幣對")
+                choices.get_by_role("button", name="AUD/USD").click()
+                expect(curves.get_by_role("figure")).to_have_count(2)
+                expect(usd).to_contain_text("AUD/USD")
+                expect(curves.get_by_role("combobox")).to_have_count(0)
                 page.screenshot(path=str(output / "liquidity-desktop.png"))
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.wait_for_function(
                     "document.documentElement.scrollWidth <= innerWidth"
                 )
+                expect(aud.get_by_role("table")).to_be_visible()
+                choices.get_by_role("button", name="全部五組").click()
+                expect(curves.get_by_role("figure")).to_have_count(6)
                 page.screenshot(path=str(output / "liquidity-mobile.png"))
                 assert not errors, errors
                 (output / "results.json").write_text(
