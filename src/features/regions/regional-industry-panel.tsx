@@ -38,6 +38,7 @@ import {
   reviewedStatisticalUnits,
 } from './regional-map-data';
 import { RegionalMapDetails } from './regional-map-details';
+import { RegionalMapOverview } from './regional-map-overview';
 
 function RegionReferenceMap({
   country,
@@ -81,9 +82,7 @@ function RegionReferenceMap({
         if (!abort.signal.aborted) {
           setGeometry(data);
           setSelected((current) =>
-            data.regions.some((region) => region.id === current)
-              ? current
-              : (data.regions[0]?.id ?? ''),
+            data.regions.some((region) => region.id === current) ? current : '',
           );
         }
       } catch (reason) {
@@ -239,18 +238,27 @@ function RegionReferenceMap({
                 className="rounded-lg border bg-cyan-50 p-3"
               >
                 <p className="text-sm font-semibold">
-                  {active?.name ?? outside?.name ?? '點選地圖或選擇區域'}
+                  {active?.name ?? outside?.name ?? '區域概覽'}
                 </p>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
                   {active
                     ? `區域代碼 ${active.id}`
                     : outside
                       ? '此統計區未繪入目前地圖。'
-                      : '支援滑鼠、觸控與鍵盤 Enter／空白鍵。'}
+                      : '尚未選擇單一區域，下方顯示各區概覽。'}
                 </p>
+                {(active || outside) && (
+                  <button
+                    type="button"
+                    className={`${button} mt-2`}
+                    onClick={() => setSelected('')}
+                  >
+                    返回區域概覽
+                  </button>
+                )}
               </div>
             </div>
-            {(active || outside) && (
+            {active || outside ? (
               <RegionalMapDetails
                 title={active?.name ?? outside!.name}
                 review={activeReview}
@@ -259,6 +267,24 @@ function RegionReferenceMap({
                 }
                 outsideMap={Boolean(outside)}
                 onOpenPolitics={onOpenPolitics}
+              />
+            ) : (
+              <RegionalMapOverview
+                countryName={countryNames[country] || country}
+                rows={[
+                  ...geometry.regions.map((region, index) => ({
+                    id: region.id,
+                    name: region.name,
+                    review: coverage[index],
+                  })),
+                  ...outsideUnits.map((unit) => ({
+                    id: `stat:${unit.code}`,
+                    name: unit.name,
+                    review: reviewedStatisticalUnits([unit.code], review),
+                    outsideMap: true,
+                  })),
+                ]}
+                onSelect={setSelected}
               />
             )}
           </>
