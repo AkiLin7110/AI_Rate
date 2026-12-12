@@ -108,11 +108,38 @@ test('political color requires party evidence and uses the documented Democratic
     colors.legend.find((item) => item.label === 'Democratic')?.count,
     2,
   );
-  assert.equal(regionalMapColors(regions('FR'), 'politics').colored, 0);
+  assert.ok(regionalMapColors(regions('FR'), 'politics').colored > 0);
   assert.equal(
     regionalMapColors(regions('IT'), 'politics').paints.filter(
       (paint) => paint.status === 'grouped',
     ).length,
     1,
   );
+});
+test('distinct parties beyond six colors stay distinct and non-personal identities stay uncolored', () => {
+  const reviews = regions('EA');
+  const colors = regionalMapColors(reviews, 'politics');
+  const values = colors.paints.filter((paint) => paint.status === 'value');
+  assert.ok(values.length > 6);
+  assert.equal(
+    new Set(values.map((paint) => paint.fill)).size,
+    new Set(
+      reviews
+        .filter((_, i) => colors.paints[i].status === 'value')
+        .map((review) => review.politics[0].party),
+    ).size,
+  );
+  const sample = structuredClone(reviews[0]);
+  for (const basis of [
+    'parliamentary_group',
+    'coalition',
+    'political_movement',
+    'election_party',
+  ] as const) {
+    sample.politics[0].party_basis = basis;
+    assert.equal(
+      regionalMapColors([sample], 'politics').paints[0].status,
+      'missing',
+    );
+  }
 });

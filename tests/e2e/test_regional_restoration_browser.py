@@ -132,9 +132,7 @@ def main():
                     expect(legend).to_contain_text("Democratic")
                     expect(legend).to_contain_text("Republican")
                 if code in {"FR", "IT", "EA"}:
-                    expect(
-                        map_svg.locator('[data-color-status="value"]')
-                    ).to_have_count(0)
+                    assert map_svg.locator('[data-color-status="value"]').count() > 0
                 layer.select_option("income")
                 overview = page.get_by_role("region", name="區域地圖概覽", exact=True)
                 expect(overview).to_be_visible()

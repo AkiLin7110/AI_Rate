@@ -32,9 +32,14 @@ class RegionalReviewTests(unittest.TestCase):
         )
         self.assertEqual(
             sum(bool(r.get("party")) for m in markets.values() for r in m["politics"]),
-            76,
+            148,
         )
         self.assertTrue(any("ITL1" in p["detail"] for p in markets["UK"]["pending"]))
+        self.assertTrue(all(m.get("national") for m in markets.values()))
+        self.assertEqual(
+            next(r for r in markets["FR"]["politics"] if r["code"] == "FRY3")["holder"],
+            "Jean-Paul Fereira",
+        )
         compensation = [
             r for r in markets["EA"]["economics"] if "compensation" in r["id"]
         ]
@@ -74,6 +79,18 @@ class RegionalReviewTests(unittest.TestCase):
                 )
             ),
             corrupt(lambda m: m["US"]["politics"][0].update(evidence_ids=["unknown"])),
+            corrupt(lambda m: m["US"].update(national={})),
+            corrupt(lambda m: m["US"].update(national=[])),
+            corrupt(
+                lambda m: m["US"]["national"]["structure"][0].update(
+                    source_url="https://example.com/unretained"
+                )
+            ),
+            corrupt(
+                lambda m: m["US"]["politics"][0].update(
+                    party_basis="inferred_from_region"
+                )
+            ),
         ]
         for data in cases:
             with self.assertRaises(ValueError):
@@ -111,6 +128,16 @@ class RegionalReviewTests(unittest.TestCase):
                     rows=[dict(code="UKC", name="North East", value=1)],
                 )
             ]
+            markets["UK"]["national"] = dict(
+                source,
+                system="Fixture parliamentary system",
+                note="Scope fixture",
+                structure=[dict(label="Parliament", value="Fixture", source_url=url)],
+                leadership=[dict(office="PM", holder="Fixture", source_url=url)],
+                governing=[],
+                opposition=[],
+                sources=[dict(name="Fixture", url=url)],
+            )
             data = dict(
                 checked_at="2026-12-12",
                 methodology="Fixture",
@@ -136,6 +163,7 @@ class RegionalReviewTests(unittest.TestCase):
                         (folder / "proof.txt").write_bytes(raw)
                     result = review.regional_review()["markets"]["UK"]
                     self.assertEqual(len(result["economics"]), 1 if raw == proof else 0)
+                    self.assertEqual("national" in result, raw == proof)
                     if raw != proof:
                         self.assertIn(
                             "證據缺少或指紋不符", result["pending"][0]["detail"]
