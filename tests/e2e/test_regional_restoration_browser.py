@@ -93,6 +93,12 @@ def main():
                 review = fixture["regional_review"]["markets"][code]
                 navigation.get_by_role("button", name="區域地圖", exact=True).click()
                 expect(page.locator(f'[data-map-geometry="{code}"]')).to_be_visible()
+                expect(page.get_by_label("地圖區域", exact=True)).to_have_value("")
+                overview = page.get_by_role("region", name="區域地圖概覽", exact=True)
+                expect(overview).to_be_visible()
+                expect(
+                    page.locator(f'[data-map-geometry="{code}"] [aria-current="true"]')
+                ).to_have_count(0)
                 sample = {
                     "US": "California",
                     "UK": "England",
@@ -105,11 +111,16 @@ def main():
                 geometry = json.loads(
                     (ROOT / f"public/maps/reference-{code.lower()}.json").read_text()
                 )
+                expect(overview.locator("tbody tr")).to_have_count(
+                    len(geometry["regions"]) + (5 if code == "FR" else 0)
+                )
                 region_id = next(
                     row["id"] for row in geometry["regions"] if row["name"] == sample
                 )
                 if code == "US":
-                    page.locator('[data-region-id="CA"]').click()
+                    overview.get_by_role(
+                        "button", name="查看 California 區域明細", exact=True
+                    ).click()
                     expect(
                         page.get_by_role("region", name="所選區域核實資料")
                     ).to_contain_text("4,530,521.4")
@@ -151,6 +162,12 @@ def main():
                     page.get_by_label("地圖區域", exact=True).select_option(region_id)
                 if code in {"US", "UK", "IT"}:
                     facts.screenshot(path=str(output / f"map-facts-{code.lower()}.png"))
+                page.get_by_label("地圖區域", exact=True).select_option("")
+                expect(overview).to_be_visible()
+                expect(facts).to_have_count(0)
+                expect(
+                    page.locator(f'[data-map-geometry="{code}"] [aria-current="true"]')
+                ).to_have_count(0)
                 print(
                     f"PASS {code}: selected map GDP/GVA, wages, political identity and source dates",
                     flush=True,
@@ -241,6 +258,18 @@ def main():
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
             )
             navigation.get_by_role("button", name="區域地圖", exact=True).click()
+            expect(
+                page.get_by_role("region", name="區域地圖概覽", exact=True)
+            ).to_be_visible()
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= window.innerWidth + 1"
+            )
+            page.get_by_role("region", name="區域地圖概覽", exact=True).screenshot(
+                path=str(output / "map-overview-mobile.png")
+            )
+            page.get_by_role("region", name="區域地圖概覽", exact=True).get_by_role(
+                "button"
+            ).first.click()
             expect(page.get_by_role("region", name="所選區域核實資料")).to_be_visible()
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
