@@ -9,6 +9,7 @@ from time import monotonic
 from typing import Any, Dict, Iterable, List
 from urllib.parse import urlparse
 
+from backend.market import umich_monthly
 from backend.storage.sqlite_store import (
     COUNTRY_DIR,
     ROOT,
@@ -594,7 +595,10 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                    FROM macro_release_vintages"""
             ).fetchall()
         checked_rows += len(rows)
-        provider_reviews = bloomberg_macro.resolve_reviews(rows, reviewed_gaps) if country == "US" else {}
+        provider_reviews = {}
+        if country == "US":
+            provider_reviews = bloomberg_macro.resolve_reviews(rows, reviewed_gaps)
+            provider_reviews.update(umich_monthly.reviews(rows))
         for row, correction in resolve_imports(country, rows, OFFICIAL_OBSERVATION_CHECKS):
             record_key = (country, row["series_id"], row["reference_period"], row["release_vintage"])
             value = row["value"]
@@ -688,7 +692,7 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
                     findings.append({
                         "severity": "error", "code": "bloomberg_observation_mismatch",
                         "country": country, "series_id": row["series_id"],
-                        "message": review["reason"], "source_url": bloomberg_macro.LINK,
+                        "message": review["reason"], "source_url": review.get("bloomberg_url", bloomberg_macro.LINK),
                     })
             if value is not None and not math.isfinite(float(value)):
                 findings.append({
@@ -965,7 +969,7 @@ def _build_data_quality_report_uncached() -> Dict[str, Any]:
         "speech_inventory": speech_inventory,
         "coverage": coverage,
         "source_domains": [{"domain": key, "references": value} for key, value in domain_counts.most_common()],
-        "methodology": "結構、來源與跨畫面一致性稽核；摘要卡與官方統計路徑逐一核對 series_id、期別、顯示值、來源及 12M 路徑。來源網址及結構一致均不構成數值核實；依同一期別與口徑核對官方發布版本。Supercore 另採 Bloomberg 年增率，以代碼和全球識別碼交叉查詢。原始快照保留供追溯，不計入已核實值。",
+        "methodology": "結構、來源與跨畫面一致性稽核；摘要卡與官方統計路徑逐一核對 series_id、期別、顯示值、來源及 12M 路徑。來源網址及結構一致均不構成數值核實；依同一期別與口徑核對官方發布版本。Supercore 年增率與密西根大學一年期通膨預期月中位數採用 Bloomberg，以代碼和全球識別碼交叉查詢。原始快照保留供追溯，不計入已核實值。",
     }
 
 
