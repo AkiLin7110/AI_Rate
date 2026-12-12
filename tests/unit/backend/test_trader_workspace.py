@@ -186,6 +186,85 @@ class WorkspaceProjectionTests(unittest.TestCase):
                 bls_cpi_source({**row, "source_url": "https://example.com/"})
             )
 
+    def test_us_gdp_keeps_verified_quarters_on_one_card_with_original_references(self):
+        rows = [
+            row
+            for row in self.audit["observation_inventory"]
+            if row["country"] == "US"
+            and row["series_id"] in {"GDP_US_REAL", "US_GDP"}
+            and "2025-Q2" <= row["period"] <= "2026-Q2"
+            and row["release_vintage"] == "2026-09-30"
+        ]
+        prior = next(
+            row
+            for row in rows
+            if row["series_id"] == "GDP_US_REAL" and row["period"] == "2026-Q1"
+        )
+        updates = dict(
+            items=[
+                dict(
+                    country="US",
+                    entity_key="macro:GDP_US_REAL:2026-Q1",
+                    display=f"{prior['value']:g} {prior['unit']}",
+                    source_url=prior["source_url"],
+                    change_type="changed",
+                )
+            ]
+        )
+        for inventory in (rows, rows[::-1]):
+            audit = {**self.audit, "observation_inventory": inventory}
+            (card,) = project(audit, updates)["series"]
+            self.assertEqual(
+                (card["series_id"], card["category"]), ("US_GDP", "growth")
+            )
+            history = card["history"]
+            self.assertEqual(
+                [(p["period"], p["value"]) for p in history],
+                [
+                    ("2025-Q2", 4.0),
+                    ("2025-Q3", 3.9),
+                    ("2025-Q4", 0.2),
+                    ("2026-Q1", 2.5),
+                    ("2026-Q2", 2.2),
+                ],
+            )
+            self.assertEqual(card["latest"]["id"], "US:US_GDP:2026-Q2:2026-09-30")
+            self.assertEqual(history[-2]["id"], "US:GDP_US_REAL:2026-Q1:2026-09-30")
+            self.assertEqual(history[-2]["update"], updates["items"][0])
+            for field in ("series_id", "unit", "source_url", "source_artifact"):
+                self.assertEqual(history[-2][field], prior[field])
+
+    def test_us_gdp_excludes_incompatible_history_and_preserves_official_gaps(self):
+        prior = next(
+            row
+            for row in self.audit["observation_inventory"]
+            if row["series_id"] == "GDP_US_REAL"
+            and row["period"] == "2026-Q1"
+            and row["release_vintage"] == "2026-09-30"
+            and row["status"] == "verified"
+        )
+        missing = dict(
+            prior,
+            series_id="US_GDP",
+            status="official_missing",
+            value=None,
+            unit="% q/q, SAAR, real",
+            release_vintage="2026-10-01",
+        )
+        rows = [
+            missing,
+            prior,
+            dict(prior, release_vintage="2026-10-02", status="unverified"),
+            dict(prior, period="2025-Q1", unit="% y/y"),
+            dict(prior, period="2025"),
+        ]
+        (card,) = project({**self.audit, "observation_inventory": rows}, EMPTY_UPDATES)[
+            "series"
+        ]
+        self.assertEqual(len(card["history"]), 1)
+        self.assertEqual(card["latest"]["status"], "official_missing")
+        self.assertIsNone(card["latest"]["value"])
+
     def test_us_retail_sales_has_three_year_advance_release_history(self):
         r = project(self.audit, EMPTY_UPDATES)
         s = next(s for s in r["series"] if s["series_id"] == "US_RETAIL_SALES")
