@@ -94,6 +94,48 @@ def main():
                 navigation.get_by_role("button", name="區域地圖", exact=True).click()
                 expect(page.locator(f'[data-map-geometry="{code}"]')).to_be_visible()
                 expect(page.get_by_label("地圖區域", exact=True)).to_have_value("")
+                map_svg = page.locator(f'[data-map-geometry="{code}"]')
+                expect(map_svg).to_have_attribute("data-map-layer", "income")
+                legend = page.get_by_role("region", name="地圖著色概覽", exact=True)
+                expect(legend).to_be_visible()
+                expect(legend).to_contain_text("由淺至深表示低至高")
+                numeric_colors = map_svg.locator(
+                    '[data-color-status="value"]'
+                ).evaluate_all(
+                    "paths => [...new Set(paths.map(path => path.getAttribute('fill')))]"
+                )
+                assert len(numeric_colors) > 1, (code, numeric_colors)
+                layer = page.get_by_label("地圖著色指標", exact=True)
+                layer.select_option("wages")
+                expect(map_svg).to_have_attribute("data-map-layer", "wages")
+                if code == "UK":
+                    expect(
+                        map_svg.locator('[data-color-status="value"]')
+                    ).to_have_count(0)
+                    expect(legend).to_contain_text("尚無可比較")
+                if code == "EA":
+                    expect(
+                        map_svg.locator('[data-color-status="value"]')
+                    ).to_have_count(11)
+                    version = page.get_by_label("已核實資料版本", exact=True)
+                    version.select_option("eurostat-compensation-latest2023-ea")
+                    expect(
+                        map_svg.locator('[data-color-status="value"]')
+                    ).to_have_count(10)
+                    expect(legend).to_contain_text("2023 · EUR/hour")
+                layer.select_option("politics")
+                expect(legend).to_contain_text("不代表風險高低")
+                if code == "US":
+                    expect(
+                        map_svg.locator('[data-color-status="value"]')
+                    ).to_have_count(50)
+                    expect(legend).to_contain_text("Democratic")
+                    expect(legend).to_contain_text("Republican")
+                if code in {"FR", "IT", "EA"}:
+                    expect(
+                        map_svg.locator('[data-color-status="value"]')
+                    ).to_have_count(0)
+                layer.select_option("income")
                 overview = page.get_by_role("region", name="區域地圖概覽", exact=True)
                 expect(overview).to_be_visible()
                 expect(
@@ -118,12 +160,21 @@ def main():
                     row["id"] for row in geometry["regions"] if row["name"] == sample
                 )
                 if code == "US":
+                    original_fill = map_svg.locator(
+                        '[data-region-id="CA"]'
+                    ).get_attribute("fill")
                     overview.get_by_role(
                         "button", name="查看 California 區域明細", exact=True
                     ).click()
                     expect(
                         page.get_by_role("region", name="所選區域核實資料")
                     ).to_contain_text("4,530,521.4")
+                    expect(map_svg.locator('[data-region-id="CA"]')).to_have_attribute(
+                        "fill", original_fill
+                    )
+                    expect(map_svg.locator('[data-region-id="CA"]')).to_have_attribute(
+                        "aria-current", "true"
+                    )
                     page.locator('[data-region-id="NY"]').focus()
                     page.locator('[data-region-id="NY"]').press("Enter")
                     expect(
