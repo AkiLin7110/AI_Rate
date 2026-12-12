@@ -71,11 +71,15 @@ def main():
 
                         page.route("**/api/**", route_api)
                         page.goto(base)
-                        page.get_by_role(
+                        sidebar = page.get_by_role(
                             "navigation", name="主要功能", exact=True
-                        ).get_by_role(
+                        ).get_by_role("group", name="資金調度", exact=True)
+                        expect(sidebar.get_by_role("button")).to_have_count(2)
+                        funding = sidebar.get_by_role(
                             "button", name="Funding Dashboard", exact=True
-                        ).click()
+                        )
+                        funding.click()
+                        expect(funding).to_have_attribute("aria-current", "page")
                         workspace = page.get_by_label(
                             "Funding Dashboard 工作區", exact=True
                         )
@@ -160,13 +164,29 @@ def main():
                         reload.click()
                         expect(tables).to_have_count(6)
 
+                        page.get_by_role("button", name="收合側邊選單").click()
+                        swap = sidebar.get_by_role(
+                            "button", name="FX Swap 流動性", exact=True
+                        )
+                        swap.click()
+                        expect(swap).to_have_attribute("aria-current", "page")
+                        expect(funding).not_to_have_attribute("aria-current", "page")
+                        funding.click()
+                        expect(funding).to_have_attribute("aria-current", "page")
+                        page.get_by_role("button", name="展開側邊選單").click()
+                        expect(
+                            sidebar.get_by_text("資金調度", exact=True)
+                        ).to_be_visible()
+
                         page.set_viewport_size({"width": 390, "height": 844})
                         mobile = page.get_by_role(
                             "navigation", name="主要功能行動版", exact=True
-                        )
+                        ).get_by_role("group", name="資金調度", exact=True)
+                        expect(mobile.get_by_role("button")).to_have_count(2)
                         mobile.get_by_role(
                             "button", name="FX Swap 流動性", exact=True
                         ).click()
+                        expect(mobile).to_be_in_viewport(ratio=0.99)
                         mobile.get_by_role(
                             "button", name="Funding Dashboard", exact=True
                         ).click()
