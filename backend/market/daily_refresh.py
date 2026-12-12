@@ -128,11 +128,15 @@ def snapshot(checks=None):
 
     # A daily badge is allowed only for an exact, dated primary-source check.
     # Generic market rows and config-seeded macro points never qualify.
+    latest = {}
+    for key, proof in checks.items():
+        if key[:3] not in latest or key[3] > latest[key[:3]][0][3]:
+            latest[key[:3]] = (key, proof)
     for (country, series_id, period, vintage), (
         expected_value,
         expected_unit,
         official_url,
-    ) in checks.items():
+    ) in latest.values():
         with connect(COUNTRY_DIR / ("market_" + country.lower() + ".sqlite3")) as conn:
             row = conn.execute(
                 """SELECT series_id,reference_period,release_vintage,value,unit,source_url
