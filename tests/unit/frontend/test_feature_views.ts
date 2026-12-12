@@ -22,6 +22,7 @@ const workspaceProps = {
 test('dashboard includes backtesting and preserves existing navigation destinations', () => {
   const html = render(RatesDashboard);
   assert.equal(navItems.length, 19);
+  assert.doesNotMatch(html, /Carry &amp; Roll-down/);
   for (const key of [
     'pricing',
     'surprise',
@@ -62,6 +63,17 @@ for (const [view, label] of [
     assert.match(html, /<button/);
   });
 }
+
+test('only planning and performance offer the on-demand carry calculator', () => {
+  for (const view of ['trades', 'positions', 'review']) {
+    const html = render(TraderWorkspaceView, { ...workspaceProps, view });
+    assert.equal(
+      html.includes('Carry &amp; Roll-down 試算'),
+      view !== 'review',
+    );
+    assert.doesNotMatch(html, /帶入既有交易/);
+  }
+});
 
 test('positions opens with a holdings table and collapsed entry controls', () => {
   const html = render(TraderWorkspaceView, {

@@ -199,6 +199,10 @@ def main():
                 expect(surprises.locator("tbody tr")).to_have_count(2)
                 expect(events).to_contain_text("-2")
                 expect(status).to_contain_text("BBG Test")
+                navigation = page.locator("nav").get_by_text(
+                    "Carry & Roll-down", exact=True
+                )
+                expect(navigation).to_have_count(0)
                 click("Trade Sheet")
                 calculator = page.get_by_text("Carry & Roll-down 試算", exact=True)
                 calculator.click()
@@ -211,6 +215,10 @@ def main():
                 cost = carry.get_by_label("A 來回成本 bp")
                 cost.fill("5")
                 expect(net).not_to_have_text(before)
+                calculator.click()
+                expect(carry).to_be_hidden()
+                calculator.click()
+                expect(cost).to_have_value("5")
                 click("IRS／OIS")
                 click("Curve 曲線")
                 expect(carry).to_contain_text("B 淨額")
