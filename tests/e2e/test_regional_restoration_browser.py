@@ -91,6 +91,70 @@ def main():
                 )
                 expect(equity_card).to_contain_text("已恢復")
                 review = fixture["regional_review"]["markets"][code]
+                navigation.get_by_role("button", name="區域地圖", exact=True).click()
+                expect(page.locator(f'[data-map-geometry="{code}"]')).to_be_visible()
+                sample = {
+                    "US": "California",
+                    "UK": "England",
+                    "EA": "Germany",
+                    "DE": "Bayern",
+                    "FR": "Île-de-France",
+                    "IT": "Trentino-Alto Adige",
+                    "ES": "Comunidad de Madrid",
+                }[code]
+                geometry = json.loads(
+                    (ROOT / f"public/maps/reference-{code.lower()}.json").read_text()
+                )
+                region_id = next(
+                    row["id"] for row in geometry["regions"] if row["name"] == sample
+                )
+                if code == "US":
+                    page.locator('[data-region-id="CA"]').click()
+                    expect(
+                        page.get_by_role("region", name="所選區域核實資料")
+                    ).to_contain_text("4,530,521.4")
+                    page.locator('[data-region-id="NY"]').focus()
+                    page.locator('[data-region-id="NY"]').press("Enter")
+                    expect(
+                        page.get_by_role("region", name="所選區域核實資料").get_by_role(
+                            "heading", name="New York", exact=True
+                        )
+                    ).to_be_visible()
+                page.get_by_label("地圖區域", exact=True).select_option(region_id)
+                facts = page.get_by_role("region", name="所選區域核實資料")
+                expect(
+                    facts.get_by_role("heading", name=sample, exact=True)
+                ).to_be_visible()
+                income = facts.get_by_role("region", name="區域 GDP 或 GVA", exact=True)
+                wages = facts.get_by_role("region", name="區域薪資", exact=True)
+                politics = facts.get_by_role("region", name="區域政治", exact=True)
+                expect(income.locator("article")).to_have_count(
+                    9 if code == "UK" else 2 if code == "IT" else 1
+                )
+                expect(wages.locator("article")).to_have_count(
+                    0 if code == "UK" else 2 if code == "IT" else 1
+                )
+                expect(politics.locator("article")).to_have_count(
+                    0 if code == "UK" else 2 if code == "IT" else 1
+                )
+                expect(income).to_contain_text("2026-12-12")
+                if code == "EA":
+                    expect(wages).to_contain_text("最新可用 2023")
+                    expect(wages).to_contain_text("2024 版未提供此區數值")
+                if code == "FR":
+                    page.get_by_label("地圖區域", exact=True).select_option("stat:FRY1")
+                    expect(facts).to_contain_text("Guadeloupe")
+                    expect(facts).to_contain_text("地圖範圍外")
+                    expect(
+                        page.locator('[data-map-geometry="FR"] [aria-current="true"]')
+                    ).to_have_count(0)
+                    page.get_by_label("地圖區域", exact=True).select_option(region_id)
+                if code in {"US", "UK", "IT"}:
+                    facts.screenshot(path=str(output / f"map-facts-{code.lower()}.png"))
+                print(
+                    f"PASS {code}: selected map GDP/GVA, wages, political identity and source dates",
+                    flush=True,
+                )
                 if code == "FR":
                     navigation.get_by_role(
                         "button", name="股市產業結構", exact=True
@@ -176,6 +240,15 @@ def main():
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth + 1"
             )
+            navigation.get_by_role("button", name="區域地圖", exact=True).click()
+            expect(page.get_by_role("region", name="所選區域核實資料")).to_be_visible()
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= window.innerWidth + 1"
+            )
+            page.get_by_role("region", name="所選區域核實資料").screenshot(
+                path=str(output / "map-facts-mobile.png")
+            )
+            navigation.get_by_role("button", name="原先有哪些內容", exact=True).click()
             page.get_by_role("button", name="查看地方執政／反對黨", exact=True).click()
             expect(
                 page.get_by_role("table", name="本次核對政治首長", exact=True)
