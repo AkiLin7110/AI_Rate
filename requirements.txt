@@ -2,6 +2,7 @@ playwright==1.62.0
 selenium==4.48.0
 requests==2.34.2
 lxml>=5,<7
+xlrd==2.0.2
 pypdf[crypto]>=5,<7
 python-pptx>=1,<2
 certifi>=2025
