@@ -295,8 +295,8 @@ def build_slide_01_cover(prs: Presentation) -> None:
 
     add_hline(slide, MARGIN_X, Inches(5.65), CONTENT_W, color=RULE_DARK, thickness_pt=0.75)
     footer_cols = [
-        ("01  總覽與資金調度", "總覽快訊 × FX Swap 與 Funding"),
-        ("02  Market Info", "地圖、研報、商品、定價與回測"),
+        ("01  總覽與 Market Info", "總覽快訊、地圖、商品、定價與回測"),
+        ("02  資金調度", "FX Swap 流動性 × Funding Dashboard"),
         ("03  Trader Daily & 資料", "績效、Trade Sheet、複盤與稽核"),
     ]
     for i, (head, desc) in enumerate(footer_cols):
@@ -339,8 +339,8 @@ def build_slide_02_thesis(prs: Presentation) -> None:
     rw = Inches(6.903)
     blocks = [
         ("01", "總覽與每日市場快訊（p.3–4）", "盤前總覽、12M 宏觀熱力圖與全球新聞跨資產影響。"),
-        ("02", "資金調度（p.5–6）", "FX Swap 流動性（11 子分頁）與六幣別 Funding Dashboard。"),
-        ("03", "Market Info（p.7–16）", "國際政治、國家地圖、研報、商品反應、定價、驚喜、籌碼、溢酬與回測。"),
+        ("02", "Market Info（p.5–14）", "國際政治、國家地圖、研報、商品反應、定價、驚喜、籌碼、溢酬與回測。"),
+        ("03", "資金調度（p.15–16）", "FX Swap 流動性（11 子分頁）與六幣別 Funding Dashboard。"),
         ("04", "Trader Daily（p.17–19）", "績效表現（Murex/BBG）、Trade Sheet（Carry 試算）與每日複盤。"),
         ("05", "資料管理（p.20）", "獨立資料治理底座：Bloomberg 連線控制、來源核對與 SQLite 稽核。"),
     ]
@@ -405,9 +405,9 @@ def build_slide_04_market_brief(prs: Presentation) -> None:
 def build_slide_05_fx_liquidity(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Block 2  ·  資金調度：FX Swap 流動性", "p.5")
+    add_folio(slide, "Block 3  ·  資金調度：FX Swap 流動性", "p.15")
 
-    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "BLOCK 2  ·  資金調度 (1/2)  ·  FX SWAP 流動性（11 子分頁）", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "BLOCK 3  ·  資金調度 (1/2)  ·  FX SWAP 流動性（11 子分頁）", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "專為資金調度設計的 11 個子分頁：定價、基差、Turn 與歷史進場日曆", size=23, color=INK, bold=True)
     add_hline(slide, MARGIN_X, Inches(1.78), CONTENT_W, color=INK, thickness_pt=1.0)
 
@@ -440,10 +440,10 @@ def build_slide_05_fx_liquidity(prs: Presentation) -> None:
 def build_slide_06_funding(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Block 2  ·  資金調度：Funding Dashboard", "p.6")
+    add_folio(slide, "Block 3  ·  資金調度：Funding Dashboard", "p.16")
 
     lw = Inches(7.15)
-    add_text(slide, MARGIN_X, Inches(0.86), lw, Inches(0.30), "BLOCK 2  ·  資金調度 (2/2)  ·  XCCY GLOBAL FUNDING", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.86), lw, Inches(0.30), "BLOCK 3  ·  資金調度 (2/2)  ·  XCCY GLOBAL FUNDING", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.20), lw, Inches(0.50), "六幣別資金成本、歷史百分位與鬆緊訊號", size=24, color=INK, bold=True)
 
     table_top = Inches(1.92)
@@ -487,9 +487,9 @@ def build_slide_06_funding(prs: Presentation) -> None:
 def build_slide_07_market_overview(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：國際政治與國家市場地圖",
-        page_num="p.7",
-        kicker="BLOCK 3  ·  MARKET INFO (1/10)  ·  國際政治與互動 & 國家市場地圖",
+        folio="Block 2  ·  Market Info：國際政治與國家市場地圖",
+        page_num="p.5",
+        kicker="BLOCK 2  ·  MARKET INFO (1/10)  ·  國際政治與互動 & 國家市場地圖",
         title="七國深度市場地圖與跨國政經催化劑追蹤",
         subtitle="涵蓋 US、UK、EA（含 DE/FR/IT/ES 獨立主權頁），並於上方獨立設置國際政治工作區。",
         steps=[
@@ -508,9 +508,9 @@ def build_slide_07_market_overview(prs: Presentation) -> None:
 def build_slide_08_market_deep_dive(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Block 3  ·  Market Info：國家市場地圖進階子模組", "p.8")
+    add_folio(slide, "Block 2  ·  Market Info：國家市場地圖進階子模組", "p.6")
 
-    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "BLOCK 3  ·  MARKET INFO (2/10)  ·  國家市場地圖進階功能", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "BLOCK 2  ·  MARKET INFO (2/10)  ·  國家市場地圖進階功能", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "發債標售、跨境資金流、區域經濟帳與統一事件曆操作", size=24, color=INK, bold=True)
     add_hline(slide, MARGIN_X, Inches(1.78), CONTENT_W, color=INK, thickness_pt=1.0)
 
@@ -562,9 +562,9 @@ def build_slide_08_market_deep_dive(prs: Presentation) -> None:
 def build_slide_09_reports(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：報告與 Commentary",
-        page_num="p.9",
-        kicker="BLOCK 3  ·  MARKET INFO (3/10)  ·  報告與 COMMENTARY",
+        folio="Block 2  ·  Market Info：報告與 Commentary",
+        page_num="p.7",
+        kicker="BLOCK 2  ·  MARKET INFO (3/10)  ·  報告與 COMMENTARY",
         title="將券商研報轉化為可追蹤、可下單的交易主題",
         subtitle="收錄 Barclays、Citi、JPM 等研究報告，支援原版 PDF 離線調閱與三段式結構化萃取。",
         steps=[
@@ -583,9 +583,9 @@ def build_slide_09_reports(prs: Presentation) -> None:
 def build_slide_10_products(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：商品反應",
-        page_num="p.10",
-        kicker="BLOCK 3  ·  MARKET INFO (4/10)  ·  商品反應 (PRODUCT REACTIONS)",
+        folio="Block 2  ·  Market Info：商品反應",
+        page_num="p.8",
+        kicker="BLOCK 2  ·  MARKET INFO (4/10)  ·  商品反應 (PRODUCT REACTIONS)",
         title="利率、Swap Spread、Credit 與 FX Swap 遠期點反應",
         subtitle="覆蓋 145 項商品之 Daily / Weekly / Monthly / 3M 變動與趨勢小圖，支援背景更新近六個月日線。",
         steps=[
@@ -604,9 +604,9 @@ def build_slide_10_products(prs: Presentation) -> None:
 def build_slide_11_pricing(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：Central Bank Pricing",
-        page_num="p.11",
-        kicker="BLOCK 3  ·  MARKET INFO (5/10)  ·  CENTRAL BANK PRICING",
+        folio="Block 2  ·  Market Info：Central Bank Pricing",
+        page_num="p.9",
+        kicker="BLOCK 2  ·  MARKET INFO (5/10)  ·  CENTRAL BANK PRICING",
         title="逐場央行會議隱含利率登錄、預測對照與短端 OIS 試算",
         subtitle="支援 Fed、BoE 與 ECB 逐場會議定價追蹤，嚴格區分「公開歷史快照」與「交易台登錄」。",
         steps=[
@@ -625,9 +625,9 @@ def build_slide_11_pricing(prs: Presentation) -> None:
 def build_slide_12_surprise(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：Economic Surprise",
-        page_num="p.12",
-        kicker="BLOCK 3  ·  MARKET INFO (6/10)  ·  ECONOMIC SURPRISE",
+        folio="Block 2  ·  Market Info：Economic Surprise",
+        page_num="p.10",
+        kicker="BLOCK 2  ·  MARKET INFO (6/10)  ·  ECONOMIC SURPRISE",
         title="經濟數據預期差 Z-score 與公布後盤中事件窗反應",
         subtitle="背景依 Bloomberg 日曆自動擷取近 950 天歷史與未來 45 天公布，於公布後 5/30/120 分鐘補齊盤中行情。",
         steps=[
@@ -646,9 +646,9 @@ def build_slide_12_surprise(prs: Presentation) -> None:
 def build_slide_13_positioning(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：Market Positioning",
-        page_num="p.13",
-        kicker="BLOCK 3  ·  MARKET INFO (7/10)  ·  MARKET POSITIONING (CFTC TFF)",
+        folio="Block 2  ·  Market Info：Market Positioning",
+        page_num="p.11",
+        kicker="BLOCK 2  ·  MARKET INFO (7/10)  ·  MARKET POSITIONING (CFTC TFF)",
         title="美國公債期貨籌碼分佈、多空擁擠度與集中度監控",
         subtitle="串接 CFTC TFF 期貨週報（快取 8 小時，可按「更新資料」重查），涵蓋 2Y 至 Ultra Bond 六大合約。",
         steps=[
@@ -667,9 +667,9 @@ def build_slide_13_positioning(prs: Presentation) -> None:
 def build_slide_14_term_premium(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：Term Premium",
-        page_num="p.14",
-        kicker="BLOCK 3  ·  MARKET INFO (8/10)  ·  TERM PREMIUM (NY FED ACM)",
+        folio="Block 2  ·  Market Info：Term Premium",
+        page_num="p.12",
+        kicker="BLOCK 2  ·  MARKET INFO (8/10)  ·  TERM PREMIUM (NY FED ACM)",
         title="紐約聯準銀行 ACM 1Y–10Y 模型殖利率與期限溢酬拆解",
         subtitle="讀取 NY Fed ACM 日資料（快取 6 小時，可按「更新資料」重查），拆解長端利率驅動本質。",
         steps=[
@@ -688,9 +688,9 @@ def build_slide_14_term_premium(prs: Presentation) -> None:
 def build_slide_15_anomalies(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：每日異常掃描",
-        page_num="p.15",
-        kicker="BLOCK 3  ·  MARKET INFO (9/10)  ·  每日跳動範圍異常掃描",
+        folio="Block 2  ·  Market Info：每日異常掃描",
+        page_num="p.13",
+        kicker="BLOCK 2  ·  MARKET INFO (9/10)  ·  每日跳動範圍異常掃描",
         title="四步驟系統化捕捉跨市場統計異常跳動",
         subtitle="自動比對「掃描日變動」與「過去正常日變動均值」，避免人工盯盤遺漏尾端異動。",
         steps=[
@@ -709,9 +709,9 @@ def build_slide_15_anomalies(prs: Presentation) -> None:
 def build_slide_16_backtest(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
-        folio="Block 3  ·  Market Info：回測與機會",
-        page_num="p.16",
-        kicker="BLOCK 3  ·  MARKET INFO (10/10)  ·  回測與機會（145 商品 + Curve / 利差）",
+        folio="Block 2  ·  Market Info：回測與機會",
+        page_num="p.14",
+        kicker="BLOCK 2  ·  MARKET INFO (10/10)  ·  回測與機會（145 商品 + Curve / 利差）",
         title="偏離掃描、研報原文核對與本金加減碼模擬",
         subtitle="開啟即自動掃描並配對近 30 天研報線索；支援動能/均值回歸、Curve (2s10s 等) 及跨國利差。",
         steps=[
@@ -927,11 +927,7 @@ def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path
     build_slide_03_overview(prs)
     build_slide_04_market_brief(prs)
 
-    # Block 2: 資金調度
-    build_slide_05_fx_liquidity(prs)
-    build_slide_06_funding(prs)
-
-    # Block 3: Market Info
+    # Block 2: Market Info
     build_slide_07_market_overview(prs)
     build_slide_08_market_deep_dive(prs)
     build_slide_09_reports(prs)
@@ -942,6 +938,10 @@ def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path
     build_slide_14_term_premium(prs)
     build_slide_15_anomalies(prs)
     build_slide_16_backtest(prs)
+
+    # Block 3: 資金調度
+    build_slide_05_fx_liquidity(prs)
+    build_slide_06_funding(prs)
 
     # Block 4: Trader Daily
     build_slide_17_positions(prs)
