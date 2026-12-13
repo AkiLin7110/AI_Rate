@@ -289,14 +289,14 @@ def build_slide_01_cover(prs: Presentation) -> None:
 
     add_text(
         slide, MARGIN_X, Inches(3.90), Inches(10.8), Inches(1.1),
-        "依工作台左側五大區塊順序，一頁一模組完整拆解 18 個實戰分頁之操作步驟與畫面實景，\n清楚區分「資金調度」、「Market Info」、「Trader Daily」與「資料管理」。",
+        "依工作台左側五大區塊順序，一頁一模組完整拆解 18 個實戰分頁之操作步驟與畫面實景，\n清楚區分「Market Info」、「Funding Market」、「Trader Daily」與「資料管理」。",
         size=16, color=MUTED, line_spacing=1.4,
     )
 
     add_hline(slide, MARGIN_X, Inches(5.65), CONTENT_W, color=RULE_DARK, thickness_pt=0.75)
     footer_cols = [
         ("01  總覽與 Market Info", "總覽快訊、地圖、商品、定價與回測"),
-        ("02  資金調度", "FX Swap 流動性 × Funding Dashboard"),
+        ("02  Funding Market", "FX Swap 流動性 × Funding Dashboard"),
         ("03  Trader Daily & 資料", "績效、Trade Sheet、複盤與稽核"),
     ]
     for i, (head, desc) in enumerate(footer_cols):
@@ -340,7 +340,7 @@ def build_slide_02_thesis(prs: Presentation) -> None:
     blocks = [
         ("01", "總覽與每日市場快訊（p.3–4）", "盤前總覽、12M 宏觀熱力圖與全球新聞跨資產影響。"),
         ("02", "Market Info（p.5–14）", "國際政治、國家地圖、研報、商品反應、定價、驚喜、籌碼、溢酬與回測。"),
-        ("03", "資金調度（p.15–16）", "FX Swap 流動性（11 子分頁）與六幣別 Funding Dashboard。"),
+        ("03", "Funding Market（p.15–16）", "FX Swap 流動性（11 子分頁）與六幣別 Funding Dashboard。"),
         ("04", "Trader Daily（p.17–19）", "績效表現（Murex/BBG）、Trade Sheet（Carry 試算）與每日複盤。"),
         ("05", "資料管理（p.20）", "獨立資料治理底座：Bloomberg 連線控制、來源核對與 SQLite 稽核。"),
     ]
@@ -400,14 +400,14 @@ def build_slide_04_market_brief(prs: Presentation) -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# BLOCK 2: 資金調度 — FX Swap 流動性 & Funding Dashboard (p.5–p.6)
+# BLOCK 3: Funding Market (p.15–p.16) — FX Swap 流動性 & Funding Dashboard
 # ═══════════════════════════════════════════════════════════════════════════════
 def build_slide_05_fx_liquidity(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Block 3  ·  資金調度：FX Swap 流動性", "p.15")
+    add_folio(slide, "Block 3  ·  Funding Market：FX Swap 流動性", "p.15")
 
-    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "BLOCK 3  ·  資金調度 (1/2)  ·  FX SWAP 流動性（11 子分頁）", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "BLOCK 3  ·  FUNDING MARKET (1/2)  ·  FX SWAP 流動性（11 子分頁）", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "專為資金調度設計的 11 個子分頁：定價、基差、Turn 與歷史進場日曆", size=23, color=INK, bold=True)
     add_hline(slide, MARGIN_X, Inches(1.78), CONTENT_W, color=INK, thickness_pt=1.0)
 
@@ -440,10 +440,10 @@ def build_slide_05_fx_liquidity(prs: Presentation) -> None:
 def build_slide_06_funding(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Block 3  ·  資金調度：Funding Dashboard", "p.16")
+    add_folio(slide, "Block 3  ·  Funding Market：Funding Dashboard", "p.16")
 
     lw = Inches(7.15)
-    add_text(slide, MARGIN_X, Inches(0.86), lw, Inches(0.30), "BLOCK 3  ·  資金調度 (2/2)  ·  XCCY GLOBAL FUNDING", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.86), lw, Inches(0.30), "BLOCK 3  ·  FUNDING MARKET (2/2)  ·  XCCY GLOBAL FUNDING", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.20), lw, Inches(0.50), "六幣別資金成本、歷史百分位與鬆緊訊號", size=24, color=INK, bold=True)
 
     table_top = Inches(1.92)
@@ -895,7 +895,7 @@ def build_slide_21_closing(prs: Presentation) -> None:
     add_text(slide, MARGIN_X, Inches(3.52), Inches(9.5), Inches(0.42), "五大區塊導入成果總結", size=15, color=MUTED, bold=True)
 
     takeaways = [
-        ("資金調度專章", "六幣別 Funding 與 11 個 FX Swap 模組管理換匯、基差與 Turn 成本。"),
+        ("Funding Market", "六幣別 Funding 與 11 個 FX Swap 模組管理換匯、基差與 Turn 成本。"),
         ("Market Info 閉環", "整合央行定價、數據驚喜、籌碼、期限溢酬、異常掃描與本金回測。"),
         ("Trader Daily & 治理", "Murex 帳本、Carry 試算、複盤與獨立資料核實保護，杜絕過期風險。"),
     ]
