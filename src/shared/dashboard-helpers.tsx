@@ -61,14 +61,6 @@ export const navSections = [
     ],
   },
   {
-    title: '資金調度',
-    tone: 'funding',
-    items: [
-      ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],
-      ['funding', WalletCards, 'Funding Dashboard'],
-    ],
-  },
-  {
     title: 'Market Info',
     tone: 'market',
     items: [
@@ -82,6 +74,14 @@ export const navSections = [
       ['term-premium', Gauge, 'Term Premium'],
       ['daily-anomalies', ChartNoAxesCombined, '每日異常掃描'],
       ['backtest', ChartNoAxesCombined, '回測與機會'],
+    ],
+  },
+  {
+    title: '資金調度',
+    tone: 'funding',
+    items: [
+      ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],
+      ['funding', WalletCards, 'Funding Dashboard'],
     ],
   },
   {
