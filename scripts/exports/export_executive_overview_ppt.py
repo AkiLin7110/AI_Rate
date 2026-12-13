@@ -371,27 +371,36 @@ def build_slide_02_thesis(prs: Presentation) -> None:
 def build_slide_03_data_controls(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Spotlight 01  ·  全域控制與資料管理", "p.3")
 
     panel_w = Inches(4.55)
     add_rect(slide, Inches(0), Inches(0), panel_w, SLIDE_H, INK)
-    add_text(slide, MARGIN_X, Inches(0.32), Inches(3.2), Inches(0.32), "SPOTLIGHT 01", size=14, color=MUTED, bold=True)
+
+    # Left dark panel header & content (high-contrast WHITE / MUTED on INK)
+    add_text(slide, MARGIN_X, Inches(0.28), Inches(3.55), Inches(0.32), "SINOPAC RATES DESK", size=14, color=MUTED, bold=True)
+    add_hline(slide, MARGIN_X, Inches(0.66), Inches(3.55), color=RULE_DARK, thickness_pt=0.75)
+
+    add_text(slide, MARGIN_X, Inches(0.88), Inches(3.4), Inches(0.32), "SPOTLIGHT 01", size=14, color=WHITE, bold=True)
     add_text(
-        slide, MARGIN_X, Inches(0.82), Inches(3.4), Inches(1.15),
+        slide, MARGIN_X, Inches(1.25), Inches(3.4), Inches(1.15),
         "全域控制列\n與資料管理",
         size=28, color=WHITE, bold=True, line_spacing=1.15,
     )
-    add_rect(slide, MARGIN_X, Inches(2.12), Inches(1.2), Pt(2.5), CRIMSON)
+    add_rect(slide, MARGIN_X, Inches(2.55), Inches(1.2), Pt(2.5), CRIMSON)
     add_text(
-        slide, MARGIN_X, Inches(2.38), Inches(3.4), Inches(1.4),
+        slide, MARGIN_X, Inches(2.82), Inches(3.4), Inches(1.15),
         "連線異常時系統即刻清除舊畫面，杜絕誤用過期報價。",
         size=14, color=MUTED, line_spacing=1.35,
     )
     add_screenshot(slide, "data.png", MARGIN_X, Inches(4.15), Inches(3.55), border_color=RULE_DARK)
     add_text(slide, MARGIN_X, Inches(6.65), Inches(3.2), Inches(0.35), "p.3", font_name=FONT_SERIF, size=14, color=WHITE, bold=True)
 
+    # Right light panel folio & steps (high-contrast SLATE / INK on PAPER)
     rx = Inches(4.90)
     rw = Inches(7.683)
+    add_text(slide, rx, Inches(0.28), Inches(6.0), Inches(0.32), "Spotlight 01  ·  全域控制與資料管理", size=14, color=SLATE, bold=True)
+    add_text(slide, Inches(10.8), Inches(0.28), Inches(1.783), Inches(0.32), "p.3", font_name=FONT_SERIF, size=14, color=CRIMSON, bold=True, align=PP_ALIGN.RIGHT)
+    add_hline(slide, rx, Inches(0.66), rw, color=RULE, thickness_pt=0.75)
+
     add_text(slide, rx, Inches(0.88), rw, Inches(0.35), "如何使用全域控制與「資料管理」分頁", size=15, color=CRIMSON, bold=True)
 
     controls = [
