@@ -432,7 +432,7 @@ def build_slide_04_overview(prs: Presentation) -> None:
             ("4. 點擊熱力圖格位下鑽明細", "點選任一格查看數值、官方版本與初估標記，再按「顯示所有國家」還原全市場。"),
         ],
         screenshot="overview.png",
-        takeaway_label="長官關注重點",
+        takeaway_label="資料口徑與邊界",
         takeaway_text="嚴格區分「已核實發布資料」與「即時行情」，核心指標缺值時絕不混接或補零。",
         shot_left=False,
     )
@@ -494,7 +494,7 @@ def build_slide_07_market_deep_dive(prs: Presentation) -> None:
     set_bg(slide, PAPER)
     add_folio(slide, "操作指南  ·  國家市場地圖進階子模組", "p.7")
 
-    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "國家市場地圖進階功能（長官常問之供需、區域與日程查詢）", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "國家市場地圖進階功能 · 供需、區域與統一事件曆", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "發債標售、跨境資金流、區域經濟帳與統一事件曆操作", size=24, color=INK, bold=True)
     add_hline(slide, MARGIN_X, Inches(1.78), CONTENT_W, color=INK, thickness_pt=1.0)
 
@@ -695,7 +695,7 @@ def build_slide_12_surprise(prs: Presentation) -> None:
             ("4. 對照「相似公布」歷史反應", "僅採用完整分鐘收盤報價，缺任一端顯示「—」，絕不以鄰近分鐘或日線代替。"),
         ],
         screenshot="surprise.png",
-        takeaway_label="長官關注重點",
+        takeaway_label="資料口徑與邊界",
         takeaway_text="工作台執行期間自動補齊盤中事件窗；同時公布的指標會明示共用行情，不強行歸因。",
         shot_left=True,
     )
