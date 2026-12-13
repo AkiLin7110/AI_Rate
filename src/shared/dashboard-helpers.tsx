@@ -77,7 +77,7 @@ export const navSections = [
     ],
   },
   {
-    title: '資金調度',
+    title: 'Funding Market',
     tone: 'funding',
     items: [
       ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],

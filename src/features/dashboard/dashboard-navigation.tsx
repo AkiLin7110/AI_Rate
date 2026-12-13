@@ -113,6 +113,7 @@ function NavigationItems({
               : 'w-full gap-3 px-3 py-2.5 text-left text-sm',
             collapsed && 'justify-center p-2.5',
             title && 'p-2',
+            mobile && funding && 'px-1.5',
             active ? colors.active : colors.idle,
           )}
         >
@@ -148,6 +149,7 @@ function NavigationItems({
               mobile
                 ? 'shrink-0 border-r px-1.5 text-[11px] font-semibold whitespace-nowrap'
                 : 'flex items-center gap-3 px-2 pt-1.5 text-xs font-semibold tracking-wider after:h-px after:flex-1',
+              mobile && funding && 'px-1',
               colors.label,
             )}
           >

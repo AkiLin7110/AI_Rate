@@ -73,7 +73,7 @@ def main():
                         page.goto(base)
                         sidebar = page.get_by_role(
                             "navigation", name="主要功能", exact=True
-                        ).get_by_role("group", name="資金調度", exact=True)
+                        ).get_by_role("group", name="Funding Market", exact=True)
                         expect(sidebar.get_by_role("button")).to_have_count(2)
                         funding = sidebar.get_by_role(
                             "button", name="Funding Dashboard", exact=True
@@ -175,13 +175,13 @@ def main():
                         expect(funding).to_have_attribute("aria-current", "page")
                         page.get_by_role("button", name="展開側邊選單").click()
                         expect(
-                            sidebar.get_by_text("資金調度", exact=True)
+                            sidebar.get_by_text("Funding Market", exact=True)
                         ).to_be_visible()
 
                         page.set_viewport_size({"width": 390, "height": 844})
                         mobile = page.get_by_role(
                             "navigation", name="主要功能行動版", exact=True
-                        ).get_by_role("group", name="資金調度", exact=True)
+                        ).get_by_role("group", name="Funding Market", exact=True)
                         expect(mobile.get_by_role("button")).to_have_count(2)
                         mobile.get_by_role(
                             "button", name="FX Swap 流動性", exact=True
