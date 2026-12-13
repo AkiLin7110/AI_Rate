@@ -392,7 +392,6 @@ def build_slide_03_data_controls(prs: Presentation) -> None:
         size=14, color=MUTED, line_spacing=1.35,
     )
     add_screenshot(slide, "data.png", MARGIN_X, Inches(4.15), Inches(3.55), border_color=RULE_DARK)
-    add_text(slide, MARGIN_X, Inches(6.65), Inches(3.2), Inches(0.35), "p.3", font_name=FONT_SERIF, size=14, color=WHITE, bold=True)
 
     # Right light panel folio & steps (high-contrast SLATE / INK on PAPER)
     rx = Inches(4.90)
