@@ -384,10 +384,10 @@ def build_slide_02_thesis(prs: Presentation) -> None:
     rw = Inches(6.903)
     blocks = [
         ("01", "總覽與每日市場快訊（p.3–6）", "總覽刷新/熱力圖下鑽，與全球新聞跨資產影響及中文重點。"),
-        ("02", "Market Info（p.7–19）", "國際政治、國家地圖各子頁、研報、商品、\n定價、驚喜、籌碼、溢酬與回測。"),
-        ("03", "Funding Market（p.20–22）", "FX Swap（CIP/Basis/監控/晨會摘要）與六幣別 Funding Dashboard。"),
-        ("04", "Trader Daily（p.23–25）", "績效表現（Murex/Curve）、Trade Sheet（Carry 試算）與每日複盤。"),
-        ("05", "資料管理（p.26）", "獨立資料治理底座：Bloomberg 連線控制、來源核對與 SQLite 稽核。"),
+        ("02", "Market Info（p.7–20）", "國際政治、國家地圖 9 子頁、研報、商品、\n定價、驚喜、籌碼、溢酬與回測。"),
+        ("03", "Funding Market（p.21–23）", "FX Swap（CIP/Basis/監控/晨會摘要）與六幣別 Funding Dashboard。"),
+        ("04", "Trader Daily（p.24–26）", "績效表現（Murex/Curve）、Trade Sheet（Carry 試算）與每日複盤。"),
+        ("05", "資料管理（p.27）", "獨立資料治理底座：Bloomberg 連線控制、來源核對與 SQLite 稽核。"),
     ]
     by = Inches(0.92)
     for idx, (num, title, desc) in enumerate(blocks):
@@ -488,90 +488,109 @@ def build_slide_06_brief_2(prs: Presentation) -> None:
 def build_slide_07_international_market(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
-        folio="Block 2  ·  Market Info：國際政治與國家地圖總覽",
+        folio="Block 2  ·  Market Info：國際政治與國家地圖 (1. 總覽)",
         page_num="p.7",
-        kicker="BLOCK 2  ·  MARKET INFO (1/13)  ·  國際政治 & 國家地圖總覽",
-        title="國際政治與互動 & 國家市場地圖：跨國事件與七國總覽",
+        kicker="BLOCK 2  ·  MARKET INFO (1/14)  ·  國際政治 & 國家地圖：1. 總覽",
+        title="國際政治與互動 & 國家市場地圖（一）：總覽",
         left_step=(
-            "1.「國際政治與互動」分層追蹤",
+            "「國際政治與互動」分層追蹤",
             "追蹤 EU-US 貿易、國防融資與 NATO 支出，\n右側同步列出 G20/IMF/Jackson Hole 會議曆。",
             "international.png",
         ),
         right_step=(
-            "2.「國家市場地圖」切換七國與總覽",
-            "切至 US/UK/EA/DE/FR/IT/ES 檢視四大摘要卡、\n已核對央行決議與本國最近刷新變更。",
+            "1. 國家地圖「總覽」：七國摘要與決議",
+            "切換 US/UK/EA/DE/FR/IT/ES 看四大摘要卡、\n已核對央行決議與本國最近刷新變更。",
             "market.png",
         ),
     )
 
 
-def build_slide_08_market_forecast_wage(prs: Presentation) -> None:
+def build_slide_08_market_macro_cb(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
-        folio="Block 2  ·  Market Info：央行預測與調薪排程",
+        folio="Block 2  ·  Market Info：國家地圖 (2. Macro / 3. 央行)",
         page_num="p.8",
-        kicker="BLOCK 2  ·  MARKET INFO (2/13)  ·  國家市場地圖子分頁",
-        title="國家市場地圖（二）：央行預測路徑與調薪協商排程",
+        kicker="BLOCK 2  ·  MARKET INFO (2/14)  ·  國家地圖：2. MACRO & 3. 央行",
+        title="國家市場地圖（二）：Macro 調薪排程與央行立場",
         left_step=(
-            "3.「央行預測路徑」歷次版本比對",
-            "並列 Fed/BoE/ECB 本次、上次與修正百分點，\n同期間同情境相減，不混作政策承諾。",
-            "market_forecast.png",
+            "2.「Macro」指標序列與調薪協商排程",
+            "檢視完整序列、12M 熱力圖與調薪協商制度，\n明確區分協約到期日、最低工資與統計發布日。",
+            "market_wage.png",
         ),
         right_step=(
-            "4.「Macro → 調薪協商排程與慣例」",
-            "收錄七國協商週期、德國 WSI 到期日曆與英國\n最低工資節點，明確區分統計日與談判日。",
-            "market_wage.png",
+            "3.「央行」決議投票與通膨廣度",
+            "查閱委員投票、官員鷹鴿立場（附證據日期），\n及 ECB 15 輪值票與 21/27 票通膨廣度比較。",
+            "market_cb.png",
         ),
     )
 
 
-def build_slide_09_market_regional_politics(prs: Presentation) -> None:
+def build_slide_09_market_forecast_fiscal(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
-        folio="Block 2  ·  Market Info：區域產業與政治風險",
+        folio="Block 2  ·  Market Info：國家地圖 (4. 央行預測 / 5. 財政)",
         page_num="p.9",
-        kicker="BLOCK 2  ·  MARKET INFO (3/13)  ·  國家市場地圖子分頁",
-        title="國家市場地圖（三）：區域經濟地圖與政治風險",
+        kicker="BLOCK 2  ·  MARKET INFO (3/14)  ·  國家地圖：4. 央行預測路徑 & 5. 財政",
+        title="國家市場地圖（三）：央行預測路徑與財政標售",
         left_step=(
-            "5.「區域與產業」152 選區與 805 成分股",
-            "依 GDP/GVA 或薪資分位著色，點選區域可展開\n比較表，下方可搜尋七大指數成分股營收。",
+            "4.「央行預測路徑」歷次版本比對",
+            "並列 Fed/BoE/ECB 本次、上次與修正百分點，\n同期間同情境相減，不混作政策承諾。",
+            "market_forecast.png",
+        ),
+        right_step=(
+            "5.「財政」發債標售與跨境資金流",
+            "切換「公債標售」看近 6/12/24 場倍數與供給，\n並查美國 TIC（含台灣）及 ECB 跨境資金流。",
+            "market_fiscal.png",
+        ),
+    )
+
+
+def build_slide_10_market_regional_politics(prs: Presentation) -> None:
+    build_two_step_pair_slide(
+        prs,
+        folio="Block 2  ·  Market Info：國家地圖 (6. 區域 / 7. 政治)",
+        page_num="p.10",
+        kicker="BLOCK 2  ·  MARKET INFO (4/14)  ·  國家地圖：6. 區域與產業 & 7. 政治風險地圖",
+        title="國家市場地圖（四）：區域經濟地圖與政治風險",
+        left_step=(
+            "6.「區域與產業」152 選區與 805 成分股",
+            "依 GDP/GVA 或薪資分位著色，點選區域展開\n比較表，下方可搜尋七大指數成分股營收。",
             "market_regional.png",
         ),
         right_step=(
-            "6.「政治風險地圖」149 筆首長名冊",
+            "7.「政治風險地圖」149 筆首長名冊",
             "切換「各區執政黨」與「綜合監測」，地圖或清單\n點選即顯示執政組成、日期與官方來源。",
             "market_politics.png",
         ),
     )
 
 
-def build_slide_10_market_calendar(prs: Presentation) -> None:
-    build_standard_module_slide(
+def build_slide_11_market_energy_calendar(prs: Presentation) -> None:
+    build_two_step_pair_slide(
         prs,
-        folio="Block 2  ·  Market Info：統一事件曆與財政標售",
-        page_num="p.10",
-        kicker="BLOCK 2  ·  MARKET INFO (4/13)  ·  CALENDAR & RATES 與財政",
-        title="統一 Calendar（123 筆核實事件）與財政標售 / 跨境資金流",
-        subtitle="整合七市場經濟數據、央行會議、財政標售、選舉與調薪事件，並追蹤發債與 TIC/ECB 資金流。",
-        steps=[
-            ("7.「統一 Calendar」彩色標籤交叉篩選", "點選上方彩色類型標籤即可交叉過濾月曆、單日明細與索引；區分確切日與僅月份排程。"),
-            ("8.「財政 → 發債與標售」", "切換「公債標售」檢視近 6/12/24 場投標倍數與 30 日供給（美 TreasuryDirect、英 DMO、歐各國）。"),
-            ("9.「財政 → 跨境資金流」", "切換看美國 TIC 月報（含台灣）或 ECB 國際收支統計近 12–36 月中長期公債淨買賣。"),
-            ("10.「能源風險」與「央行」", "追蹤天然氣/電力對通膨傳導，以及 ECB 15/21/27 票通膨廣度。"),
-        ],
-        screenshot="market_calendar.png",
-        takeaway_label="資料可追溯性",
-        takeaway_text="每筆日曆事件與發債/資金流皆保留原來源當地日期、原始口徑與回查日，不跨國混加。",
-        shot_left=True,
+        folio="Block 2  ·  Market Info：國家地圖 (8. 能源 / 9. Calendar)",
+        page_num="p.11",
+        kicker="BLOCK 2  ·  MARKET INFO (5/14)  ·  國家地圖：8. 能源風險 & 9. CALENDAR",
+        title="國家市場地圖（五）：能源風險與統一事件曆",
+        left_step=(
+            "8.「能源風險」價格與供應傳導",
+            "追蹤天然氣、電力價格與能源供應結構指標，\n評估對各國通膨與工業成本之邊際影響。",
+            "market_energy.png",
+        ),
+        right_step=(
+            "9.「Calendar」123 筆統一核實事件曆",
+            "整合數據、央行、標售、選舉與調薪事件，\n點選上方彩色類型標籤即可交叉篩選。",
+            "market_calendar.png",
+        ),
     )
 
 
-def build_slide_11_reports(prs: Presentation) -> None:
+def build_slide_12_reports(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
         folio="Block 2  ·  Market Info：報告與 Commentary",
-        page_num="p.11",
-        kicker="BLOCK 2  ·  MARKET INFO (5/13)  ·  報告與 COMMENTARY",
+        page_num="p.12",
+        kicker="BLOCK 2  ·  MARKET INFO (6/14)  ·  報告與 COMMENTARY",
         title="將券商研報轉化為可追蹤、可下單的交易主題",
         subtitle="收錄 Barclays、Citi、JPM 等研究報告，支援原版 PDF 離線調閱與三段式結構化萃取。",
         steps=[
@@ -591,8 +610,8 @@ def build_slide_12_products_1(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
         folio="Block 2  ·  Market Info：商品反應 (1/2)",
-        page_num="p.12",
-        kicker="BLOCK 2  ·  MARKET INFO (6/13)  ·  商品反應 STEPS 1 & 2",
+        page_num="p.13",
+        kicker="BLOCK 2  ·  MARKET INFO (7/14)  ·  商品反應 STEPS 1 & 2",
         title="商品反應（一）：利率公債 / Swap Spread 與 Credit",
         left_step=(
             "1.「利率」切換公債 / IRS·OIS / Swap Spread",
@@ -611,8 +630,8 @@ def build_slide_13_products_2(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
         folio="Block 2  ·  Market Info：商品反應 (2/2)",
-        page_num="p.13",
-        kicker="BLOCK 2  ·  MARKET INFO (7/13)  ·  商品反應 STEPS 3 & 4",
+        page_num="p.14",
+        kicker="BLOCK 2  ·  MARKET INFO (8/14)  ·  商品反應 STEPS 3 & 4",
         title="商品反應（二）：FX Swap 市場 30 商品與來源核對",
         subtitle="列出 6 幣對（EUR/GBP/JPY/AUD/NZD/SGD）1W–1Y 原生遠期點，並支援一鍵跳轉深度研究。",
         steps=[
@@ -632,8 +651,8 @@ def build_slide_14_pricing(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
         folio="Block 2  ·  Market Info：Central Bank Pricing",
-        page_num="p.14",
-        kicker="BLOCK 2  ·  MARKET INFO (8/13)  ·  CENTRAL BANK PRICING",
+        page_num="p.15",
+        kicker="BLOCK 2  ·  MARKET INFO (9/14)  ·  CENTRAL BANK PRICING",
         title="逐場央行會議隱含利率登錄、預測對照與短端 OIS 試算",
         subtitle="支援 Fed、BoE 與 ECB 逐場會議定價追蹤，嚴格區分「公開歷史快照」與「交易台登錄」。",
         steps=[
@@ -653,8 +672,8 @@ def build_slide_15_surprise(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
         folio="Block 2  ·  Market Info：Economic Surprise",
-        page_num="p.15",
-        kicker="BLOCK 2  ·  MARKET INFO (9/13)  ·  ECONOMIC SURPRISE",
+        page_num="p.16",
+        kicker="BLOCK 2  ·  MARKET INFO (10/14)  ·  ECONOMIC SURPRISE",
         title="經濟數據預期差 Z-score 與公布後盤中事件窗反應",
         subtitle="背景依 Bloomberg 日曆自動擷取近 950 天歷史與未來 45 天公布，於公布後 5/30/120 分鐘補齊盤中行情。",
         steps=[
@@ -674,8 +693,8 @@ def build_slide_16_positioning(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
         folio="Block 2  ·  Market Info：Market Positioning",
-        page_num="p.16",
-        kicker="BLOCK 2  ·  MARKET INFO (10/13)  ·  MARKET POSITIONING (CFTC TFF)",
+        page_num="p.17",
+        kicker="BLOCK 2  ·  MARKET INFO (11/14)  ·  MARKET POSITIONING (CFTC TFF)",
         title="美國公債期貨籌碼分佈、多空擁擠度與集中度監控",
         subtitle="串接 CFTC TFF 期貨週報（快取 8 小時，可按「更新資料」重查），涵蓋 2Y 至 Ultra Bond 六大合約。",
         steps=[
@@ -695,8 +714,8 @@ def build_slide_17_term_premium(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
         folio="Block 2  ·  Market Info：Term Premium",
-        page_num="p.17",
-        kicker="BLOCK 2  ·  MARKET INFO (11/13)  ·  TERM PREMIUM (NY FED ACM)",
+        page_num="p.18",
+        kicker="BLOCK 2  ·  MARKET INFO (12/14)  ·  TERM PREMIUM (NY FED ACM)",
         title="紐約聯準銀行 ACM 1Y–10Y 模型殖利率與期限溢酬拆解",
         subtitle="讀取 NY Fed ACM 日資料（快取 6 小時，可按「更新資料」重查），拆解長端利率驅動本質。",
         steps=[
@@ -716,8 +735,8 @@ def build_slide_18_anomalies(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
         folio="Block 2  ·  Market Info：每日異常掃描",
-        page_num="p.18",
-        kicker="BLOCK 2  ·  MARKET INFO (12/13)  ·  每日跳動範圍異常掃描",
+        page_num="p.19",
+        kicker="BLOCK 2  ·  MARKET INFO (13/14)  ·  每日跳動範圍異常掃描",
         title="四步驟系統化捕捉跨市場統計異常跳動",
         subtitle="自動比對「掃描日變動」與「過去正常日變動均值」，避免人工盯盤遺漏尾端異動。",
         steps=[
@@ -737,8 +756,8 @@ def build_slide_19_backtest(prs: Presentation) -> None:
     build_standard_module_slide(
         prs,
         folio="Block 2  ·  Market Info：回測與機會",
-        page_num="p.19",
-        kicker="BLOCK 2  ·  MARKET INFO (13/13)  ·  回測與機會（145 商品 + Curve / 利差）",
+        page_num="p.20",
+        kicker="BLOCK 2  ·  MARKET INFO (14/14)  ·  回測與機會（145 商品 + Curve / 利差）",
         title="偏離掃描、研報原文核對與本金加減碼模擬",
         subtitle="開啟即自動掃描並配對近 30 天研報線索；支援動能/均值回歸、Curve (2s10s 等) 及跨國利差。",
         steps=[
@@ -761,7 +780,7 @@ def build_slide_20_fx_1(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
         folio="Block 3  ·  Funding Market：FX Swap (1/2)",
-        page_num="p.20",
+        page_num="p.21",
         kicker="BLOCK 3  ·  FUNDING MARKET (1/3)  ·  FX SWAP 總覽與定價",
         title="FX Swap（一）：五幣對研究總覽與 CIP 定價試算",
         left_step=(
@@ -781,7 +800,7 @@ def build_slide_21_fx_2(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
         folio="Block 3  ·  Funding Market：FX Swap (2/2)",
-        page_num="p.21",
+        page_num="p.22",
         kicker="BLOCK 3  ·  FUNDING MARKET (2/3)  ·  FX SWAP 監控與晨會",
         title="FX Swap（二）：每日監控情境診斷與 90 秒晨會摘要",
         left_step=(
@@ -801,7 +820,7 @@ def build_slide_22_funding(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
         folio="Block 3  ·  Funding Market：Funding Dashboard",
-        page_num="p.22",
+        page_num="p.23",
         kicker="BLOCK 3  ·  FUNDING MARKET (3/3)  ·  XCCY GLOBAL FUNDING",
         title="Funding Dashboard：六幣別摘要訊號與資金指標明細",
         left_step=(
@@ -824,7 +843,7 @@ def build_slide_23_positions(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
         folio="Block 4  ·  Trader Daily：績效表現",
-        page_num="p.23",
+        page_num="p.24",
         kicker="BLOCK 4  ·  TRADER DAILY (1/3)  ·  績效表現 (POSITIONS)",
         title="績效表現：三來源損益總覽與 Curve 組合逐批成交",
         left_step=(
@@ -844,7 +863,7 @@ def build_slide_24_trades(prs: Presentation) -> None:
     build_two_step_pair_slide(
         prs,
         folio="Block 4  ·  Trader Daily：Trade Sheet",
-        page_num="p.24",
+        page_num="p.25",
         kicker="BLOCK 4  ·  TRADER DAILY (2/3)  ·  TRADE SHEET (TRADES)",
         title="Trade Sheet：預計交易計畫與開倉前 Carry & Roll-down 試算",
         left_step=(
@@ -863,7 +882,7 @@ def build_slide_24_trades(prs: Presentation) -> None:
 def build_slide_25_review_workflow(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Block 4  ·  Trader Daily：每日複盤 & 全日作業節奏", "p.25")
+    add_folio(slide, "Block 4  ·  Trader Daily：每日複盤 & 全日作業節奏", "p.26")
 
     add_text(slide, MARGIN_X, Inches(0.82), Inches(7.5), Inches(0.30), "BLOCK 4  ·  TRADER DAILY (3/3)  ·  每日複盤與全日動線", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.14), Inches(7.8), Inches(0.45), "盤後複盤操作方式與交易室每日四階段節奏", size=22, color=INK, bold=True)
@@ -875,7 +894,7 @@ def build_slide_25_review_workflow(prs: Presentation) -> None:
         "收盤後於「每日複盤」填寫市場關鍵驅動因子、執行檢討與明日觀察重點，保存後自動歸檔至「已保存紀錄」形成長期交易日誌。",
         size=14, color=INK, line_spacing=1.28,
     )
-    add_screenshot(slide, "review.png", Inches(9.18), Inches(0.84), Inches(3.40), zoom_title="每日複盤 (Review)", page_num="p.25")
+    add_screenshot(slide, "review.png", Inches(9.18), Inches(0.84), Inches(3.40), zoom_title="每日複盤 (Review)", page_num="p.26")
 
     axis_y = Inches(4.75)
     add_hline(slide, MARGIN_X, axis_y, CONTENT_W, color=INK, thickness_pt=1.5)
@@ -929,12 +948,12 @@ def build_slide_26_data_controls(prs: Presentation) -> None:
         "獨立於交易執行之外，負責連線診斷與資料核實；異常時即刻清除舊畫面。",
         size=14, color=MUTED, line_spacing=1.35,
     )
-    add_screenshot(slide, "data.png", MARGIN_X, Inches(4.15), Inches(3.55), border_color=RULE_DARK, zoom_title="資料管理與全域控制列", page_num="p.26")
+    add_screenshot(slide, "data.png", MARGIN_X, Inches(4.15), Inches(3.55), border_color=RULE_DARK, zoom_title="資料管理與全域控制列", page_num="p.27")
 
     rx = Inches(4.90)
     rw = Inches(7.683)
     add_text(slide, rx, Inches(0.28), Inches(6.0), Inches(0.32), "Block 5  ·  資料管理與全域控制列", size=14, color=SLATE, bold=True)
-    add_text(slide, Inches(10.8), Inches(0.28), Inches(1.783), Inches(0.32), "p.26", font_name=FONT_SERIF, size=14, color=CRIMSON, bold=True, align=PP_ALIGN.RIGHT)
+    add_text(slide, Inches(10.8), Inches(0.28), Inches(1.783), Inches(0.32), "p.27", font_name=FONT_SERIF, size=14, color=CRIMSON, bold=True, align=PP_ALIGN.RIGHT)
     add_hline(slide, rx, Inches(0.66), rw, color=RULE, thickness_pt=0.75)
 
     add_text(slide, rx, Inches(0.88), rw, Inches(0.35), "如何使用全域控制與「資料管理」分頁", size=15, color=CRIMSON, bold=True)
@@ -971,7 +990,7 @@ def build_slide_26_data_controls(prs: Presentation) -> None:
 def build_slide_27_closing(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, INK)
-    add_folio(slide, "總結與核心價值", "p.27", dark=True)
+    add_folio(slide, "總結與核心價值", "p.28", dark=True)
 
     add_text(
         slide, MARGIN_X, Inches(1.40), Inches(11.2), Inches(1.4),
@@ -1077,12 +1096,13 @@ def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path
     build_slide_05_brief_1(prs)
     build_slide_06_brief_2(prs)
 
-    # Block 2: Market Info (p.7-p.19)
+    # Block 2: Market Info (p.7-p.20)
     build_slide_07_international_market(prs)
-    build_slide_08_market_forecast_wage(prs)
-    build_slide_09_market_regional_politics(prs)
-    build_slide_10_market_calendar(prs)
-    build_slide_11_reports(prs)
+    build_slide_08_market_macro_cb(prs)
+    build_slide_09_market_forecast_fiscal(prs)
+    build_slide_10_market_regional_politics(prs)
+    build_slide_11_market_energy_calendar(prs)
+    build_slide_12_reports(prs)
     build_slide_12_products_1(prs)
     build_slide_13_products_2(prs)
     build_slide_14_pricing(prs)
@@ -1115,7 +1135,7 @@ def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path
     target.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(target))
     print(f"[SUCCESS] Executive Overview PPT generated: {target}")
-    print(f"[INFO] Total slides: {len(prs.slides)} (27 main + {len(ZOOM_QUEUE)} zoom)")
+    print(f"[INFO] Total slides: {len(prs.slides)} ({len(prs.slides) - len(ZOOM_QUEUE)} main + {len(ZOOM_QUEUE)} zoom)")
     print(f"[INFO] File size: {target.stat().st_size:,} bytes")
     return target
 
