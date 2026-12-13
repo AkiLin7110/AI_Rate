@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 AI Rates Dashboard — Executive Overview & Detailed User Guide PPTX Generator
-Target Audience: Management / Head of Desk
-Focus: Up-to-date 18-Module Dashboard Guide, Dual-Track Architecture (Rates vs Funding/FX Swap),
-       Live Dashboard Screenshots, and Key Spotlights.
+Target Audience: Management / Head of Desk (Boss-Ready Deep-Dive)
+Focus: 1-Module-Per-Slide Detailed "How-To" for Every Feature (18 Views),
+       Dual-Track Architecture (Rates vs Funding/FX Swap), and Live Dashboard Screenshots.
 
 Design System (Editorial Design):
 - Palette: Primary Ink (#0F172A), Accent Crimson (#C8102E),
@@ -77,7 +77,7 @@ def add_vline(slide, left, top, height, color: RGBColor = RULE, thickness_pt: fl
 
 
 def add_screenshot(slide, filename: str, left, top, width, *, border_color: RGBColor = RULE) -> None:
-    """Embed a live dashboard screenshot with a sharp 0.5pt editorial hairline frame."""
+    """Embed a live dashboard screenshot with a sharp 0.75pt editorial hairline frame."""
     img_path = SHOTS_DIR / filename
     if not img_path.exists():
         return
@@ -192,7 +192,7 @@ def add_folio(slide, section: str, page_num: str, dark: bool = False) -> None:
     add_hline(slide, MARGIN_X, Inches(0.66), CONTENT_W, color=rule_c, thickness_pt=0.75)
 
 
-def add_step_list(slide, left, top, width, height, steps: list[tuple[str, str]], *, title_size: float = 15, body_size: float = 14, gap: float = 8):
+def add_step_list(slide, left, top, width, height, steps: list[tuple[str, str]], *, title_size: float = 15, body_size: float = 14, gap: float = 10):
     """Render numbered or labeled how-to steps cleanly without boxes."""
     items = []
     for idx, (label, detail) in enumerate(steps):
@@ -202,13 +202,58 @@ def add_step_list(slide, left, top, width, height, steps: list[tuple[str, str]],
             "size": body_size,
             "color": SLATE,
             "space_after": gap if idx < len(steps) - 1 else 0,
-            "line_spacing": 1.2,
+            "line_spacing": 1.22,
         })
     return add_paragraphs(slide, left, top, width, height, items)
 
 
+def build_standard_module_slide(
+    prs: Presentation,
+    *,
+    folio: str,
+    page_num: str,
+    kicker: str,
+    title: str,
+    subtitle: str,
+    steps: list[tuple[str, str]],
+    screenshot: str,
+    takeaway_label: str,
+    takeaway_text: str,
+    shot_left: bool = False,
+) -> None:
+    """Reusable asymmetric editorial layout for single-module deep-dives (supports left/right flip for visual rhythm)."""
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    set_bg(slide, PAPER)
+    add_folio(slide, folio, page_num)
+
+    add_text(slide, MARGIN_X, Inches(0.82), CONTENT_W, Inches(0.30), kicker, size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(1.16), CONTENT_W, Inches(0.48), title, size=24, color=INK, bold=True)
+    add_text(slide, MARGIN_X, Inches(1.66), CONTENT_W, Inches(0.36), subtitle, size=14, color=SLATE)
+    add_hline(slide, MARGIN_X, Inches(2.08), CONTENT_W, color=INK, thickness_pt=1.0)
+
+    if shot_left:
+        # Left: Screenshot (5.55") + Takeaway below; Right: Detailed 4 steps (5.75")
+        add_screenshot(slide, screenshot, MARGIN_X, Inches(2.26), Inches(5.55))
+        add_hline(slide, MARGIN_X, Inches(5.88), Inches(5.55), color=RULE, thickness_pt=0.75)
+        add_text(slide, MARGIN_X, Inches(6.00), Inches(5.55), Inches(0.30), takeaway_label, size=14, color=CRIMSON, bold=True)
+        add_text(slide, MARGIN_X, Inches(6.32), Inches(5.55), Inches(0.85), takeaway_text, size=14, color=INK, line_spacing=1.25)
+
+        add_vline(slide, Inches(6.55), Inches(2.26), Inches(4.85), color=RULE, thickness_pt=0.75)
+        add_step_list(slide, Inches(6.80), Inches(2.26), Inches(5.783), Inches(4.90), steps, title_size=15, body_size=14, gap=10)
+    else:
+        # Left: Detailed 4 steps (5.80"); Right: Screenshot (5.55") + Takeaway below
+        add_step_list(slide, MARGIN_X, Inches(2.26), Inches(5.80), Inches(4.90), steps, title_size=15, body_size=14, gap=10)
+        add_vline(slide, Inches(6.78), Inches(2.26), Inches(4.85), color=RULE, thickness_pt=0.75)
+
+        rx = Inches(7.03)
+        add_screenshot(slide, screenshot, rx, Inches(2.26), Inches(5.55))
+        add_hline(slide, rx, Inches(5.88), Inches(5.55), color=RULE, thickness_pt=0.75)
+        add_text(slide, rx, Inches(6.00), Inches(5.55), Inches(0.30), takeaway_label, size=14, color=CRIMSON, bold=True)
+        add_text(slide, rx, Inches(6.32), Inches(5.55), Inches(0.85), takeaway_text, size=14, color=INK, line_spacing=1.25)
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 1: Cover — Asymmetric Dark Editorial Poster
+# p.1: Cover — Asymmetric Dark Editorial Poster
 # ═══════════════════════════════════════════════════════════════════════════════
 def build_slide_01_cover(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
@@ -240,7 +285,7 @@ def build_slide_01_cover(prs: Presentation) -> None:
 
     add_text(
         slide, MARGIN_X, Inches(3.90), Inches(10.8), Inches(1.1),
-        "完整涵蓋工作台五大分區、18 個實戰分頁之畫面截圖、操作步驟與決策輸出，\n區分「利率方向性交易」與「FX Swap 資金調度」雙軌架構。",
+        "一頁一模組完整拆解 18 個實戰分頁的操作步驟、判讀指標、資料限制與畫面實景，\n區分「利率方向性交易」與「FX Swap 資金調度」雙軌架構。",
         size=16, color=MUTED, line_spacing=1.4,
     )
 
@@ -257,7 +302,7 @@ def build_slide_01_cover(prs: Presentation) -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 2: Executive Thesis & 5-Section Architecture — 40/60 Asymmetric Split
+# p.2: Executive Thesis & 5-Section Architecture — 40/60 Asymmetric Split
 # ═══════════════════════════════════════════════════════════════════════════════
 def build_slide_02_thesis(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
@@ -291,17 +336,17 @@ def build_slide_02_thesis(prs: Presentation) -> None:
     bands = [
         (
             "01",
-            "軌道 A｜Market Info 與宏觀情資（p.4–6, p.9–13）",
-            "涵蓋總覽、快訊、七國地圖、商品反應、Central Bank Pricing、Economic Surprise、Market Positioning、Term Premium、異常掃描、回測與研報。",
+            "軌道 A｜Market Info 與宏觀情資（p.4–8, p.11–17）",
+            "涵蓋總覽、快訊、七國地圖與標售、商品反應、Central Bank Pricing、Economic Surprise、Market Positioning、Term Premium、異常掃描、回測與研報。",
         ),
         (
             "02",
-            "軌道 B｜資金調度與 FX Swap 市場（p.7–8 專章）",
+            "軌道 B｜資金調度與 FX Swap 市場（p.9–10 專章）",
             "獨立服務跨幣別資金調度：結合六幣別 Funding 成本與五幣對 FX Swap 定價、基差反推、Turn 溢價與發債衝擊。",
         ),
         (
             "03",
-            "Trader Daily 與資料管理底座（p.3, p.14–15）",
+            "Trader Daily 與資料管理底座（p.3, p.18–20）",
             "整合 Trade Sheet（含 Carry 試算）、績效表現（BBG 與 Murex 人工帳本）、每日複盤及來源核對稽核。",
         ),
     ]
@@ -315,7 +360,7 @@ def build_slide_02_thesis(prs: Presentation) -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 3: Spotlight 01 & Data Management (`data` + Global Controls)
+# p.3: Spotlight 01 & Data Management (`data` + Global Controls)
 # ═══════════════════════════════════════════════════════════════════════════════
 def build_slide_03_data_controls(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
@@ -346,19 +391,19 @@ def build_slide_03_data_controls(prs: Presentation) -> None:
     controls = [
         (
             "1. 確認連線：左下角燈號與頂部控制列",
-            "查看 Windows / Parallels 連線狀態；斷線時點擊「重新連線本機服務」或「重新連線 Bloomberg」。",
+            "查看 Windows / Parallels / 內網 SSH 連線狀態；斷線時點擊「重新連線本機服務」或「重新連線 Bloomberg」，背景輪詢至恢復。",
         ),
         (
             "2. 來源核對徽章：Header 右側狀態標籤",
-            "確認顯示「來源核對完成」；懸停標籤可檢視待核對觀測值與央行發言數量。",
+            "確認顯示「來源核對完成」；懸停標籤可檢視待核對觀測值與央行發言數量，避免引用未查核數據。",
         ),
         (
             "3. 一鍵增量刷新：「更新數據」與「更新券報」",
-            "點擊頂部按鈕執行增量更新並顯示即時進度，完成後自動重載已核實資料。",
+            "點擊頂部按鈕執行增量更新並顯示即時進度；部分失敗時保留已完成項目並明列失敗來源。",
         ),
         (
             "4. 深度稽核：「資料管理」分頁",
-            "切換至此分頁可檢視來源連線狀態、完整查核清單與各資料表品質報告。",
+            "切換至此分頁檢視各 SQLite 資料庫狀態、完整查核清單與更新紀錄，供主管與風控抽查。",
         ),
     ]
     cy = Inches(1.38)
@@ -370,124 +415,166 @@ def build_slide_03_data_controls(prs: Presentation) -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 4: `overview` (總覽) & `market-brief` (每日市場快訊)
+# p.4: `overview` (總覽)
 # ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_04_overview_brief(prs: Presentation) -> None:
+def build_slide_04_overview(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="操作指南  ·  總覽 (Overview)",
+        page_num="p.4",
+        kicker="MODULE 01  ·  總覽 (OVERVIEW)",
+        title="盤前第一站：今日更新與 12 個月宏觀熱力圖",
+        subtitle="集中檢視七國已核實官方數據、本日刷新異動與政策環境鷹鴿冷暖。",
+        steps=[
+            ("1. 檢視「本日刷新內容」", "只列出刷新前後確實新增或變更的合格項目，未變動資料不誤標為新訊息。"),
+            ("2. 切換「最新已核實經濟數據」類別", "在通膨（含 PCE/RPI）、成長、就業、薪資、調查間切換，並註明統計期間與來源。"),
+            ("3. 切換「Heatmap」檢視 12 個月矩陣", "橫向為過去 12 個月、縱向為七大市場；資料不足格直接列明缺值或過舊原因。"),
+            ("4. 點擊熱力圖格位下鑽明細", "點選任一格查看數值、官方版本與初估標記，再按「顯示所有國家」還原全市場。"),
+        ],
+        screenshot="overview.png",
+        takeaway_label="長官關注重點",
+        takeaway_text="嚴格區分「已核實發布資料」與「即時行情」，核心指標缺值時絕不混接或補零。",
+        shot_left=False,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.5: `market-brief` (每日市場快訊)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_05_market_brief(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="操作指南  ·  每日市場快訊 (Market Brief)",
+        page_num="p.5",
+        kicker="MODULE 02  ·  每日市場快訊 (MARKET BRIEF)",
+        title="全球新聞彙整、跨資產影響與同日市場表現",
+        subtitle="整合 Reuters、Bloomberg、BBC 與 Fed/BoE/ECB 來源，每頁 12 則並保留 15 分鐘快取。",
+        steps=[
+            ("1. 設定截至日期、期間與市場分類", "選擇近 1/3/7 日與 Global/UK/EUR/Asia 分類，按「更新快訊」手動重抓來源。"),
+            ("2. 以「新聞來源」與「影響主題」篩選", "可依央行政策、通膨/能源、公債供給、地緣風險、匯率干預等七大主題過濾。"),
+            ("3. 展開「跨資產影響整理」", "自動統計則數最多的前三項主題，逐則查看利率、債券及匯率傳導條件。"),
+            ("4. 對照「同日市場表現」並跳轉", "並列既有 Bloomberg 日線公債、股市與匯率表現，可一鍵導向「商品反應」。"),
+        ],
+        screenshot="market_brief.png",
+        takeaway_label="使用邊界說明",
+        takeaway_text="規則式影響分析僅供線索整理，無共識數據與事件窗時不直接判定政策驚喜或因果。",
+        shot_left=True,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.6: `international` (國際政治與互動) & `market` (國家市場地圖總覽)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_06_market_overview(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="操作指南  ·  國際政治與國家市場地圖",
+        page_num="p.6",
+        kicker="MODULES 03 & 04  ·  國際政治與互動 & 國家市場地圖",
+        title="七國深度市場地圖與跨國政經催化劑追蹤",
+        subtitle="涵蓋 US、UK、EA（含 DE/FR/IT/ES 獨立主權頁），並於上方獨立設置國際政治工作區。",
+        steps=[
+            ("1.「國際政治與互動」分層檢視", "追蹤 EU-US 貿易、歐洲國防融資、UK-EU、NATO 支出與 G20/IMF/Jackson Hole 日程。"),
+            ("2. 進入「國家市場地圖」選國家與「總覽」", "看四張通膨/成長/就業/薪資摘要卡、已核對央行決議與本國最近刷新變更。"),
+            ("3. 切換「央行」與「央行預測路徑」", "查閱委員投票、官員鷹鴿證據日、EA21 HICP 廣度，以及歷次官方預測修正百分點。"),
+            ("4. 檢視「政治風險地圖」與「能源風險」", "地圖或清單搜尋 149 筆首長名冊與執政黨來源，並追蹤天然氣/電力對通膨傳導。"),
+        ],
+        screenshot="market.png",
+        takeaway_label="研究嚴謹度",
+        takeaway_text="官員鷹鴿標記皆附 evidence date；ECB 區分 15 輪值票與 21/27 研究觀察口徑，不混用。",
+        shot_left=False,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.7: `market` Deep-Dive (發債標售、跨境資金流、調薪排程、區域地圖、統一 Calendar)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_07_market_deep_dive(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "操作指南  ·  總覽與每日市場快訊", "p.4")
+    add_folio(slide, "操作指南  ·  國家市場地圖進階子模組", "p.7")
 
-    add_text(slide, MARGIN_X, Inches(0.82), CONTENT_W, Inches(0.48), "盤前第一站：「總覽」與「每日市場快訊」", size=24, color=INK, bold=True)
-    add_hline(slide, MARGIN_X, Inches(1.38), CONTENT_W, color=INK, thickness_pt=1.0)
-
-    col_w = Inches(5.60)
-    lx = MARGIN_X
-    rx = Inches(6.983)
-
-    add_text(slide, lx, Inches(1.52), col_w, Inches(0.30), "總覽 (OVERVIEW) — 今日更新與 12M 熱力圖", size=14, color=CRIMSON, bold=True)
-    add_step_list(slide, lx, Inches(1.88), col_w, Inches(2.2), [
-        ("1. 檢視「今日更新」與 12 個月熱力圖", "確認當日官方數據摘要，切換 Heatmap 比較七國鷹鴿壓力。"),
-        ("2. 點擊熱力圖格位下鑽明細", "點擊任一格可看官方版本、初估與歷史序列；點「顯示所有國家」還原。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "overview.png", lx, Inches(4.25), Inches(4.45))
-
-    add_vline(slide, Inches(6.66), Inches(1.52), Inches(5.55), color=RULE, thickness_pt=0.75)
-
-    add_text(slide, rx, Inches(1.52), col_w, Inches(0.30), "每日市場快訊 (MARKET BRIEF) — 跨資產傳導", size=14, color=CRIMSON, bold=True)
-    add_step_list(slide, rx, Inches(1.88), col_w, Inches(2.2), [
-        ("1. 選擇截至日期、期間與市場分類", "切換 Global/UK/EUR/Asia，查看 Reuters/BBG/BBC 與央行快訊。"),
-        ("2. 檢視「跨資產影響」與「同日市場表現」", "展開利率/債券/匯率傳導條件，並一鍵導向「商品反應」。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "market_brief.png", rx, Inches(4.25), Inches(4.45))
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 5: `market` (國家市場地圖) & `international` (國際政治與互動)
-# ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_05_market_politics(prs: Presentation) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_bg(slide, PAPER)
-    add_folio(slide, "操作指南  ·  國家市場地圖與國際政治", "p.5")
-
-    lw = Inches(4.15)
-    add_text(slide, MARGIN_X, Inches(0.86), lw, Inches(0.30), "國家地圖 & 國際政治", size=14, color=CRIMSON, bold=True)
-    add_text(slide, MARGIN_X, Inches(1.20), lw, Inches(0.85), "七國深潛地圖與\n跨國政治互動", size=22, color=INK, bold=True, line_spacing=1.15)
-
-    add_step_list(slide, MARGIN_X, Inches(2.15), lw, Inches(2.2), [
-        ("1. 選國家與 9 大子分頁", "切換 US/UK/EA/DE/FR/IT/ES 檢視右列模組。"),
-        ("2. 搭配「國際政治與互動」", "追蹤歐美貿易、國防融資與 G20/IMF 會議。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "market.png", MARGIN_X, Inches(4.50), Inches(4.15))
-
-    add_vline(slide, Inches(5.15), Inches(0.86), Inches(6.20), color=RULE, thickness_pt=0.75)
-
-    rx = Inches(5.42)
-    rw = Inches(7.163)
-    add_text(slide, rx, Inches(0.86), rw, Inches(0.32), "「國家市場地圖」九大子分頁用法", size=15, color=CRIMSON, bold=True)
-    add_hline(slide, rx, Inches(1.25), rw, color=INK, thickness_pt=1.0)
-
-    subtabs = [
-        ("總覽", "四張通膨/成長/就業/薪資卡與最新決議"),
-        ("Macro", "完整序列、12M 熱力圖與調薪協商排程"),
-        ("央行", "官員立場、投票與 HICP 通膨廣度（EA21）"),
-        ("央行預測路徑", "並列本次/上次官方預測與修正百分點"),
-        ("Rates 與財政", "切換「公債標售」與「跨境資金流」(TIC/ECB)"),
-        ("區域與產業", "152 選區 GDP/薪資地圖與 805 筆成分股營收"),
-        ("政治風險地圖", "149 筆首長名冊與各區執政黨來源查核"),
-        ("能源風險", "追蹤天然氣、電力對通膨之傳導"),
-        ("Calendar", "統一整合 123 筆事件，點彩色標籤交叉篩選"),
-    ]
-    sy = Inches(1.40)
-    for idx, (tab_name, tab_desc) in enumerate(subtabs):
-        add_text(slide, rx, sy, Inches(1.85), Inches(0.35), tab_name, size=14, color=INK, bold=True)
-        add_text(slide, rx + Inches(1.92), sy, rw - Inches(1.92), Inches(0.35), tab_desc, size=14, color=SLATE)
-        sy += Inches(0.63)
-        if idx < len(subtabs) - 1:
-            add_hline(slide, rx, sy - Inches(0.14), rw, color=RULE, thickness_pt=0.5)
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 6: `products` (商品反應) — 145 Instruments & Credit / Swap Spread
-# ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_06_products(prs: Presentation) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_bg(slide, PAPER)
-    add_folio(slide, "操作指南  ·  商品反應 (145 項商品)", "p.6")
-
-    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "商品反應 (PRODUCT REACTIONS)", size=14, color=CRIMSON, bold=True)
-    add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "覆蓋 145 項利率、股匯、Credit 與 FX Swap 遠期點", size=24, color=INK, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "國家市場地圖進階功能（長官常問之供需、區域與日程查詢）", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "發債標售、跨境資金流、區域經濟帳與統一事件曆操作", size=24, color=INK, bold=True)
     add_hline(slide, MARGIN_X, Inches(1.78), CONTENT_W, color=INK, thickness_pt=1.0)
 
-    stages = [
-        ("01  利率與 Swap Spread", "涵蓋 1Y–30Y 公債、SOFR/SONIA OIS 與 EUR IRS；自動計算 Swap Spread (bp)。"),
-        ("02  股市、匯市與 Credit", "切換美/歐/英查看公司債 OAS、CDX IG、iTraxx 5Y 與含息總報酬。"),
-        ("03  FX Swap 市場聯動", "列出 6 幣對 30 個遠期點商品；點擊直接跳轉「FX Swap 流動性」研究頁。"),
+    # 2x2 Asymmetric Open Grid separated by hairlines
+    add_hline(slide, MARGIN_X, Inches(4.42), CONTENT_W, color=RULE, thickness_pt=0.75)
+    add_vline(slide, Inches(6.66), Inches(1.78), Inches(5.25), color=RULE, thickness_pt=0.75)
+
+    blocks = [
+        (
+            MARGIN_X, Inches(1.94), Inches(5.65),
+            "01  財政 → 發債與標售（公債標售 / 跨境資金流）",
+            [
+                "• 公債標售：按券別與天期篩選近 6/12/24 場，看投標倍數、得標分配與近 30 日供給（美 TreasuryDirect、英 DMO、德法義西官方）。",
+                "• 跨境資金流：切換看美國 TIC 月報（含台灣）或 ECB 國際收支統計近 12–36 月淨買賣。",
+            ],
+        ),
+        (
+            Inches(6.95), Inches(1.94), Inches(5.63),
+            "02  區域與產業（152 選區地圖 + 805 成分股）",
+            [
+                "• 區域地圖：依 GDP/GVA 或薪資分位數著色，點選區域可展開比較表並直接跳轉同區政治執政資料與首長名冊。",
+                "• 成分股營收：搜尋 S&P 500、FTSE 100、DAX 40 等七大指數 805 筆發行人營收與分項資料。",
+            ],
+        ),
+        (
+            MARGIN_X, Inches(4.58), Inches(5.65),
+            "03  Macro → 調薪協商排程與慣例",
+            [
+                "• 切換七市場速覽，檢視各國協商制度、週期與來源（含德國 WSI 2027 到期日曆、英國 NHS 程序與最低工資節點）。",
+                "• 明確區分「協約到期 / 法定底線 / 統計發布」，不將統計日誤作談判日。",
+            ],
+        ),
+        (
+            Inches(6.95), Inches(4.58), Inches(5.63),
+            "04  統一 Calendar（123 筆核實事件曆）",
+            [
+                "• 整合經濟數據、央行會議、財政標售、選舉與調薪事件（115 確切日 + 8 僅月份）。",
+                "• 點選上方彩色類型標籤即可交叉篩選，再點一次取消；月曆、單日明細與索引同步更新。",
+            ],
+        ),
     ]
-    for i, (title, desc) in enumerate(stages):
-        sx = MARGIN_X + i * Inches(4.05)
-        sw = Inches(3.72)
-        add_text(slide, sx, Inches(1.94), sw, Inches(0.34), title, size=15, color=CRIMSON, bold=True)
-        add_text(slide, sx, Inches(2.32), sw, Inches(1.15), desc, size=14, color=SLATE, line_spacing=1.28)
-
-    add_hline(slide, MARGIN_X, Inches(3.65), CONTENT_W, color=RULE, thickness_pt=0.75)
-
-    # Bottom Asymmetric: Left explanation + Right crisp screenshot
-    add_text(slide, MARGIN_X, Inches(3.92), Inches(5.8), Inches(0.34), "操作要領與畫面實景", size=16, color=INK, bold=True)
-    add_step_list(slide, MARGIN_X, Inches(4.38), Inches(5.8), Inches(2.5), [
-        ("• 更新 Bloomberg 行情", "點擊頁面按鈕補齊近六個月日線，自動重算 Daily/Weekly/Monthly/3M 變動。"),
-        ("• 展開「Bloomberg 來源」", "每列皆可展開核對代碼、欄位與擷取版本，與回測共用歷史庫。"),
-    ], title_size=14, body_size=14, gap=12)
-
-    add_screenshot(slide, "products.png", Inches(7.10), Inches(3.85), Inches(5.35))
+    for bx, by, bw, btitle, bitems in blocks:
+        add_text(slide, bx, by, bw, Inches(0.36), btitle, size=15, color=CRIMSON, bold=True)
+        add_paragraphs(
+            slide, bx, by + Inches(0.42), bw, Inches(1.9),
+            [{"text": line, "size": 14, "color": INK if idx == 0 else SLATE, "space_after": 6, "line_spacing": 1.24} for idx, line in enumerate(bitems)],
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 7: 資金調度市場專章 (1/2) — `funding` (Funding Dashboard)
+# p.8: `products` (商品反應)
 # ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_07_funding(prs: Presentation) -> None:
+def build_slide_08_products(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="操作指南  ·  商品反應 (145 項商品)",
+        page_num="p.8",
+        kicker="MODULE 05  ·  商品反應 (PRODUCT REACTIONS)",
+        title="利率、Swap Spread、Credit 與 FX Swap 遠期點反應",
+        subtitle="覆蓋 145 項商品之 Daily / Weekly / Monthly / 3M 變動與趨勢小圖，支援背景更新近六個月日線。",
+        steps=[
+            ("1. 按「更新 Bloomberg 行情」補齊日線", "背景同步近六個月資料，離開頁面不中斷；超過七日缺口自動標示偏舊。"),
+            ("2.「利率」切換公債 / IRS·OIS / Swap Spread", "涵蓋 1Y–30Y 公債與 SOFR/SONIA/EUR IRS；Swap Spread 自動算同日同天期利差 (bp)。"),
+            ("3.「Credit」檢視 OAS、CDX 與 iTraxx", "依美/歐/英切換公司債 OAS、CDX IG、iTraxx Main/Crossover 5Y 與含息總報酬。"),
+            ("4.「FX Swap 市場」一鍵跳轉流動性頁", "列出 6 幣對 30 個遠期點商品與研究重點，按「開啟 FX Swap 流動性」直接帶入研究。"),
+        ],
+        screenshot="products.png",
+        takeaway_label="資料可追溯性",
+        takeaway_text="展開每列「Bloomberg 來源」即可核對代碼、欄位與擷取版本；所有商品與回測共用底層歷史庫。",
+        shot_left=True,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.9: 資金調度市場專章 (1/2) — `funding` (Funding Dashboard)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_09_funding(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "資金調度市場專章  ·  Funding Dashboard", "p.7")
+    add_folio(slide, "資金調度市場專章  ·  Funding Dashboard", "p.9")
 
     lw = Inches(7.15)
     add_text(slide, MARGIN_X, Inches(0.86), lw, Inches(0.30), "資金調度市場專章 (1/2)  ·  XCCY GLOBAL FUNDING", size=14, color=CRIMSON, bold=True)
@@ -521,26 +608,25 @@ def build_slide_07_funding(prs: Presentation) -> None:
     rx = Inches(8.38)
     rw = Inches(4.203)
     add_text(slide, rx, Inches(0.86), rw, Inches(0.32), "操作步驟與畫面實景", size=15, color=INK, bold=True)
-    add_step_list(slide, rx, Inches(1.26), rw, Inches(2.9), [
-        ("1. 點摘要卡或「重新讀取」", "比較偏緊/偏鬆指標數，按按鈕重載 JSON。"),
-        ("2. 搜尋指標與判讀百分位", "輸入 Ticker 篩選，檢視 pct_rank 與 emp_pct。"),
+    add_step_list(slide, rx, Inches(1.24), rw, Inches(3.0), [
+        ("1. 點摘要卡或「重新讀取 Funding 資料」", "比較各幣別偏緊/偏鬆指標數；更新來源 JSON 後一鍵重載。"),
+        ("2. 搜尋指標/Ticker 與判讀百分位", "檢視 1M/3M/1Y 變動、pct_rank 色階與 emp_pct 歷史百分位。"),
     ], title_size=14, body_size=14, gap=8)
     add_screenshot(slide, "funding.png", rx, Inches(4.32), Inches(4.20))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 8: 資金調度市場專章 (2/2) — `fx-liquidity` (FX Swap 流動性 · 11 Sub-tabs)
+# p.10: 資金調度市場專章 (2/2) — `fx-liquidity` (FX Swap 流動性 · 11 Sub-tabs)
 # ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_08_fx_liquidity(prs: Presentation) -> None:
+def build_slide_10_fx_liquidity(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "資金調度市場專章  ·  FX Swap 流動性 (11 子分頁)", "p.8")
+    add_folio(slide, "資金調度市場專章  ·  FX Swap 流動性 (11 子分頁)", "p.10")
 
     add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "資金調度市場專章 (2/2)  ·  FX SWAP 流動性 · 換匯與基差管理", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "專為資金調度設計的 11 個子分頁：定價、基差、Turn 與歷史進場日曆", size=23, color=INK, bold=True)
     add_hline(slide, MARGIN_X, Inches(1.78), CONTENT_W, color=INK, thickness_pt=1.0)
 
-    # Left: Live Screenshot + Key Purpose
     add_screenshot(slide, "fx_liquidity.png", MARGIN_X, Inches(1.98), Inches(4.85))
     add_text(
         slide, MARGIN_X, Inches(5.20), Inches(4.85), Inches(1.8),
@@ -550,7 +636,6 @@ def build_slide_08_fx_liquidity(prs: Presentation) -> None:
 
     add_vline(slide, Inches(5.88), Inches(1.98), Inches(5.05), color=RULE, thickness_pt=0.75)
 
-    # Right: 4 Compact Groups covering all 11 sub-tabs
     rx = Inches(6.15)
     rw = Inches(6.433)
     groups = [
@@ -569,229 +654,230 @@ def build_slide_08_fx_liquidity(prs: Presentation) -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 9: NEW! `pricing` (Central Bank Pricing) & `surprise` (Economic Surprise)
+# p.11: Market Info 新增 — `pricing` (Central Bank Pricing)
 # ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_09_pricing_surprise(prs: Presentation) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_bg(slide, PAPER)
-    add_folio(slide, "Market Info 新增功能  ·  央行定價與經濟驚喜", "p.9")
-
-    add_text(slide, MARGIN_X, Inches(0.82), CONTENT_W, Inches(0.48), "市場定價雙引擎：「Central Bank Pricing」與「Economic Surprise」", size=23, color=INK, bold=True)
-    add_hline(slide, MARGIN_X, Inches(1.38), CONTENT_W, color=INK, thickness_pt=1.0)
-
-    col_w = Inches(5.60)
-    lx = MARGIN_X
-    rx = Inches(6.983)
-
-    add_text(slide, lx, Inches(1.52), col_w, Inches(0.30), "CENTRAL BANK PRICING — 會議隱含利率", size=14, color=CRIMSON, bold=True)
-    add_step_list(slide, lx, Inches(1.88), col_w, Inches(2.2), [
-        ("1. 切換「公開歷史快照」或「交易台登錄」", "單筆登錄或 CSV 匯入（最多 1,000 筆）Fed/BoE/ECB 隱含利率。"),
-        ("2. 檢視 1D/1W 變動與「短端試算」", "自動計算交易台/券商預測差額，並以 1W/1M OIS 試算短端。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "pricing.png", lx, Inches(4.25), Inches(4.45))
-
-    add_vline(slide, Inches(6.66), Inches(1.52), Inches(5.55), color=RULE, thickness_pt=0.75)
-
-    add_text(slide, rx, Inches(1.52), col_w, Inches(0.30), "ECONOMIC SURPRISE — 公布預期差與事件窗", size=14, color=CRIMSON, bold=True)
-    add_step_list(slide, rx, Inches(1.88), col_w, Inches(2.2), [
-        ("1. 依市場與「已公布 / 待公布」篩選", "覆蓋七國 950 天歷史與 45 天公布日曆，顯示調查與歷史 Z-score。"),
-        ("2. 查看「事件窗變動」與「相似公布」", "自動追蹤公布後 5/30/120 分鐘 2Y、10Y 與 2s10s 盤中 bp 反應。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "surprise.png", rx, Inches(4.25), Inches(4.45))
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 10: NEW! `positioning` (Market Positioning) & `term-premium` (Term Premium)
-# ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_10_positioning_term_premium(prs: Presentation) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_bg(slide, PAPER)
-    add_folio(slide, "Market Info 新增功能  ·  美國公債部位與期限溢酬", "p.10")
-
-    add_text(slide, MARGIN_X, Inches(0.82), CONTENT_W, Inches(0.48), "美債結構分析：「Market Positioning」與「Term Premium」", size=24, color=INK, bold=True)
-    add_hline(slide, MARGIN_X, Inches(1.38), CONTENT_W, color=INK, thickness_pt=1.0)
-
-    col_w = Inches(5.60)
-    lx = MARGIN_X
-    rx = Inches(6.983)
-
-    add_text(slide, lx, Inches(1.52), col_w, Inches(0.30), "MARKET POSITIONING (CFTC TFF 美債期貨)", size=14, color=CRIMSON, bold=True)
-    add_step_list(slide, lx, Inches(1.88), col_w, Inches(2.2), [
-        ("1. 選擇投資人類別比較 6 大美債期貨", "涵蓋 2Y 至 Ultra Bond 淨口數、週變動、OI 與前四大集中度。"),
-        ("2. 辨識 52/156 期多空擁擠燈號", "達第 90 分位標為多方擁擠、第 10 分位以下標為空方擁擠。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "positioning.png", lx, Inches(4.25), Inches(4.45))
-
-    add_vline(slide, Inches(6.66), Inches(1.52), Inches(5.55), color=RULE, thickness_pt=0.75)
-
-    add_text(slide, rx, Inches(1.52), col_w, Inches(0.30), "TERM PREMIUM (NY FED ACM 1Y–10Y)", size=14, color=CRIMSON, bold=True)
-    add_step_list(slide, rx, Inches(1.88), col_w, Inches(2.2), [
-        ("1. 選取 1Y–10Y 天期拆解殖利率", "分開呈現模型殖利率、預期平均短率與期限溢酬三項變動。"),
-        ("2. 切換 3M/1Y/3Y/5Y 檢視歷史分位", "判讀長端利率波動究竟來自升息預期或風險補償變化。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "term_premium.png", rx, Inches(4.25), Inches(4.45))
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 11: Spotlight 03 — `daily-anomalies` (每日異常掃描)
-# ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_11_anomalies(prs: Presentation) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_bg(slide, PAPER)
-    add_folio(slide, "Spotlight 03  ·  每日異常掃描", "p.11")
-
-    add_text(slide, MARGIN_X, Inches(0.80), Inches(1.3), Inches(1.05), "03", font_name=FONT_SERIF, size=56, color=CRIMSON, bold=True, line_spacing=0.95)
-    add_text(slide, Inches(2.15), Inches(0.88), Inches(10.0), Inches(0.30), "每日跳動範圍異常掃描 (DAILY ANOMALIES)", size=14, color=SLATE, bold=True)
-    add_text(slide, Inches(2.15), Inches(1.22), Inches(10.0), Inches(0.50), "四步驟系統化捕捉跨市場統計異常跳動", size=24, color=INK, bold=True)
-
-    add_hline(slide, MARGIN_X, Inches(1.92), CONTENT_W, color=INK, thickness_pt=1.0)
-
-    steps = [
-        ("01 設定掃描參數", "設掃描日期、Lookback 筆數與日跳動倍數門檻。"),
-        ("02 多維度篩選", "依 BBG 代碼、國家、商品類別與異常結果過濾。"),
-        ("03 檢視異常清單", "比較當日跳動幅度與正常均值，鎖定高倍數標的。"),
-        ("04 展開走勢對比", "點擊商品展開正常變動 vs. 掃描日比較圖。"),
-    ]
-    for i, (title, desc) in enumerate(steps):
-        sx = MARGIN_X + i * Inches(3.02)
-        sw = Inches(2.74)
-        if i > 0:
-            add_vline(slide, sx - Inches(0.14), Inches(2.08), Inches(1.65), color=RULE, thickness_pt=0.75)
-        add_text(slide, sx, Inches(2.10), sw, Inches(0.35), title, size=15, color=CRIMSON, bold=True)
-        add_text(slide, sx, Inches(2.50), sw, Inches(1.25), desc, size=14, color=SLATE, line_spacing=1.25)
-
-    add_hline(slide, MARGIN_X, Inches(3.90), CONTENT_W, color=RULE, thickness_pt=0.75)
-    add_text(slide, MARGIN_X, Inches(4.15), Inches(5.6), Inches(0.34), "畫面實景與盤中判讀", size=16, color=INK, bold=True)
-    add_text(
-        slide, MARGIN_X, Inches(4.58), Inches(5.6), Inches(2.2),
-        "交易員可於每日開盤後直接掃描全市場異常波動，點擊列表任一商品即可在右側展開歷史正常分布對比圖，區分單日雜訊與結構性跳動。",
-        size=14, color=SLATE, line_spacing=1.4,
-    )
-    add_screenshot(slide, "daily_anomalies.png", Inches(6.95), Inches(4.05), Inches(5.20))
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 12: Spotlight 03 — `backtest` (回測與機會：偏離掃描、機會觀察與本金模擬)
-# ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_12_backtest(prs: Presentation) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_bg(slide, PAPER)
-    add_folio(slide, "Spotlight 03  ·  回測與機會 (Backtest)", "p.12")
-
-    lw = Inches(4.45)
-    add_text(slide, MARGIN_X, Inches(0.86), lw, Inches(0.30), "回測與機會（145 商品 + Curve/利差）", size=14, color=CRIMSON, bold=True)
-    add_text(
-        slide, MARGIN_X, Inches(1.20), lw, Inches(1.05),
-        "偏離掃描、研究線索\n與本金加減碼模擬",
-        size=22, color=INK, bold=True, line_spacing=1.18,
-    )
-    add_text(
-        slide, MARGIN_X, Inches(2.38), lw, Inches(1.6),
-        "開啟即自動掃描全市場偏離並配對近 30 天研報；支援動能/均值回歸、Curve (2s10s 等) 及跨國利差，並提供三大頁籤（偏離掃描/機會觀察/績效排行）。",
-        size=14, color=SLATE, line_spacing=1.32,
-    )
-    add_screenshot(slide, "backtest.png", MARGIN_X, Inches(4.25), Inches(4.45))
-
-    add_vline(slide, Inches(5.45), Inches(0.86), Inches(6.20), color=RULE, thickness_pt=0.75)
-
-    rx = Inches(5.78)
-    rw = Inches(6.803)
-    add_text(slide, rx, Inches(0.86), rw, Inches(0.34), "四步驟執行回測與「本金加減碼模擬」", size=15, color=CRIMSON, bold=True)
-
-    bt_steps = [
-        ("01  設定「掃描範圍」與「策略與期間」", "選商品類別、國家、動能或均值回歸策略，於進階設定調整 Normal 筆數與成本。"),
-        ("02  一鍵篩選「研究 × 異常行情」與「偏離 ≥ 2σ」", "點選商品在旁側看數值腿貢獻分解與 Normal Level 正常區間圖。"),
-        ("03  按「查找原因與持續性證據」核對 PDF 原文", "自動比對前 90 天研報原文頁碼與消退條件，確認非盲目進場。"),
-        ("04  展開「本金模擬（含加碼 vs. 無加碼基準）」", "設定 DV01 與 20 日標準差停損/加碼門檻，比較加權損益與最大回撤曲線。"),
-    ]
-    by = Inches(1.36)
-    for idx, (head, desc) in enumerate(bt_steps):
-        add_hline(slide, rx, by, rw, color=INK if idx == 0 else RULE, thickness_pt=1.0 if idx == 0 else 0.75)
-        add_text(slide, rx, by + Inches(0.14), rw, Inches(0.35), head, size=15, color=INK, bold=True)
-        add_text(slide, rx, by + Inches(0.54), rw, Inches(0.68), desc, size=14, color=SLATE, line_spacing=1.28)
-        by += Inches(1.42)
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 13: `reports` (報告與 Commentary) — Asymmetric Screenshot + 3-Step Flow
-# ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_13_reports(prs: Presentation) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_bg(slide, PAPER)
-    add_folio(slide, "操作指南  ·  報告與 Commentary", "p.13")
-
-    add_text(slide, MARGIN_X, Inches(0.84), CONTENT_W, Inches(0.30), "RESEARCH LIBRARY & COMMENTARY", size=14, color=CRIMSON, bold=True)
-    add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "將券商研報轉化為可追蹤、可下單的交易主題", size=24, color=INK, bold=True)
-    add_hline(slide, MARGIN_X, Inches(1.78), CONTENT_W, color=INK, thickness_pt=1.0)
-
-    # Left: Screenshot + caption
-    add_screenshot(slide, "reports.png", MARGIN_X, Inches(2.02), Inches(5.35))
-    add_text(
-        slide, MARGIN_X, Inches(5.52), Inches(5.35), Inches(1.3),
-        "支援 Barclays、Citi、JPM 等報告離線調閱與三段式結構化筆記，確保每個交易想法皆可回溯原始研究。",
-        size=14, color=SLATE, line_spacing=1.35,
+def build_slide_11_pricing(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="Market Info 新增  ·  Central Bank Pricing",
+        page_num="p.11",
+        kicker="MODULE 08  ·  CENTRAL BANK PRICING (PRICING)",
+        title="逐場央行會議隱含利率登錄、預測對照與短端 OIS 試算",
+        subtitle="支援 Fed、BoE 與 ECB 逐場會議定價追蹤，嚴格區分「公開歷史快照」與「交易台登錄」。",
+        steps=[
+            ("1. 切換「分析資料來源」", "首次開啟顯示公開快照（Fed/ECB 期貨推估）；切至「交易台登錄」獨立分析內部紀錄。"),
+            ("2. 單筆登錄或 CSV 批次匯入（上限 1,000 筆）", "選定銀行與報價日，點決議日「輸入」填入會後隱含利率、交易台與券商預測（可下載範本）。"),
+            ("3. 檢視當次 / 累計與 1D / 1W 變動", "自動計算相鄰會議變動、交易台/券商減市場隱含差額；缺上一場時不誤跨場計算。"),
+            ("4. 下方「短端試算」", "引用同日 FX 資金監控之 1W、1M OIS 進行短端試算，與正式逐場報價分開呈現。"),
+        ],
+        screenshot="pricing.png",
+        takeaway_label="資料隔離設計",
+        takeaway_text="交易台登錄保存於獨立資料表，不與官方統計或實際成交混算；CSV 整批檢查通過才寫入。",
+        shot_left=False,
     )
 
-    add_vline(slide, Inches(6.40), Inches(2.02), Inches(5.00), color=RULE, thickness_pt=0.75)
 
-    # Right: 3-Step Flow
-    rx = Inches(6.72)
-    rw = Inches(5.863)
-    steps = [
-        ("01  更新與檢索券報資料庫", "點擊「更新券報」自動同步日報/週報，依地區與資產標籤快速過濾。"),
-        ("02  撰寫三段式 Commentary", "依序記錄「核心事實預測」、「政策與跨市場含意」及「後續可驗證條件」。"),
-        ("03  勾選主題匯入 Trade Sheet", "勾選「選取交易主題」核取方塊，一鍵帶入 Trade Sheet 成為待審核交易計畫。"),
-    ]
-    sy = Inches(2.02)
-    for idx, (head, desc) in enumerate(steps):
-        add_text(slide, rx, sy, rw, Inches(0.35), head, size=16, color=CRIMSON, bold=True)
-        add_text(slide, rx, sy + Inches(0.42), rw, Inches(0.85), desc, size=14, color=INK if idx == 0 else SLATE, line_spacing=1.32)
-        sy += Inches(1.65)
-        if idx < len(steps) - 1:
-            add_hline(slide, rx, sy - Inches(0.22), rw, color=RULE, thickness_pt=0.75)
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.12: Market Info 新增 — `surprise` (Economic Surprise)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_12_surprise(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="Market Info 新增  ·  Economic Surprise",
+        page_num="p.12",
+        kicker="MODULE 09  ·  ECONOMIC SURPRISE (SURPRISE)",
+        title="經濟數據預期差 Z-score 與公布後盤中事件窗反應",
+        subtitle="背景依 Bloomberg 日曆自動擷取近 950 天歷史與未來 45 天公布，於公布後 5/30/120 分鐘補齊盤中行情。",
+        steps=[
+            ("1. 選擇市場並切換「已公布 / 待公布 / 缺公布值」", "涵蓋七大市場，支援依指標、Bloomberg 代碼、統計期或公布日搜尋（初估與終值分開）。"),
+            ("2. 判讀預期差、調查 Z 與歷史 Z", "以實際值減調查中位數，並彙整近 90 日方向調整後等權平均市場驚喜指數。"),
+            ("3. 檢視「事件窗變動」", "以公布前 5 分鐘為基準，自動列出公布後 5、30、120 分鐘之 2Y、10Y 與 2s10s 變動 (bp)。"),
+            ("4. 對照「相似公布」歷史反應", "僅採用完整分鐘收盤報價，缺任一端顯示「—」，絕不以鄰近分鐘或日線代替。"),
+        ],
+        screenshot="surprise.png",
+        takeaway_label="長官關注重點",
+        takeaway_text="工作台執行期間自動補齊盤中事件窗；同時公布的指標會明示共用行情，不強行歸因。",
+        shot_left=True,
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 14: Trader Daily — `trades` (Trade Sheet) & `positions` (績效表現)
+# p.13: Market Info 新增 — `positioning` (Market Positioning)
 # ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_14_trades_positions(prs: Presentation) -> None:
+def build_slide_13_positioning(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="Market Info 新增  ·  Market Positioning",
+        page_num="p.13",
+        kicker="MODULE 10  ·  MARKET POSITIONING (CFTC TFF)",
+        title="美國公債期貨籌碼分佈、多空擁擠度與集中度監控",
+        subtitle="串接 CFTC TFF 期貨週報（快取 8 小時，可按「更新資料」重查），涵蓋 2Y 至 Ultra Bond 六大合約。",
+        steps=[
+            ("1. 選擇投資人類別", "依 Dealer、Asset Manager、Leveraged Funds 等類別，比較六類美債期貨淨口數與週變動。"),
+            ("2. 判讀 52 / 156 期擁擠度分位", "以淨口數除以未平倉量 (OI) 計算歷史分位：≥90 分位標為多方擁擠、≤10 分位標為空方擁擠。"),
+            ("3. 點選單一合約展開走勢與明細", "查看五類投資人淨部位走勢與「前四大交易人集中度」，評估籌碼踩踏風險。"),
+            ("4. 搭配期貨面額與時差註記", "各合約面額與 DV01 敏感度不同，畫面提醒不宜直接加總口數，並標示週報發布時差。"),
+        ],
+        screenshot="positioning.png",
+        takeaway_label="風控應用價值",
+        takeaway_text="在進場前先確認市場是否已過度擁擠，避免在槓桿基金極端淨多/淨空時逆勢或追價承接。",
+        shot_left=False,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.14: Market Info 新增 — `term-premium` (Term Premium)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_14_term_premium(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="Market Info 新增  ·  Term Premium",
+        page_num="p.14",
+        kicker="MODULE 11  ·  TERM PREMIUM (NY FED ACM)",
+        title="紐約聯準銀行 ACM 1Y–10Y 模型殖利率與期限溢酬拆解",
+        subtitle="讀取 NY Fed ACM 日資料（快取 6 小時，可按「更新資料」重查），拆解長端利率驅動本質。",
+        steps=[
+            ("1. 選取目標天期（1Y 至 10Y）", "檢視該天期之模型殖利率、預期平均短率與期限溢酬（Term Premium）三項水準。"),
+            ("2. 切換回看期間（3M / 1Y / 3Y / 5Y）", "連動主走勢圖與各天期歷史分位，觀察當前期限溢酬處於近年高檔或低檔。"),
+            ("3. 核對分解變動表", "並列三者於所選期間之變動幅度及實際比較日期（遇非交易日最多回看七天）。"),
+            ("4. 區分模型估計與盤中成交", "明確標示為 ACM 模型估計值（可能隨新資料修訂），用於結構判斷而非即時報價。"),
+        ],
+        screenshot="term_premium.png",
+        takeaway_label="決策判讀價值",
+        takeaway_text="清楚分辨長端殖利率上行究竟反映「升息預期升溫」還是「財政/供給風險補償擴大」。",
+        shot_left=True,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.15: Spotlight 03 — `daily-anomalies` (每日異常掃描)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_15_anomalies(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="Spotlight 03  ·  每日異常掃描",
+        page_num="p.15",
+        kicker="MODULE 12  ·  每日跳動範圍異常掃描 (DAILY ANOMALIES)",
+        title="四步驟系統化捕捉跨市場統計異常跳動",
+        subtitle="自動比對「掃描日變動」與「過去正常日變動均值」，避免人工盯盤遺漏尾端異動。",
+        steps=[
+            ("1. 設定掃描參數", "於頂部設定「掃描日期」、基準日變動筆數（Lookback）與「平均日跳動倍數」門檻（如 2.0x）。"),
+            ("2. 多維度篩選標的", "輸入商品名稱或 BBG 代碼搜尋，並依國家、商品類別與異常結果篩選縮小範圍。"),
+            ("3. 檢視「每日異常商品清單」", "比較各標的當日跳動幅度、歷史正常均值與倍數比，優先聚焦高倍數異動項目。"),
+            ("4. 點擊展開走勢對比圖", "點選任一異常商品，立即展開「前 N 筆正常變動 vs. 掃描日變動」比較圖與明細。"),
+        ],
+        screenshot="daily_anomalies.png",
+        takeaway_label="盤中應用場景",
+        takeaway_text="早盤快速定位前一日或當日出現極端波動的利率與匯率標的，區分單日雜訊與結構性反轉。",
+        shot_left=False,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.16: Spotlight 03 — `backtest` (回測與機會)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_16_backtest(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="Spotlight 03  ·  回測與機會 (Backtest)",
+        page_num="p.16",
+        kicker="MODULE 13  ·  回測與機會（145 商品 + Curve / 跨國利差）",
+        title="偏離掃描、研報原文核對與本金加減碼模擬",
+        subtitle="開啟即自動掃描並配對近 30 天研報線索；支援動能/均值回歸、Curve (2s10s 等) 及跨國利差。",
+        steps=[
+            ("1. 設定「掃描範圍」與「策略與期間」", "選類別/國家、動能或均值回歸策略，於進階設定調整 Normal 筆數與來回成本後執行掃描。"),
+            ("2. 切換「偏離掃描 / 機會觀察 / 績效排行」", "一鍵篩選「研究 × 異常行情」或「偏離 ≥ 2σ」，旁側看腿貢獻分解與正常區間圖。"),
+            ("3. 按「查找原因與持續性證據」核對 PDF", "自動比對前 90 天研報原文頁碼與消退條件，確認原因存在才設定確認日與有效日。"),
+            ("4. 展開「本金模擬（含加碼 vs. 無加碼基準）」", "設定 DV01 與 20 日標準差停損/加碼門檻，比較加權損益與最大回撤曲線（實線 vs 虛線）。"),
+        ],
+        screenshot="backtest.png",
+        takeaway_label="風控嚴謹設計",
+        takeaway_text="強制檢查不可藉新增本金稀釋已觸及之停損，且只在原因確認日之後產生模擬交易，杜絕未來視角。",
+        shot_left=True,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.17: `reports` (報告與 Commentary)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_17_reports(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="操作指南  ·  報告與 Commentary",
+        page_num="p.17",
+        kicker="MODULE 14  ·  報告與 COMMENTARY",
+        title="將券商研報轉化為可追蹤、可下單的交易主題",
+        subtitle="收錄 Barclays、Citi、JPM 等研究報告，支援原版 PDF 離線調閱與三段式結構化萃取。",
+        steps=[
+            ("1. 一鍵「更新券報」與分類檢索", "自動同步最新日報、週報與專題報告；可依地區、資產標籤或報告頻率快速篩選。"),
+            ("2. 閱讀原版 PDF 與多格式匯出", "每份報告皆可離線調閱本機原版 PDF，並支援摘要內容與交易主題匯出。"),
+            ("3. 撰寫三段式結構化 Commentary", "依序記錄「核心事實與預測」、「政策與跨市場含意」及「後續可驗證條件」。"),
+            ("4. 勾選主題一鍵匯入 Trade Sheet", "勾選「選取交易主題」核取方塊並匯入，直接於 Trade Sheet 形成待審核交易計畫。"),
+        ],
+        screenshot="reports.png",
+        takeaway_label="團隊知識沉澱",
+        takeaway_text="強迫研究觀點附帶「可驗證條件」，事後可與市場實際走勢比對，累積投行觀點準確率。",
+        shot_left=False,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.18: Trader Daily — `trades` (Trade Sheet)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_18_trades(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="Trader Daily  ·  Trade Sheet",
+        page_num="p.18",
+        kicker="MODULE 15  ·  TRADE SHEET (TRADES)",
+        title="開倉前 Carry & Roll-down 試算與成交轉部位",
+        subtitle="保存策略假說、催化事件、失效條件與退出計畫，於開倉前即量化評估持有收益。",
+        steps=[
+            ("1. 接收研報主題或手動新增「預計交易腿」", "可填入公債、期貨（按同國同天期現券試算）或 IRS/OIS 方向、本金與整腿 DV01。"),
+            ("2. 檢視「開倉前 Carry & Roll-down」", "自動讀取 Bloomberg 日線（或手填曲線），試算 1W、1M、3M、6M 之 Carry、Roll-down 與損平。"),
+            ("3. 保存計畫並追蹤「已保存交易計畫」", "將完整交易假說、失效條件與預計出場基準存檔，供團隊或主管審核。"),
+            ("4. 成交後按「確認成交並轉入部位」", "核對實際成交價格與本金後建立部位（多腿自動建立 Curve 組合），不會自動對外送單。"),
+        ],
+        screenshot="trades.png",
+        takeaway_label="作業安全邊界",
+        takeaway_text="已有來源部位的計畫改顯示「查看已建立部位」，避免重複轉入覆寫成交或重開已關閉部位。",
+        shot_left=True,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.19: Trader Daily — `positions` (績效表現)
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_19_positions(prs: Presentation) -> None:
+    build_standard_module_slide(
+        prs,
+        folio="Trader Daily  ·  績效表現 (Positions)",
+        page_num="p.19",
+        kicker="MODULE 16  ·  績效表現 (POSITIONS)",
+        title="三來源損益總覽：Murex 人工帳本、BBG 估算與 Curve 逐批",
+        subtitle="上方「績效總覽」統一呈現 Daily / Weekly / Monthly / Yearly 損益、本年累積圖與獲利排行。",
+        steps=[
+            ("1. 切換「人工帳本」（Murex / 債券損益日報）", "自動讀取每日 Excel 損益與 LIVE 持倉快照；缺日報時明示最近報表日，絕不跨日重複相加。"),
+            ("2. 切換「BBG 估算」與「手動登錄」", "按「更新 BBG 行情」估算債券/利率/期貨損益；手動登錄支援逐日五項損益組成與 CSV 匯入。"),
+            ("3.「Curve 組合總覽」與逐批成交", "支援利率 DV01 按台北時間依序登錄開倉/加碼/減碼/平倉，並以加權成本計算已平倉價差。"),
+            ("4. 刪除 / 復原與「Carry 試算」", "誤輸部位可刪除並隨時於「已刪除」復原；下方亦可展開 Carry & Roll-down 試算。"),
+        ],
+        screenshot="positions.png",
+        takeaway_label="稽核與防呆機制",
+        takeaway_text="不同損益來源與幣別嚴格分開統計不混加；無法超額平倉或先加碼後開倉，原紀錄皆保留核對。",
+        shot_left=False,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# p.20: `review` (每日複盤) & Full-Day Dual-Track Workflow Timeline
+# ═══════════════════════════════════════════════════════════════════════════════
+def build_slide_20_review_workflow(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, PAPER)
-    add_folio(slide, "Trader Daily  ·  Trade Sheet & 績效表現", "p.14")
+    add_folio(slide, "Trader Daily  ·  每日複盤 & 全日作業節奏", "p.20")
 
-    add_text(slide, MARGIN_X, Inches(0.82), CONTENT_W, Inches(0.48), "交易執行與績效管理：「Trade Sheet」與「績效表現」", size=24, color=INK, bold=True)
-    add_hline(slide, MARGIN_X, Inches(1.38), CONTENT_W, color=INK, thickness_pt=1.0)
-
-    col_w = Inches(5.60)
-    lx = MARGIN_X
-    rx = Inches(6.983)
-
-    add_text(slide, lx, Inches(1.52), col_w, Inches(0.30), "TRADE SHEET — CARRY 試算與成交轉部位", size=14, color=CRIMSON, bold=True)
-    add_step_list(slide, lx, Inches(1.88), col_w, Inches(2.2), [
-        ("1. 預計交易腿 +「開倉前 Carry & Roll-down」", "新增公債、期貨或 IRS，即時試算 1W–6M 騎乘與損平變動。"),
-        ("2. 按「確認成交並轉入部位」", "核對實際成交價與本金後建立部位，多腿自動建立 Curve 組合。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "trades.png", lx, Inches(4.25), Inches(4.45))
-
-    add_vline(slide, Inches(6.66), Inches(1.52), Inches(5.55), color=RULE, thickness_pt=0.75)
-
-    add_text(slide, rx, Inches(1.52), col_w, Inches(0.30), "績效表現 — 三來源損益與 CURVE 逐批成交", size=14, color=CRIMSON, bold=True)
-    add_step_list(slide, rx, Inches(1.88), col_w, Inches(2.2), [
-        ("1. 切換「人工帳本 (Murex) / BBG 估算 / 手動」", "統一呈現日/週/月/年損益摘要、本年累積圖與獲利排行。"),
-        ("2.「Curve 組合總覽」與逐批成交", "支援利率 DV01 開倉/加碼/減碼/平倉，並可刪除或復原部位。"),
-    ], title_size=14, body_size=14, gap=6)
-    add_screenshot(slide, "positions.png", rx, Inches(4.25), Inches(4.45))
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 15: `review` (每日複盤) & Full-Day Dual-Track Workflow Timeline
-# ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_15_review_workflow(prs: Presentation) -> None:
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_bg(slide, PAPER)
-    add_folio(slide, "Trader Daily  ·  每日複盤 & 全日作業節奏", "p.15")
-
-    add_text(slide, MARGIN_X, Inches(0.82), Inches(7.5), Inches(0.30), "每日複盤 (REVIEW) 與全日標準動線", size=14, color=CRIMSON, bold=True)
+    add_text(slide, MARGIN_X, Inches(0.82), Inches(7.5), Inches(0.30), "MODULE 17  ·  每日複盤 (REVIEW) 與全日標準動線", size=14, color=CRIMSON, bold=True)
     add_text(slide, MARGIN_X, Inches(1.14), Inches(7.8), Inches(0.45), "盤後複盤操作方式與交易室每日四階段節奏", size=22, color=INK, bold=True)
 
     add_hline(slide, MARGIN_X, Inches(1.70), Inches(8.1), color=INK, thickness_pt=1.0)
@@ -831,12 +917,12 @@ def build_slide_15_review_workflow(prs: Presentation) -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SLIDE 16: Closing — Minimalist Executive Sign-off
+# p.21: Closing — Minimalist Executive Sign-off
 # ═══════════════════════════════════════════════════════════════════════════════
-def build_slide_16_closing(prs: Presentation) -> None:
+def build_slide_21_closing(prs: Presentation) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     set_bg(slide, INK)
-    add_folio(slide, "總結與核心價值", "p.16", dark=True)
+    add_folio(slide, "總結與核心價值", "p.21", dark=True)
 
     add_text(
         slide, MARGIN_X, Inches(1.40), Inches(11.2), Inches(1.4),
@@ -867,7 +953,7 @@ def build_slide_16_closing(prs: Presentation) -> None:
 
 
 def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path:
-    """Generate the 16-slide Editorial-Design Executive Overview & User Guide PPTX."""
+    """Generate the 21-slide Boss-Ready Editorial-Design Executive Overview & User Guide PPTX."""
     prs = Presentation()
     prs.slide_width = SLIDE_W
     prs.slide_height = SLIDE_H
@@ -875,19 +961,24 @@ def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path
     build_slide_01_cover(prs)
     build_slide_02_thesis(prs)
     build_slide_03_data_controls(prs)
-    build_slide_04_overview_brief(prs)
-    build_slide_05_market_politics(prs)
-    build_slide_06_products(prs)
-    build_slide_07_funding(prs)
-    build_slide_08_fx_liquidity(prs)
-    build_slide_09_pricing_surprise(prs)
-    build_slide_10_positioning_term_premium(prs)
-    build_slide_11_anomalies(prs)
-    build_slide_12_backtest(prs)
-    build_slide_13_reports(prs)
-    build_slide_14_trades_positions(prs)
-    build_slide_15_review_workflow(prs)
-    build_slide_16_closing(prs)
+    build_slide_04_overview(prs)
+    build_slide_05_market_brief(prs)
+    build_slide_06_market_overview(prs)
+    build_slide_07_market_deep_dive(prs)
+    build_slide_08_products(prs)
+    build_slide_09_funding(prs)
+    build_slide_10_fx_liquidity(prs)
+    build_slide_11_pricing(prs)
+    build_slide_12_surprise(prs)
+    build_slide_13_positioning(prs)
+    build_slide_14_term_premium(prs)
+    build_slide_15_anomalies(prs)
+    build_slide_16_backtest(prs)
+    build_slide_17_reports(prs)
+    build_slide_18_trades(prs)
+    build_slide_19_positions(prs)
+    build_slide_20_review_workflow(prs)
+    build_slide_21_closing(prs)
 
     target = Path(output_path) if output_path else Path(DATA_DIR) / "AI_Rates_Dashboard_Executive_Overview.pptx"
     target.parent.mkdir(parents=True, exist_ok=True)
