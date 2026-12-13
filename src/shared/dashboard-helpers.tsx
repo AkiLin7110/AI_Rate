@@ -80,7 +80,7 @@ export const navSections = [
     title: 'Funding Market',
     tone: 'funding',
     items: [
-      ['fx-liquidity', ArrowLeftRight, 'FX Swap 流動性'],
+      ['fx-liquidity', ArrowLeftRight, 'FX Swap'],
       ['funding', WalletCards, 'Funding Dashboard'],
     ],
   },

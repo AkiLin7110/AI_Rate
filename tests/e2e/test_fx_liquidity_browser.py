@@ -123,7 +123,7 @@ def main():
                     "button", name="開啟 FX Swap 流動性 ›", exact=True
                 ).click()
                 expect(
-                    page.get_by_role("heading", name="FX Swap 流動性", exact=True)
+                    page.get_by_role("heading", name="FX Swap", level=1, exact=True)
                 ).to_be_visible()
                 expect(
                     page.get_by_role("heading", name="AUD/USD", exact=True)

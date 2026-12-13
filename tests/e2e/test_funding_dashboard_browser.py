@@ -165,9 +165,7 @@ def main():
                         expect(tables).to_have_count(6)
 
                         page.get_by_role("button", name="收合側邊選單").click()
-                        swap = sidebar.get_by_role(
-                            "button", name="FX Swap 流動性", exact=True
-                        )
+                        swap = sidebar.get_by_role("button", name="FX Swap", exact=True)
                         swap.click()
                         expect(swap).to_have_attribute("aria-current", "page")
                         expect(funding).not_to_have_attribute("aria-current", "page")
@@ -183,9 +181,7 @@ def main():
                             "navigation", name="主要功能行動版", exact=True
                         ).get_by_role("group", name="Funding Market", exact=True)
                         expect(mobile.get_by_role("button")).to_have_count(2)
-                        mobile.get_by_role(
-                            "button", name="FX Swap 流動性", exact=True
-                        ).click()
+                        mobile.get_by_role("button", name="FX Swap", exact=True).click()
                         expect(mobile).to_be_in_viewport(ratio=0.99)
                         mobile.get_by_role(
                             "button", name="Funding Dashboard", exact=True

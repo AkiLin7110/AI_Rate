@@ -119,9 +119,7 @@ def main():
             page.route("**/api/**", route_api)
             try:
                 page.goto(base + "/", wait_until="domcontentloaded")
-                page.get_by_role(
-                    "button", name="FX Swap 流動性", exact=True
-                ).first.click()
+                page.get_by_role("button", name="FX Swap", exact=True).first.click()
                 page.get_by_role("tab", name="策略回測 Dashboard", exact=True).click()
                 dashboard = page.locator(".fx-monetary-backtest")
                 expect(
