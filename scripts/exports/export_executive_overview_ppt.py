@@ -324,7 +324,7 @@ def build_slide_02_thesis(prs: Presentation) -> None:
     )
     add_text(
         slide, MARGIN_X, Inches(3.28), lw, Inches(1.3),
-        "側欄依業務屬性切分為「總覽、資金調度、Market Info、Trader Daily 與資料管理」，讓各組各司其職。",
+        "側欄依業務屬性切分為「總覽、資金調度、Market Info、Trader Daily 與資料管理」，\n讓各組各司其職。",
         size=14, color=SLATE, line_spacing=1.35,
     )
 
@@ -343,17 +343,17 @@ def build_slide_02_thesis(prs: Presentation) -> None:
         (
             "01",
             "軌道 A｜Market Info 與宏觀情資（p.4–8, p.11–17）",
-            "涵蓋總覽、快訊、七國地圖與標售、商品反應、Central Bank Pricing、Economic Surprise、Market Positioning、Term Premium、異常掃描、回測與研報。",
+            "涵蓋總覽、快訊、七國地圖與標售、商品反應、\nCentral Bank Pricing、Economic Surprise、\nMarket Positioning、Term Premium、異常掃描、回測與研報。",
         ),
         (
             "02",
             "軌道 B｜資金調度與 FX Swap 市場（p.9–10 專章）",
-            "獨立服務跨幣別資金調度：結合六幣別 Funding 成本與五幣對 FX Swap 定價、基差反推、Turn 溢價與發債衝擊。",
+            "獨立服務跨幣別資金調度：\n結合六幣別 Funding 成本與五幣對 FX Swap 定價、基差反推、\nTurn 溢價與發債衝擊。",
         ),
         (
             "03",
             "Trader Daily 與資料管理底座（p.3, p.18–20）",
-            "整合 Trade Sheet（含 Carry 試算）、績效表現（BBG 與 Murex 人工帳本）、每日複盤及來源核對稽核。",
+            "整合 Trade Sheet（含 Carry 試算）、\n績效表現（BBG 與 Murex 人工帳本）、每日複盤及來源核對稽核。",
         ),
     ]
     for i, (idx_str, title, body) in enumerate(bands):
@@ -466,7 +466,7 @@ def build_slide_05_market_brief(prs: Presentation) -> None:
         steps=[
             ("1. 設定截至日期、期間與市場分類", "選擇近 1/3/7 日與 Global/UK/EUR/Asia 分類，按「更新快訊」手動重抓來源。"),
             ("2. 以「新聞來源」與「影響主題」篩選", "可依央行政策、通膨/能源、公債供給、地緣風險、匯率干預等七大主題過濾。"),
-            ("3. 展開「跨資產影響整理」", "自動統計則數最多的前三項主題，逐則查看利率、債券及匯率傳導條件。"),
+            ("3. 展開「跨資產影響整理」", "自動統計則數最多的前三項主題，\n逐則查看利率、債券及匯率傳導條件。"),
             ("4. 對照「同日市場表現」並跳轉", "並列既有 Bloomberg 日線公債、股市與匯率表現，可一鍵導向「商品反應」。"),
         ],
         screenshot="market_brief.png",
@@ -570,10 +570,10 @@ def build_slide_08_products(prs: Presentation) -> None:
         title="利率、Swap Spread、Credit 與 FX Swap 遠期點反應",
         subtitle="覆蓋 145 項商品之 Daily / Weekly / Monthly / 3M 變動與趨勢小圖，支援背景更新近六個月日線。",
         steps=[
-            ("1. 按「更新 Bloomberg 行情」補齊日線", "背景同步近六個月資料，離開頁面不中斷；超過七日缺口自動標示偏舊。"),
+            ("1. 按「更新 Bloomberg 行情」補齊日線", "背景同步近六個月資料，離開頁面不中斷，\n超過七日缺口自動標示偏舊。"),
             ("2.「利率」切換公債 / IRS·OIS / Swap Spread", "涵蓋 1Y–30Y 公債與 SOFR/SONIA/EUR IRS；Swap Spread 自動算同日同天期利差 (bp)。"),
             ("3.「Credit」檢視 OAS、CDX 與 iTraxx", "依美/歐/英切換公司債 OAS、CDX IG、iTraxx Main/Crossover 5Y 與含息總報酬。"),
-            ("4.「FX Swap 市場」一鍵跳轉流動性頁", "列出 6 幣對 30 個遠期點商品與研究重點，按「開啟 FX Swap 流動性」直接帶入研究。"),
+            ("4.「FX Swap 市場」一鍵跳轉流動性頁", "列出 6 幣對 30 個遠期點商品與研究重點，\n按「開啟 FX Swap 流動性」直接帶入研究。"),
         ],
         screenshot="products.png",
         takeaway_label="資料可追溯性",
@@ -728,7 +728,7 @@ def build_slide_13_positioning(prs: Presentation) -> None:
         subtitle="串接 CFTC TFF 期貨週報（快取 8 小時，可按「更新資料」重查），涵蓋 2Y 至 Ultra Bond 六大合約。",
         steps=[
             ("1. 選擇投資人類別", "依 Dealer、Asset Manager、Leveraged Funds 等類別，比較六類美債期貨淨口數與週變動。"),
-            ("2. 判讀 52 / 156 期擁擠度分位", "以淨口數除以未平倉量 (OI) 計算歷史分位：≥90 分位標為多方擁擠、≤10 分位標為空方擁擠。"),
+            ("2. 判讀 52 / 156 期擁擠度分位", "以淨口數除以未平倉量 (OI) 計算歷史分位：\n≥90 分位標為多方擁擠、≤10 分位標為空方擁擠。"),
             ("3. 點選單一合約展開走勢與明細", "查看五類投資人淨部位走勢與「前四大交易人集中度」，評估籌碼踩踏風險。"),
             ("4. 搭配期貨面額與時差註記", "各合約面額與 DV01 敏感度不同，畫面提醒不宜直接加總口數，並標示週報發布時差。"),
         ],
@@ -751,7 +751,7 @@ def build_slide_14_term_premium(prs: Presentation) -> None:
         title="紐約聯準銀行 ACM 1Y–10Y 模型殖利率與期限溢酬拆解",
         subtitle="讀取 NY Fed ACM 日資料（快取 6 小時，可按「更新資料」重查），拆解長端利率驅動本質。",
         steps=[
-            ("1. 選取目標天期（1Y 至 10Y）", "檢視該天期之模型殖利率、預期平均短率與期限溢酬（Term Premium）三項水準。"),
+            ("1. 選取目標天期（1Y 至 10Y）", "檢視該天期之模型殖利率、\n預期平均短率與期限溢酬（Term Premium）水準。"),
             ("2. 切換回看期間（3M / 1Y / 3Y / 5Y）", "連動主走勢圖與各天期歷史分位，觀察當前期限溢酬處於近年高檔或低檔。"),
             ("3. 核對分解變動表", "並列三者於所選期間之變動幅度及實際比較日期（遇非交易日最多回看七天）。"),
             ("4. 區分模型估計與盤中成交", "明確標示為 ACM 模型估計值（可能隨新資料修訂），用於結構判斷而非即時報價。"),
@@ -824,7 +824,7 @@ def build_slide_17_reports(prs: Presentation) -> None:
         subtitle="收錄 Barclays、Citi、JPM 等研究報告，支援原版 PDF 離線調閱與三段式結構化萃取。",
         steps=[
             ("1. 一鍵「更新券報」與分類檢索", "自動同步最新日報、週報與專題報告；可依地區、資產標籤或報告頻率快速篩選。"),
-            ("2. 閱讀原版 PDF 與多格式匯出", "每份報告皆可離線調閱本機原版 PDF，並支援摘要內容與交易主題匯出。"),
+            ("2. 閱讀原版 PDF 與多格式匯出", "每份報告皆可離線調閱本機原版 PDF，\n並支援摘要內容與交易主題匯出。"),
             ("3. 撰寫三段式結構化 Commentary", "依序記錄「核心事實與預測」、「政策與跨市場含意」及「後續可驗證條件」。"),
             ("4. 勾選主題一鍵匯入 Trade Sheet", "勾選「選取交易主題」核取方塊並匯入，直接於 Trade Sheet 形成待審核交易計畫。"),
         ],
@@ -850,7 +850,7 @@ def build_slide_18_trades(prs: Presentation) -> None:
             ("1. 接收研報主題或手動新增「預計交易腿」", "可填入公債、期貨（按同國同天期現券試算）或 IRS/OIS 方向、本金與整腿 DV01。"),
             ("2. 檢視「開倉前 Carry & Roll-down」", "自動讀取 Bloomberg 日線（或手填曲線），試算 1W、1M、3M、6M 之 Carry、Roll-down 與損平。"),
             ("3. 保存計畫並追蹤「已保存交易計畫」", "將交易假說、失效條件與預計出場基準存檔，供審核追蹤。"),
-            ("4. 成交後按「確認成交並轉入部位」", "核對實際成交價格與本金後建立部位（多腿自動建立 Curve 組合），不會自動對外送單。"),
+            ("4. 成交後按「確認成交並轉入部位」", "核對實際成交價格與本金後建立部位\n（多腿自動建立 Curve 組合），\n不會自動對外送單。"),
         ],
         screenshot="trades.png",
         takeaway_label="作業安全邊界",
@@ -910,7 +910,7 @@ def build_slide_20_review_workflow(prs: Presentation) -> None:
         ("08:00", "盤前定調", "資料管理 · 總覽 · 快訊 · Funding", "確認核對與連線；掃描 12M 熱力圖與六幣別水位。", True),
         ("09:30", "研判掃描", "地圖 · Pricing · Surprise · 異常", "檢視央行定價、數據驚喜事件窗與異常跳動。", False),
         ("11:30", "調度建單", "FX Swap · 回測 · 報告 · Trade", "資金組算 CIP/Basis；利率組本金模擬並算 Carry。", True),
-        ("17:30", "檢討沉澱", "績效表現 · 每日複盤", "核對 Murex 人工帳本與 BBG 損益，保存複盤紀錄。", False),
+        ("17:30", "檢討沉澱", "績效表現 · 每日複盤", "核對 Murex 帳本與 BBG 損益，\n保存複盤紀錄。", False),
     ]
 
     for i, (time_str, title, tabs, desc, above) in enumerate(stages):
