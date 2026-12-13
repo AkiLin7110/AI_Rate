@@ -971,7 +971,13 @@ def build_zoom_slides(prs: Presentation) -> None:
         ret_tb.click_action.target_slide = source_slide
         add_hotspot(zslide, Inches(8.8), Inches(0.15), Inches(3.85), Inches(0.42), source_slide)
 
-        zpic = zslide.shapes.add_picture(str(img_path), Inches(1.37), Inches(0.66), height=Inches(6.60))
+        zpic = zslide.shapes.add_picture(str(img_path), Inches(0), Inches(0.66), height=Inches(6.60))
+        if zpic.width > Inches(12.2):
+            ratio = Inches(12.2) / zpic.width
+            zpic.width = Inches(12.2)
+            zpic.height = int(zpic.height * ratio)
+            zpic.top = int(Inches(0.66) + (Inches(6.60) - zpic.height) // 2)
+        zpic.left = int((SLIDE_W - zpic.width) // 2)
         zpic.line.color.rgb = RULE_DARK
         zpic.line.width = Pt(0.75)
         zpic.click_action.target_slide = source_slide
