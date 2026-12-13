@@ -928,6 +928,14 @@ def build_slide_21_closing(prs: Presentation) -> None:
     )
 
 
+def add_hotspot(slide, left, top, width, height, target_slide) -> None:
+    """Add a transparent clickable rectangle hotspot for universal PowerPoint/Keynote slide-jump support."""
+    spot = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left, top, width, height)
+    spot.fill.background()
+    spot.line.fill.background()
+    spot.click_action.target_slide = target_slide
+
+
 def build_zoom_slides(prs: Presentation) -> None:
     """Create full-screen interactive zoom slides for every screenshot and wire bidirectional click links."""
     for source_slide, src_pic, filename, zoom_title, page_num in ZOOM_QUEUE:
@@ -935,7 +943,6 @@ def build_zoom_slides(prs: Presentation) -> None:
         if not img_path.exists():
             continue
         zslide = prs.slides.add_slide(prs.slide_layouts[6])
-        zslide._element.set("show", "0")
         set_bg(zslide, INK)
 
         add_text(
@@ -962,13 +969,16 @@ def build_zoom_slides(prs: Presentation) -> None:
             align=PP_ALIGN.RIGHT,
         )
         ret_tb.click_action.target_slide = source_slide
+        add_hotspot(zslide, Inches(8.8), Inches(0.15), Inches(3.85), Inches(0.42), source_slide)
 
         zpic = zslide.shapes.add_picture(str(img_path), Inches(1.37), Inches(0.66), height=Inches(6.60))
         zpic.line.color.rgb = RULE_DARK
         zpic.line.width = Pt(0.75)
         zpic.click_action.target_slide = source_slide
+        add_hotspot(zslide, zpic.left, zpic.top, zpic.width, zpic.height, source_slide)
 
         src_pic.click_action.target_slide = zslide
+        add_hotspot(source_slide, src_pic.left, src_pic.top, src_pic.width, src_pic.height, zslide)
 
 
 def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path:
