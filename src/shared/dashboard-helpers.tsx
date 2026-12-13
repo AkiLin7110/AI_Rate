@@ -70,6 +70,7 @@ export const navSections = [
   },
   {
     title: 'Market Info',
+    tone: 'market',
     items: [
       ['international', ShieldAlert, '國際政治與互動'],
       ['market', Landmark, '國家市場地圖'],
@@ -85,6 +86,7 @@ export const navSections = [
   },
   {
     title: 'Trader Daily',
+    tone: 'trader',
     items: [
       ['positions', WalletCards, '績效表現'],
       ['trades', FileText, 'Trade Sheet'],

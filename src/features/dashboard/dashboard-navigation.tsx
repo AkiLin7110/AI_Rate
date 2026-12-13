@@ -13,11 +13,33 @@ const sidebarStyles = {
   standard: {
     active: 'bg-white/10 font-medium text-white shadow-[inset_3px_0_0_#22d3ee]',
     idle: 'text-slate-400 hover:bg-white/5 hover:text-slate-100',
+    group: '',
+    label: '',
+    icon: '',
   },
   funding: {
     active:
       'bg-violet-400/20 font-medium text-white shadow-[inset_3px_0_0_#c4b4ff]',
     idle: 'text-slate-200 hover:bg-violet-400/10 hover:text-white',
+    group: 'bg-violet-400/8 ring-violet-300/20',
+    label: 'text-violet-300 after:bg-violet-300/20',
+    icon: 'text-violet-300',
+  },
+  market: {
+    active:
+      'bg-teal-400/20 font-medium text-white shadow-[inset_3px_0_0_#5eead4]',
+    idle: 'text-slate-200 hover:bg-teal-400/10 hover:text-white',
+    group: 'bg-teal-400/9 ring-teal-300/25',
+    label: 'text-teal-200 after:bg-teal-300/25',
+    icon: 'text-teal-300',
+  },
+  trader: {
+    active:
+      'bg-amber-400/20 font-medium text-white shadow-[inset_3px_0_0_#fcd34d]',
+    idle: 'text-slate-200 hover:bg-amber-400/10 hover:text-white',
+    group: 'bg-amber-400/9 ring-amber-300/25',
+    label: 'text-amber-200 after:bg-amber-300/25',
+    icon: 'text-amber-300',
   },
 };
 
@@ -25,10 +47,26 @@ const mobileStyles = {
   standard: {
     active: 'bg-slate-900 text-white shadow-sm',
     idle: 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+    group: '',
+    label: '',
   },
   funding: {
     active: 'bg-violet-800 text-white shadow-sm',
     idle: 'text-violet-900 hover:bg-violet-200',
+    group: 'bg-violet-50 ring-violet-200',
+    label: 'border-violet-200 text-violet-800',
+  },
+  market: {
+    active: 'bg-teal-800 text-white shadow-sm',
+    idle: 'text-teal-900 hover:bg-teal-100',
+    group: 'bg-teal-50 ring-teal-200',
+    label: 'border-teal-200 text-teal-800',
+  },
+  trader: {
+    active: 'bg-amber-800 text-white shadow-sm',
+    idle: 'text-amber-900 hover:bg-amber-100',
+    group: 'bg-amber-50 ring-amber-200',
+    label: 'border-amber-200 text-amber-800',
   },
 };
 
@@ -82,8 +120,8 @@ function NavigationItems({
             className={cn(
               'shrink-0',
               mobile ? 'size-3.5' : 'size-4',
-              !mobile && active && 'text-cyan-300',
-              !mobile && funding && 'text-violet-300',
+              !mobile &&
+                (sidebarStyles[tone].icon || (active && 'text-cyan-300')),
             )}
           />
           {!collapsed && <span className="truncate">{label}</span>}
@@ -101,13 +139,7 @@ function NavigationItems({
           mobile
             ? 'mx-1 shrink-0 items-center gap-0.5 p-0.5'
             : 'my-1 flex-col p-1',
-          funding
-            ? mobile
-              ? 'bg-violet-50 ring-violet-200'
-              : 'bg-violet-400/8 ring-violet-300/20'
-            : mobile
-              ? 'bg-slate-50 ring-slate-200'
-              : 'ring-white/10',
+          colors.group,
         )}
       >
         {!collapsed && (
@@ -116,13 +148,7 @@ function NavigationItems({
               mobile
                 ? 'shrink-0 border-r px-1.5 text-[11px] font-semibold whitespace-nowrap'
                 : 'flex items-center gap-3 px-2 pt-1.5 text-xs font-semibold tracking-wider after:h-px after:flex-1',
-              funding
-                ? mobile
-                  ? 'border-violet-200 text-violet-800'
-                  : 'text-violet-300 after:bg-violet-300/20'
-                : mobile
-                  ? 'border-slate-200 text-slate-600'
-                  : 'text-slate-300 after:bg-white/10',
+              colors.label,
             )}
           >
             {title}
