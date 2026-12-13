@@ -46,6 +46,10 @@ test('dashboard includes backtesting and preserves existing navigation destinati
 });
 
 test('market reports follow the country map and daily trading tools form their own group', () => {
+  assert.deepEqual(
+    navSections.flatMap(({ title }) => (title === null ? [] : [title])),
+    ['Market Info', '資金調度', 'Trader Daily'],
+  );
   const market = navSections.find(({ title }) => title === 'Market Info');
   assert.deepEqual(
     market?.items.map(([key]) => key),
