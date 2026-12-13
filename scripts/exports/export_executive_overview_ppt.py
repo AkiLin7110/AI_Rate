@@ -122,6 +122,9 @@ def add_text(
     p.font.bold = bold
     p.font.italic = italic
     p.font.color.rgb = color
+    pPr = p._p.get_or_add_pPr()
+    pPr.set("eaLnBrk", "1")
+    pPr.set("hangingPunct", "1")
     return tb
 
 
@@ -157,6 +160,9 @@ def add_paragraphs(
         p.font.bold = item.get("bold", False)
         p.font.italic = item.get("italic", False)
         p.font.color.rgb = item.get("color", INK)
+        pPr = p._p.get_or_add_pPr()
+        pPr.set("eaLnBrk", "1")
+        pPr.set("hangingPunct", "1")
     return tb
 
 
@@ -399,11 +405,11 @@ def build_slide_03_data_controls(prs: Presentation) -> None:
         ),
         (
             "3. 一鍵增量刷新：「更新數據」與「更新券報」",
-            "點擊頂部按鈕執行增量更新並顯示即時進度；部分失敗時保留已完成項目並明列失敗來源。",
+            "執行增量更新並顯示即時進度，部分失敗時保留已完成項目。",
         ),
         (
             "4. 深度稽核：「資料管理」分頁",
-            "切換至此分頁檢視各 SQLite 資料庫狀態、完整查核清單與更新紀錄，供主管與風控抽查。",
+            "檢視 SQLite 資料庫狀態、完整查核清單與更新紀錄供風控抽查。",
         ),
     ]
     cy = Inches(1.38)
@@ -639,8 +645,8 @@ def build_slide_10_fx_liquidity(prs: Presentation) -> None:
     rx = Inches(6.15)
     rw = Inches(6.433)
     groups = [
-        ("01  框架與 2027 季節性（Tabs 1–3）", "五幣對總覽、XCCY 三支柱框架與 1y1y/3y2y/5y5y forward basis 方向。"),
-        ("02  定價、Local Basis 與 Turn（Tabs 5–7）", "CIP 單利試算、帶入 BBG 遠期點反推本幣基差，及跨年溢價 pips 換算。"),
+        ("01  框架與 2027 季節性（Tabs 1–3）", "五幣對總覽、XCCY 框架與 1y1y/3y2y/5y5y basis 方向。"),
+        ("02  定價、Local Basis 與 Turn（Tabs 5–7）", "CIP 單利試算、BBG 遠期點反推基差與跨年 pips 換算。"),
         ("03  監控、AUD Flow 與 Kangaroo（Tabs 4, 8, 10–11）", "串接 Fed/ECB/BoE 與跨年歐/加進場日曆，含 1W/1M 價差本金模擬。"),
         ("04  90 秒晨會摘要與 RFQ 紀錄（Tab 9）", "一鍵帶入晨會模板並複製輸出，標準化紀錄逐筆 RFQ 報價。"),
     ]
@@ -835,7 +841,7 @@ def build_slide_18_trades(prs: Presentation) -> None:
         steps=[
             ("1. 接收研報主題或手動新增「預計交易腿」", "可填入公債、期貨（按同國同天期現券試算）或 IRS/OIS 方向、本金與整腿 DV01。"),
             ("2. 檢視「開倉前 Carry & Roll-down」", "自動讀取 Bloomberg 日線（或手填曲線），試算 1W、1M、3M、6M 之 Carry、Roll-down 與損平。"),
-            ("3. 保存計畫並追蹤「已保存交易計畫」", "將完整交易假說、失效條件與預計出場基準存檔，供團隊或主管審核。"),
+            ("3. 保存計畫並追蹤「已保存交易計畫」", "將交易假說、失效條件與預計出場基準存檔，供審核追蹤。"),
             ("4. 成交後按「確認成交並轉入部位」", "核對實際成交價格與本金後建立部位（多腿自動建立 Curve 組合），不會自動對外送單。"),
         ],
         screenshot="trades.png",
