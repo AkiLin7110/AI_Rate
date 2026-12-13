@@ -178,7 +178,7 @@ Credit 沿用 Daily／Weekly／Monthly／3M 與各期間趨勢圖。OAS 原始�
 
 ## FX Swap 流動性
 
-側欄「FX Swap 流動性」整合五幣對研究（2026-11-10）、Wells Fargo 的 XCCY 與 2027 季節性報告（2026-11-23）及 12/07 討論摘要。分頁包括五幣對總覽、XCCY 資金框架、2027 季節性、策略回測 Dashboard、CIP 定價試算、Local Funding Basis、Turn Premium、每日監控與情境診斷、晨會摘要模板、AUD 發債 Flow 回測、Kangaroo 事件 Calendar。原研究摘錄與補充摘要各自標示來源，預測保留報告日期。
+側欄「Funding Market」下的「FX Swap」整合五幣對研究（2026-11-10）、Wells Fargo 的 XCCY 與 2027 季節性報告（2026-11-23）及 12/07 討論摘要。分頁包括五幣對總覽、XCCY 資金框架、2027 季節性、策略回測 Dashboard、CIP 定價試算、Local Funding Basis、Turn Premium、每日監控與情境診斷、晨會摘要模板、AUD 發債 Flow 回測、Kangaroo 事件 Calendar。原研究摘錄與補充摘要各自標示來源，預測保留報告日期。
 
 - 五幣對總覽與商品旁的研究卡補充資金機制；總覽可直接開啟同本幣的季節性。「XCCY 資金框架」呈現美元需求、本幣定期資金需求與美元籌資管道三支柱，並分開說明四幣別前端／中長端、長端向短端的四個傳導環節，以及美元 Repo／MMF／準備金鏈。
 - 「2027 季節性」可選 EUR、JPY、GBP、CAD、CHF、AUD 與全年／單月，顯示原表「Our call」的 1y1y、3y2y、5y5y 方向及催化因素摘要。方向指 forward XCCY basis 的預期月變動，不是短端 points、即期匯率或歷史月均值。NZD、SGD 明示原報告未涵蓋，不借用其他幣別方向。資料不作為回測輸入，也不自動產生交易訊號。

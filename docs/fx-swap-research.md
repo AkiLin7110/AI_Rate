@@ -68,7 +68,7 @@ GBP／SGD可用`research:fx-verify operations`匯入BoE／MAS官方原檔，`rep
 
 2026-11-30另完成[五幣別月底觸發成因檢查](verification/fx-swap-trigger-causes-2026-11-30.md)：EUR普通／季／年底互斥比較、GBP反轉及SONIA／APF敏感度、AUD發債重合、NZD有方向現金與發布延遲，以及SGD缺1W下明確分開的1M票券／MCB／假日診斷。這批為獨立事後分析，不改原策略或Dashboard績效；以 `./run.sh python -m scripts.research.analyze_fx_swap_triggers` 重現，結果在 `.runtime/logs/fx-trigger-analysis/`。
 
-開啟本機工作台 `http://localhost:7110/`，選擇「FX Swap 流動性」→「策略回測 Dashboard」。頁面直接讀取上述已保存的貨幣模型回測，不會重新擷取行情、重算交易或送出委託。完整使用與驗證說明見[Dashboard 驗證](verification/fx-swap-strategy-dashboard-2026-11-29.md)。
+開啟本機工作台 `http://localhost:7110/`，選擇「Funding Market」下的「FX Swap」，再開啟「策略回測 Dashboard」。頁面直接讀取上述已保存的貨幣模型回測，不會重新擷取行情、重算交易或送出委託。完整使用與驗證說明見[Dashboard 驗證](verification/fx-swap-strategy-dashboard-2026-11-29.md)。
 
 可切換三組相對價值候選、五幣別固定方向參考，以及1／3／5／10日持有期、1／2／3倍價差、短端basis ±25bp。各情境分別顯示進出場規則、近遠端收付幣別、損益方法、訓練／模擬／實際估值日期、累計／每日／每月淨損益、MDD、交易次數及每日NAV Sharpe。每日範圍只影響每日圖表及明細，不改變全期指標。逐筆交易可展開原合約及續作日期／現金流，並可下載每日、每月及逐筆CSV。
 
