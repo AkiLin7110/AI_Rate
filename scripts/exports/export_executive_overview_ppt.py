@@ -76,14 +76,29 @@ def add_vline(slide, left, top, height, color: RGBColor = RULE, thickness_pt: fl
     add_rect(slide, left, top, Pt(thickness_pt), height, color)
 
 
-def add_screenshot(slide, filename: str, left, top, width, *, border_color: RGBColor = RULE) -> None:
-    """Embed a live dashboard screenshot with a sharp 0.75pt editorial hairline frame."""
+ZOOM_QUEUE: list[tuple] = []
+
+
+def add_screenshot(
+    slide,
+    filename: str,
+    left,
+    top,
+    width,
+    *,
+    border_color: RGBColor = RULE,
+    zoom_title: str = "",
+    page_num: str = "",
+) -> None:
+    """Embed a live dashboard screenshot with a sharp 0.75pt hairline frame and register click-to-zoom."""
     img_path = SHOTS_DIR / filename
     if not img_path.exists():
         return
     pic = slide.shapes.add_picture(str(img_path), left, top, width=width)
     pic.line.color.rgb = border_color
     pic.line.width = Pt(0.75)
+    if zoom_title and page_num:
+        ZOOM_QUEUE.append((slide, pic, filename, zoom_title, page_num))
 
 
 def add_text(
@@ -238,7 +253,7 @@ def build_standard_module_slide(
     add_hline(slide, MARGIN_X, Inches(2.08), CONTENT_W, color=INK, thickness_pt=1.0)
 
     if shot_left:
-        add_screenshot(slide, screenshot, MARGIN_X, Inches(2.26), Inches(5.55))
+        add_screenshot(slide, screenshot, MARGIN_X, Inches(2.26), Inches(5.55), zoom_title=title, page_num=page_num)
         add_hline(slide, MARGIN_X, Inches(5.88), Inches(5.55), color=RULE, thickness_pt=0.75)
         add_text(slide, MARGIN_X, Inches(6.00), Inches(5.55), Inches(0.30), takeaway_label, size=14, color=CRIMSON, bold=True)
         add_text(slide, MARGIN_X, Inches(6.32), Inches(5.55), Inches(0.85), takeaway_text, size=14, color=INK, line_spacing=1.25)
@@ -250,7 +265,7 @@ def build_standard_module_slide(
         add_vline(slide, Inches(6.78), Inches(2.26), Inches(4.85), color=RULE, thickness_pt=0.75)
 
         rx = Inches(7.03)
-        add_screenshot(slide, screenshot, rx, Inches(2.26), Inches(5.55))
+        add_screenshot(slide, screenshot, rx, Inches(2.26), Inches(5.55), zoom_title=title, page_num=page_num)
         add_hline(slide, rx, Inches(5.88), Inches(5.55), color=RULE, thickness_pt=0.75)
         add_text(slide, rx, Inches(6.00), Inches(5.55), Inches(0.30), takeaway_label, size=14, color=CRIMSON, bold=True)
         add_text(slide, rx, Inches(6.32), Inches(5.55), Inches(0.85), takeaway_text, size=14, color=INK, line_spacing=1.25)
@@ -411,7 +426,7 @@ def build_slide_05_fx_liquidity(prs: Presentation) -> None:
     add_text(slide, MARGIN_X, Inches(1.18), CONTENT_W, Inches(0.50), "專為資金調度設計的 11 個子分頁：定價、基差、Turn 與歷史進場日曆", size=23, color=INK, bold=True)
     add_hline(slide, MARGIN_X, Inches(1.78), CONTENT_W, color=INK, thickness_pt=1.0)
 
-    add_screenshot(slide, "fx_liquidity.png", MARGIN_X, Inches(1.98), Inches(4.85))
+    add_screenshot(slide, "fx_liquidity.png", MARGIN_X, Inches(1.98), Inches(4.85), zoom_title="FX Swap 流動性（11 子分頁）", page_num="p.15")
     add_text(
         slide, MARGIN_X, Inches(5.20), Inches(4.85), Inches(1.8),
         "核心定位：獨立於利率方向性交易之外，專門服務跨幣別換匯調度、季底/跨年 Turn 溢價拆解與發債 Flow 衝擊監控。",
@@ -478,7 +493,7 @@ def build_slide_06_funding(prs: Presentation) -> None:
         ("1. 點摘要卡或「重新讀取 Funding 資料」", "比較各幣別偏緊/偏鬆指標數；更新來源 JSON 後一鍵重載。"),
         ("2. 搜尋指標/Ticker 與判讀百分位", "檢視 1M/3M/1Y 變動、pct_rank 色階與 emp_pct 歷史百分位。"),
     ], title_size=14, body_size=14, gap=8)
-    add_screenshot(slide, "funding.png", rx, Inches(4.32), Inches(4.20))
+    add_screenshot(slide, "funding.png", rx, Inches(4.32), Inches(4.20), zoom_title="Funding Dashboard（六幣別）", page_num="p.16")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -787,7 +802,7 @@ def build_slide_19_review_workflow(prs: Presentation) -> None:
         "收盤後於「每日複盤」填寫市場關鍵驅動因子、執行檢討與明日觀察重點，保存後自動歸檔至「已保存紀錄」形成長期交易日誌。",
         size=14, color=INK, line_spacing=1.28,
     )
-    add_screenshot(slide, "review.png", Inches(9.18), Inches(0.84), Inches(3.40))
+    add_screenshot(slide, "review.png", Inches(9.18), Inches(0.84), Inches(3.40), zoom_title="每日複盤 (Review)", page_num="p.19")
 
     axis_y = Inches(4.75)
     add_hline(slide, MARGIN_X, axis_y, CONTENT_W, color=INK, thickness_pt=1.5)
@@ -841,7 +856,7 @@ def build_slide_20_data_controls(prs: Presentation) -> None:
         "獨立於交易執行之外，負責連線診斷與資料核實；異常時即刻清除舊畫面。",
         size=14, color=MUTED, line_spacing=1.35,
     )
-    add_screenshot(slide, "data.png", MARGIN_X, Inches(4.15), Inches(3.55), border_color=RULE_DARK)
+    add_screenshot(slide, "data.png", MARGIN_X, Inches(4.15), Inches(3.55), border_color=RULE_DARK, zoom_title="資料管理與全域控制列", page_num="p.20")
 
     rx = Inches(4.90)
     rw = Inches(7.683)
@@ -913,8 +928,52 @@ def build_slide_21_closing(prs: Presentation) -> None:
     )
 
 
+def build_zoom_slides(prs: Presentation) -> None:
+    """Create full-screen interactive zoom slides for every screenshot and wire bidirectional click links."""
+    for source_slide, src_pic, filename, zoom_title, page_num in ZOOM_QUEUE:
+        img_path = SHOTS_DIR / filename
+        if not img_path.exists():
+            continue
+        zslide = prs.slides.add_slide(prs.slide_layouts[6])
+        zslide._element.set("show", "0")
+        set_bg(zslide, INK)
+
+        add_text(
+            zslide,
+            MARGIN_X,
+            Inches(0.20),
+            Inches(7.8),
+            Inches(0.32),
+            f"放大檢視  ·  {zoom_title}",
+            size=14,
+            color=MUTED,
+            bold=True,
+        )
+        ret_tb = add_text(
+            zslide,
+            Inches(8.8),
+            Inches(0.20),
+            Inches(3.783),
+            Inches(0.32),
+            f"點擊畫面或此處返回 {page_num}",
+            size=14,
+            color=WHITE,
+            bold=True,
+            align=PP_ALIGN.RIGHT,
+        )
+        ret_tb.click_action.target_slide = source_slide
+
+        zpic = zslide.shapes.add_picture(str(img_path), Inches(1.37), Inches(0.66), height=Inches(6.60))
+        zpic.line.color.rgb = RULE_DARK
+        zpic.line.width = Pt(0.75)
+        zpic.click_action.target_slide = source_slide
+
+        src_pic.click_action.target_slide = zslide
+
+
 def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path:
     """Generate the 21-slide Contiguous 5-Block Executive Overview & User Guide PPTX."""
+    ZOOM_QUEUE.clear()
     prs = Presentation()
     prs.slide_width = SLIDE_W
     prs.slide_height = SLIDE_H
@@ -939,7 +998,7 @@ def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path
     build_slide_15_anomalies(prs)
     build_slide_16_backtest(prs)
 
-    # Block 3: 資金調度
+    # Block 3: Funding Market
     build_slide_05_fx_liquidity(prs)
     build_slide_06_funding(prs)
 
@@ -954,11 +1013,14 @@ def create_executive_overview_ppt(output_path: str | Path | None = None) -> Path
     # Closing
     build_slide_21_closing(prs)
 
+    # Interactive click-to-zoom slides (hidden from linear advance, linked bidirectionally)
+    build_zoom_slides(prs)
+
     target = Path(output_path) if output_path else Path(DATA_DIR) / "AI_Rates_Dashboard_Executive_Overview.pptx"
     target.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(target))
     print(f"[SUCCESS] Executive Overview PPT generated: {target}")
-    print(f"[INFO] Total slides: {len(prs.slides)}")
+    print(f"[INFO] Total slides: {len(prs.slides)} (21 main + {len(ZOOM_QUEUE)} zoom)")
     print(f"[INFO] File size: {target.stat().st_size:,} bytes")
     return target
 
