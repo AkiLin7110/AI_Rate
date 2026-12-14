@@ -17,12 +17,12 @@ const assets = process.env.RATES_DECK_ASSETS || path.resolve(root, '../ai-rates-
 fs.mkdirSync(output, { recursive: true });
 const THEME = {
   name: 'Rates Desk Executive', headFontFace: 'Arial', bodyFontFace: 'Arial',
-  colors: { dk1: '10252A', lt1: 'FFFFFF', dk2: '405B62', lt2: 'EDF4F3',
-    accent1: '007E87', accent2: 'B8324D', accent3: 'DDAA45', accent4: '5A786B',
-    accent5: '6C7288', accent6: 'DCE7E5', hlink: '007E87', folHlink: 'B8324D' },
+  colors: { dk1: '070D1A', lt1: 'FFFFFF', dk2: '405B62', lt2: 'EDF4F3',
+    accent1: '0891B2', accent2: 'B8324D', accent3: '22D3EE', accent4: '5A786B',
+    accent5: '6C7288', accent6: '94A3B8', hlink: '0891B2', folHlink: 'B8324D' },
 };
 const W = 13.333333, H = 7.5;
-const sectionMain = '主報告｜10 分鐘', sectionBackup = '備援｜追問與操作 SOP';
+const sectionMain = 'Block 1｜主報告（10 分鐘）', sectionBackup = 'Block 2｜備援與功能詳解';
 const crops = {
   'macro.png': { left: 275, top: 365, width: 1295, height: 610 },
   'reports.png': { left: 275, top: 185, width: 1295, height: 775 },
@@ -65,16 +65,21 @@ async function build(fileName, slides) {
       fill:{color:fill},line:{color:fill,transparency:100},...extra,
       objectName:extra.objectName || '內容背景' });
   }
+  function pill(sl, label, x, y, w=1.65, h=0.36, fill='0E2A3B', fgColor='67E8F9') {
+    sl.addShape(S.roundRect, { x, y, w, h, rectRadius: 0.14, radius: 0.14,
+      fill: { color: fill }, line: { color: '164E63', width: 1 }, objectName: label });
+    text(sl, label, x + 0.1, y + 0.02, w - 0.2, h - 0.04, 13, fgColor, { bold: true, align: 'center' });
+  }
   for (const [name,dark,backup] of [['LIGHT',false,false],['DARK',true,false],['BACKUP',false,true]]) {
-    p.defineSlideMaster({ title:name, background:{color:dark?C.text1:C.background1}, margin:[0.5,0.6,0.5,0.6],
-      slideNumber:{ x:12.05,y:7.02,w:0.65,h:0.24,color:dark?C.accent6:C.text2,fontSize:11,align:'right',margin:0 },
+    p.defineSlideMaster({ title:name, background:{color:dark?'070D1A':C.background1}, margin:[0.5,0.6,0.5,0.6],
+      slideNumber:{ x:12.05,y:7.02,w:0.65,h:0.24,color:dark?'94A3B8':C.text2,fontSize:11,align:'right',margin:0 },
       objects:[
-        {text:{text:backup?'AI_RATES  /  備援資料與使用 SOP':'AI_RATES  /  交易室研究工作台',
-          options:{x:0.6,y:7.02,w:8,h:0.25,fontSize:11,color:dark?C.accent6:C.text2,margin:0,isTextBox:true,objectName:'共用頁尾'}}},
-        {placeholder:{text:'',options:{name:'title',type:'title',x:0.6,y:0.48,w:12.1,h:1.17,
-          fontSize:36,bold:true,color:dark?C.background1:C.text1,margin:0,breakLine:false}}},
-        {placeholder:{text:'',options:{name:'lead',type:'body',x:0.6,y:1.68,w:12.1,h:0.45,
-          fontSize:20,color:dark?C.accent6:C.text2,margin:0}}}
+        {text:{text:backup?'AI_RATES  /  Block 2：備援與功能詳解（B01–B33）':'AI_RATES  /  Block 1：交易室研究工作台',
+          options:{x:0.6,y:7.02,w:8,h:0.25,fontSize:11,color:dark?'94A3B8':C.text2,margin:0,isTextBox:true,objectName:'共用頁尾'}}},
+        {placeholder:{text:'',options:{name:'title',type:'title',x:0.6,y:0.78,w:12.1,h:1.2,
+          fontSize:34,bold:true,color:dark?'FFFFFF':C.text1,margin:0,breakLine:false}}},
+        {placeholder:{text:'',options:{name:'lead',type:'body',x:0.6,y:0.42,w:12.1,h:0.32,
+          fontSize:14,bold:true,color:dark?'22D3EE':C.accent1,margin:0}}}
       ]
     });
   }
@@ -82,32 +87,50 @@ async function build(fileName, slides) {
   for (const s of slides) {
     const backup = s.id > input.main_count;
     if (s.id===input.main_count+1) p.addSection({title:sectionBackup});
-    const dark = ['cover','closing'].includes(s.layout);
+    const dark = ['cover','workflow','closing'].includes(s.layout);
     const sl = p.addSlide({masterName:backup?'BACKUP':dark?'DARK':'LIGHT', sectionTitle:backup?sectionBackup:sectionMain});
-    const fg=dark?C.background1:C.text1;
     let title=s.title;
     if (backup && title.length > 26 && !title.includes('\n')) {
       const pos=title.indexOf('｜');
       if(pos>=0) title=title.slice(0,pos+1)+'\n'+title.slice(pos+1);
     }
     sl.addText(title, {placeholder:'title'});
-    sl.addText(s.lead || '供長官追問與操作參考', {placeholder:'lead'});
+    const leadPrefix = backup ? `Block 2 · ${s.tag}｜` : `${String(s.id).padStart(2,'0')} · `;
+    sl.addText(leadPrefix + (s.lead || '供長官追問與操作參考'), {placeholder:'lead'});
     const notes = `${s.tag}｜${s.seconds ? s.seconds+' 秒' : '依提問選用'}\n\n${s.notes}\n\n依據：\n${s.sources.join('\n')}\n${s.screenshot_note || ''}`;
     sl.addNotes(notes);
     if (['cover','closing'].includes(s.layout)) {
+      text(sl, s.layout==='cover'
+        ? '雙區塊簡報架構：Block 1 主報告 9 頁（10 分鐘）／ Block 2 備援與操作 SOP 33 頁（B01–B33）'
+        : '期待的組織效益：效率可量測、判斷可追溯、研究可接續，先試用再決定擴大',
+        0.6, 2.08, 12.1, 0.36, 14, '94A3B8');
       s.items.forEach((it,i)=>{
         const x=0.6+i*4.15;
-        shape(sl,x,2.76,3.83,2.64,C.text2);
-        text(sl,String(i+1).padStart(2,'0'),x+0.26,3.02,0.8,0.55,32,C.accent3,{bold:true});
-        text(sl,it.label,x+0.26,3.75,3.31,0.55,28,C.background1,{bold:true});
-        text(sl,it.text,x+0.26,4.38,3.31,0.62,23,C.background1);
+        sl.addShape(S.roundRect, { x, y:2.68, w:3.83, h:2.55, rectRadius:0.14, radius:0.14,
+          fill:{color:'101B2E'}, line:{color: i===0?'22D3EE':'26364F', width: i===0?1.5:1}, objectName:`卡片_${it.label}` });
+        pill(sl, `${String(i+1).padStart(2,'0')} · ${it.label}`, x+0.26, 2.94, 1.55, 0.36);
+        text(sl, it.text, x+0.26, 3.52, 3.31, 0.96, 20, 'E2E8F0');
+        text(sl, '詳見主報告與備援詳解 →', x+0.26, 4.68, 3.31, 0.3, 13, '22D3EE', {bold:true});
       });
-      text(sl,s.layout==='cover'?'10 分鐘主報告  ·  含詳細備援與逐頁講稿':'期待的組織效益：效率可量測、判斷可追溯、研究可接續',
-        0.6,5.95,12.1,0.52,24,C.accent6);
+      text(sl, s.layout==='cover'?'10 分鐘主報告 · 含 33 頁互動備援與逐頁講稿':'建議決策：選場景（晨會準備＋研報初讀）、定窗口、設四維度驗收',
+        0.6, 5.82, 12.1, 0.42, 16, '94A3B8');
+    } else if (s.layout==='workflow') {
+      text(sl, '依交易室日常工作串聯四大階段；各模組細節與 SOP 收錄於 Block 2 備援詳解（B01–B33）',
+        0.6, 2.08, 12.1, 0.36, 14, '94A3B8');
+      s.items.forEach((it,i)=>{
+        const x=0.6+i*3.08, w=2.88;
+        sl.addShape(S.roundRect, { x, y:2.68, w, h:2.65, rectRadius:0.14, radius:0.14,
+          fill:{color:'101B2E'}, line:{color: i===0?'22D3EE':'26364F', width: i===0?1.6:1}, objectName:`流程_${it.label}` });
+        pill(sl, `${String(i+1).padStart(2,'0')} · ${it.label}`, x+0.2, 2.94, 1.55, 0.36);
+        text(sl, it.text, x+0.2, 3.52, w-0.4, 1.12, 19, 'E2E8F0');
+        text(sl, '對應功能詳解 →', x+0.2, 4.78, w-0.4, 0.3, 12.5, '22D3EE', {bold:true});
+      });
+      text(sl, '十四個導覽入口；各模組依來源頻率與可得性更新（詳見 B01 完整功能版圖）',
+        0.6, 5.82, 12.1, 0.42, 15, '94A3B8');
     } else if (s.layout==='screenshot') {
       const img=path.join(output,s.image);
       const meta=await sharp(img).metadata();
-      const box={x:0.6,y:2.4,w:8.05,h:4.05};
+      const box={x:0.6,y:2.25,w:8.05,h:4.2};
       const scale=Math.min(box.w/meta.width,box.h/meta.height);
       const iw=meta.width*scale,ih=meta.height*scale;
       shape(sl,box.x-0.02,box.y-0.02,box.w+0.04,box.h+0.04,C.background2);
@@ -120,17 +143,17 @@ async function build(fileName, slides) {
         });
       }
       s.items.forEach((it,i)=>{
-        const y=2.4+i*1.28;
-        text(sl,it.label,9.0,y,3.55,0.42,25,C.accent1,{bold:true});
-        text(sl,it.text,9.0,y+0.48,3.55,0.66,23,C.text1);
+        const y=2.25+i*1.32;
+        text(sl,it.label,9.0,y,3.55,0.42,24,C.accent1,{bold:true});
+        text(sl,it.text,9.0,y+0.46,3.55,0.68,22,C.text1);
       });
       text(sl,'實際畫面局部放大｜本機隔離副本 2026-12-11；未觸發更新／AI 重產',0.6,6.64,12.1,0.25,12,C.text2);
     } else if(s.layout==='pipeline') {
       const headers=['資料來源','處理方式','呈現方式'];
-      headers.forEach((v,i)=>text(sl,v,0.85+i*4.15,2.35,3.55,0.4,23,C.accent1,{bold:true}));
+      headers.forEach((v,i)=>text(sl,v,0.85+i*4.15,2.25,3.55,0.4,23,C.accent1,{bold:true}));
       s.items.forEach((it,i)=>{
-        const y=2.95+i*0.86;
-        shape(sl,0.6,y,12.1,0.66,i%2===0?C.background2:C.background1);
+        const y=2.85+i*0.88;
+        shape(sl,0.6,y,12.1,0.68,i%2===0?C.background2:C.background1);
         const parts=it.text.split(' → ');
         text(sl,it.label+'\n'+parts[0],0.83,y+0.04,3.48,0.66,22,C.text1,{bold:true});
         text(sl,parts[1],4.98,y+0.04,3.48,0.66,22,C.text1);
@@ -139,8 +162,8 @@ async function build(fileName, slides) {
       text(sl,'本機保存：七市場資料庫＋共享工作庫＋文件原件庫；Funding 另讀來源快照',0.6,6.57,12.1,0.3,16,C.text2);
     } else if(s.layout==='sop') {
       s.items.forEach((it,i)=>{
-        const col=i%3,row=Math.floor(i/3),x=0.6+col*4.15,y=2.5+row*2.0;
-        shape(sl,x,y,3.83,1.67,C.background2);
+        const col=i%3,row=Math.floor(i/3),x=0.6+col*4.15,y=2.35+row*2.05;
+        shape(sl,x,y,3.83,1.72,C.background2);
         text(sl,it.label,x+0.22,y+0.21,3.39,0.5,26,C.accent1,{bold:true});
         text(sl,it.text,x+0.22,y+0.85,3.39,0.58,23,C.text1);
       });
@@ -151,8 +174,8 @@ async function build(fileName, slides) {
         const isThree=count===3;
         const col=isThree?i:i%2,row=isThree?0:Math.floor(i/2);
         const x=0.6+col*(isThree?4.15:6.2);
-        const y=isThree?2.65:2.5+row*2.08;
-        const w=isThree?3.83:5.9,h=isThree?3.25:1.76;
+        const y=isThree?2.55:2.35+row*2.12;
+        const w=isThree?3.83:5.9,h=isThree?3.25:1.82;
         shape(sl,x,y,w,h,C.background2);
         if(isThree){
           text(sl,String(i+1).padStart(2,'0'),x+0.25,y+0.25,1,0.7,40,C.accent1,{bold:true});
@@ -161,11 +184,10 @@ async function build(fileName, slides) {
         } else {
           text(sl,it.label,x+0.25,y+0.18,w-0.5,0.48,24,C.accent1,{bold:true});
           const size=backup?21:24;
-          text(sl,it.text,x+0.25,y+0.78,w-0.5,0.82,size,C.text1);
+          text(sl,it.text,x+0.25,y+0.78,w-0.5,0.88,size,C.text1);
         }
       });
       if(s.layout==='metrics')text(sl,'待量測項目｜目前未宣稱已節省分鐘數、降低成本或提高交易報酬',0.6,6.67,12.1,0.25,15,C.text2);
-      if(s.layout==='workflow')text(sl,'十四個導覽入口；各模組依來源頻率與可得性更新',0.6,6.67,12.1,0.25,15,C.text2);
     }
   }
   const target=path.join(output,fileName);
